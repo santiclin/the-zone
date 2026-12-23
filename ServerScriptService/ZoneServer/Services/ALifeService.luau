@@ -27,6 +27,8 @@ local rng = Random.new()
 
 local world: ALife.World? = nil
 local members: { [string]: { AIService.Npc } } = {}
+local squadOf: { [string]: string } = {} -- id NPC -> id отряда
+local refillAt: { [string]: number } = {}
 local leftovers: ALife.Saved = {} -- отряды из сохранения, для которых на карте нет места
 local lastNews = 0
 
@@ -53,6 +55,31 @@ local function onlineCount(): number
 	return n
 end
 
+local function spawnMember(sq: ALife.Squad, list: { AIService.Npc }, archetype: Npcs.Archetype, center: Vector3): boolean
+	local offset = Vector3.new(rng:NextNumber(-7, 7), 0, rng:NextNumber(-7, 7))
+	local npc = AIService.spawn(archetype, center + offset, {
+		faction = sq.def.faction,
+		radius = C.SquadRadius,
+		fromSky = true,
+		onRemoved = function(npc, died)
+			squadOf[npc.id] = nil
+			local i = table.find(list, npc)
+			if i then
+				table.remove(list, i)
+				if died then
+					ALife.lose(sq, 1)
+				end
+			end
+		end,
+	})
+	if npc == nil then
+		return false
+	end
+	table.insert(list, npc)
+	squadOf[npc.id] = sq.def.id
+	return true
+end
+
 local function goOnline(w: ALife.World, sq: ALife.Squad)
 	local archetype = Npcs.get(sq.def.archetype)
 	if archetype == nil or onlineCount() + sq.size > C.MaxOnlineNpcs then
@@ -65,24 +92,7 @@ local function goOnline(w: ALife.World, sq: ALife.Squad)
 	members[sq.def.id] = list
 	local center = squadPosition(w, sq)
 	for _ = 1, sq.size do
-		local offset = Vector3.new(rng:NextNumber(-7, 7), 0, rng:NextNumber(-7, 7))
-		local npc = AIService.spawn(archetype, center + offset, {
-			faction = sq.def.faction,
-			radius = C.SquadRadius,
-			fromSky = true,
-			onRemoved = function(npc, died)
-				local i = table.find(list, npc)
-				if i then
-					table.remove(list, i)
-					if died then
-						ALife.lose(sq, 1)
-					end
-				end
-			end,
-		})
-		if npc then
-			table.insert(list, npc)
-		end
+		spawnMember(sq, list, archetype, center)
 	end
 	-- отряд появляется целиком или остаётся в фоне без потерь
 	if #list < sq.size then
@@ -107,32 +117,43 @@ local function goOffline(sq: ALife.Squad)
 	end
 end
 
-local function updateOnline(w: ALife.World, sq: ALife.Squad)
+type Status = { distance: number, engaged: boolean, foes: { [string]: boolean } }
+
+-- Состояние online-отряда: расстояние до игрока считается от самих бойцов, а не от точки маршрута.
+local function inspect(sq: ALife.Squad): Status
+	local status: Status = { distance = math.huge, engaged = false, foes = {} }
+	local list: { AIService.Npc } = members[sq.def.id] or {}
+	for _, npc in list do
+		status.distance = math.min(status.distance, nearestPlayer(npc.root.Position))
+		status.engaged = status.engaged or AIService.inCombat(npc)
+		local foeSquad = if npc.foe then squadOf[npc.foe.id] else nil
+		if foeSquad and foeSquad ~= sq.def.id then
+			status.foes[foeSquad] = true
+		end
+	end
+	return status
+end
+
+local function updateOnline(w: ALife.World, sq: ALife.Squad, engaged: boolean, distance: number)
 	local list = members[sq.def.id]
-	-- бойцы могли уйти за целью далеко от точки маршрута: считаем от них самих
-	local distance = math.huge
-	if list then
-		for _, npc in list do
-			distance = math.min(distance, nearestPlayer(npc.root.Position))
-		end
-	end
-	local engaged = false
-	if list then
-		for _, npc in list do
-			engaged = engaged or AIService.inCombat(npc)
-		end
-	end
 	sq.engaged = engaged
 	-- бой доигрывается настоящими NPC, пока игрок не ушёл совсем далеко
 	local limit = if engaged then C.OfflineRadius * 1.5 else C.OfflineRadius
-	-- боец пропал без смерти (провалился): собрать отряд заново, но не на глазах у игрока
-	local incomplete = list ~= nil and #list ~= sq.size and not engaged and distance > C.MinSpawnDistance
-	if list == nil or #list == 0 or distance > limit or incomplete then
+	if list == nil or #list == 0 or distance > limit then
 		goOffline(sq)
 		return
 	end
+	-- боец пропал без смерти (провалился): вернуть его, как только игрок не увидит появления
+	local archetype = Npcs.get(sq.def.archetype)
+	local center = squadPosition(w, sq)
+	if #list < sq.size and archetype and os.clock() >= (refillAt[sq.def.id] or 0) then
+		if nearestPlayer(center) > C.MinSpawnDistance then
+			refillAt[sq.def.id] = os.clock() + 10
+			spawnMember(sq, list, archetype, center)
+		end
+	end
 	-- «дом» бойцов едет по маршруту отряда, патруль сам держится рядом
-	local home = Markers.ground(squadPosition(w, sq), { workspace:FindFirstChild("ZoneNpcs") })
+	local home = Markers.ground(center, { workspace:FindFirstChild("ZoneNpcs") })
 	for _, npc in list do
 		npc.home = home
 	end
@@ -168,10 +189,31 @@ local function tick(w: ALife.World, dt: number)
 		hour = Lighting.ClockTime,
 		emission = WorldEventService.emissionPhase(),
 	})
+	local statuses: { [string]: Status } = {}
+	local distances: { [string]: number } = {}
+	local links: { [string]: { [string]: boolean } } = {}
+	for _, id in w.order do
+		if w.squads[id].online then
+			local status = inspect(w.squads[id])
+			statuses[id] = status
+			distances[id] = status.distance
+			links[id] = status.foes
+		end
+	end
+	-- тот, кого атакуют, тоже в бою, даже если сам ещё не ответил
+	for _, foes in links do
+		for other in foes do
+			if statuses[other] then
+				statuses[other].engaged = true
+			end
+		end
+	end
+	local grouped = ALife.groupDistances(distances, links)
 	for _, id in w.order do
 		local sq = w.squads[id]
-		if sq.online then
-			updateOnline(w, sq)
+		local status = statuses[id]
+		if status then
+			updateOnline(w, sq, status.engaged, grouped[id])
 		elseif sq.size > 0 then
 			local distance = nearestPlayer(squadPosition(w, sq))
 			if distance < C.OnlineRadius and distance > C.MinSpawnDistance then

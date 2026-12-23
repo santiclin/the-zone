@@ -104,10 +104,15 @@ function DataService.busy(): boolean
 end
 
 -- Аренду забрала другая сессия: играть дальше нельзя, прогресс уже не сохранить.
-DataService.onLeaseLost = nil :: ((userId: number) -> ())?
+-- token отличает прежнюю сессию от повторного входа того же игрока.
+DataService.onLeaseLost = nil :: ((userId: number, token: string) -> ())?
 
 -- Токен текущей сессии игрока на этом сервере.
 local tokens: { [number]: string } = {}
+
+function DataService.token(userId: number): string?
+	return tokens[userId]
+end
 
 -- Загрузить данные с захватом аренды. Возвращает (true, данные или nil для нового игрока)
 -- либо (false, "LOCKED" | "LOAD_FAILED" | "CANCELLED").
@@ -201,7 +206,7 @@ local function commit(userId: number, finish: boolean, transform: (Record?, stri
 		return false, nil
 	end)
 	if lost and DataService.onLeaseLost then
-		DataService.onLeaseLost(userId)
+		DataService.onLeaseLost(userId, token)
 	end
 	return saved
 end

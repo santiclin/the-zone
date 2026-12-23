@@ -69,6 +69,8 @@ export type Npc = {
 	chasePos: Vector3, -- где NPC был, когда погоня последний раз продвинулась
 	chaseSince: number,
 	chaseTick: number,
+	chaseTarget: any, -- за кем погоня: при смене цели отсчёт начинается заново
+	scanOffset: number,
 	ignored: { [any]: number }, -- недостижимая цель (Player или Npc) -> до какого времени
 	coverUntil: number,
 	nextCoverAt: number,
@@ -356,6 +358,8 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		chasePos = ground,
 		chaseSince = 0,
 		chaseTick = 0,
+		chaseTarget = nil,
+		scanOffset = 0,
 		ignored = {},
 		coverUntil = 0,
 		nextCoverAt = 0,
@@ -469,7 +473,7 @@ function AIService.damage(npc: Npc, amount: number, damageType: string, attacker
 	npc.health = math.max(0, npc.health - dmg)
 	npc.humanoid.Health = math.max(npc.health, 0.01)
 	npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
-	if attackerNpc and attackerNpc.alive then
+	if attackerNpc and attackerNpc.alive and (npc.ignored[attackerNpc] or 0) <= os.clock() then
 		npc.foe = attackerNpc
 		npc.foeLastSeen = os.clock()
 	end
@@ -647,11 +651,12 @@ local function stop(npc: Npc)
 end
 
 -- Бежать к цели. false — NPC топчется на месте, цель недостижима.
-local function chase(npc: Npc, position: Vector3, now: number): boolean
-	if now - npc.chaseTick > 1 or (npc.root.Position - npc.chasePos).Magnitude > 3 then
+local function chase(npc: Npc, target: any, position: Vector3, now: number): boolean
+	if npc.chaseTarget ~= target or now - npc.chaseTick > 1 or (npc.root.Position - npc.chasePos).Magnitude > 3 then
 		npc.chasePos = npc.root.Position
 		npc.chaseSince = now
 	end
+	npc.chaseTarget = target
 	npc.chaseTick = now
 	if now - npc.chaseSince > A.StuckAfter then
 		return false
@@ -676,6 +681,7 @@ local function giveUp(npc: Npc, target: any, position: Vector3, now: number)
 	npc.target = nil
 	npc.foe = nil
 	npc.chaseTick = 0
+	npc.chaseTarget = nil
 	runFrom(npc, position, now)
 end
 
@@ -774,7 +780,7 @@ local function truce(a: Npc, b: Npc): boolean
 end
 
 local function validFoe(npc: Npc, foe: Npc?): Npc?
-	if foe and foe.alive and foe.root.Parent and not truce(npc, foe) then
+	if foe and foe.alive and foe.root.Parent and not truce(npc, foe) and not isIgnored(npc, foe, os.clock()) then
 		if (foe.root.Position - npc.root.Position).Magnitude <= npc.archetype.detectRange * 1.4 then
 			return foe
 		end
@@ -782,7 +788,8 @@ local function validFoe(npc: Npc, foe: Npc?): Npc?
 	return nil
 end
 
--- Ближайший видимый враг, с которым можно драться. Лучей за один поиск не больше четырёх.
+-- Ближайший видимый враг, с которым можно драться. За один поиск до четырёх лучей; если все
+-- кандидаты за стеной, следующий поиск продолжит со следующего.
 local function scanFoe(npc: Npc, now: number): Npc?
 	local current = validFoe(npc, npc.foe)
 	npc.foe = current
@@ -790,6 +797,11 @@ local function scanFoe(npc: Npc, now: number): Npc?
 		return current
 	end
 	npc.nextFoeScan = now + A.FoeScanInterval
+	for target, untilTime in npc.ignored do
+		if now >= untilTime then
+			npc.ignored[target] = nil -- не держать ссылки на удалённых NPC
+		end
+	end
 	if current then
 		if clearLine(npc, current) then
 			npc.foeLastSeen = now
@@ -809,11 +821,14 @@ local function scanFoe(npc: Npc, now: number): Npc?
 	table.sort(candidates, function(x, y)
 		return x.dist < y.dist
 	end)
-	for i = 1, math.min(4, #candidates) do
+	local first = if npc.scanOffset < #candidates then npc.scanOffset else 0
+	npc.scanOffset = first + 4
+	for i = first + 1, math.min(first + 4, #candidates) do
 		local other = candidates[i].npc
 		if clearLine(npc, other) then
 			npc.foe = other
 			npc.foeLastSeen = now
+			npc.scanOffset = 0
 			break
 		end
 	end
@@ -869,7 +884,7 @@ local function fightFoe(npc: Npc, foe: Npc, now: number)
 		then atk.range + (npc.root.Size.Z + foe.root.Size.Z) / 2
 		else atk.range * 0.85
 	if dist > reach or not clearLine(npc, foe) then
-		if not chase(npc, pos, now) then
+		if not chase(npc, foe, pos, now) then
 			giveUp(npc, foe, pos, now)
 		end
 	else
@@ -1034,7 +1049,7 @@ local function think(npc: Npc, now: number)
 	if atk.kind == "Melee" then
 		local reach = atk.range + math.max(npc.root.Size.X, npc.root.Size.Z) / 2
 		if dist > reach or not clearToPlayer(npc, s) then
-			if not chase(npc, goal, now) then
+			if not chase(npc, s.player, goal, now) then
 				giveUp(npc, s.player, root.Position, now)
 			end
 		else
@@ -1045,7 +1060,7 @@ local function think(npc: Npc, now: number)
 	else
 		local visible = canSee(npc, s, dist)
 		if dist > atk.range * 0.85 or not visible then
-			if not chase(npc, goal, now) then
+			if not chase(npc, s.player, goal, now) then
 				giveUp(npc, s.player, root.Position, now)
 			end
 		else

@@ -66,6 +66,7 @@ export type Session = {
 	lastSent: { [string]: number },
 	joinedAt: number,
 	lastDamageBy: string?,
+	leaseToken: string?, -- какой арендой профиля владеет эта сессия
 }
 
 local PlayerService = {}
@@ -350,8 +351,11 @@ local function newSession(player: Player): Session
 		lastSent = {},
 		joinedAt = os.clock(),
 		lastDamageBy = nil,
+		leaseToken = nil,
 	}
 end
+
+local closing = false -- сервер закрывается: новые профили не захватываем
 
 local function onPlayerAdded(player: Player)
 	local s = newSession(player)
@@ -359,9 +363,9 @@ local function onPlayerAdded(player: Player)
 	player:SetAttribute("ZoneLoaded", false)
 
 	local ok, raw = DataService.load(player.UserId, function()
-		return player.Parent == nil
+		return closing or player.Parent == nil
 	end)
-	if player.Parent == nil then
+	if closing or player.Parent == nil then
 		sessions[player] = nil
 		if ok then
 			DataService.release(player.UserId)
@@ -388,6 +392,7 @@ local function onPlayerAdded(player: Player)
 	else
 		s.profile = Profile.sanitize(raw, QuestsData.get, os.time())
 	end
+	s.leaseToken = DataService.token(player.UserId)
 	s.loaded = true
 	s.joinedAt = os.clock()
 	player:SetAttribute("ZoneLoaded", true)
@@ -427,10 +432,10 @@ end
 
 function PlayerService.init()
 	Players.CharacterAutoLoads = false
-	DataService.onLeaseLost = function(userId)
+	DataService.onLeaseLost = function(userId, token)
 		local player = Players:GetPlayerByUserId(userId)
 		local s = if player then sessions[player] else nil
-		if player and s then
+		if player and s and s.leaseToken == token then
 			s.loaded = false -- все обработчики запросов сразу отказывают
 			player:SetAttribute("ZoneLoaded", false)
 			player:Kick("Ваше сохранение открыто на другом сервере. Зайдите в игру ещё раз.")
@@ -490,6 +495,7 @@ function PlayerService.start()
 	end)
 
 	game:BindToClose(function()
+		closing = true
 		local pending = 0
 		for _, s in sessions do
 			if s.loaded then

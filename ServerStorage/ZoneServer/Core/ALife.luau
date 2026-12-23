@@ -287,6 +287,29 @@ function ALife.step(world: World, dt: number, cond: Conditions): { Event }
 	return events
 end
 
+-- Отряды, связанные боем, уходят в фон вместе: каждому достаётся наименьшее расстояние по группе.
+function ALife.groupDistances(
+	distances: { [string]: number },
+	links: { [string]: { [string]: boolean } }
+): { [string]: number }
+	local out = table.clone(distances)
+	local changed = true
+	while changed do
+		changed = false
+		for a, others in links do
+			for b in others do
+				local da, db = out[a], out[b]
+				if da and db and da ~= db then
+					local least = math.min(da, db)
+					out[a], out[b] = least, least
+					changed = true
+				end
+			end
+		end
+	end
+	return out
+end
+
 -- ============================================================ сохранение
 
 export type SavedSquad = { size: number, region: string, to: string?, progress: number, timer: number }

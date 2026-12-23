@@ -62,13 +62,18 @@ return function(H)
 		it("reports a lost lease and keeps the new owner's data", function()
 			reset(nil)
 			local lost = 0
-			Data.onLeaseLost = function()
+			local lostToken
+			Data.onLeaseLost = function(_, token)
 				lost += 1
+				lostToken = token
 			end
 			Data.load(1)
+			local token = Data.token(1)
 			db.u_1 = { data = "B", lock = { token = "B", time = os.time() } }
 			expect(Data.save(1, "A", false)).toBe(false)
 			expect(lost).toBe(1)
+			expect(lostToken).toBe(token)
+			expect(Data.token(1)).toBe(nil)
 			expect(db.u_1.data).toBe("B")
 		end)
 

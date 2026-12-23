@@ -38,6 +38,7 @@ Remotes.ClientEvents = {
 	Reload = "Reload", -- ()
 	SwitchWeapon = "SwitchWeapon", -- (slot: WeaponSlot | nil)
 	SetSprint = "SetSprint", -- (sprinting: boolean)
+	SetCrouch = "SetCrouch", -- (crouching: boolean) стойку и скорость задаёт сервер
 	CloseInteraction = "CloseInteraction", -- () игрок закрыл окно торговли/диалога
 }
 

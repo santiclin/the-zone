@@ -15,8 +15,10 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.stats["Вода"]=100*v.water/Config.Survival.MaxWater
 		s.stats["Радиация"]=100*v.radiation/math.max(1,v.maxRadiation)
 		s.liveSprint=v.sprinting
+		s.crouched=v.crouching
 		if v.dead and current()~="Death" then show("Death") end
 	end
+	local repairs:{[string]:number}={}
 	local prices:{[string]:number}={}
 	local function inventory(v:T.InventorySnapshot)
 		s.bag={}
@@ -29,7 +31,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			if not def then continue end
 			local worn:string?=nil
 			for slot,uid in v.equipment do if uid==entry.uid then worn=slot end end
-			s.bag[entry.slot]={id=entry.id,uid=entry.uid,price=def.basePrice,sell=prices[entry.uid],kind=def.category,
+			s.bag[entry.slot]={count=entry.count,repair=repairs[entry.uid],id=entry.id,uid=entry.uid,price=def.basePrice,sell=prices[entry.uid],kind=def.category,
 				name=def.name..(if entry.count>1 then " ×"..entry.count else ""),note=def.description,
 				slot=Items.equipSlotKind(def),worn=worn}
 			if worn and worn==v.activeWeapon and def.weapon then
@@ -44,7 +46,9 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	end
 	local function quests(v:T.QuestSnapshot)
 		s.journal={}
+		s.sideQuests={}
 		for _,q in v.active do
+			if not q.story then table.insert(s.sideQuests,{id=q.id,title=q.title}) end
 			table.insert(s.journal,q.title.."   /   "..q.description)
 			for _,obj in q.objectives do table.insert(s.journal,obj.text.."   "..obj.current.." / "..obj.required) end
 		end
@@ -66,7 +70,11 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.trader=v.traderId
 		s.shop={}
 		prices=v.sellPrices
-		for _,it in s.bag do it.sell=prices[it.uid or ""] end
+		repairs=v.repairPrices
+		for _,it in s.bag do
+			it.sell=prices[it.uid or ""]
+			it.repair=repairs[it.uid or ""]
+		end
 		for _,offer in v.stock do
 			local def=Items.get(offer.id)
 			if def and offer.count>0 then
@@ -74,7 +82,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			end
 		end
 		offers(v.questOffers,v.questTurnIns)
-		show("Trade")
+		if current()=="Trade" then refresh() else show("Trade") end
 	end
 	local function dialog(v:T.DialogView)
 		s.npc=v.name
@@ -100,7 +108,15 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	local F=Net.Functions
 	local function perform(action:string,i:number,j:number?):T.ActionResult
 		local it=s.bag[i]
-		if action=="quest" and s.offers[i] then
+		if action=="abandon" and s.sideQuests[i] then
+			return invoke(F.AbandonQuest,s.sideQuests[i].id)
+		elseif action=="repair" and it and it.uid and it.repair then
+			return invoke(F.Repair,s.trader,it.uid)
+		elseif action=="drop" and it and it.uid then
+			return invoke(F.DropItem,it.uid,1)
+		elseif action=="split" and it and it.uid and j and j>0 and j<(it.count or 1) then
+			return invoke(F.SplitStack,it.uid,j)
+		elseif action=="quest" and s.offers[i] then
 			local q=s.offers[i]
 			return invoke(if q.turn then F.TurnInQuest else F.AcceptQuest,q.id)
 		elseif action=="buy" and s.shop[i] then return invoke(F.Buy,s.trader,s.shop[i].id,1)

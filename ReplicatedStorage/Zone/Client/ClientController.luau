@@ -22,15 +22,8 @@ local function start(screen:ScreenGui)
 	root.BackgroundTransparency=1
 	root.Parent=screen
 	local zone=script.Parent.Parent
-	local remotes=zone:FindFirstChild("Remotes")
-	if Run:IsStudio() and zone:FindFirstChild("Shared") then
-		local deadline=os.clock()+4
-		repeat
-			task.wait(.1)
-			remotes=zone:FindFirstChild("Remotes")
-		until (remotes and remotes:GetAttribute("Ready")) or os.clock()>deadline
-	end
-	local s=Data.new(not remotes or remotes:GetAttribute("Ready")~=true)
+	-- Preview is opt-in. A slow server must never open the demo inventory.
+	local s=Data.new(Run:IsStudio() and script:GetAttribute("Preview")==true)
 	local hud=Hud.new(root)
 	local gun=Weapon.new()
 	local feedback=Feedback.new()
@@ -48,8 +41,21 @@ local function start(screen:ScreenGui)
 		sprint=false
 	end
 	local function click() if s.options.sound then feedback.click() end end
+	-- Единственный источник свободного курсора. Modal на кнопках страниц срабатывал и после
+	-- закрытия меню (Roblox смотрит на Visible самой кнопки, а не родителя), и мышь переставала
+	-- вращать камеру в игре.
+	local unlock=Instance.new("TextButton")
+	unlock.Name="CursorUnlock"
+	unlock.Text=""
+	unlock.BackgroundTransparency=1
+	unlock.Size=UDim2.fromOffset(0,0)
+	unlock.Selectable=false
+	unlock.Modal=true
+	unlock.Visible=true
+	unlock.Parent=screen
 	local panels=Panel.new(root,s,click,function(page:string)
 		menu=page~=""
+		unlock.Visible=menu
 		if not menu then entered=true end
 		reset()
 		hud.root.Visible=not menu
@@ -132,7 +138,8 @@ local function start(screen:ScreenGui)
 		end
 		if menu then return end
 		held[name]=true
-		if name=="Crouch" then crouch=not crouch
+		if name=="Crouch" then
+			if s.preview then crouch=not crouch else s.send("SetCrouch",not s.crouched) end
 		elseif name=="Fire" then fire()
 		elseif name=="Reload" and s.equipped and not gun.busy() then
 			if s.preview then reload(1.65) else s.send("Reload") end
@@ -202,9 +209,13 @@ local function start(screen:ScreenGui)
 	local phase,lean,low,aim,travel=0,0,0,0,0
 	local source:Camera?=nil
 	local base=CFrame.identity
+	local applied=CFrame.identity
 	local priority=Enum.RenderPriority.Camera.Value
 	Run:BindToRenderStep("ZoneBefore",priority-1,function()
-		if source and source==workspace.CurrentCamera then source.CFrame=base end
+		-- Снять наклон/покачивание прошлого кадра, только если камеру с тех пор никто не менял.
+		-- Новый CameraModule может обновиться раньше этого шага; безусловный возврат base
+		-- затирал поворот от мыши, и камера замирала.
+		if source and source==workspace.CurrentCamera and source.CFrame==applied then source.CFrame=base end
 		source=nil
 		if menu then
 			player:Move(Vector3.zero,false)
@@ -225,12 +236,13 @@ local function start(screen:ScreenGui)
 		local moving=active and h~=nil and h.MoveDirection.Magnitude>.05
 		if active and held.Fire and s.automatic then fire() end
 		local ads=active and not s.melee and held.Aim and s.equipped~=nil and not gun.busy()
+		if s.online then crouch=s.crouched end
 		local running=moving and held.Run==true and not crouch and not ads and (s.stats["Силы"] or 100)>0
 		if running~=sprint then sprint=running; s.send("SetSprint",sprint) end
 		if h and s.preview then
 			local speed=if crouch then 6 elseif running then 20 else 12
 			if h.WalkSpeed~=speed then h.WalkSpeed=speed end
-		elseif h and active and crouch then player:Move(h.MoveDirection*.5,false) end
+		end
 		local blend=1-math.exp(-14*dt)
 		local pace=if s.online then s.liveSprint else sprint
 		aim+=((if ads then 1 else 0)-aim)*blend
@@ -251,6 +263,7 @@ local function start(screen:ScreenGui)
 				if result then delta=delta.Unit*math.max(0,result.Distance-.23) end
 			end
 			cam.CFrame=(base+delta)*CFrame.Angles(0,0,if reduced then 0 else -.15*lean)
+			applied=cam.CFrame
 		end
 		hud.track(cam,dt)
 		gun.update(cam,dt,active and not s.melee and s.equipped~=nil,aim,sway,bob,reduced)

@@ -51,3 +51,44 @@
 - `ClientController`: связывает всё выше, применяет импульс к персонажу.
 
 Звука чужих выстрелов нет: нужен ассет. Эти правки в Studio не запускались.
+
+## 23.12.2026: перенос через Rojo и Play в test1
+
+Что сделано:
+- Первый git-коммит `b1f3779` (`_backup_2026-12-23/`, `.tools/`, `build/`, `sourcemap.json` в `.gitignore`).
+- `scripts/check.ps1` после слияния AIService/DevService/TraderService/Traders: типы strict без ошибок, 47/47 тестов, сборка проходит. Дублей функций и потерянных правок нет.
+- test1 сохранено (Team Create, `save_place`: изменений не было). Плагин Rojo установлен, Studio перезапущена, код перенесён через `rojo serve` (порт 34872, сессия остаётся запущенной): ZoneServer (16 сервисов), ServerStorage.ZoneServer, Shared, клиент Codex (`Zone.Client`, `ZoneClient`, `ZoneUI`). `Workspace.ZoneWorld`, Terrain, Lighting, `Zone.WorldAssets`, `ZoneWorldAssets`, `ServerScriptService.ZoneWorld` не тронуты (проверено после синхронизации).
+- Контракт `SetCrouch` (запрос Codex): `CONTRACTS.md` §5.11, версия контракта 2 (§5.12).
+
+### Подтверждено в Play (test1)
+- Output: `[Zone] сервер запущен …, сервисов: 16`; `Remotes.Ready = true`, 36 каналов (с SetCrouch в реестре 37; счётчик в Play после этого не перепроверялся).
+- Спавн: персонаж в лагере (y = 17), через 30 с на той же высоте, `Anchored` снят — не проваливается.
+- DataService стартует без ошибок (`start` есть), DataStore в Studio закрыт → профили в памяти.
+- NPC и мутанты: 79 моделей, 13 архетипов (падальщики, солдаты, бродяги, все мутанты кроме кукловода — на карте нет его точки).
+- Выброс: `/emission` → `ZoneWorldAPI.TriggerBlowout` вызван: `WorldState.BlowoutPhase` None→Warning, погода `BlowoutWarning`, таймер 85 с; на нашей фазе Active мир переходит BuildUp→Peak, `IsBlowoutLethal = true`.
+- `SetCrouch`: скорость 6, прыжок 0, `ZoneStance = Crouch`, `crouching = true`; `SetSprint(true)` поднимает и даёт 20; неверный аргумент игнорируется; встать → 12. `contractVersion = 2`.
+- ReachabilityService пишет в Output закрытые задания (`story_05_signal`, `side_lab_samples`) и отсутствующих `trader_lab`, `trader_garrison`.
+
+### Не подтверждено
+- Влияние приседа на обнаружение NPC и разброс — проверено только типами, не в бою.
+- Повторно в этом Play не прогонялись бой, торговля, квесты, смерть (проверены в прошлом Play на версии с 15 сервисами).
+- Нажатие F по prompt'у сервера — эмуляция ввода в Studio не доходит до видового окна; Codex проверял F на Trader_Haron сам.
+- Сохранение в DataStore: в Studio API закрыт.
+
+## 23.12.2026 (позже): камера, задания агентам, регрессия
+
+- **Камера не вращалась мышью** (просьба владельца, правка в зоне Codex): причина — `Modal = true` на кнопках страниц `PanelController`; Roblox учитывает `Modal` по `Visible` самой кнопки, и после закрытия меню курсор оставался свободным. Убрал `Modal` с кнопок, добавил одну `CursorUnlock` в `ClientController` (видна только в меню), плюс защиту `applied` в `ZoneBefore`. Проверено: в меню/рюкзаке 1 Modal-кнопка, в игре 0; стрелки вращают камеру. Реальной мышью **не проверено** (эмуляция Studio не даёт дельту при захвате курсора).
+- Задания агентам: `docs/agent_prompts.md` (разделы для Codex и Antigravity).
+- `ARCHITECTURE.md`, `ROADMAP.md` созданы.
+- Play (16 сервисов): присед — присевшего на 59–67 studs грызуны не замечают 6 с, вставшего атакуют через 3 с; торговля у Якова (accept, buy, sell, `TraderOpen` повторно после каждой сделки); убийства грызунов засчитываются в квест, сдача незавершённого отклоняется; смерть → возрождение в лагере, тайник `Death`, −20% денег. Reachability: «все задания и торговцы доступны» (Antigravity добавил `trader_lab`, `trader_garrison`, `tower_relay`).
+
+## Запросы к Antigravity (новое)
+5. Фазы выброса: сервер наносит урон с конца `warningSec` (90 с), а `WorldState` ещё ~10 с держит `BuildUp` и только потом `Peak`/`IsBlowoutLethal = true`. Либо считайте `BuildUp` частью `warningSec`, либо сообщите длительность BuildUp — я сдвину начало урона.
+6. Объекты из `docs/map-objects-to-add.md`: `tower_relay`, `Trader_Lab` (`trader_lab`), `Trader_Garrison` (`trader_garrison`) — без них закрыты `story_05_signal` и `side_lab_samples`. Готовый скрипт: `scripts/studio/add_missing_map_objects.luau`.
+7. 12 `Zone_QuestObject` с `ObjectiveId` без задания (`find_scout_pda`, `find_dispatch_log`, …) — сообщите, какие из них нужны сюжету, я добавлю задания.
+8. `rbxassetid://203785492` в мире: «Asset type does not match requested type» при каждом Play.
+
+## Запросы к Codex (новое)
+5. `SetCrouch(crouching)` готов (§5.11): присед по C → `FireServer(true/false)`, позу и камеру брать из `ZoneStance`/`StateSnapshot.crouching`, прыжок из приседа — сначала `SetCrouch(false)`.
+6. Ваш запрос №1 (Remotes.luau:105–111, `unknown`) исправлен ранее: `luau-lsp` чист.
+7. Prompt'ы: сервер создаёт `ProximityPrompt` с `KeyboardKeyCode = F` и атрибутом `ZonePrompt`; отдельный Interact-remote не нужен — проверка расстояния/прав на сервере в обработчике prompt'а.

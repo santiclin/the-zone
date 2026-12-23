@@ -1,9 +1,9 @@
 --!strict
 -- Private preview. No replicated mutations or outgoing requests.
-export type Item = {name:string, id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string}
+export type Item = {name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string}
 export type State = {
 	send:(string,...any)->(), invoke:((string,number,number?)->string)?, online:boolean,
-	offers:{{id:string,label:string,turn:boolean}},trader:string,ammo:string,rpm:number,melee:boolean,automatic:boolean,liveSprint:boolean,
+	offers:{{id:string,label:string,turn:boolean}},trader:string,ammo:string,rpm:number,melee:boolean,automatic:boolean,liveSprint:boolean,crouched:boolean,sideQuests:{{id:string,title:string}},
 	capacity:number,options:{[string]:boolean},fov:number,message:string,npc:string,greeting:string,
 	journal:{string},rep:{string},preview:boolean, bag:{[number]:Item}, shop:{Item}, equipped:number?,
 	cash:number, stats:{[string]:number}, accepted:boolean, known:boolean,
@@ -12,7 +12,7 @@ local function item(name:string, price:number, kind:string, note:string):Item
 	return {sell=math.floor(price/2),name=name,price=price,kind=kind,note=note}
 end
 local function new(preview:boolean):State
-	local s:State={send=function() end,online=false,offers={},trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,capacity=12,options={bob=true,sound=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
+	local s:State={send=function() end,online=false,offers={},trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
 		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",journal={},rep={},preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
 		cash=0, stats={},accepted=false,known=false}
 	if not s.preview then s.npc=""; s.greeting="" end

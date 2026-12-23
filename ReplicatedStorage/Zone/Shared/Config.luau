@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.ContractVersion = 1
+Config.ContractVersion = 2
 
 Config.Survival = {
 	MaxHealth = 100,
@@ -52,6 +52,8 @@ Config.Movement = {
 	HardOverweightSpeed = 3,
 	JumpHeight = 6.5,
 	CrouchSpeed = 6,
+	CrouchDetectMultiplier = 0.6, -- дальность зрения NPC до присевшего игрока
+	CrouchSpreadMultiplier = 0.7, -- разброс стрельбы из приседа на месте
 }
 
 Config.Inventory = {

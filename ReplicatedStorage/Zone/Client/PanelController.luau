@@ -37,6 +37,9 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 	local tab=1
 	local selected:number?=nil
 	local selectedUid:string?=nil
+	local confirm:string?=nil
+	local blockedUntil=0
+	local pending=false
 	local drag:Drag?=nil
 	local slots:{[number]:TextButton}={}
 	local show:(string)->()
@@ -48,16 +51,22 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 	end
 	local function close()
 		if page=="Death" or page=="Main" then return end
+		if confirm then confirm=nil; draw(); return end
 		if selected then selected=nil; draw(); return end
 		show(if page=="Settings" then back elseif page=="Trade" and s.preview then "Talk" else "")
 	end
 	local exit=W.button(panel,"Назад",U(1,-81,0,8),U(0,69,0,44),close)
-	exit.Modal=true
+	-- Modal не ставим: курсор освобождает одна кнопка CursorUnlock в ClientController, пока открыто меню.
 	local function request(action:string,i:number,j:number?)
+		if pending or os.clock()<blockedUntil then return end
+		pending=true
+		confirm=nil
 		selected=nil
 		local origin=page
 		footer.Text="Запрос…"
 		local message=Data.request(s,action,i,j)
+		pending=false
+		blockedUntil=os.clock()+.4
 		if origin~=page then return end
 		s.message=message
 		draw()
@@ -113,7 +122,6 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 			local b=W.button(scroll,str,U((i-1)/n,0,0,y),U(1/n,-8,0,48),function()
 				if not drag or not drag.ghost then click(); fn() end
 			end,primary)
-			b.Modal=true
 			if not first then first=b end
 			if i==n then y+=56 end
 			return b
@@ -183,7 +191,20 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 				line(item.name,true)
 				line(item.note)
 				add(if s.equipped==k or item.worn then "Убрать" elseif item.slot or item.kind=="Оружие" then "Экипировать" else "Использовать",function() request("use",k) end,true)
-				add("К ячейкам",close)
+				if s.online and item.uid then
+					local count=item.count or 1
+					if count>1 then
+						local half=math.floor(count/2)
+						add("Разделить   /   отделить "..half.." из "..count,function() request("split",k,half) end)
+					end
+					if not item.worn then
+						local token="drop:"..item.uid
+						add(if confirm==token then "Подтвердить выброс 1 шт." else "Выбросить 1 шт.",function()
+							if confirm==token then request("drop",k) else confirm=token; draw() end
+						end,confirm==token)
+					end
+				end
+				add(if confirm then "Отмена" else "К ячейкам",close)
 			else
 				line("Перетащите предмет или выберите ячейку.")
 				local cols=math.clamp(math.floor(width/110),2,5)
@@ -222,13 +243,18 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		elseif page=="Trade" then
 			line(s.npc.."    /    "..s.cash.." ₽",true)
 			for i,it in s.shop do add("Купить   •   "..it.name.."   /   "..it.price.." ₽",function() request("buy",i) end) end
+			for i,it in s.bag do
+				if it.repair then
+					add("Ремонт   •   "..it.name.."   /   "..it.repair.." ₽",function() request("repair",i) end)
+				end
+			end
 			line("ИЗ РЮКЗАКА",true)
 			for i,it in s.bag do
 				if it.sell then add("Продать   •   "..it.name.."   /   "..it.sell.." ₽",function() request("sell",i) end) end
 			end
 		elseif page=="PDA" then
 			for i,name in {"Карта","Журнал","Справочник","Репутация"} do
-				add(name,function() tab=i; draw() end,tab==i,(i-1)%2+1,2)
+				add(name,function() tab=i; confirm=nil; draw() end,tab==i,(i-1)%2+1,2)
 			end
 			if tab==1 then
 				local map=W.frame(scroll,"Map",U(0,0,0,y),U(1,-8,0,340),W.ink)
@@ -257,6 +283,13 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 				if s.accepted then line("Пропавший дозор   /   Проверить вышку у насыпи.",true)
 				elseif #s.journal==0 then line("Активных заданий нет.") end
 				for _,entry in s.journal do line(entry) end
+				for i,q in s.sideQuests do
+					local token="quest:"..q.id
+					add((if confirm==token then "Подтвердить отказ" else "Отказаться").."   /   "..q.title,function()
+						if confirm==token then request("abandon",i) else confirm=token; draw() end
+					end,confirm==token)
+				end
+				if confirm then add("Отмена",close) end
 			elseif tab==3 then
 				line("Выброс",true)
 				line("По сигналу тревоги ищите укрытие. Подземные помещения безопаснее открытой местности.")
@@ -286,6 +319,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		selected=nil
 		cancel()
 		previous=""
+		confirm=nil
 		page=nextPage
 		s.message=""
 		cover.Visible=page~=""

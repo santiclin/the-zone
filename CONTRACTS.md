@@ -271,7 +271,7 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
 
 ## 5. Server Gameplay Contracts (Claude Code)
 
-Версия серверного контракта: **1** (`Config.ContractVersion`). Источник правды по типам: `ReplicatedStorage/Zone/Shared/Types.luau`.
+Версия серверного контракта: **2** (`Config.ContractVersion`). Изменения — §5.12. Источник правды по типам: `ReplicatedStorage/Zone/Shared/Types.luau`.
 
 ### 5.1 Общие модули `ReplicatedStorage.Zone.Shared`
 
@@ -330,7 +330,8 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `MeleeAttack` | `direction: Vector3` | темп, выносливость; конус 70°, дальность 7 |
 | `Reload` | — | совместимые патроны в инвентаре |
 | `SwitchWeapon` | `slot: "Primary"\|"Secondary"\|"Melee"\|nil` | слот не пуст |
-| `SetSprint` | `sprinting: boolean` | выносливость и перегруз. `WalkSpeed` выставляет **сервер** |
+| `SetSprint` | `sprinting: boolean` | выносливость и перегруз. `WalkSpeed` выставляет **сервер**. `true` поднимает из приседа |
+| `SetCrouch` | `crouching: boolean` | стойку, скорость и прыжок задаёт **сервер**, см. §5.11 |
 | `CloseInteraction` | — | — |
 
 Клиент рисует выстрел сразу (трассер, звук, отдача), а хитмаркер берёт только из `HitConfirm`. `shotId` — монотонный счётчик клиента.
@@ -402,7 +403,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 ### 5.8 Атрибуты, которые ставит сервер (только чтение)
 
 - `Player`: `ZoneLoaded`, `ZoneDead`, `ZoneRegion` (RegionId).
-- Персонаж: `ZoneActiveWeapon` (itemId или ""), `ZoneSprinting`, `ZoneInShelter`, `ZoneInSafeZone`, `ZoneReloading`.
+- Персонаж: `ZoneActiveWeapon` (itemId или ""), `ZoneSprinting`, `ZoneStance` (`Stand|Crouch`), `ZoneInShelter`, `ZoneInSafeZone`, `ZoneReloading`.
 - NPC-модель (тег `Zone_Npc`): `NpcId`, `Archetype`, `Faction`, `DisplayName`, `ZoneState` (`Idle|Patrol|Alert|Chase|Attack|Flee|Dead`), `ZoneHealth`, `ZoneMaxHealth`.
 - `ReplicatedStorage.Zone`: `EmissionPhase` (`Calm|Warning|Active|Aftermath`), `EmissionEndsAt` (ServerTimeNow).
 
@@ -415,6 +416,24 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 - `Zone_Trader`: `trader_yakov`, `trader_lab`, `trader_garrison`. `Zone_QuestGiver`: `giver_medic`, `giver_tower`. `Zone_QuestObject`: `ObjectiveId = "tower_relay"`. Что ещё добавить и где: `docs/map-objects-to-add.md`.
 - В Studio `ReachabilityService` при старте пишет в Output каждое непроходимое задание и отсутствующего торговца.
 - Имя известного торговца или квестодателя берётся из `Data/Traders`, а не из `DisplayName` маркера, чтобы совпадать с журналом заданий.
+
+### 5.11 Стойка: `SetCrouch` (запрос Codex)
+
+Клиент только просит сменить стойку, всё остальное решает сервер.
+
+- `Remotes.event("SetCrouch"):FireServer(crouching: boolean)`. Не boolean сервер игнорирует. Лимит 10 событий/с.
+- Присесть нельзя в воздухе (`Humanoid.FloorMaterial == Air`): запрос молча игнорируется, стойка не меняется. Встать можно всегда.
+- В приседе сервер ставит `WalkSpeed = min(текущая, Config.Movement.CrouchSpeed)` (6), `JumpHeight = 0`, спринт выключен. Перегруз режет скорость ещё сильнее.
+- `SetSprint(true)` поднимает игрока: присед снимается, начинается спринт (если хватает выносливости).
+- Смерть и возрождение сбрасывают стойку в `Stand`.
+- Результат приходит так: атрибут персонажа `ZoneStance` (`Stand`/`Crouch`, сразу) и поле `crouching` в `StateSnapshot` (до 0.5 с). Клиент меняет камеру, анимацию и хитбокс-визуал по этим значениям, а не по своему нажатию.
+- Игровой эффект: NPC видят присевшего игрока с `detectRange × CrouchDetectMultiplier` (0.6); разброс стрельбы из приседа на месте × `CrouchSpreadMultiplier` (0.7).
+- Высоту `HumanoidRootPart`/`HipHeight` сервер **не** меняет: визуальную позу делает клиент анимацией.
+
+### 5.12 Журнал изменений серверного контракта
+
+- **v2 (2026-12-23)**: добавлены `SetCrouch` (§5.11), поле `StateSnapshot.crouching`, атрибут `ZoneStance`, константы `Config.Movement.CrouchDetectMultiplier`/`CrouchSpreadMultiplier`. `SetSprint(true)` снимает присед.
+- **v1 (2026-12-23)**: первая публикация §5.
 
 ---
 

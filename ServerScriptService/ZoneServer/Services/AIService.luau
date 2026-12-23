@@ -494,7 +494,8 @@ local function canSee(npc: Npc, s: Session, dist: number): boolean
 	if head == nil then
 		return false
 	end
-	if dist > a.detectRange then
+	local range = if s.crouching then a.detectRange * Config.Movement.CrouchDetectMultiplier else a.detectRange
+	if dist > range then
 		return false
 	end
 	local eye = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.4, 0)

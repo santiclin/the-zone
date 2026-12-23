@@ -126,6 +126,9 @@ local function fire(player: Player, shotId: any, origin: any, direction: any)
 	local ammoDef = if item.loadedAmmo then Items.get(item.loadedAmmo) else nil
 	local ammo = if ammoDef then ammoDef.ammo else nil
 	local spread = Combat.spread(weapon, item.condition, s.sprinting and s.moving)
+	if s.crouching and not s.moving then
+		spread *= Config.Movement.CrouchSpreadMultiplier
+	end
 	local ignore = charactersToIgnore(s)
 	local hits: { Types.HitInfo } = {}
 	local endpoints: { Vector3 } = {}

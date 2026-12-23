@@ -205,6 +205,7 @@ export type StateSnapshot = {
 	maxWeight: number,
 	hardWeight: number,
 	sprinting: boolean,
+	crouching: boolean, -- стойка задаётся сервером (SetCrouch)
 	dead: boolean,
 	inShelter: boolean,
 	reloading: boolean,

@@ -39,6 +39,7 @@ export type Session = {
 
 	sprintRequested: boolean,
 	sprinting: boolean,
+	crouching: boolean,
 	moving: boolean,
 	staminaIdle: number,
 
@@ -168,6 +169,7 @@ local function stateSnapshot(s: Session): Types.StateSnapshot
 		maxWeight = InventoryCore.maxWeight(inv),
 		hardWeight = InventoryCore.hardWeight(inv),
 		sprinting = s.sprinting,
+		crouching = s.crouching,
 		dead = s.dead,
 		inShelter = s.inShelter,
 		reloading = s.reloading,
@@ -186,6 +188,7 @@ function PlayerService.refreshCharacterAttributes(s: Session)
 	if char then
 		char:SetAttribute("ZoneActiveWeapon", activeWeaponId(s))
 		char:SetAttribute("ZoneSprinting", s.sprinting)
+		char:SetAttribute("ZoneStance", if s.crouching then "Crouch" else "Stand")
 		char:SetAttribute("ZoneInShelter", s.inShelter)
 		char:SetAttribute("ZoneInSafeZone", s.inSafeZone)
 		char:SetAttribute("ZoneReloading", s.reloading)
@@ -312,6 +315,7 @@ local function newSession(player: Player): Session
 		head = nil,
 		sprintRequested = false,
 		sprinting = false,
+		crouching = false,
 		moving = false,
 		staminaIdle = 10,
 		inSafeZone = false,

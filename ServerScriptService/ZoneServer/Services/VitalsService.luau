@@ -43,6 +43,7 @@ function VitalsService.kill(s: Session, cause: string, killer: string?)
 	s.dead = true
 	s.sprinting = false
 	s.sprintRequested = false
+	s.crouching = false
 	s.reloading = false
 	s.reloadToken += 1
 	s.profile.stats.health = 0
@@ -110,9 +111,13 @@ local function updateMovement(s: Session)
 	local overweight = weight > maxW
 	local busy = os.clock() < s.busyUntil
 
-	local canSprint = s.sprintRequested and not busy and not s.reloading and Survival.canSprint(s.profile.stats, overweight)
+	local canSprint = s.sprintRequested
+		and not s.crouching
+		and not busy
+		and not s.reloading
+		and Survival.canSprint(s.profile.stats, overweight)
 	-- спринт продолжается, пока есть выносливость (порог нужен только для старта)
-	if s.sprinting and s.sprintRequested and not overweight and not busy and s.profile.stats.stamina > 0 then
+	if s.sprinting and s.sprintRequested and not s.crouching and not overweight and not busy and s.profile.stats.stamina > 0 then
 		canSprint = true
 	end
 	s.sprinting = canSprint
@@ -127,6 +132,9 @@ local function updateMovement(s: Session)
 	else
 		speed = M.WalkSpeed
 	end
+	if s.crouching then
+		speed = math.min(speed, M.CrouchSpeed)
+	end
 	if busy then
 		speed = math.min(speed, M.WalkSpeed * 0.6)
 	end
@@ -134,14 +142,39 @@ local function updateMovement(s: Session)
 	if humanoid.WalkSpeed ~= speed then
 		humanoid.WalkSpeed = speed
 	end
-	local jump = if s.profile.stats.stamina >= S.StaminaMinToJump and weight <= hardW then M.JumpHeight else 0
+	-- из приседа не прыгают: клиент сначала встаёт (SetCrouch false)
+	local jump = if s.profile.stats.stamina >= S.StaminaMinToJump and weight <= hardW and not s.crouching
+		then M.JumpHeight
+		else 0
 	if humanoid.JumpHeight ~= jump then
 		humanoid.JumpHeight = jump
 	end
 	local char = s.character
-	if char and char:GetAttribute("ZoneSprinting") ~= s.sprinting then
-		char:SetAttribute("ZoneSprinting", s.sprinting)
+	if char then
+		if char:GetAttribute("ZoneSprinting") ~= s.sprinting then
+			char:SetAttribute("ZoneSprinting", s.sprinting)
+		end
+		local stance = if s.crouching then "Crouch" else "Stand"
+		if char:GetAttribute("ZoneStance") ~= stance then
+			char:SetAttribute("ZoneStance", stance)
+		end
 	end
+end
+
+-- Сменить стойку. Встать можно всегда; присесть нельзя в воздухе. Присед отменяет спринт.
+function VitalsService.setCrouch(s: Session, crouching: boolean)
+	if crouching and s.humanoid and s.humanoid.FloorMaterial == Enum.Material.Air then
+		return -- в воздухе стойка не меняется
+	end
+	if s.crouching == crouching then
+		return
+	end
+	s.crouching = crouching
+	if crouching then
+		s.sprintRequested = false
+	end
+	updateMovement(s)
+	PlayerService.markDirty(s, "State")
 end
 
 local function tick(dt: number)
@@ -232,10 +265,26 @@ function VitalsService.init()
 		local s = PlayerService.alive(player)
 		if s then
 			s.sprintRequested = sprinting
+			-- спринт поднимает из приседа
+			if sprinting and s.crouching then
+				s.crouching = false
+			end
 			updateMovement(s)
 		end
 	end)
-	PlayerService.CharacterSpawned:Connect(hookCharacter)
+	Net.onEvent("SetCrouch", 10, 10, function(player: Player, crouching: any)
+		if type(crouching) ~= "boolean" then
+			return
+		end
+		local s = PlayerService.alive(player)
+		if s then
+			VitalsService.setCrouch(s, crouching)
+		end
+	end)
+	PlayerService.CharacterSpawned:Connect(function(s)
+		s.crouching = false
+		hookCharacter(s)
+	end)
 end
 
 function VitalsService.start()

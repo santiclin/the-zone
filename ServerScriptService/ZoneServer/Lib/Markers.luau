@@ -192,9 +192,16 @@ function Markers.raycast(origin: Vector3, direction: Vector3, exclude: { any }):
 	return nil
 end
 
--- Пол под точкой на том же этаже: луч начинается чуть выше неё и не цепляет крышу.
+-- Опора строго под точкой. Луч не поднимается выше неё, поэтому крышу найти не может.
+function Markers.below(position: Vector3, exclude: { any }?): Vector3?
+	local hit = Markers.raycast(position, Vector3.new(0, -64, 0), exclude or {})
+	return if hit then hit.Position else nil
+end
+
+-- Пол для точки спавна: маркер может стоять вровень с полом, поэтому луч начинается чуть выше.
+-- Если пола нет (точка ушла под склон), ищет поверхность сверху.
 function Markers.floor(position: Vector3, exclude: { any }?): Vector3
-	local hit = Markers.raycast(position + Vector3.new(0, 4, 0), Vector3.new(0, -64, 0), exclude or {})
+	local hit = Markers.raycast(position + Vector3.new(0, 1.5, 0), Vector3.new(0, -64, 0), exclude or {})
 	return if hit then hit.Position else Markers.ground(position, exclude)
 end
 

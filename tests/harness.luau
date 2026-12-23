@@ -7,6 +7,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
+local luneTask = require("@lune/task")
 
 local Harness = {}
 
@@ -51,6 +52,8 @@ makeProxy = function(node, parent)
 				return parentOf[self]
 			elseif key == "Name" then
 				return node.name
+			elseif key == "JobId" then
+				return "test-job"
 			elseif key == "ClassName" then
 				return node.className
 			elseif key == "WaitForChild" or key == "FindFirstChild" then
@@ -117,11 +120,20 @@ end
 
 local customRequire
 
+-- Паузы сжаты, чтобы проверка повторов шла миллисекунды, а порядок событий сохранялся.
+local fastTask = table.clone(luneTask)
+fastTask.wait = function(t)
+	return luneTask.wait((t or 0) / 500)
+end
+Harness.task = fastTask
+
 local function environmentFor(proxy)
 	return {
 		script = proxy,
 		game = game,
 		require = customRequire,
+		task = fastTask,
+		warn = function() end,
 		Vector3 = roblox.Vector3,
 		Vector2 = roblox.Vector2,
 		Color3 = roblox.Color3,

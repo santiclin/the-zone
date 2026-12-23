@@ -98,17 +98,42 @@ local function exclusive(k: string, fn: () -> (boolean, any)): (boolean, any)
 	return ok, value
 end
 
+-- Есть незавершённые загрузки или записи (сервер не должен закрываться).
+function DataService.busy(): boolean
+	return next(queues) ~= nil
+end
+
+-- Аренду забрала другая сессия: играть дальше нельзя, прогресс уже не сохранить.
+DataService.onLeaseLost = nil :: ((userId: number) -> ())?
+
 -- Токен текущей сессии игрока на этом сервере.
 local tokens: { [number]: string } = {}
 
 -- Загрузить данные с захватом аренды. Возвращает (true, данные или nil для нового игрока)
--- либо (false, "LOCKED" | "LOAD_FAILED").
-function DataService.load(userId: number): (boolean, any)
+-- либо (false, "LOCKED" | "LOAD_FAILED" | "CANCELLED").
+-- cancelled: игрок уже вышел. Аренда снимается здесь же, до следующей операции в очереди.
+function DataService.load(userId: number, cancelled: (() -> boolean)?): (boolean, any)
 	local k = key(userId)
+	local function dropLease(token: string)
+		for attempt = 1, 3 do
+			local ok = update(k, function(old: Record?): Record?
+				return Lease.release(old, token)
+			end)
+			if ok then
+				return
+			end
+			task.wait(attempt)
+		end
+	end
 	return exclusive(k, function(): (boolean, any)
 		local token = HttpService:GenerateGUID(false)
 		local reason = "LOAD_FAILED"
+		local uncertain = false -- запись могла пройти, а ответ потеряться
 		for attempt = 1, Config.Data.MaxLoadAttempts do
+			if cancelled and cancelled() then
+				reason = "CANCELLED"
+				break
+			end
 			local locked = false
 			local loaded: any = nil
 			local ok, err = update(k, function(old: Record?): Record?
@@ -118,16 +143,24 @@ function DataService.load(userId: number): (boolean, any)
 				return record
 			end)
 			if ok and not locked then
+				if cancelled and cancelled() then
+					dropLease(token)
+					return false, "CANCELLED"
+				end
 				tokens[userId] = token
 				return true, loaded
 			end
 			reason = if locked then "LOCKED" else "LOAD_FAILED"
 			if not ok then
+				uncertain = true
 				warn(("[Zone] load attempt %d for %d failed: %s"):format(attempt, userId, tostring(err)))
 			end
 			if attempt < Config.Data.MaxLoadAttempts then
 				task.wait(math.min(2 ^ attempt, 10))
 			end
+		end
+		if uncertain then
+			dropLease(token)
 		end
 		return false, reason
 	end)
@@ -140,6 +173,7 @@ local function commit(userId: number, finish: boolean, transform: (Record?, stri
 		return false
 	end
 	local k = key(userId)
+	local lost = false
 	local saved = exclusive(k, function(): (boolean, any)
 		if tokens[userId] ~= token then
 			return false, nil -- сессия уже завершена более ранней операцией из очереди
@@ -156,6 +190,7 @@ local function commit(userId: number, finish: boolean, transform: (Record?, stri
 					tokens[userId] = nil
 				end
 				if rejected then
+					lost = not finish
 					warn(("[Zone] save skipped for %d: lease is owned by another session"):format(userId))
 				end
 				return not rejected, nil
@@ -165,6 +200,9 @@ local function commit(userId: number, finish: boolean, transform: (Record?, stri
 		end
 		return false, nil
 	end)
+	if lost and DataService.onLeaseLost then
+		DataService.onLeaseLost(userId)
+	end
 	return saved
 end
 

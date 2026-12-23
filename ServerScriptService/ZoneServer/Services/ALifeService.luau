@@ -116,15 +116,21 @@ local function updateOnline(w: ALife.World, sq: ALife.Squad)
 			distance = math.min(distance, nearestPlayer(npc.root.Position))
 		end
 	end
-	if list == nil or #list == 0 or distance > C.OfflineRadius then
+	local engaged = false
+	if list then
+		for _, npc in list do
+			engaged = engaged or AIService.inCombat(npc)
+		end
+	end
+	sq.engaged = engaged
+	-- бой доигрывается настоящими NPC, пока игрок не ушёл совсем далеко
+	local limit = if engaged then C.OfflineRadius * 1.5 else C.OfflineRadius
+	-- боец пропал без смерти (провалился): собрать отряд заново, но не на глазах у игрока
+	local incomplete = list ~= nil and #list ~= sq.size and not engaged and distance > C.MinSpawnDistance
+	if list == nil or #list == 0 or distance > limit or incomplete then
 		goOffline(sq)
 		return
 	end
-	local engaged = false
-	for _, npc in list do
-		engaged = engaged or AIService.inCombat(npc)
-	end
-	sq.engaged = engaged
 	-- «дом» бойцов едет по маршруту отряда, патруль сам держится рядом
 	local home = Markers.ground(squadPosition(w, sq), { workspace:FindFirstChild("ZoneNpcs") })
 	for _, npc in list do

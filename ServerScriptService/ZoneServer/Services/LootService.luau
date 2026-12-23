@@ -124,7 +124,18 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 		box.CanQuery = false
 		local at = position or Vector3.zero
 		-- контейнер падает с неба, остальное остаётся на том же этаже, что и игрок
-		local ground = if opts.kind == "Supply" then Markers.ground(at, { folder }) else Markers.floor(at, { folder })
+		local ground: Vector3
+		if opts.kind == "Supply" then
+			ground = Markers.ground(at, { folder })
+		else
+			local exclude: { any } = { folder, Workspace:FindFirstChild("ZoneNpcs") }
+			for _, s in PlayerService.all() do
+				if s.character then
+					table.insert(exclude, s.character)
+				end
+			end
+			ground = Markers.below(at, exclude) or at
+		end
 		box.CFrame = CFrame.new(ground + Vector3.new(0, box.Size.Y / 2, 0))
 		box.Parent = folder
 		holder = box
@@ -254,18 +265,23 @@ local function dropItem(player: Player, uid: any, count: any)
 	end
 	local n = if count then math.min(count, item.count) else item.count
 	local drop: LootDrop = { id = item.id, count = n, condition = item.condition }
-	-- патроны из магазина выброшенного оружия возвращаются в рюкзак
-	if item.loaded and item.loaded > 0 and item.loadedAmmo then
-		InventoryCore.add(inv, item.loadedAmmo, item.loaded, { force = true, partial = true })
-	end
+	local loaded, loadedAmmo = item.loaded or 0, item.loadedAmmo
 	InventoryCore.remove(inv, uid, n)
+	local drops: { LootDrop } = { drop }
+	-- патроны из магазина возвращаются в рюкзак, а что не влезло — ложится рядом с оружием
+	if loaded > 0 and loadedAmmo then
+		local _, _, _, added = InventoryCore.add(inv, loadedAmmo, loaded, { force = true, partial = true })
+		if added < loaded then
+			table.insert(drops, { id = loadedAmmo, count = loaded - added })
+		end
+	end
 	InventoryService.changed(s)
 	local root = s.root :: BasePart
 	-- не выбрасывать сквозь стену: предмет остаётся там, откуда его можно поднять
 	local ahead = root.CFrame.LookVector * 3
 	local blocked = Markers.raycast(root.Position, ahead, { s.character :: any, folder })
 	local pos = if blocked then root.Position else root.Position + ahead
-	LootService.createStash(pos, { drop }, 0, { kind = "Drop", lifetime = 600, label = itemName(drop.id) })
+	LootService.createStash(pos, drops, 0, { kind = "Drop", lifetime = 600, label = itemName(drop.id) })
 	return Net.ok(nil, "Выброшено")
 end
 

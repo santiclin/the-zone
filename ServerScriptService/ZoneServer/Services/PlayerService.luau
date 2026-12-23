@@ -358,7 +358,9 @@ local function onPlayerAdded(player: Player)
 	sessions[player] = s
 	player:SetAttribute("ZoneLoaded", false)
 
-	local ok, raw = DataService.load(player.UserId)
+	local ok, raw = DataService.load(player.UserId, function()
+		return player.Parent == nil
+	end)
 	if player.Parent == nil then
 		sessions[player] = nil
 		if ok then
@@ -425,6 +427,15 @@ end
 
 function PlayerService.init()
 	Players.CharacterAutoLoads = false
+	DataService.onLeaseLost = function(userId)
+		local player = Players:GetPlayerByUserId(userId)
+		local s = if player then sessions[player] else nil
+		if player and s then
+			s.loaded = false -- все обработчики запросов сразу отказывают
+			player:SetAttribute("ZoneLoaded", false)
+			player:Kick("Ваше сохранение открыто на другом сервере. Зайдите в игру ещё раз.")
+		end
+	end
 	PlayerService.registerSnapshot("State", "StateSync", stateSnapshot, 0.1)
 	PlayerService.registerSnapshot("Inventory", "InventorySync", function(s: Session)
 		return InventoryCore.snapshot(s.profile.inventory)
@@ -490,7 +501,7 @@ function PlayerService.start()
 			end
 		end
 		local deadline = os.clock() + 25
-		while pending > 0 and os.clock() < deadline do
+		while (pending > 0 or DataService.busy()) and os.clock() < deadline do
 			task.wait(0.2)
 		end
 	end)

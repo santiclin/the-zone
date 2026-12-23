@@ -233,6 +233,17 @@ return function(H)
 			end
 		end)
 
+		it("a missing destination does not erase the route", function()
+			local saved = { drifters_a = { size = 2, region = "drifters_camp", to = "railway_station", progress = 0.7, timer = 0 } }
+			local partial = ALife.new({ drifters_camp = true, swamps = true }, H.rng(5))
+			local leftover = ALife.restore(partial, ALife.sanitize(saved))
+			ALife.step(partial, 1, DAY)
+			local back = new(3)
+			ALife.restore(back, ALife.sanitize(ALife.merge(partial, leftover)))
+			expect(back.squads.drifters_a.to).toBe("railway_station")
+			expect(back.squads.drifters_a.progress).toBe(0.7)
+		end)
+
 		it("rejects broken data", function()
 			expect(ALife.sanitize("x")).toBe(nil)
 			local s = ALife.sanitize({

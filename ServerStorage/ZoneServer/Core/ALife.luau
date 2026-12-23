@@ -337,7 +337,8 @@ function ALife.restore(world: World, saved: Saved?): Saved
 	end
 	for id, r in saved do
 		local sq = world.squads[id]
-		if sq == nil or not ALife.canEnter(world, sq, r.region) then
+		local lostRoute = r.to ~= nil and world.graph[r.to] == nil
+		if sq == nil or lostRoute or not ALife.canEnter(world, sq, r.region) then
 			leftover[id] = r
 			world.squads[id] = nil
 			local i = table.find(world.order, id)

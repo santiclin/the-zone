@@ -1,0 +1,706 @@
+--!strict
+-- Чистая логика инвентаря (без Roblox API). Все функции мутируют переданный Inventory.
+-- Атомарность: функция либо полностью применяет изменение, либо возвращает ошибку без изменений.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage.Zone.Shared
+local Types = require(Shared.Types)
+local Config = require(Shared.Config)
+local Items = require(Shared.Items)
+
+type Inventory = Types.Inventory
+type ItemInstance = Types.ItemInstance
+type ItemDef = Types.ItemDef
+type Protection = Types.Protection
+
+export type ArtifactAggregate = {
+	radiationPerSecond: number,
+	healthPerSecond: number,
+	staminaRegen: number,
+	carryWeight: number,
+	bleedingResist: number,
+	protection: Protection,
+}
+
+export type AddOptions = {
+	condition: number?,
+	force: boolean?, -- игнорировать ограничение веса (награды квестов)
+	partial: boolean?, -- добавить сколько влезет
+}
+
+local Inventory = {}
+
+local ARTIFACT_SLOTS = { "Artifact1", "Artifact2", "Artifact3" }
+local WEAPON_SLOTS = { Primary = true, Secondary = true, Melee = true }
+local ALL_SLOTS = {
+	Primary = true,
+	Secondary = true,
+	Melee = true,
+	Armor = true,
+	Helmet = true,
+	Artifact1 = true,
+	Artifact2 = true,
+	Artifact3 = true,
+}
+
+function Inventory.new(money: number?): Inventory
+	return {
+		items = {},
+		equipment = {},
+		activeWeapon = nil,
+		money = money or Config.Inventory.StartingMoney,
+		nextUid = 1,
+	}
+end
+
+function Inventory.isEquipSlot(slot: string): boolean
+	return ALL_SLOTS[slot] == true
+end
+
+local function newUid(inv: Inventory): string
+	local uid = "i" .. tostring(inv.nextUid)
+	inv.nextUid += 1
+	return uid
+end
+
+function Inventory.get(inv: Inventory, uid: string): ItemInstance?
+	return inv.items[uid]
+end
+
+function Inventory.equippedSlotOf(inv: Inventory, uid: string): string?
+	for slot, u in inv.equipment do
+		if u == uid then
+			return slot
+		end
+	end
+	return nil
+end
+
+function Inventory.equippedItem(inv: Inventory, slot: string): (ItemInstance?, ItemDef?)
+	local uid = inv.equipment[slot]
+	if uid == nil then
+		return nil, nil
+	end
+	local item = inv.items[uid]
+	if item == nil then
+		return nil, nil
+	end
+	return item, Items.get(item.id)
+end
+
+function Inventory.activeWeapon(inv: Inventory): (ItemInstance?, ItemDef?)
+	local slot = inv.activeWeapon
+	if slot == nil then
+		return nil, nil
+	end
+	return Inventory.equippedItem(inv, slot)
+end
+
+-- ============================================================ вес и слоты
+
+function Inventory.weight(inv: Inventory): number
+	local total = 0
+	for _, item in inv.items do
+		local def = Items.get(item.id)
+		if def then
+			total += def.weight * item.count
+		end
+	end
+	return math.floor(total * 100 + 0.5) / 100
+end
+
+function Inventory.artifactSlots(inv: Inventory): number
+	local _, armorDef = Inventory.equippedItem(inv, "Armor")
+	local slots = Config.Inventory.DefaultArtifactSlots
+	if armorDef and armorDef.armor and armorDef.armor.artifactSlots then
+		slots = armorDef.armor.artifactSlots
+	end
+	return math.clamp(slots, 0, Config.Inventory.MaxArtifactSlots)
+end
+
+function Inventory.artifactEffects(inv: Inventory): ArtifactAggregate
+	local agg: ArtifactAggregate = {
+		radiationPerSecond = 0,
+		healthPerSecond = 0,
+		staminaRegen = 0,
+		carryWeight = 0,
+		bleedingResist = 0,
+		protection = {},
+	}
+	local slots = Inventory.artifactSlots(inv)
+	for i = 1, slots do
+		local _, def = Inventory.equippedItem(inv, ARTIFACT_SLOTS[i])
+		local a = def and def.artifact
+		if a then
+			agg.radiationPerSecond += a.radiationPerSecond or 0
+			agg.healthPerSecond += a.healthPerSecond or 0
+			agg.staminaRegen += a.staminaRegen or 0
+			agg.carryWeight += a.carryWeight or 0
+			agg.bleedingResist = 1 - (1 - agg.bleedingResist) * (1 - (a.bleedingResist or 0))
+			if a.protection then
+				for dt, v in a.protection do
+					agg.protection[dt] = 1 - (1 - (agg.protection[dt] or 0)) * (1 - v)
+				end
+			end
+		end
+	end
+	return agg
+end
+
+function Inventory.maxWeight(inv: Inventory): number
+	local w = Config.Inventory.BaseCarryWeight
+	local _, armorDef = Inventory.equippedItem(inv, "Armor")
+	if armorDef and armorDef.armor and armorDef.armor.carryBonus then
+		w += armorDef.armor.carryBonus
+	end
+	w += Inventory.artifactEffects(inv).carryWeight
+	return math.max(10, w)
+end
+
+function Inventory.hardWeight(inv: Inventory): number
+	return Inventory.maxWeight(inv) + Config.Inventory.HardWeightBonus
+end
+
+local function usedSlots(inv: Inventory): { [number]: string }
+	local used: { [number]: string } = {}
+	for uid, item in inv.items do
+		used[item.slot] = uid
+	end
+	return used
+end
+
+function Inventory.freeSlotCount(inv: Inventory): number
+	local n = 0
+	for _ in inv.items do
+		n += 1
+	end
+	return Config.Inventory.GridSlots - n
+end
+
+local function takeFreeSlot(used: { [number]: string }): number?
+	for i = 1, Config.Inventory.GridSlots do
+		if used[i] == nil then
+			used[i] = "?"
+			return i
+		end
+	end
+	return nil
+end
+
+-- ============================================================ добавление / удаление
+
+-- Сколько единиц id можно добавить с учётом веса и свободных слотов.
+function Inventory.capacityFor(inv: Inventory, id: string, ignoreWeight: boolean?): number
+	local def = Items.get(id)
+	if def == nil then
+		return 0
+	end
+	local byStacks = 0
+	if def.maxStack > 1 and not def.hasCondition then
+		for _, item in inv.items do
+			if item.id == id then
+				byStacks += math.max(0, def.maxStack - item.count)
+			end
+		end
+	end
+	byStacks += Inventory.freeSlotCount(inv) * def.maxStack
+	if ignoreWeight or def.weight <= 0 then
+		return byStacks
+	end
+	local room = Inventory.hardWeight(inv) - Inventory.weight(inv)
+	local byWeight = math.max(0, math.floor((room + 1e-6) / def.weight))
+	return math.min(byStacks, byWeight)
+end
+
+-- Добавить предметы. Возвращает (ok, err, uids, added).
+function Inventory.add(inv: Inventory, id: string, count: number, opts: AddOptions?): (boolean, string?, { string }, number)
+	local def = Items.get(id)
+	if def == nil or count < 1 or count ~= math.floor(count) then
+		return false, "INVALID_ARGS", {}, 0
+	end
+	local options: AddOptions = opts or {}
+	local capacity = Inventory.capacityFor(inv, id, options.force)
+	local toAdd = count
+	if capacity < count then
+		if not options.partial or capacity <= 0 then
+			local byStacksOnly = Inventory.capacityFor(inv, id, true)
+			return false, if byStacksOnly < count then "NO_SPACE" else "OVERWEIGHT", {}, 0
+		end
+		toAdd = capacity
+	end
+
+	local uids: { string } = {}
+	local remaining = toAdd
+	if def.maxStack > 1 and not def.hasCondition then
+		-- дозаполнение существующих стопок в порядке слотов
+		local stacks: { ItemInstance } = {}
+		for _, item in inv.items do
+			if item.id == id and item.count < def.maxStack then
+				table.insert(stacks, item)
+			end
+		end
+		table.sort(stacks, function(a, b)
+			return a.slot < b.slot
+		end)
+		for _, item in stacks do
+			if remaining <= 0 then
+				break
+			end
+			local put = math.min(remaining, def.maxStack - item.count)
+			item.count += put
+			remaining -= put
+			table.insert(uids, item.uid)
+		end
+	end
+	local used = usedSlots(inv)
+	while remaining > 0 do
+		local slot = takeFreeSlot(used)
+		if slot == nil then
+			break -- не должно случиться: capacity посчитан заранее
+		end
+		local put = math.min(remaining, def.maxStack)
+		local uid = newUid(inv)
+		local item: ItemInstance = { uid = uid, id = id, count = put, slot = slot }
+		if def.hasCondition then
+			item.condition = math.clamp(options.condition or 1, 0, 1)
+		end
+		if def.weapon and def.weapon.kind == "Firearm" then
+			item.loaded = 0
+		end
+		inv.items[uid] = item
+		used[slot] = uid
+		remaining -= put
+		table.insert(uids, uid)
+	end
+	return true, nil, uids, toAdd - remaining
+end
+
+-- Убрать count единиц стопки uid (nil = всю стопку). Снимает экипировку, если предмет исчез.
+function Inventory.remove(inv: Inventory, uid: string, count: number?): boolean
+	local item = inv.items[uid]
+	if item == nil then
+		return false
+	end
+	local n = count or item.count
+	if n < 1 or n > item.count then
+		return false
+	end
+	item.count -= n
+	if item.count <= 0 then
+		inv.items[uid] = nil
+		local slot = Inventory.equippedSlotOf(inv, uid)
+		if slot then
+			inv.equipment[slot] = nil
+			if inv.activeWeapon == slot then
+				inv.activeWeapon = nil
+			end
+		end
+	end
+	return true
+end
+
+function Inventory.countOf(inv: Inventory, id: string): number
+	local n = 0
+	for _, item in inv.items do
+		if item.id == id then
+			n += item.count
+		end
+	end
+	return n
+end
+
+function Inventory.countOfCategory(inv: Inventory, category: string): number
+	local n = 0
+	for _, item in inv.items do
+		local def = Items.get(item.id)
+		if def and def.category == category and Inventory.equippedSlotOf(inv, item.uid) == nil then
+			n += item.count
+		end
+	end
+	return n
+end
+
+-- Атомарно убрать count единиц по id (сначала неэкипированные, затем меньшие стопки).
+function Inventory.removeById(inv: Inventory, id: string, count: number): boolean
+	if count <= 0 then
+		return true
+	end
+	if Inventory.countOf(inv, id) < count then
+		return false
+	end
+	local list: { ItemInstance } = {}
+	for _, item in inv.items do
+		if item.id == id then
+			table.insert(list, item)
+		end
+	end
+	table.sort(list, function(a, b)
+		local ea = Inventory.equippedSlotOf(inv, a.uid) ~= nil
+		local eb = Inventory.equippedSlotOf(inv, b.uid) ~= nil
+		if ea ~= eb then
+			return not ea
+		end
+		if a.count ~= b.count then
+			return a.count < b.count
+		end
+		return a.slot > b.slot
+	end)
+	local remaining = count
+	for _, item in list do
+		if remaining <= 0 then
+			break
+		end
+		local take = math.min(remaining, item.count)
+		Inventory.remove(inv, item.uid, take)
+		remaining -= take
+	end
+	return true
+end
+
+-- Убрать count предметов категории (для квестов вида "category:Artifact"), только неэкипированные.
+function Inventory.removeByCategory(inv: Inventory, category: string, count: number): boolean
+	if Inventory.countOfCategory(inv, category) < count then
+		return false
+	end
+	local remaining = count
+	for uid, item in inv.items do
+		if remaining <= 0 then
+			break
+		end
+		local def = Items.get(item.id)
+		if def and def.category == category and Inventory.equippedSlotOf(inv, uid) == nil then
+			local take = math.min(remaining, item.count)
+			Inventory.remove(inv, uid, take)
+			remaining -= take
+		end
+	end
+	return true
+end
+
+-- ============================================================ раскладка
+
+function Inventory.move(inv: Inventory, uid: string, slot: number): (boolean, string?)
+	local item = inv.items[uid]
+	if item == nil then
+		return false, "NOT_FOUND"
+	end
+	if slot ~= math.floor(slot) or slot < 1 or slot > Config.Inventory.GridSlots then
+		return false, "INVALID_ARGS"
+	end
+	if item.slot == slot then
+		return true, nil
+	end
+	for _, other in inv.items do
+		if other.slot == slot then
+			-- объединение одинаковых стопок
+			local def = Items.get(item.id)
+			if
+				def
+				and other.id == item.id
+				and def.maxStack > 1
+				and not def.hasCondition
+				and other.count < def.maxStack
+			then
+				local put = math.min(item.count, def.maxStack - other.count)
+				other.count += put
+				Inventory.remove(inv, uid, put)
+				return true, nil
+			end
+			other.slot = item.slot
+			break
+		end
+	end
+	item.slot = slot
+	return true, nil
+end
+
+function Inventory.split(inv: Inventory, uid: string, count: number): (boolean, string?, string?)
+	local item = inv.items[uid]
+	if item == nil then
+		return false, "NOT_FOUND", nil
+	end
+	if count ~= math.floor(count) or count < 1 or count >= item.count then
+		return false, "INVALID_ARGS", nil
+	end
+	local used = usedSlots(inv)
+	local slot = takeFreeSlot(used)
+	if slot == nil then
+		return false, "NO_SPACE", nil
+	end
+	item.count -= count
+	local newId = newUid(inv)
+	inv.items[newId] = { uid = newId, id = item.id, count = count, slot = slot }
+	return true, nil, newId
+end
+
+-- ============================================================ экипировка
+
+local function trimArtifacts(inv: Inventory)
+	local slots = Inventory.artifactSlots(inv)
+	for i = slots + 1, #ARTIFACT_SLOTS do
+		inv.equipment[ARTIFACT_SLOTS[i]] = nil
+	end
+end
+
+function Inventory.equip(inv: Inventory, uid: string, requestedSlot: string?): (boolean, string?, string?)
+	local item = inv.items[uid]
+	if item == nil then
+		return false, "NOT_FOUND", nil
+	end
+	local def = Items.get(item.id)
+	if def == nil then
+		return false, "NOT_FOUND", nil
+	end
+	local kind = Items.equipSlotKind(def)
+	if kind == nil then
+		return false, "NOT_EQUIPPABLE", nil
+	end
+	if item.count ~= 1 then
+		return false, "NOT_EQUIPPABLE", nil
+	end
+
+	local slot: string
+	if kind == "Artifact" then
+		local max = Inventory.artifactSlots(inv)
+		if requestedSlot then
+			local index = table.find(ARTIFACT_SLOTS, requestedSlot)
+			if index == nil or index > max then
+				return false, "NO_SLOT", nil
+			end
+			slot = requestedSlot
+		else
+			local chosen: string? = nil
+			for i = 1, max do
+				if inv.equipment[ARTIFACT_SLOTS[i]] == nil then
+					chosen = ARTIFACT_SLOTS[i]
+					break
+				end
+			end
+			if chosen == nil then
+				return false, "NO_SLOT", nil
+			end
+			slot = chosen
+		end
+	else
+		if requestedSlot and requestedSlot ~= kind then
+			return false, "NOT_EQUIPPABLE", nil
+		end
+		slot = kind
+	end
+
+	-- снять предмет с прежнего слота (переэкипировка артефакта в другую ячейку)
+	local previous = Inventory.equippedSlotOf(inv, uid)
+	if previous then
+		inv.equipment[previous] = nil
+		if inv.activeWeapon == previous then
+			inv.activeWeapon = nil
+		end
+	end
+	inv.equipment[slot] = uid
+	if WEAPON_SLOTS[slot] and (inv.activeWeapon == nil or inv.activeWeapon == previous) then
+		inv.activeWeapon = slot :: any
+	end
+	if slot == "Armor" then
+		trimArtifacts(inv)
+	end
+	return true, nil, slot
+end
+
+function Inventory.unequip(inv: Inventory, slot: string): (boolean, string?)
+	if not ALL_SLOTS[slot] then
+		return false, "INVALID_ARGS"
+	end
+	if inv.equipment[slot] == nil then
+		return false, "NOT_FOUND"
+	end
+	inv.equipment[slot] = nil
+	if inv.activeWeapon == slot then
+		inv.activeWeapon = nil
+	end
+	if slot == "Armor" then
+		trimArtifacts(inv)
+	end
+	return true, nil
+end
+
+function Inventory.setActiveWeapon(inv: Inventory, slot: string?): (boolean, string?)
+	if slot == nil then
+		inv.activeWeapon = nil
+		return true, nil
+	end
+	if not WEAPON_SLOTS[slot] then
+		return false, "INVALID_ARGS"
+	end
+	if inv.equipment[slot] == nil then
+		return false, "NOT_FOUND"
+	end
+	inv.activeWeapon = slot :: any
+	return true, nil
+end
+
+-- ============================================================ защита и износ
+
+local function conditionFactor(condition: number?): number
+	return 0.3 + 0.7 * math.clamp(condition or 1, 0, 1)
+end
+
+function Inventory.protection(inv: Inventory): Protection
+	local result: Protection = {}
+	local function addProt(p: Protection, factor: number)
+		for dt, v in p do
+			result[dt] = 1 - (1 - (result[dt] or 0)) * (1 - v * factor)
+		end
+	end
+	for _, slot in { "Armor", "Helmet" } do
+		local item, def = Inventory.equippedItem(inv, slot)
+		if item and def and def.armor then
+			addProt(def.armor.protection, conditionFactor(item.condition))
+		end
+	end
+	addProt(Inventory.artifactEffects(inv).protection, 1)
+	for dt, v in result do
+		result[dt] = math.min(v, 0.9)
+	end
+	return result
+end
+
+function Inventory.speedMultiplier(inv: Inventory): number
+	local _, def = Inventory.equippedItem(inv, "Armor")
+	if def and def.armor and def.armor.speedMultiplier then
+		return def.armor.speedMultiplier
+	end
+	return 1
+end
+
+-- Износ брони после полученного урона. Возвращает true, если что-то изменилось.
+function Inventory.degradeArmor(inv: Inventory, damage: number): boolean
+	local changed = false
+	for _, slot in { "Armor", "Helmet" } do
+		local item, def = Inventory.equippedItem(inv, slot)
+		if item and def and def.armor and item.condition then
+			local loss = def.armor.conditionLossPerHit * math.max(1, damage / 10)
+			item.condition = math.max(0, item.condition - loss)
+			changed = true
+		end
+	end
+	return changed
+end
+
+-- ============================================================ снимок и санитизация
+
+function Inventory.snapshot(inv: Inventory): Types.InventorySnapshot
+	local list: { ItemInstance } = {}
+	for _, item in inv.items do
+		table.insert(list, table.clone(item))
+	end
+	table.sort(list, function(a, b)
+		return a.slot < b.slot
+	end)
+	return {
+		items = list,
+		equipment = table.clone(inv.equipment),
+		activeWeapon = inv.activeWeapon,
+		money = inv.money,
+		weight = Inventory.weight(inv),
+		maxWeight = Inventory.maxWeight(inv),
+		hardWeight = Inventory.hardWeight(inv),
+		gridSlots = Config.Inventory.GridSlots,
+		artifactSlots = Inventory.artifactSlots(inv),
+	}
+end
+
+-- Приводит данные из DataStore к корректному виду: убирает неизвестные предметы,
+-- дубликаты слотов, битую экипировку. Возвращает новый Inventory.
+function Inventory.sanitize(raw: any): Inventory
+	local inv = Inventory.new(0)
+	if type(raw) ~= "table" then
+		inv.money = Config.Inventory.StartingMoney
+		return inv
+	end
+	inv.money = if type(raw.money) == "number" then math.max(0, math.floor(raw.money)) else 0
+	inv.nextUid = if type(raw.nextUid) == "number" then math.max(1, math.floor(raw.nextUid)) else 1
+
+	local used: { [number]: boolean } = {}
+	local pending: { ItemInstance } = {}
+	local items = if type(raw.items) == "table" then raw.items else {}
+	for key, it in items do
+		if type(it) ~= "table" or type(it.id) ~= "string" then
+			continue
+		end
+		local def = Items.get(it.id)
+		if def == nil then
+			continue
+		end
+		local count = if type(it.count) == "number" then math.floor(it.count) else 1
+		if count < 1 then
+			continue
+		end
+		local uid = if type(it.uid) == "string" then it.uid else tostring(key)
+		local item: ItemInstance = {
+			uid = uid,
+			id = it.id,
+			count = math.min(count, def.maxStack),
+			slot = if type(it.slot) == "number" then math.floor(it.slot) else 0,
+		}
+		if def.hasCondition then
+			item.condition = if type(it.condition) == "number" then math.clamp(it.condition, 0, 1) else 1
+		end
+		if def.weapon and def.weapon.kind == "Firearm" then
+			local loaded = if type(it.loaded) == "number" then math.floor(it.loaded) else 0
+			item.loaded = math.clamp(loaded, 0, def.weapon.magazine or 0)
+			if type(it.loadedAmmo) == "string" and Items.exists(it.loadedAmmo) then
+				item.loadedAmmo = it.loadedAmmo
+			elseif item.loaded and item.loaded > 0 then
+				item.loaded = 0
+			end
+		end
+		if inv.items[uid] ~= nil then
+			continue
+		end
+		local num = tonumber(string.match(uid, "^i(%d+)$"))
+		if num and num >= inv.nextUid then
+			inv.nextUid = num + 1
+		end
+		if item.slot >= 1 and item.slot <= Config.Inventory.GridSlots and not used[item.slot] then
+			used[item.slot] = true
+			inv.items[uid] = item
+		else
+			table.insert(pending, item)
+		end
+	end
+	for _, item in pending do
+		local placed = false
+		for i = 1, Config.Inventory.GridSlots do
+			if not used[i] then
+				used[i] = true
+				item.slot = i
+				inv.items[item.uid] = item
+				placed = true
+				break
+			end
+		end
+		if not placed then
+			break -- лишнее теряется: сетка переполнена (не должно случаться)
+		end
+	end
+
+	if type(raw.equipment) == "table" then
+		for slot, uid in raw.equipment do
+			if type(slot) == "string" and type(uid) == "string" and ALL_SLOTS[slot] and inv.items[uid] then
+				local def = Items.get(inv.items[uid].id)
+				local kind = def and Items.equipSlotKind(def)
+				local ok = (kind == "Artifact" and string.sub(slot, 1, 8) == "Artifact") or kind == slot
+				if ok and Inventory.equippedSlotOf(inv, uid) == nil then
+					inv.equipment[slot] = uid
+				end
+			end
+		end
+	end
+	trimArtifacts(inv)
+	if type(raw.activeWeapon) == "string" and WEAPON_SLOTS[raw.activeWeapon] and inv.equipment[raw.activeWeapon] then
+		inv.activeWeapon = raw.activeWeapon :: any
+	end
+	return inv
+end
+
+return Inventory

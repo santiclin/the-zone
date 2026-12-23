@@ -1,0 +1,925 @@
+--!strict
+-- AI мутантов и NPC: появление по маркерам, патруль, обнаружение, преследование, атака, бегство.
+
+local ServerStorage = game:GetService("ServerStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Tags = require(Shared.Tags)
+local Config = require(Shared.Config)
+local Factions = require(Shared.Factions)
+
+local Combat = require(ServerStorage.ZoneServer.Core.Combat)
+local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
+
+local Lib = script.Parent.Parent.Lib
+local Net = require(Lib.Net)
+local Markers = require(Lib.Markers)
+local Signal = require(Lib.Signal)
+local PlayerService = require(script.Parent.PlayerService)
+local VitalsService = require(script.Parent.VitalsService)
+local FactionService = require(script.Parent.FactionService)
+local LootService = require(script.Parent.LootService)
+
+type Session = PlayerService.Session
+type Archetype = Npcs.Archetype
+
+export type NpcState = "Idle" | "Patrol" | "Alert" | "Chase" | "Attack" | "Flee" | "Dead"
+
+type Spawner = {
+	marker: Instance,
+	archetype: Archetype,
+	faction: string,
+	count: number,
+	respawn: number,
+	radius: number,
+	assetHint: string?,
+	alive: number,
+	pendingUntil: { number },
+}
+
+export type SpawnOptions = {
+	faction: string?,
+	spawner: Spawner?,
+	radius: number?,
+	lifetime: number?,
+	assetHint: string?,
+}
+
+export type Npc = {
+	id: string,
+	archetype: Archetype,
+	faction: string,
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	health: number,
+	maxHealth: number,
+	state: NpcState,
+	target: Player?,
+	lastSeen: number,
+	lastKnown: Vector3?,
+	home: Vector3,
+	radius: number,
+	goal: Vector3?,
+	nextMoveAt: number,
+	lastAttack: number,
+	fleeUntil: number,
+	aggro: { [Player]: number },
+	spawner: Spawner?,
+	expiresAt: number?,
+	alive: boolean,
+	stealthParts: { BasePart },
+}
+
+local AIService = {}
+
+-- (killer: Player?, archetypeId, faction, position)
+AIService.NpcKilled = Signal.new() :: Signal.Signal<Player?, string, string, Vector3>
+
+local A = Config.AI
+local npcs: { [string]: Npc } = {}
+local spawners: { Spawner } = {}
+local started = false
+local nextId = 0
+local folder: Folder
+local rng = Random.new()
+
+type Noise = { position: Vector3, radius: number, player: Player, time: number }
+local noises: { Noise } = {}
+
+function AIService.count(): number
+	local n = 0
+	for _ in npcs do
+		n += 1
+	end
+	return n
+end
+
+function AIService.get(id: string): Npc?
+	return npcs[id]
+end
+
+function AIService.all(): { [string]: Npc }
+	return npcs
+end
+
+-- NPC по любой части модели.
+function AIService.fromPart(part: Instance): Npc?
+	local model = part:FindFirstAncestorOfClass("Model")
+	while model do
+		local id = model:GetAttribute("NpcId")
+		if type(id) == "string" then
+			return npcs[id]
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return nil
+end
+
+function AIService.noise(position: Vector3, radius: number, player: Player)
+	table.insert(noises, { position = position, radius = radius, player = player, time = os.clock() })
+end
+
+-- ============================================================ модель
+
+local function findAsset(names: { string? }): Model?
+	local assets = ServerStorage:FindFirstChild("ZoneWorldAssets")
+	if assets == nil then
+		return nil
+	end
+	for _, folderName in { "MutantModels", "NPCModels" } do
+		local f = assets:FindFirstChild(folderName)
+		if f then
+			for _, name in names do
+				if name then
+					local m = f:FindFirstChild(name)
+					if m and m:IsA("Model") and m:FindFirstChildOfClass("Humanoid") and m:FindFirstChild("HumanoidRootPart") then
+						return m
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function buildFallback(a: Archetype): Model
+	local model = Instance.new("Model")
+	local size = a.body.size
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = size
+	root.Color = a.body.color
+	root.Material = Enum.Material.SmoothPlastic
+	root.TopSurface = Enum.SurfaceType.Smooth
+	root.BottomSurface = Enum.SurfaceType.Smooth
+	root.CanCollide = true
+	root.Parent = model
+
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Color = a.body.color:Lerp(Color3.new(0, 0, 0), 0.25)
+	head.Material = Enum.Material.SmoothPlastic
+	head.CanCollide = false
+	head.Massless = true
+	if a.body.quadruped then
+		head.Size = Vector3.new(size.X * 0.7, size.Y * 0.7, size.X * 0.8)
+		head.CFrame = root.CFrame * CFrame.new(0, size.Y * 0.2, -size.Z / 2 - head.Size.Z / 2 + 0.1)
+	else
+		head.Size = Vector3.new(size.X * 0.6, size.X * 0.6, size.X * 0.6)
+		head.CFrame = root.CFrame * CFrame.new(0, size.Y / 2 + head.Size.Y / 2, 0)
+	end
+	head.Parent = model
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = head
+	weld.Parent = root
+
+	-- «глаза», чтобы было видно, куда смотрит
+	local eye = Instance.new("Part")
+	eye.Name = "Eyes"
+	eye.Size = Vector3.new(head.Size.X * 0.8, head.Size.Y * 0.18, 0.1)
+	eye.Material = Enum.Material.Neon
+	eye.Color = if a.kind == "Mutant" then Color3.fromRGB(255, 60, 40) else Color3.fromRGB(230, 230, 200)
+	eye.CanCollide = false
+	eye.CanQuery = false
+	eye.Massless = true
+	eye.CFrame = head.CFrame * CFrame.new(0, head.Size.Y * 0.15, -head.Size.Z / 2 - 0.05)
+	eye.Parent = model
+	local w2 = Instance.new("WeldConstraint")
+	w2.Part0 = head
+	w2.Part1 = eye
+	w2.Parent = head
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R15
+	humanoid.HipHeight = if a.body.quadruped then 0.8 else 1.2
+	humanoid.Parent = model
+	model.PrimaryPart = root
+	return model
+end
+
+-- Модели из ZoneWorldAssets могут быть собраны как статичные (Anchored).
+-- Humanoid двигает только незакреплённую сборку: снимаем Anchored и
+-- приваривать к корню всё, что не соединено с ним суставами.
+local function prepareAsset(model: Model, root: BasePart)
+	local parts: { BasePart } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			table.insert(parts, d)
+		end
+	end
+	-- граф суставов внутри модели (GetConnectedParts вне Workspace не работает)
+	local edges: { [BasePart]: { BasePart } } = {}
+	local function link(a: any, b: any)
+		if typeof(a) == "Instance" and typeof(b) == "Instance" and a:IsA("BasePart") and b:IsA("BasePart") then
+			edges[a] = edges[a] or {}
+			edges[b] = edges[b] or {}
+			table.insert(edges[a], b)
+			table.insert(edges[b], a)
+		end
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("JointInstance") then
+			link(d.Part0, d.Part1)
+		elseif d:IsA("WeldConstraint") or d:IsA("RigidConstraint") then
+			local c = d :: any
+			link(c.Part0 or (c.Attachment0 and c.Attachment0.Parent), c.Part1 or (c.Attachment1 and c.Attachment1.Parent))
+		end
+	end
+	local connected: { [BasePart]: boolean } = { [root] = true }
+	local queue: { BasePart } = { root }
+	while #queue > 0 do
+		local p = table.remove(queue) :: BasePart
+		local neighbours: { BasePart } = edges[p] or {}
+		for _, q in neighbours do
+			if not connected[q] then
+				connected[q] = true
+				table.insert(queue, q)
+			end
+		end
+	end
+	for _, p in parts do
+		if not connected[p] then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = root
+			weld.Part1 = p
+			weld.Parent = p
+		end
+		if p ~= root then
+			p.Massless = true
+			p.CanCollide = false
+		end
+	end
+	root.CanCollide = true
+	model.PrimaryPart = root
+end
+
+local function setState(npc: Npc, state: NpcState)
+	if npc.state ~= state then
+		npc.state = state
+		npc.model:SetAttribute("ZoneState", state)
+		if npc.archetype.stealth then
+			local hidden = state == "Patrol" or state == "Idle" or state == "Alert"
+			npc.model:SetAttribute("ZoneStealth", hidden)
+			for _, p in npc.stealthParts do
+				p.Transparency = if hidden then 0.85 else 0
+			end
+		end
+	end
+end
+
+function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): Npc?
+	if AIService.count() >= A.MaxActiveNpcs then
+		return nil
+	end
+	local o: SpawnOptions = opts or {}
+	local asset = findAsset({ o.assetHint, a.model, Npcs.legacyModel(a.model) })
+	local model: Model = if asset then asset:Clone() else buildFallback(a)
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	if asset then
+		prepareAsset(model, root)
+	end
+	nextId += 1
+	local id = "npc" .. tostring(nextId)
+	local faction = o.faction or a.faction
+	local factionDef = Factions.get(faction)
+
+	model.Name = a.name
+	humanoid.MaxHealth = a.health
+	humanoid.Health = a.health
+	humanoid.WalkSpeed = a.walkSpeed
+	humanoid.BreakJointsOnDeath = false
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	model:SetAttribute("NpcId", id)
+	model:SetAttribute("Archetype", a.id)
+	model:SetAttribute("Faction", faction)
+	model:SetAttribute("DisplayName", a.name .. (if factionDef and a.kind == "Human" then " (" .. factionDef.name .. ")" else ""))
+	model:SetAttribute("ZoneHealth", a.health)
+	model:SetAttribute("ZoneMaxHealth", a.health)
+	model:SetAttribute("ZoneState", "Idle")
+
+	local ground = Markers.ground(position, { folder })
+	model:PivotTo(
+		CFrame.new(ground + Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight + 0.5, 0))
+			* CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0)
+	)
+	model.Parent = folder
+	CollectionService:AddTag(model, Tags.Npc)
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+
+	local stealthParts: { BasePart } = {}
+	if a.stealth then
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and (asset == nil or d.Name ~= "HumanoidRootPart") then
+				table.insert(stealthParts, d)
+			end
+		end
+	end
+
+	local npc: Npc = {
+		id = id,
+		archetype = a,
+		faction = faction,
+		model = model,
+		humanoid = humanoid,
+		root = root,
+		health = a.health,
+		maxHealth = a.health,
+		state = "Idle",
+		target = nil,
+		lastSeen = 0,
+		lastKnown = nil,
+		home = ground,
+		radius = o.radius or 20,
+		goal = nil,
+		nextMoveAt = os.clock() + rng:NextNumber(0, 2),
+		lastAttack = 0,
+		fleeUntil = 0,
+		aggro = {},
+		spawner = o.spawner,
+		expiresAt = if o.lifetime then os.clock() + o.lifetime else nil,
+		alive = true,
+		stealthParts = stealthParts,
+	}
+	npcs[id] = npc
+	if a.stealth then
+		npc.state = "Dead" -- форсировать применение невидимости
+		setState(npc, "Idle")
+	end
+	return npc
+end
+
+local function onSpawnerDeath(sp: Spawner)
+	sp.alive = math.max(0, sp.alive - 1)
+	table.insert(sp.pendingUntil, os.clock() + sp.respawn)
+end
+
+local function despawn(npc: Npc)
+	npcs[npc.id] = nil
+	npc.alive = false
+	if npc.spawner then
+		onSpawnerDeath(npc.spawner)
+	end
+	if npc.model.Parent then
+		npc.model:Destroy()
+	end
+end
+
+-- ============================================================ урон и смерть
+
+local function die(npc: Npc, killer: Player?)
+	if not npc.alive then
+		return
+	end
+	npc.alive = false
+	npcs[npc.id] = nil
+	setState(npc, "Dead")
+	npc.model:SetAttribute("ZoneHealth", 0)
+	npc.humanoid.Health = 0
+	npc.humanoid:MoveTo(npc.root.Position)
+	CollectionService:RemoveTag(npc.model, Tags.Npc)
+	local pos = npc.root.Position
+	-- труп ложится на бок
+	task.defer(function()
+		if npc.model.Parent then
+			npc.root.Anchored = true
+			local ground = Markers.ground(pos, { npc.model })
+			local lie = CFrame.new(ground + Vector3.new(0, math.min(npc.root.Size.X, npc.root.Size.Y) / 2, 0))
+				* (npc.root.CFrame - npc.root.Position)
+				* CFrame.Angles(0, 0, math.rad(90))
+			npc.model:PivotTo(lie)
+		end
+	end)
+	if npc.spawner then
+		onSpawnerDeath(npc.spawner)
+	end
+	if npc.archetype.lootTable then
+		local drops, money = LootService.roll(npc.archetype.lootTable)
+		LootService.createStash(nil, drops, money, {
+			kind = "Corpse",
+			adornee = npc.root,
+			label = npc.archetype.name,
+			lifetime = A.CorpseLifetime,
+		})
+	end
+	task.delay(A.CorpseLifetime, function()
+		if npc.model.Parent then
+			npc.model:Destroy()
+		end
+	end)
+	AIService.NpcKilled:Fire(killer, npc.archetype.id, npc.faction, pos)
+end
+
+-- Урон NPC. Возвращает (нанесённый урон, убит ли).
+function AIService.damage(npc: Npc, amount: number, damageType: string, attacker: Player?, penetration: number?): (number, boolean)
+	if not npc.alive then
+		return 0, false
+	end
+	local dmg = Combat.mitigate(amount, damageType, npc.archetype.protection, penetration)
+	npc.health = math.max(0, npc.health - dmg)
+	npc.humanoid.Health = math.max(npc.health, 0.01)
+	npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
+	if attacker then
+		npc.aggro[attacker] = os.clock()
+		if not npc.archetype.passive then
+			npc.target = attacker
+			npc.lastSeen = os.clock()
+			local char = attacker.Character
+			local r = char and char:FindFirstChild("HumanoidRootPart")
+			if r and r:IsA("BasePart") then
+				npc.lastKnown = r.Position
+			end
+		end
+		-- соседи той же фракции вступаются
+		for _, other in npcs do
+			if other ~= npc and other.faction == npc.faction and other.archetype.kind == npc.archetype.kind then
+				if (other.root.Position - npc.root.Position).Magnitude < 45 then
+					other.aggro[attacker] = os.clock()
+				end
+			end
+		end
+	end
+	if npc.health <= 0 then
+		die(npc, attacker)
+		return dmg, true
+	end
+	return dmg, false
+end
+
+-- NPC в конусе перед точкой (для ближнего боя).
+function AIService.inCone(origin: Vector3, direction: Vector3, range: number, angleDeg: number): { Npc }
+	local out = {}
+	local cosLimit = math.cos(math.rad(angleDeg / 2))
+	local dir = direction.Unit
+	for _, npc in npcs do
+		local to = npc.root.Position - origin
+		local dist = to.Magnitude
+		local reach = range + math.max(npc.root.Size.X, npc.root.Size.Z) / 2
+		if dist <= reach and (dist < 1 or dir:Dot(to.Unit) >= cosLimit) then
+			table.insert(out, npc)
+		end
+	end
+	table.sort(out, function(a, b)
+		return (a.root.Position - origin).Magnitude < (b.root.Position - origin).Magnitude
+	end)
+	return out
+end
+
+-- ============================================================ восприятие
+
+local function isHostileTo(npc: Npc, s: Session): boolean
+	if npc.archetype.passive then
+		return false
+	end
+	local t = npc.aggro[s.player]
+	if t and os.clock() - t < 60 then
+		return true
+	end
+	return FactionService.isHostile(s, npc.faction)
+end
+
+local function canSee(npc: Npc, s: Session, dist: number): boolean
+	local a = npc.archetype
+	local head = s.head or s.root
+	if head == nil then
+		return false
+	end
+	if dist > a.detectRange then
+		return false
+	end
+	local eye = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.4, 0)
+	local to = head.Position - eye
+	if a.fov < 360 then
+		local look = npc.root.CFrame.LookVector
+		local flat = Vector3.new(to.X, 0, to.Z)
+		if flat.Magnitude > 0.1 then
+			local cos = look:Dot(flat.Unit)
+			if cos < math.cos(math.rad(a.fov / 2)) and dist > 8 then
+				return false
+			end
+		end
+	end
+	local hit = Markers.raycast(eye, to, { npc.model, folder })
+	if hit == nil then
+		return true
+	end
+	local char = s.character
+	return char ~= nil and hit.Instance:IsDescendantOf(char)
+end
+
+local function heard(npc: Npc, s: Session, dist: number, now: number): boolean
+	local a = npc.archetype
+	for _, n in noises do
+		if n.player == s.player and now - n.time < 1 then
+			if (n.position - npc.root.Position).Magnitude <= math.min(n.radius, a.hearingRange) then
+				return true
+			end
+		end
+	end
+	if s.sprinting and s.moving and dist <= a.hearingRange * A.HearingMultiplierSprint then
+		return true
+	end
+	return false
+end
+
+local function chooseTarget(npc: Npc, now: number): Session?
+	local best: Session? = nil
+	local bestDist = math.huge
+	for _, s in PlayerService.all() do
+		if not s.loaded or s.dead or s.root == nil then
+			continue
+		end
+		local root = s.root :: BasePart
+		if s.combatDisabled then
+			continue -- в лагере NPC не атакуют
+		end
+		if not isHostileTo(npc, s) then
+			continue
+		end
+		local dist = (root.Position - npc.root.Position).Magnitude
+		local keep = npc.target == s.player
+			and dist <= npc.archetype.detectRange * 1.6
+			and now - npc.lastSeen < A.LoseTargetAfter
+		if keep or canSee(npc, s, dist) or heard(npc, s, dist, now) then
+			if dist < bestDist then
+				best = s
+				bestDist = dist
+			end
+		end
+	end
+	return best
+end
+
+-- ============================================================ действия
+
+local function moveTo(npc: Npc, position: Vector3, run: boolean)
+	local speed = if run then npc.archetype.runSpeed else npc.archetype.walkSpeed
+	if npc.humanoid.WalkSpeed ~= speed then
+		npc.humanoid.WalkSpeed = speed
+	end
+	npc.humanoid:MoveTo(position)
+end
+
+local function stop(npc: Npc)
+	npc.humanoid:MoveTo(npc.root.Position)
+end
+
+local function face(npc: Npc, position: Vector3)
+	local p = npc.root.Position
+	local flat = Vector3.new(position.X, p.Y, position.Z)
+	if (flat - p).Magnitude > 0.5 then
+		npc.root.CFrame = CFrame.lookAt(p, flat)
+	end
+end
+
+local function attack(npc: Npc, s: Session, dist: number, now: number)
+	local a = npc.archetype
+	local atk = a.attack
+	if now - npc.lastAttack < atk.cooldown then
+		return
+	end
+	npc.lastAttack = now
+	local target = s.root :: BasePart
+	face(npc, target.Position)
+	if atk.kind == "Melee" then
+		local function strike()
+			if not npc.alive or s.dead or s.root == nil then
+				return
+			end
+			local d = ((s.root :: BasePart).Position - npc.root.Position).Magnitude
+			if d <= atk.range + 2 + math.max(npc.root.Size.X, npc.root.Size.Z) / 2 then
+				VitalsService.damage(s.player, atk.damage, atk.damageType, {
+					source = a.name,
+					sourcePosition = npc.root.Position,
+				})
+			end
+		end
+		if atk.windup and atk.windup > 0 then
+			task.delay(atk.windup, strike)
+		else
+			strike()
+		end
+	else
+		local accuracy = atk.accuracy or 0.5
+		local chance = accuracy * (1 - 0.5 * math.clamp(dist / atk.range, 0, 1))
+		if s.sprinting and s.moving then
+			chance *= 0.7
+		end
+		local origin = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.35, 0)
+		local endpoints: { Vector3 } = {}
+		local pellets = atk.pellets or 1
+		local total = 0
+		local aimPart = (s.head or target) :: BasePart
+		for _ = 1, pellets do
+			if rng:NextNumber() < chance then
+				total += atk.damage
+				table.insert(endpoints, aimPart.Position)
+			else
+				local miss = target.Position
+					+ Vector3.new(rng:NextNumber(-4, 4), rng:NextNumber(-2, 3), rng:NextNumber(-4, 4))
+				table.insert(endpoints, miss)
+			end
+		end
+		if atk.damageType == "Bullet" then
+			Net.sendAll("ShotFired", npc.model, origin, endpoints, atk.weaponId or "")
+		end
+		if total > 0 then
+			VitalsService.damage(s.player, total, atk.damageType, {
+				source = a.name,
+				sourcePosition = origin,
+				penetration = 0.1,
+			})
+		end
+	end
+end
+
+local function patrol(npc: Npc, now: number)
+	if npc.goal and (npc.root.Position - npc.goal).Magnitude > 3 and now < npc.nextMoveAt + 10 then
+		setState(npc, "Patrol")
+		return
+	end
+	if now < npc.nextMoveAt then
+		setState(npc, "Idle")
+		return
+	end
+	local angle = rng:NextNumber() * math.pi * 2
+	local r = rng:NextNumber() * npc.radius
+	local goal = npc.home + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+	npc.goal = goal
+	npc.nextMoveAt = now + rng:NextNumber(A.PatrolIdleMin, A.PatrolIdleMax)
+	moveTo(npc, goal, false)
+	setState(npc, "Patrol")
+end
+
+local function think(npc: Npc, now: number)
+	local a = npc.archetype
+	if npc.expiresAt and now > npc.expiresAt and npc.target == nil then
+		despawn(npc)
+		return
+	end
+	-- провалился под карту
+	if npc.root.Position.Y < Workspace.FallenPartsDestroyHeight + 20 then
+		despawn(npc)
+		return
+	end
+
+	-- бегство
+	if npc.fleeUntil > now then
+		setState(npc, "Flee")
+		return
+	end
+	if a.fleeHealth and npc.health / npc.maxHealth <= a.fleeHealth and npc.target then
+		local t = npc.target
+		local char = t and t.Character
+		local r = char and char:FindFirstChild("HumanoidRootPart")
+		if r and r:IsA("BasePart") then
+			local away = npc.root.Position - r.Position
+			local dir = if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)
+			moveTo(npc, npc.root.Position + Vector3.new(dir.X, 0, dir.Z) * 45, true)
+			npc.fleeUntil = now + 5
+			npc.target = nil
+			setState(npc, "Flee")
+			return
+		end
+	end
+
+	local s = chooseTarget(npc, now)
+	if s == nil then
+		if npc.target and npc.lastKnown and now - npc.lastSeen < A.LoseTargetAfter then
+			-- идти к последней известной позиции
+			moveTo(npc, npc.lastKnown, true)
+			setState(npc, "Alert")
+			return
+		end
+		npc.target = nil
+		-- далеко от дома — вернуться
+		if (npc.root.Position - npc.home).Magnitude > npc.radius * 2.5 then
+			npc.goal = npc.home
+			moveTo(npc, npc.home, false)
+			setState(npc, "Patrol")
+			return
+		end
+		patrol(npc, now)
+		return
+	end
+
+	local root = s.root :: BasePart
+	npc.target = s.player
+	npc.lastSeen = now
+	npc.lastKnown = root.Position
+	local dist = (root.Position - npc.root.Position).Magnitude
+	local atk = a.attack
+
+	if atk.kind == "Melee" then
+		local reach = atk.range + math.max(npc.root.Size.X, npc.root.Size.Z) / 2
+		if dist > reach then
+			moveTo(npc, root.Position, true)
+			setState(npc, "Chase")
+		else
+			stop(npc)
+			setState(npc, "Attack")
+			attack(npc, s, dist, now)
+		end
+	else
+		local visible = canSee(npc, s, dist)
+		if dist > atk.range * 0.85 or not visible then
+			moveTo(npc, root.Position, true)
+			setState(npc, "Chase")
+		else
+			-- держать дистанцию и немного смещаться
+			if dist < atk.range * 0.25 then
+				local away = (npc.root.Position - root.Position).Unit
+				moveTo(npc, npc.root.Position + away * 8, false)
+			elseif rng:NextNumber() < 0.15 then
+				local side = npc.root.CFrame.RightVector * (if rng:NextNumber() < 0.5 then -6 else 6)
+				moveTo(npc, npc.root.Position + side, false)
+			else
+				stop(npc)
+			end
+			setState(npc, "Attack")
+			attack(npc, s, dist, now)
+		end
+	end
+end
+
+-- ============================================================ спавнеры
+
+local function playerNear(position: Vector3, radius: number): boolean
+	for _, p in Players:GetPlayers() do
+		local char = p.Character
+		local r = char and char:FindFirstChild("HumanoidRootPart")
+		if r and r:IsA("BasePart") and (r.Position - position).Magnitude < radius then
+			return true
+		end
+	end
+	return false
+end
+
+local function spawnFrom(sp: Spawner)
+	local center = Markers.position(sp.marker)
+	if center == nil then
+		return
+	end
+	local angle = rng:NextNumber() * math.pi * 2
+	local r = rng:NextNumber() * math.min(sp.radius, 8)
+	local pos = center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+	local npc = AIService.spawn(sp.archetype, pos, {
+		faction = sp.faction,
+		spawner = sp,
+		radius = sp.radius,
+		assetHint = sp.assetHint,
+	})
+	if npc then
+		sp.alive += 1
+	else
+		-- достигнут лимит NPC: попробовать позже, а не терять место навсегда
+		table.insert(sp.pendingUntil, os.clock() + 5)
+	end
+end
+
+local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHint: string?, radiusAttr: string)
+	local sp: Spawner = {
+		marker = inst,
+		archetype = a,
+		faction = faction,
+		count = math.clamp(math.floor(Markers.num(inst, "Count", 1)), 1, 12),
+		respawn = Markers.num(inst, "RespawnSeconds", 300),
+		radius = Markers.num(inst, radiusAttr, 25),
+		assetHint = assetHint,
+		alive = 0,
+		pendingUntil = {},
+	}
+	table.insert(spawners, sp)
+	if started then
+		for _ = 1, sp.count do
+			spawnFrom(sp)
+		end
+	end
+end
+
+-- Первое заселение по кругу: сначала по одному NPC на каждую точку, потом остальные.
+-- Иначе лимит MaxActiveNpcs съедают первые точки, а последние остаются пустыми.
+local function populate()
+	local round = 1
+	local more = true
+	while more do
+		more = false
+		for _, sp in spawners do
+			if sp.count >= round then
+				more = true
+				local ok, err = (pcall :: any)(spawnFrom, sp)
+				if not ok then
+					warn(("[Zone] spawn %s error: %s"):format(sp.marker:GetFullName(), tostring(err)))
+				end
+			end
+		end
+		round += 1
+	end
+end
+
+local function updateSpawners(now: number)
+	for _, sp in spawners do
+		if sp.marker.Parent == nil then
+			continue
+		end
+		local i = 1
+		while i <= #sp.pendingUntil do
+			if now >= sp.pendingUntil[i] then
+				local pos = Markers.position(sp.marker)
+				if pos and not playerNear(pos, 70) then
+					table.remove(sp.pendingUntil, i)
+					if sp.alive < sp.count then
+						spawnFrom(sp)
+					end
+					continue
+				end
+			end
+			i += 1
+		end
+	end
+end
+
+-- ============================================================ жизненный цикл
+
+function AIService.init()
+	local f = Instance.new("Folder")
+	f.Name = "ZoneNpcs"
+	f.Parent = Workspace
+	folder = f
+
+	Markers.each(Tags.MutantSpawn, function(inst)
+		local value = Markers.str(inst, "MutantType")
+		local a = Npcs.resolveMutant(value)
+		if a == nil then
+			warn(("[Zone] unknown MutantType '%s' on %s"):format(tostring(value), inst:GetFullName()))
+			return
+		end
+		addSpawner(inst, a, a.faction, value, "TerritoryRadius")
+	end)
+
+	Markers.each(Tags.NpcSpawn, function(inst)
+		local value = Markers.str(inst, "NpcArchetype")
+		local a = Npcs.resolve(value)
+		if a == nil then
+			warn(("[Zone] unknown NpcArchetype '%s' on %s"):format(tostring(value), inst:GetFullName()))
+			return
+		end
+		local faction = Factions.resolve(Markers.str(inst, "Faction")) or a.faction
+		addSpawner(inst, a, faction, nil, "PatrolRadius")
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		for _, npc in npcs do
+			npc.aggro[player] = nil
+			if npc.target == player then
+				npc.target = nil
+			end
+		end
+	end)
+end
+
+function AIService.start()
+	started = true
+	populate()
+	task.spawn(function()
+		while true do
+			task.wait(A.TickRate)
+			local now = os.clock()
+			-- убрать старый шум
+			local i = 1
+			while i <= #noises do
+				if now - noises[i].time > 1.5 then
+					table.remove(noises, i)
+				else
+					i += 1
+				end
+			end
+			for _, npc in npcs do
+				if npc.alive and npc.model.Parent then
+					local ok, err = (pcall :: any)(think, npc, now)
+					if not ok then
+						warn("[Zone] AI think error: " .. tostring(err))
+					end
+				elseif npc.model.Parent == nil then
+					npcs[npc.id] = nil
+					if npc.spawner then
+						onSpawnerDeath(npc.spawner)
+					end
+				end
+			end
+			updateSpawners(now)
+		end
+	end)
+end
+
+return AIService

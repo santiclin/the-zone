@@ -1,0 +1,159 @@
+--!strict
+-- The Zone: баланс и глобальные константы. Читается и сервером, и клиентом.
+-- Владелец: Claude (backend).
+
+local Config = {}
+
+Config.ContractVersion = 1
+
+Config.Survival = {
+	MaxHealth = 100,
+	MaxFood = 100,
+	MaxWater = 100,
+	MaxStamina = 100,
+	MaxRadiation = 1000,
+	MaxBleeding = 10,
+
+	FoodDecayPerSecond = 100 / (40 * 60), -- полный голод за 40 мин
+	WaterDecayPerSecond = 100 / (28 * 60), -- полная жажда за 28 мин
+	SprintFoodWaterMultiplier = 1.6,
+
+	StarvationDamagePerSecond = 0.35,
+	DehydrationDamagePerSecond = 0.5,
+
+	StaminaSprintCostPerSecond = 12,
+	StaminaRegenPerSecond = 9,
+	StaminaRegenDelay = 1.0,
+	StaminaJumpCost = 8,
+	StaminaMinToSprint = 8,
+	StaminaMinToJump = 10,
+
+	RadiationDecayPerSecond = 0.8, -- естественный вывод
+	RadiationDamageThreshold = 150,
+	RadiationDamagePerSecondAtMax = 4.0,
+
+	BleedDamagePerPointPerSecond = 0.25,
+	BleedDecayPerSecond = 0.03, -- кровотечение медленно затихает само
+
+	HealthRegenPerSecond = 0.05, -- только когда сыт и напоен (>60)
+	HealthRegenMinFoodWater = 60,
+
+	FallDamageMinVelocity = 55,
+	FallDamagePerVelocity = 1.4,
+
+	TickRate = 0.25,
+	SyncInterval = 0.5,
+}
+
+Config.Movement = {
+	WalkSpeed = 12,
+	SprintSpeed = 20,
+	OverweightSpeed = 7,
+	HardOverweightSpeed = 3,
+	JumpHeight = 6.5,
+	CrouchSpeed = 6,
+}
+
+Config.Inventory = {
+	BaseCarryWeight = 50,
+	HardWeightBonus = 20, -- сверх MaxWeight можно нести, но очень медленно
+	GridSlots = 40,
+	StartingMoney = 500,
+	DefaultArtifactSlots = 1,
+	MaxArtifactSlots = 3,
+}
+
+Config.Combat = {
+	AllowPvP = false,
+	MaxOriginOffset = 10, -- допустимое расхождение origin выстрела и головы (лаг)
+	FireRateTolerance = 0.8,
+	JamChanceAtZeroCondition = 0.25,
+	JamConditionThreshold = 0.6,
+	MinDamageFalloff = 0.45, -- урон на максимальной дистанции
+	SprintSpreadMultiplier = 2.2,
+	ConditionSpreadMultiplier = 1.5,
+	MeleeRange = 7,
+	MeleeAngle = 70,
+	FistDamage = 8,
+	FistRpm = 90,
+	NoiseRadiusShot = 120,
+	NoiseRadiusMelee = 20,
+	HeadshotZoneNames = { "Head" },
+	ArmorDegradePerDamage = 0.0025,
+}
+
+Config.AI = {
+	TickRate = 0.2,
+	LoseTargetAfter = 7,
+	PatrolIdleMin = 2,
+	PatrolIdleMax = 6,
+	CorpseLifetime = 180,
+	HearingMultiplierSprint = 0.35,
+	MaxActiveNpcs = 100,
+}
+
+Config.Emission = {
+	Enabled = true,
+	FirstDelay = 20 * 60,
+	IntervalMin = 25 * 60,
+	IntervalMax = 40 * 60,
+	WarningDuration = 90,
+	ActiveDuration = 45,
+	AftermathDuration = 20,
+	DamagePerSecond = 22,
+	ArtifactRespawnMultiplier = 2.0,
+}
+
+Config.Events = {
+	Enabled = true,
+	IntervalMin = 6 * 60,
+	IntervalMax = 11 * 60,
+	SupplyDropLifetime = 8 * 60,
+	MutantPackLifetime = 5 * 60,
+}
+
+Config.Economy = {
+	SellRatioBase = 0.45,
+	FriendlyDiscount = 0.15,
+	HostilePenalty = 0.35,
+	RepairCostRatio = 0.35,
+	RestockInterval = 15 * 60,
+	InteractDistance = 16,
+}
+
+Config.Reputation = {
+	Min = -1000,
+	Max = 1000,
+	HostileBelow = -300,
+	FriendlyAbove = 300,
+	KillPenalty = 120,
+	KillAllyPenalty = 40,
+	KillEnemyBonus = 20,
+}
+
+Config.Death = {
+	RespawnDelay = 6,
+	DropBackpack = true, -- рюкзак (не экипированное) остаётся в тайнике на месте смерти
+	MoneyLossRatio = 0.2, -- часть денег уходит в тайник
+	StashLifetime = 20 * 60,
+	RespawnHealth = 70,
+	RespawnMinFoodWater = 40,
+}
+
+Config.Data = {
+	StoreName = "TheZone_Profiles_v1",
+	ProfileVersion = 1,
+	AutosaveInterval = 120,
+	SessionLockTimeout = 1800,
+	MaxLoadAttempts = 5,
+}
+
+Config.Rarity = {
+	Common = { order = 1, color = Color3.fromRGB(200, 200, 200), priceMultiplier = 1.0 },
+	Uncommon = { order = 2, color = Color3.fromRGB(110, 200, 110), priceMultiplier = 1.15 },
+	Rare = { order = 3, color = Color3.fromRGB(90, 150, 230), priceMultiplier = 1.35 },
+	Epic = { order = 4, color = Color3.fromRGB(180, 100, 220), priceMultiplier = 1.6 },
+	Legendary = { order = 5, color = Color3.fromRGB(240, 180, 60), priceMultiplier = 2.0 },
+}
+
+return Config

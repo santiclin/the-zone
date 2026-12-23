@@ -1,0 +1,107 @@
+--!strict
+-- Чистая боевая математика: урон, броня, падение урона с дистанцией, разброс, клин.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage.Zone.Shared
+local Types = require(Shared.Types)
+local Config = require(Shared.Config)
+
+local C = Config.Combat
+
+local Combat = {}
+
+-- Множитель урона от дистанции: 1 до 40% дальности, далее линейно до MinDamageFalloff.
+function Combat.falloff(distance: number, range: number): number
+	if range <= 0 then
+		return 1
+	end
+	local t = distance / range
+	if t <= 0.4 then
+		return 1
+	end
+	if t >= 1 then
+		return C.MinDamageFalloff
+	end
+	local k = (t - 0.4) / 0.6
+	return 1 + (C.MinDamageFalloff - 1) * k
+end
+
+-- Множитель от состояния оружия: изношенное оружие бьёт слабее (до -30%).
+function Combat.conditionDamageFactor(condition: number?): number
+	return 0.7 + 0.3 * math.clamp(condition or 1, 0, 1)
+end
+
+-- Урон одной пули/дробины до брони.
+function Combat.firearmDamage(
+	weapon: Types.WeaponStats,
+	ammo: Types.AmmoStats?,
+	condition: number?,
+	distance: number,
+	headshot: boolean
+): number
+	local dmg = weapon.damage * (if ammo then ammo.damageMultiplier else 1)
+	dmg *= Combat.falloff(distance, weapon.range)
+	dmg *= Combat.conditionDamageFactor(condition)
+	if headshot then
+		dmg *= weapon.headshotMultiplier
+	end
+	return dmg
+end
+
+-- Снижение урона защитой. penetration снижает эффективность пулевой защиты.
+function Combat.mitigate(damage: number, damageType: string, protection: Types.Protection?, penetration: number?): number
+	if protection == nil then
+		return damage
+	end
+	local p = protection[damageType] or 0
+	if damageType == "Bullet" then
+		p *= 1 - math.clamp(penetration or 0, 0, 1)
+	end
+	return damage * (1 - math.clamp(p, 0, 0.95))
+end
+
+function Combat.fireInterval(rpm: number): number
+	return 60 / math.max(1, rpm)
+end
+
+-- Разрешён ли следующий выстрел с учётом допустимого джиттера сети.
+function Combat.canFire(lastShot: number, now: number, rpm: number): boolean
+	return now - lastShot >= Combat.fireInterval(rpm) * C.FireRateTolerance
+end
+
+-- Шанс клина: 0 при состоянии выше порога, растёт до JamChanceAtZeroCondition.
+function Combat.jamChance(condition: number?): number
+	local c = math.clamp(condition or 1, 0, 1)
+	if c >= C.JamConditionThreshold then
+		return 0
+	end
+	return C.JamChanceAtZeroCondition * (1 - c / C.JamConditionThreshold)
+end
+
+-- Итоговый разброс в градусах.
+function Combat.spread(weapon: Types.WeaponStats, condition: number?, sprinting: boolean): number
+	local s = weapon.spread
+	s *= 1 + (1 - math.clamp(condition or 1, 0, 1)) * (C.ConditionSpreadMultiplier - 1)
+	if sprinting then
+		s *= C.SprintSpreadMultiplier
+	end
+	return s
+end
+
+-- Шанс кровотечения от удара: когти и пули режут чаще.
+function Combat.bleedAmount(damageType: string, damage: number): number
+	if damageType == "Claw" then
+		return damage * 0.12
+	elseif damageType == "Bullet" then
+		return damage * 0.06
+	elseif damageType == "Melee" then
+		return damage * 0.05
+	end
+	return 0
+end
+
+function Combat.isHeadshotPart(partName: string): boolean
+	return table.find(C.HeadshotZoneNames, partName) ~= nil
+end
+
+return Combat

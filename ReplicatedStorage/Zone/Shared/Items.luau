@@ -1,0 +1,639 @@
+--!strict
+-- The Zone: база предметов. Все названия оригинальные.
+-- Владелец: Claude (backend). Иконки/модели (icon/model) заполняют Codex/Antigravity через PR в этот файл
+-- или через ReplicatedStorage.Zone.Assets.Items.<id> (см. CONTRACTS.md).
+
+local Types = require(script.Parent.Types)
+
+type ItemDef = Types.ItemDef
+
+local Items = {}
+
+local defs: { [string]: ItemDef } = {}
+
+local function add(def: ItemDef)
+	assert(defs[def.id] == nil, "duplicate item id " .. def.id)
+	defs[def.id] = def
+end
+
+-- ============================================================ Оружие
+
+add({
+	id = "knife_field",
+	name = "Полевой нож",
+	description = "Надёжный клинок. Режет шкуры и выручает, когда кончились патроны.",
+	category = "Weapon",
+	rarity = "Common",
+	weight = 0.4,
+	basePrice = 120,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Melee",
+		slot = "Melee",
+		damage = 22,
+		rpm = 75,
+		range = 7,
+		spread = 0,
+		headshotMultiplier = 1.5,
+		conditionLossPerShot = 0.002,
+		automatic = false,
+		staminaCost = 6,
+	},
+})
+
+add({
+	id = "pistol_vektor",
+	name = "Пистолет «Вектор-9»",
+	description = "Компактный самозарядный пистолет под 9x18. Первое оружие многих бродяг.",
+	category = "Weapon",
+	rarity = "Common",
+	weight = 0.8,
+	basePrice = 450,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Secondary",
+		damage = 18,
+		rpm = 300,
+		range = 180,
+		magazine = 8,
+		ammoTypes = { "ammo_9x18" },
+		reloadTime = 1.6,
+		spread = 2.2,
+		headshotMultiplier = 2.5,
+		conditionLossPerShot = 0.003,
+		automatic = false,
+	},
+})
+
+add({
+	id = "smg_kestrel",
+	name = "ПП «Пустельга»",
+	description = "Пистолет-пулемёт с высоким темпом стрельбы. Плохо держит дистанцию.",
+	category = "Weapon",
+	rarity = "Uncommon",
+	weight = 2.6,
+	basePrice = 1600,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 14,
+		rpm = 750,
+		range = 200,
+		magazine = 30,
+		ammoTypes = { "ammo_9x18" },
+		reloadTime = 2.2,
+		spread = 3.0,
+		headshotMultiplier = 2.0,
+		conditionLossPerShot = 0.0015,
+		automatic = true,
+	},
+})
+
+add({
+	id = "shotgun_hound",
+	name = "Обрез «Гончая»",
+	description = "Двуствольный обрез. Страшен вблизи, бесполезен вдали.",
+	category = "Weapon",
+	rarity = "Common",
+	weight = 2.8,
+	basePrice = 900,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 11,
+		pellets = 8,
+		rpm = 140,
+		range = 90,
+		magazine = 2,
+		ammoTypes = { "ammo_12g" },
+		reloadTime = 2.4,
+		spread = 7.0,
+		headshotMultiplier = 1.5,
+		conditionLossPerShot = 0.004,
+		automatic = false,
+	},
+})
+
+add({
+	id = "rifle_kvr",
+	name = "Автомат КВР-5",
+	description = "Армейский автомат под 5.45. Рабочая лошадка Зоны.",
+	category = "Weapon",
+	rarity = "Rare",
+	weight = 3.4,
+	basePrice = 3800,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 26,
+		rpm = 600,
+		range = 400,
+		magazine = 30,
+		ammoTypes = { "ammo_545" },
+		reloadTime = 2.5,
+		spread = 1.6,
+		headshotMultiplier = 2.2,
+		conditionLossPerShot = 0.0012,
+		automatic = true,
+	},
+})
+
+add({
+	id = "dmr_lance",
+	name = "Винтовка «Копьё»",
+	description = "Полуавтоматическая марксманская винтовка под 7.62. Точная и тяжёлая.",
+	category = "Weapon",
+	rarity = "Epic",
+	weight = 4.6,
+	basePrice = 7500,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 58,
+		rpm = 180,
+		range = 700,
+		magazine = 10,
+		ammoTypes = { "ammo_762" },
+		reloadTime = 3.0,
+		spread = 0.4,
+		headshotMultiplier = 3.0,
+		conditionLossPerShot = 0.002,
+		automatic = false,
+	},
+})
+
+-- ============================================================ Патроны
+
+add({
+	id = "ammo_9x18",
+	name = "Патроны 9x18",
+	description = "Пистолетный патрон. Слаб против брони.",
+	category = "Ammo",
+	rarity = "Common",
+	weight = 0.01,
+	basePrice = 3,
+	maxStack = 120,
+	hasCondition = false,
+	ammo = { caliber = "9x18", damageMultiplier = 1.0, penetration = 0.05 },
+})
+
+add({
+	id = "ammo_12g",
+	name = "Картечь 12 калибра",
+	description = "Дробовой патрон с крупной картечью.",
+	category = "Ammo",
+	rarity = "Common",
+	weight = 0.04,
+	basePrice = 6,
+	maxStack = 60,
+	hasCondition = false,
+	ammo = { caliber = "12g", damageMultiplier = 1.0, penetration = 0.0 },
+})
+
+add({
+	id = "ammo_545",
+	name = "Патроны 5.45x39",
+	description = "Автоматный патрон.",
+	category = "Ammo",
+	rarity = "Uncommon",
+	weight = 0.012,
+	basePrice = 7,
+	maxStack = 150,
+	hasCondition = false,
+	ammo = { caliber = "5.45x39", damageMultiplier = 1.0, penetration = 0.25 },
+})
+
+add({
+	id = "ammo_762",
+	name = "Патроны 7.62x54",
+	description = "Винтовочный патрон. Пробивает лёгкую броню.",
+	category = "Ammo",
+	rarity = "Rare",
+	weight = 0.025,
+	basePrice = 14,
+	maxStack = 80,
+	hasCondition = false,
+	ammo = { caliber = "7.62x54", damageMultiplier = 1.0, penetration = 0.45 },
+})
+
+-- ============================================================ Броня
+
+add({
+	id = "armor_jacket",
+	name = "Кожаная куртка",
+	description = "Старая куртка. Почти не защищает, зато не стесняет движений.",
+	category = "Armor",
+	rarity = "Common",
+	weight = 2.0,
+	basePrice = 300,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = { Bullet = 0.05, Claw = 0.12, Melee = 0.1, Fire = 0.05, Chemical = 0.05 },
+		conditionLossPerHit = 0.01,
+		artifactSlots = 1,
+		speedMultiplier = 1.0,
+	},
+})
+
+add({
+	id = "armor_drifter",
+	name = "Комбинезон бродяги",
+	description = "Прорезиненный комбинезон с кевларовыми вставками.",
+	category = "Armor",
+	rarity = "Uncommon",
+	weight = 5.0,
+	basePrice = 2200,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = {
+			Bullet = 0.2,
+			Claw = 0.3,
+			Melee = 0.25,
+			Fire = 0.15,
+			Electric = 0.15,
+			Chemical = 0.15,
+			Radiation = 0.2,
+		},
+		conditionLossPerHit = 0.008,
+		artifactSlots = 2,
+		speedMultiplier = 0.97,
+		carryBonus = 5,
+	},
+})
+
+add({
+	id = "armor_garrison",
+	name = "Бронежилет Гарнизона",
+	description = "Армейский бронекомплект. Тяжёлый, но держит пулю.",
+	category = "Armor",
+	rarity = "Rare",
+	weight = 9.0,
+	basePrice = 5600,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = { Bullet = 0.45, Claw = 0.4, Melee = 0.4, Fire = 0.1, Electric = 0.1, Chemical = 0.1, Radiation = 0.1 },
+		conditionLossPerHit = 0.006,
+		artifactSlots = 1,
+		speedMultiplier = 0.9,
+	},
+})
+
+add({
+	id = "armor_hazmat",
+	name = "Научный защитный костюм",
+	description = "Замкнутый костюм для работы у аномалий. Пулю держит плохо.",
+	category = "Armor",
+	rarity = "Epic",
+	weight = 7.0,
+	basePrice = 8400,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = {
+			Bullet = 0.15,
+			Claw = 0.2,
+			Melee = 0.2,
+			Fire = 0.5,
+			Electric = 0.5,
+			Chemical = 0.6,
+			Radiation = 0.7,
+			Gravity = 0.3,
+			Emission = 0.15,
+		},
+		conditionLossPerHit = 0.007,
+		artifactSlots = 3,
+		speedMultiplier = 0.95,
+	},
+})
+
+add({
+	id = "helmet_gasmask",
+	name = "Противогаз",
+	description = "Фильтрующая маска. Защищает от радиоактивной пыли и газа.",
+	category = "Helmet",
+	rarity = "Common",
+	weight = 1.0,
+	basePrice = 350,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = { Chemical = 0.25, Radiation = 0.25 },
+		conditionLossPerHit = 0.01,
+	},
+})
+
+add({
+	id = "helmet_combat",
+	name = "Боевой шлем",
+	description = "Стальной шлем со стеклом. Спасает от шальной пули в голову.",
+	category = "Helmet",
+	rarity = "Uncommon",
+	weight = 1.8,
+	basePrice = 1200,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = { Bullet = 0.25, Claw = 0.15, Melee = 0.15 },
+		conditionLossPerHit = 0.01,
+	},
+})
+
+-- ============================================================ Расходники
+
+add({
+	id = "food_bread",
+	name = "Буханка хлеба",
+	description = "Чёрствая, но сытная.",
+	category = "Consumable",
+	rarity = "Common",
+	weight = 0.3,
+	basePrice = 25,
+	maxStack = 10,
+	hasCondition = false,
+	consumable = { food = 30, water = -3, useTime = 1.5 },
+})
+
+add({
+	id = "food_canned",
+	name = "Тушёнка",
+	description = "Банка армейской тушёнки.",
+	category = "Consumable",
+	rarity = "Common",
+	weight = 0.4,
+	basePrice = 55,
+	maxStack = 10,
+	hasCondition = false,
+	consumable = { food = 50, health = 3, useTime = 2.0 },
+})
+
+add({
+	id = "drink_water",
+	name = "Бутылка воды",
+	description = "Чистая вода, редкость в этих краях.",
+	category = "Consumable",
+	rarity = "Common",
+	weight = 0.5,
+	basePrice = 30,
+	maxStack = 10,
+	hasCondition = false,
+	consumable = { water = 45, useTime = 1.2 },
+})
+
+add({
+	id = "drink_energy",
+	name = "Энергетик «Разряд»",
+	description = "Восстанавливает силы. Сердце потом скажет спасибо.",
+	category = "Consumable",
+	rarity = "Uncommon",
+	weight = 0.3,
+	basePrice = 90,
+	maxStack = 10,
+	hasCondition = false,
+	consumable = { stamina = 100, water = 10, useTime = 1.0 },
+})
+
+add({
+	id = "drink_spirit",
+	name = "Самогон «Горькая»",
+	description = "Народное средство от радиации. Выводит дозу, немного сушит.",
+	category = "Consumable",
+	rarity = "Common",
+	weight = 0.5,
+	basePrice = 80,
+	maxStack = 10,
+	hasCondition = false,
+	consumable = { radiation = -150, water = -10, useTime = 1.5 },
+})
+
+add({
+	id = "med_bandage",
+	name = "Бинт",
+	description = "Останавливает кровотечение.",
+	category = "Consumable",
+	rarity = "Common",
+	weight = 0.05,
+	basePrice = 40,
+	maxStack = 20,
+	hasCondition = false,
+	consumable = { bleeding = -6, health = 2, useTime = 2.0 },
+})
+
+add({
+	id = "med_kit",
+	name = "Аптечка",
+	description = "Гражданская аптечка первой помощи.",
+	category = "Consumable",
+	rarity = "Common",
+	weight = 0.2,
+	basePrice = 150,
+	maxStack = 10,
+	hasCondition = false,
+	consumable = { health = 35, bleeding = -2, useTime = 2.5 },
+})
+
+add({
+	id = "med_kit_army",
+	name = "Армейская аптечка",
+	description = "Мощный набор с гемостатиком.",
+	category = "Consumable",
+	rarity = "Uncommon",
+	weight = 0.3,
+	basePrice = 380,
+	maxStack = 10,
+	hasCondition = false,
+	consumable = { health = 65, bleeding = -8, useTime = 3.0 },
+})
+
+add({
+	id = "med_antirad",
+	name = "Радиопротектор",
+	description = "Препарат, быстро выводящий радиацию из организма.",
+	category = "Consumable",
+	rarity = "Uncommon",
+	weight = 0.05,
+	basePrice = 260,
+	maxStack = 10,
+	hasCondition = false,
+	consumable = { radiation = -450, useTime = 1.5 },
+})
+
+-- ============================================================ Артефакты
+
+add({
+	id = "art_cinder",
+	name = "Огарок",
+	description = "Тёплый пористый камень из горнила. Ускоряет заживление, слегка фонит.",
+	category = "Artifact",
+	rarity = "Uncommon",
+	weight = 0.5,
+	basePrice = 1500,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { healthPerSecond = 0.15, radiationPerSecond = 0.6, protection = { Fire = 0.1 } },
+})
+
+add({
+	id = "art_shellstone",
+	name = "Скорлупник",
+	description = "Слоистый нарост, твёрдый как сталь. Держит пулю, но давит на плечи.",
+	category = "Artifact",
+	rarity = "Rare",
+	weight = 1.5,
+	basePrice = 3200,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { protection = { Bullet = 0.12, Claw = 0.1 }, carryWeight = -3, radiationPerSecond = 0.4 },
+})
+
+add({
+	id = "art_moonglass",
+	name = "Лунное стекло",
+	description = "Холодный полупрозрачный кристалл. Вытягивает радиацию.",
+	category = "Artifact",
+	rarity = "Rare",
+	weight = 0.4,
+	basePrice = 4000,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { radiationPerSecond = -0.9 },
+})
+
+add({
+	id = "art_veinroot",
+	name = "Жилокорень",
+	description = "Пульсирующий корень. Кровь сворачивается быстрее.",
+	category = "Artifact",
+	rarity = "Uncommon",
+	weight = 0.6,
+	basePrice = 1800,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { bleedingResist = 0.4, radiationPerSecond = 0.3 },
+})
+
+add({
+	id = "art_stormheart",
+	name = "Сердце грозы",
+	description = "Потрескивающий шар из дуги. Наполняет тело силой.",
+	category = "Artifact",
+	rarity = "Epic",
+	weight = 0.8,
+	basePrice = 6500,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { staminaRegen = 0.6, carryWeight = 8, protection = { Electric = 0.2 }, radiationPerSecond = 0.8 },
+})
+
+-- ============================================================ Разное и квестовое
+
+add({
+	id = "loot_hide",
+	name = "Шкура грызуна",
+	description = "Жёсткая шкура мутанта. Торговцы берут на выделку.",
+	category = "Misc",
+	rarity = "Common",
+	weight = 0.8,
+	basePrice = 70,
+	maxStack = 10,
+	hasCondition = false,
+})
+
+add({
+	id = "loot_tusk",
+	name = "Клык секача",
+	description = "Трофей с кабаноподобного мутанта.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.6,
+	basePrice = 160,
+	maxStack = 10,
+	hasCondition = false,
+})
+
+add({
+	id = "loot_scrap",
+	name = "Металлолом",
+	description = "Детали, провода, гайки. Сгодится на обмен.",
+	category = "Misc",
+	rarity = "Common",
+	weight = 1.0,
+	basePrice = 15,
+	maxStack = 20,
+	hasCondition = false,
+})
+
+add({
+	id = "quest_datapad",
+	name = "Планшет с данными",
+	description = "Защищённый планшет. Кто-то очень хочет получить его обратно.",
+	category = "Quest",
+	rarity = "Rare",
+	weight = 0.3,
+	basePrice = 0,
+	maxStack = 1,
+	hasCondition = false,
+})
+
+add({
+	id = "quest_radio_part",
+	name = "Блок ретранслятора",
+	description = "Модуль для радиовышки на холме.",
+	category = "Quest",
+	rarity = "Uncommon",
+	weight = 2.0,
+	basePrice = 0,
+	maxStack = 1,
+	hasCondition = false,
+})
+
+-- ============================================================ API
+
+function Items.get(id: string): ItemDef?
+	return defs[id]
+end
+
+function Items.require(id: string): ItemDef
+	local def = defs[id]
+	if def == nil then
+		error("unknown item id " .. tostring(id), 2)
+	end
+	return def
+end
+
+function Items.exists(id: string): boolean
+	return defs[id] ~= nil
+end
+
+function Items.all(): { [string]: ItemDef }
+	return defs
+end
+
+-- Слот экипировки, в который предмет может быть надет (без номера для артефактов).
+function Items.equipSlotKind(def: ItemDef): string?
+	if def.category == "Weapon" and def.weapon then
+		return def.weapon.slot
+	elseif def.category == "Armor" then
+		return "Armor"
+	elseif def.category == "Helmet" then
+		return "Helmet"
+	elseif def.category == "Artifact" then
+		return "Artifact"
+	end
+	return nil
+end
+
+return Items

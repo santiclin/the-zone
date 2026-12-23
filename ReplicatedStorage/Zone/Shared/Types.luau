@@ -1,0 +1,327 @@
+--!strict
+-- The Zone: общие типы данных (контракт между сервером и клиентом).
+-- Владелец: Claude (backend). Любые изменения отражаются в CONTRACTS.md.
+
+-- ============================================================ Предметы
+
+export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary"
+export type ItemCategory = "Weapon" | "Ammo" | "Armor" | "Helmet" | "Consumable" | "Artifact" | "Misc" | "Quest"
+export type WeaponSlot = "Primary" | "Secondary" | "Melee"
+export type EquipSlot = "Primary" | "Secondary" | "Melee" | "Armor" | "Helmet" | "Artifact1" | "Artifact2" | "Artifact3"
+
+export type DamageType =
+	"Bullet"
+	| "Melee"
+	| "Claw"
+	| "Fire"
+	| "Electric"
+	| "Chemical"
+	| "Radiation"
+	| "Gravity"
+	| "Psi"
+	| "Fall"
+	| "Starvation"
+	| "Dehydration"
+	| "Bleeding"
+	| "Emission"
+
+-- Доля поглощаемого урона 0..1 по типам.
+export type Protection = { [string]: number }
+
+export type WeaponStats = {
+	kind: "Firearm" | "Melee",
+	slot: WeaponSlot,
+	damage: number, -- урон за попадание (за дробину для дробовика)
+	rpm: number, -- выстрелов/ударов в минуту
+	range: number, -- studs
+	magazine: number?,
+	ammoTypes: { string }?,
+	reloadTime: number?,
+	pellets: number?,
+	spread: number, -- градусы
+	headshotMultiplier: number,
+	conditionLossPerShot: number,
+	automatic: boolean,
+	staminaCost: number?, -- для ближнего боя
+}
+
+export type AmmoStats = {
+	caliber: string,
+	damageMultiplier: number,
+	penetration: number, -- 0..1, игнорирует часть пулевой защиты
+}
+
+export type ArmorStats = {
+	protection: Protection,
+	conditionLossPerHit: number,
+	artifactSlots: number?,
+	speedMultiplier: number?,
+	carryBonus: number?,
+}
+
+export type ConsumableStats = {
+	health: number?,
+	food: number?,
+	water: number?,
+	stamina: number?,
+	radiation: number?, -- отрицательное значение выводит радиацию
+	bleeding: number?, -- отрицательное значение уменьшает кровотечение
+	useTime: number?,
+}
+
+export type ArtifactStats = {
+	radiationPerSecond: number?,
+	healthPerSecond: number?,
+	staminaRegen: number?, -- множитель-добавка к регенерации, 0.2 = +20%
+	carryWeight: number?,
+	bleedingResist: number?, -- 0..1
+	protection: Protection?,
+}
+
+export type ItemDef = {
+	id: string,
+	name: string,
+	description: string,
+	category: ItemCategory,
+	rarity: Rarity,
+	weight: number, -- кг за единицу
+	basePrice: number,
+	maxStack: number,
+	hasCondition: boolean,
+	icon: string?, -- rbxassetid, заполняет Antigravity/Codex
+	model: string?, -- имя модели в ReplicatedStorage.Zone.Assets.Items
+	weapon: WeaponStats?,
+	ammo: AmmoStats?,
+	armor: ArmorStats?,
+	consumable: ConsumableStats?,
+	artifact: ArtifactStats?,
+}
+
+-- Экземпляр предмета в инвентаре.
+export type ItemInstance = {
+	uid: string,
+	id: string,
+	count: number,
+	slot: number, -- позиция в сетке рюкзака (1..Config.Inventory.GridSlots)
+	condition: number?, -- 0..1, только для hasCondition
+	loaded: number?, -- патронов в магазине
+	loadedAmmo: string?, -- id патронов в магазине
+}
+
+export type Inventory = {
+	items: { [string]: ItemInstance },
+	equipment: { [string]: string }, -- EquipSlot -> uid
+	activeWeapon: WeaponSlot?,
+	money: number,
+	nextUid: number,
+}
+
+-- ============================================================ Персонаж
+
+export type SurvivalStats = {
+	health: number,
+	maxHealth: number,
+	food: number, -- 100 = сыт, 0 = голод
+	water: number, -- 100 = напоен, 0 = жажда
+	stamina: number,
+	radiation: number, -- доза 0..Config.Survival.MaxRadiation
+	bleeding: number, -- интенсивность 0..Config.Survival.MaxBleeding
+}
+
+-- ============================================================ Квесты
+
+export type QuestObjectiveKind = "Kill" | "Collect" | "Reach" | "Talk" | "Event" | "Interact"
+
+export type QuestObjectiveDef = {
+	kind: QuestObjectiveKind,
+	-- Kill: archetypeId или "faction:<FactionId>"; Collect: itemId; Reach: RegionId; Talk: giverId/traderId;
+	-- Event: id события ("EmissionSurvived"); Interact: ObjectiveId маркера Zone_QuestObject
+	target: string,
+	count: number,
+	text: string,
+}
+
+export type QuestReward = {
+	money: number?,
+	items: { { id: string, count: number } }?,
+	reputation: { [string]: number }?,
+}
+
+export type QuestDef = {
+	id: string,
+	title: string,
+	description: string,
+	giver: string, -- traderId / giverId
+	story: boolean,
+	requires: { string }?,
+	minReputation: { faction: string, value: number }?,
+	objectives: { QuestObjectiveDef },
+	rewards: QuestReward,
+	consumeCollected: boolean?,
+	repeatable: boolean?,
+}
+
+export type QuestState = "Active" | "ReadyToTurnIn"
+
+export type QuestProgress = {
+	id: string,
+	progress: { number },
+	acceptedAt: number,
+}
+
+export type QuestLog = {
+	active: { [string]: QuestProgress },
+	completed: { [string]: number }, -- questId -> сколько раз выполнен
+}
+
+-- ============================================================ Профиль (DataStore)
+
+export type ProfileData = {
+	version: number,
+	stats: SurvivalStats,
+	inventory: Inventory,
+	quests: QuestLog,
+	reputation: { [string]: number },
+	respawnPoint: string?,
+	playTime: number,
+	deaths: number,
+	kills: { [string]: number },
+	createdAt: number,
+}
+
+-- ============================================================ Снимки для клиента (S->C)
+
+export type StateSnapshot = {
+	health: number,
+	maxHealth: number,
+	food: number,
+	water: number,
+	stamina: number,
+	maxStamina: number,
+	radiation: number,
+	maxRadiation: number,
+	bleeding: number,
+	weight: number,
+	maxWeight: number,
+	hardWeight: number,
+	sprinting: boolean,
+	dead: boolean,
+	inShelter: boolean,
+	reloading: boolean,
+}
+
+export type InventorySnapshot = {
+	items: { ItemInstance }, -- отсортировано по slot
+	equipment: { [string]: string },
+	activeWeapon: WeaponSlot?,
+	money: number,
+	weight: number,
+	maxWeight: number,
+	hardWeight: number,
+	gridSlots: number,
+	artifactSlots: number,
+}
+
+export type QuestView = {
+	id: string,
+	title: string,
+	description: string,
+	story: boolean,
+	giver: string,
+	giverName: string,
+	ready: boolean,
+	objectives: { { text: string, current: number, required: number, done: boolean } },
+	rewards: QuestReward,
+}
+
+export type QuestSnapshot = {
+	active: { QuestView },
+	completed: { string },
+}
+
+export type ReputationSnapshot = {
+	[string]: { value: number, attitude: "Hostile" | "Neutral" | "Friendly" },
+}
+
+export type TraderStockEntry = {
+	id: string,
+	count: number,
+	price: number,
+	condition: number?,
+}
+
+export type TraderView = {
+	traderId: string,
+	name: string,
+	faction: string,
+	attitude: "Hostile" | "Neutral" | "Friendly",
+	stock: { TraderStockEntry },
+	buysCategories: { ItemCategory },
+	sellPrices: { [string]: number }, -- uid -> цена, за которую торговец купит предмет игрока
+	repairPrices: { [string]: number }, -- uid -> цена ремонта (только если торговец чинит)
+	questOffers: { QuestView },
+	questTurnIns: { string },
+}
+
+export type DialogView = {
+	giverId: string,
+	name: string,
+	faction: string,
+	greeting: string,
+	questOffers: { QuestView },
+	questTurnIns: { string },
+}
+
+export type WorldEventPhase = "Calm" | "Warning" | "Active" | "Aftermath"
+
+export type WorldEventSnapshot = {
+	kind: string, -- "Emission" | "MutantPack" | "SupplyDrop"
+	phase: WorldEventPhase,
+	startedAt: number, -- workspace:GetServerTimeNow()
+	endsAt: number,
+	position: Vector3?,
+	message: string?,
+}
+
+export type NotifyKind = "Info" | "Success" | "Warning" | "Danger" | "Quest" | "Trade"
+
+export type Notification = {
+	kind: NotifyKind,
+	text: string,
+	duration: number?,
+}
+
+export type HitInfo = {
+	position: Vector3,
+	targetId: string?, -- id NPC, если попали в NPC
+	damage: number,
+	headshot: boolean,
+	killed: boolean,
+}
+
+export type DeathInfo = {
+	cause: DamageType,
+	killer: string?, -- имя/архетип убийцы
+	respawnAt: number, -- GetServerTimeNow()
+	stashPosition: Vector3?,
+}
+
+-- Унифицированный ответ на RemoteFunction.
+export type ActionResult = {
+	ok: boolean,
+	err: string?, -- код ошибки, см. CONTRACTS.md
+	message: string?, -- человекочитаемый текст (RU)
+	data: any?,
+}
+
+export type FullSync = {
+	state: StateSnapshot,
+	inventory: InventorySnapshot,
+	quests: QuestSnapshot,
+	reputation: ReputationSnapshot,
+	worldEvent: WorldEventSnapshot,
+	serverTime: number,
+	contractVersion: number,
+}
+
+return nil

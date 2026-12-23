@@ -1,0 +1,286 @@
+--!strict
+-- Таблицы лута. Имена контейнерных таблиц совпадают с CONTRACTS.md §2.6 (атрибут LootTable).
+
+local LootCore = require(script.Parent.Parent.Core.Loot)
+
+type LootTable = LootCore.LootTable
+
+local tables: { [string]: LootTable } = {}
+
+local function e(id: string, min: number, max: number, weight: number, cond: { number }?): LootCore.LootEntry
+	return { id = id, min = min, max = max, weight = weight, condition = cond }
+end
+
+local FOOD = {
+	e("food_bread", 1, 2, 10),
+	e("food_canned", 1, 1, 6),
+	e("drink_water", 1, 2, 10),
+	e("drink_energy", 1, 1, 3),
+	e("drink_spirit", 1, 1, 4),
+}
+
+-- ============================================================ контейнеры (карта)
+
+tables.village_basic = {
+	rolls = { 1, 3 },
+	money = { 0, 60 },
+	emptyChance = 0.1,
+	entries = {
+		FOOD[1],
+		FOOD[3],
+		FOOD[5],
+		e("med_bandage", 1, 2, 8),
+		e("ammo_9x18", 8, 20, 8),
+		e("loot_scrap", 1, 3, 6),
+	},
+}
+
+tables.village_stash = {
+	rolls = { 2, 4 },
+	money = { 50, 250 },
+	entries = {
+		e("med_kit", 1, 1, 8),
+		e("med_antirad", 1, 1, 5),
+		e("ammo_9x18", 15, 30, 8),
+		e("ammo_12g", 6, 12, 6),
+		e("drink_energy", 1, 1, 4),
+		e("helmet_gasmask", 1, 1, 2, { 0.4, 0.8 }),
+		e("art_cinder", 1, 1, 1),
+	},
+}
+
+tables.railway_cargo = {
+	rolls = { 1, 3 },
+	money = { 0, 80 },
+	emptyChance = 0.15,
+	entries = {
+		e("loot_scrap", 1, 4, 12),
+		FOOD[2],
+		e("ammo_12g", 4, 10, 6),
+		e("ammo_545", 10, 25, 3),
+		e("med_bandage", 1, 2, 5),
+	},
+}
+
+tables.swamp_cache = {
+	rolls = { 1, 3 },
+	money = { 20, 120 },
+	entries = {
+		e("drink_spirit", 1, 2, 8),
+		e("med_antirad", 1, 1, 6),
+		e("ammo_12g", 6, 12, 6),
+		e("shotgun_hound", 1, 1, 2, { 0.3, 0.7 }),
+		e("art_veinroot", 1, 1, 1),
+	},
+}
+
+tables.scrap_tech = {
+	rolls = { 1, 4 },
+	emptyChance = 0.2,
+	entries = {
+		e("loot_scrap", 2, 5, 14),
+		e("drink_energy", 1, 1, 3),
+		e("ammo_9x18", 5, 15, 4),
+	},
+}
+
+tables.factory_industrial = {
+	rolls = { 2, 3 },
+	money = { 40, 160 },
+	entries = {
+		e("loot_scrap", 2, 4, 8),
+		e("ammo_545", 15, 30, 6),
+		e("smg_kestrel", 1, 1, 2, { 0.3, 0.8 }),
+		e("helmet_gasmask", 1, 1, 3, { 0.5, 0.9 }),
+		e("med_kit", 1, 1, 4),
+	},
+}
+
+tables.military_armory = {
+	rolls = { 2, 4 },
+	money = { 100, 400 },
+	entries = {
+		e("ammo_545", 20, 45, 10),
+		e("ammo_762", 10, 20, 4),
+		e("rifle_kvr", 1, 1, 3, { 0.4, 0.9 }),
+		e("helmet_combat", 1, 1, 3, { 0.5, 1 }),
+		e("armor_garrison", 1, 1, 1, { 0.4, 0.8 }),
+		e("med_kit_army", 1, 1, 5),
+	},
+}
+
+tables.forest_hunter = {
+	rolls = { 1, 3 },
+	money = { 20, 100 },
+	entries = {
+		e("ammo_12g", 6, 14, 8),
+		e("loot_hide", 1, 2, 6),
+		e("loot_tusk", 1, 1, 3),
+		e("food_canned", 1, 2, 6),
+		e("knife_field", 1, 1, 2, { 0.5, 1 }),
+	},
+}
+
+tables.residential_apartment = {
+	rolls = { 1, 3 },
+	money = { 10, 150 },
+	emptyChance = 0.15,
+	entries = {
+		FOOD[1],
+		FOOD[2],
+		FOOD[4],
+		e("med_kit", 1, 1, 4),
+		e("med_antirad", 1, 1, 4),
+		e("ammo_9x18", 10, 20, 4),
+		e("loot_scrap", 1, 2, 5),
+	},
+}
+
+tables.lab_classified = {
+	rolls = { 2, 4 },
+	money = { 200, 700 },
+	entries = {
+		e("med_antirad", 1, 2, 8),
+		e("med_kit_army", 1, 2, 6),
+		e("armor_hazmat", 1, 1, 1, { 0.5, 0.9 }),
+		e("art_moonglass", 1, 1, 2),
+		e("art_stormheart", 1, 1, 1),
+		e("ammo_762", 10, 20, 4),
+	},
+}
+
+tables.central_legendary = {
+	rolls = { 3, 5 },
+	money = { 500, 1500 },
+	entries = {
+		e("dmr_lance", 1, 1, 2, { 0.6, 1 }),
+		e("armor_hazmat", 1, 1, 2, { 0.7, 1 }),
+		e("art_stormheart", 1, 1, 3),
+		e("art_moonglass", 1, 1, 3),
+		e("art_shellstone", 1, 1, 3),
+		e("ammo_762", 20, 40, 6),
+		e("med_kit_army", 2, 3, 6),
+	},
+}
+
+tables.medical_box = {
+	rolls = { 1, 3 },
+	entries = {
+		e("med_bandage", 1, 3, 10),
+		e("med_kit", 1, 1, 7),
+		e("med_kit_army", 1, 1, 2),
+		e("med_antirad", 1, 1, 5),
+	},
+}
+
+-- ============================================================ лут на земле
+
+tables.ground_junk = {
+	rolls = { 1, 1 },
+	entries = { e("loot_scrap", 1, 2, 10), FOOD[1], FOOD[3], e("ammo_9x18", 4, 10, 6), e("med_bandage", 1, 1, 5) },
+}
+
+tables.supply_drop = {
+	rolls = { 3, 5 },
+	money = { 150, 500 },
+	guaranteed = { e("med_kit_army", 1, 1, 1) },
+	entries = {
+		e("ammo_545", 30, 60, 8),
+		e("ammo_762", 10, 20, 5),
+		e("med_antirad", 1, 2, 8),
+		e("food_canned", 2, 3, 6),
+		e("drink_water", 2, 3, 6),
+		e("rifle_kvr", 1, 1, 2, { 0.6, 1 }),
+		e("helmet_combat", 1, 1, 2, { 0.6, 1 }),
+	},
+}
+
+-- ============================================================ трупы
+
+tables.corpse_gnawer = {
+	rolls = { 0, 1 },
+	entries = { e("loot_hide", 1, 1, 1) },
+}
+
+tables.corpse_tusker = {
+	rolls = { 1, 1 },
+	entries = { e("loot_tusk", 1, 1, 3), e("loot_hide", 1, 1, 1) },
+}
+
+tables.corpse_mutant = {
+	rolls = { 0, 1 },
+	entries = { e("loot_hide", 1, 1, 3), e("loot_tusk", 1, 1, 1) },
+}
+
+tables.corpse_mutant_rare = {
+	rolls = { 1, 2 },
+	entries = { e("loot_tusk", 1, 2, 3), e("loot_hide", 1, 2, 2) },
+}
+
+tables.corpse_drifter = {
+	rolls = { 1, 2 },
+	money = { 10, 80 },
+	entries = {
+		e("ammo_9x18", 6, 16, 8),
+		e("food_bread", 1, 1, 4),
+		e("med_bandage", 1, 1, 4),
+		e("drink_spirit", 1, 1, 2),
+	},
+}
+
+tables.corpse_drifter_rich = {
+	rolls = { 1, 3 },
+	money = { 40, 160 },
+	entries = { e("ammo_545", 10, 25, 8), e("med_kit", 1, 1, 4), e("food_canned", 1, 1, 4), e("med_antirad", 1, 1, 2) },
+}
+
+tables.corpse_scavenger = {
+	rolls = { 1, 2 },
+	money = { 20, 120 },
+	entries = {
+		e("ammo_9x18", 6, 18, 8),
+		e("ammo_12g", 3, 8, 5),
+		e("drink_spirit", 1, 1, 4),
+		e("pistol_vektor", 1, 1, 2, { 0.2, 0.6 }),
+		e("shotgun_hound", 1, 1, 1, { 0.2, 0.5 }),
+		e("loot_scrap", 1, 2, 3),
+	},
+}
+
+tables.corpse_military = {
+	rolls = { 1, 3 },
+	money = { 50, 200 },
+	entries = {
+		e("ammo_545", 15, 30, 10),
+		e("med_kit_army", 1, 1, 3),
+		e("rifle_kvr", 1, 1, 2, { 0.3, 0.7 }),
+		e("helmet_combat", 1, 1, 1, { 0.3, 0.7 }),
+	},
+}
+
+tables.corpse_scientist = {
+	rolls = { 1, 2 },
+	money = { 50, 200 },
+	entries = { e("med_antirad", 1, 2, 6), e("med_kit", 1, 1, 4), e("drink_energy", 1, 1, 3) },
+}
+
+-- ============================================================ API
+
+local aliases: { [string]: string } = {
+	pripyat_apartment = "residential_apartment", -- временный алиас (CONTRACTS §2.6)
+}
+
+local LootTables = {}
+
+function LootTables.get(name: string?): LootTable?
+	if name == nil then
+		return nil
+	end
+	return tables[name] or tables[aliases[name] or ""]
+end
+
+function LootTables.all(): { [string]: LootTable }
+	return tables
+end
+
+return LootTables

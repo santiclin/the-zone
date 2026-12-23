@@ -1,0 +1,250 @@
+--!strict
+-- Смерть и возрождение: тайник с рюкзаком, точка возрождения, отдых у костра, порталы.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Types = require(Shared.Types)
+local Config = require(Shared.Config)
+local Tags = require(Shared.Tags)
+local Items = require(Shared.Items)
+
+local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
+local LootCore = require(ServerStorage.ZoneServer.Core.Loot)
+
+local Lib = script.Parent.Parent.Lib
+local Net = require(Lib.Net)
+local Markers = require(Lib.Markers)
+local PlayerService = require(script.Parent.PlayerService)
+local InventoryService = require(script.Parent.InventoryService)
+local VitalsService = require(script.Parent.VitalsService)
+local LootService = require(script.Parent.LootService)
+
+type Session = PlayerService.Session
+
+local RespawnService = {}
+
+local D = Config.Death
+local FALLBACK = CFrame.new(0, 10, 0)
+
+local function spawnCFrame(inst: Instance): CFrame
+	local pos = Markers.position(inst) or Vector3.zero
+	local yaw = math.rad(Markers.num(inst, "FacingYaw", 0))
+	return CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
+end
+
+local function findSpawn(id: string?): Instance?
+	local all = Markers.all(Tags.PlayerSpawn)
+	if id then
+		for _, inst in all do
+			if Markers.str(inst, "SpawnId") == id then
+				return inst
+			end
+		end
+	end
+	for _, inst in all do
+		if Markers.bool(inst, "IsDefault", false) then
+			return inst
+		end
+	end
+	return all[1]
+end
+
+function RespawnService.spawnPoint(s: Session): CFrame
+	local inst = findSpawn(s.profile.respawnPoint)
+	if inst then
+		return spawnCFrame(inst)
+	end
+	return FALLBACK
+end
+
+local function nearestSpawn(position: Vector3): Instance?
+	local best: Instance? = nil
+	local bestDist = math.huge
+	for _, inst in Markers.all(Tags.PlayerSpawn) do
+		local p = Markers.position(inst)
+		if p then
+			local d = (p - position).Magnitude
+			if d < bestDist then
+				best = inst
+				bestDist = d
+			end
+		end
+	end
+	return best
+end
+
+-- ============================================================ смерть
+
+local CAUSE_TEXT: { [string]: string } = {
+	Bullet = "застрелен",
+	Claw = "растерзан",
+	Melee = "забит",
+	Fire = "сгорел",
+	Electric = "убит током",
+	Chemical = "разъеден кислотой",
+	Radiation = "погиб от облучения",
+	Gravity = "раздавлен аномалией",
+	Psi = "сошёл с ума",
+	Fall = "разбился",
+	Starvation = "умер от голода",
+	Dehydration = "умер от жажды",
+	Bleeding = "истёк кровью",
+	Emission = "погиб в выбросе",
+}
+
+local function onDied(s: Session, cause: string, killer: string?, position: Vector3)
+	local inv = s.profile.inventory
+	s.profile.deaths += 1
+
+	-- рюкзак (всё неэкипированное, кроме квестовых предметов) остаётся в тайнике
+	local drops: { LootCore.LootDrop } = {}
+	if D.DropBackpack then
+		local toRemove: { string } = {}
+		for uid, item in inv.items do
+			local def = Items.get(item.id)
+			if def and def.category ~= "Quest" and InventoryCore.equippedSlotOf(inv, uid) == nil then
+				table.insert(drops, { id = item.id, count = item.count, condition = item.condition })
+				table.insert(toRemove, uid)
+			end
+		end
+		for _, uid in toRemove do
+			InventoryCore.remove(inv, uid)
+		end
+	end
+	local lostMoney = math.floor(inv.money * D.MoneyLossRatio)
+	inv.money -= lostMoney
+	local stashPos: Vector3? = nil
+	if #drops > 0 or lostMoney > 0 then
+		local stash = LootService.createStash(position, drops, lostMoney, {
+			kind = "Death",
+			owner = s.player,
+			lifetime = D.StashLifetime,
+			label = "Ваш рюкзак",
+		})
+		stashPos = if stash then Markers.position(stash) else nil
+	end
+	InventoryService.changed(s)
+
+	local info: Types.DeathInfo = {
+		cause = cause :: any,
+		killer = killer,
+		respawnAt = Workspace:GetServerTimeNow() + D.RespawnDelay,
+		stashPosition = stashPos,
+	}
+	Net.send(s.player, "Death", info)
+	local text = "Вы " .. (CAUSE_TEXT[cause] or "погибли") .. (if killer then " (" .. killer .. ")" else "")
+	PlayerService.notify(s.player, "Danger", text, D.RespawnDelay)
+
+	task.delay(D.RespawnDelay, function()
+		if s.player.Parent == nil or PlayerService.get(s.player) ~= s then
+			return
+		end
+		RespawnService.respawn(s)
+	end)
+end
+
+function RespawnService.respawn(s: Session)
+	local st = s.profile.stats
+	st.health = D.RespawnHealth
+	st.food = math.max(st.food, D.RespawnMinFoodWater)
+	st.water = math.max(st.water, D.RespawnMinFoodWater)
+	st.stamina = Config.Survival.MaxStamina
+	st.radiation = 0
+	st.bleeding = 0
+	s.dead = false
+	s.busyUntil = 0
+	s.player:SetAttribute("ZoneDead", false)
+	PlayerService.spawnCharacter(s, RespawnService.spawnPoint(s))
+	Net.send(s.player, "Respawned")
+	PlayerService.markDirty(s, "State")
+	PlayerService.markDirty(s, "Inventory")
+end
+
+-- ============================================================ костры и порталы
+
+local restCooldown: { [Player]: number } = {}
+
+local function rest(player: Player, campfire: Instance)
+	local s = PlayerService.alive(player)
+	if s == nil then
+		return
+	end
+	local now = os.clock()
+	if now < (restCooldown[player] or 0) then
+		PlayerService.notify(player, "Info", "Вы уже отдохнули. Попробуйте позже")
+		return
+	end
+	restCooldown[player] = now + 90
+	local pos = Markers.position(campfire) or Vector3.zero
+	local spawn = nearestSpawn(pos)
+	local spawnId = spawn and Markers.str(spawn, "SpawnId")
+	if spawnId then
+		s.profile.respawnPoint = spawnId
+	end
+	VitalsService.heal(s, 15)
+	s.profile.stats.stamina = Config.Survival.MaxStamina
+	PlayerService.notify(player, "Success", if spawnId then "Вы отдохнули у костра. Точка возрождения сохранена" else "Вы отдохнули у костра")
+end
+
+local function usePortal(player: Player, portal: Instance)
+	local s = PlayerService.alive(player)
+	if s == nil then
+		return
+	end
+	local keyId = Markers.str(portal, "RequiresKeyId")
+	if keyId and InventoryCore.countOf(s.profile.inventory, keyId) <= 0 then
+		local def = Items.get(keyId)
+		PlayerService.notify(player, "Warning", "Нужен ключ: " .. (if def then def.name else keyId))
+		return
+	end
+	local targetId = Markers.str(portal, "TargetPortalId")
+	for _, other in Markers.all(Tags.Portal) do
+		if Markers.str(other, "PortalId") == targetId then
+			local p = Markers.position(other)
+			if p then
+				PlayerService.teleport(s, CFrame.new(p + Vector3.new(0, 4, 0)))
+			end
+			return
+		end
+	end
+	PlayerService.notify(player, "Warning", "Проход завален")
+end
+
+function RespawnService.init()
+	VitalsService.Died:Connect(onDied)
+	PlayerService.Loaded:Connect(function(s)
+		PlayerService.spawnCharacter(s, RespawnService.spawnPoint(s))
+	end)
+	PlayerService.Removing:Connect(function(s)
+		restCooldown[s.player] = nil
+	end)
+
+	Markers.each(Tags.Campfire, function(inst)
+		local prompt = Markers.prompt(inst, { kind = "Rest", action = "Отдохнуть", object = "Костёр", holdDuration = 1.5 })
+		if prompt then
+			prompt.Triggered:Connect(function(player)
+				rest(player, inst)
+			end)
+		end
+	end)
+	Markers.each(Tags.Portal, function(inst)
+		local prompt = Markers.prompt(inst, {
+			kind = "Portal",
+			action = Markers.str(inst, "InteractionText", "Пройти") or "Пройти",
+			object = Markers.str(inst, "DisplayName", "") or "",
+			holdDuration = 0.5,
+		})
+		if prompt then
+			prompt.Triggered:Connect(function(player)
+				usePortal(player, inst)
+			end)
+		end
+	end)
+end
+
+function RespawnService.start() end
+
+return RespawnService

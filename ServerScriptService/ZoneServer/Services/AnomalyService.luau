@@ -1,0 +1,327 @@
+--!strict
+-- Аномалии (урон, импульсы, радиация) и артефакты (появление и подбор).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Tags = require(Shared.Tags)
+local Items = require(Shared.Items)
+local Config = require(Shared.Config)
+
+local Anomalies = require(ServerStorage.ZoneServer.Data.Anomalies)
+
+local Lib = script.Parent.Parent.Lib
+local Net = require(Lib.Net)
+local Markers = require(Lib.Markers)
+local WorldBridge = require(Lib.WorldBridge)
+local PlayerService = require(script.Parent.PlayerService)
+local InventoryService = require(script.Parent.InventoryService)
+local VitalsService = require(script.Parent.VitalsService)
+local EnvironmentService = require(script.Parent.EnvironmentService)
+
+type Session = PlayerService.Session
+
+local AnomalyService = {}
+
+type Anomaly = {
+	inst: Instance,
+	def: Anomalies.AnomalyDef,
+	radius: number,
+	damage: number,
+	cooldown: number,
+	armedAt: number,
+	tier: number,
+	artifactChance: number,
+	artifact: Instance?,
+	nextArtifactRoll: number,
+}
+
+type ArtifactPoint = {
+	inst: Instance,
+	def: Anomalies.AnomalyDef?,
+	tier: number,
+	respawn: number,
+	artifact: Instance?,
+	nextRoll: number,
+}
+
+local anomalies: { [Instance]: Anomaly } = {}
+local points: { [Instance]: ArtifactPoint } = {}
+local folder: Folder
+local rng = Random.new()
+local TICK = 0.2
+
+local function rand(): number
+	return rng:NextNumber()
+end
+
+-- ============================================================ артефакты
+
+local function createPickup(itemId: string, position: Vector3, onTaken: () -> ()): Instance
+	local def = Items.get(itemId)
+	local holder: Instance
+	local assets = ReplicatedStorage.Zone:FindFirstChild("WorldAssets")
+	local artFolder = assets and assets:FindFirstChild("Artifacts")
+	local template = artFolder and artFolder:FindFirstChild(itemId)
+	if template and (template:IsA("Model") or template:IsA("BasePart")) then
+		local clone = template:Clone()
+		if clone:IsA("Model") then
+			clone:PivotTo(CFrame.new(position))
+			for _, d in clone:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = false
+				end
+			end
+		elseif clone:IsA("BasePart") then
+			clone.Anchored = true
+			clone.CanCollide = false
+			clone.CFrame = CFrame.new(position)
+		end
+		holder = clone
+	else
+		local orb = Instance.new("Part")
+		orb.Shape = Enum.PartType.Ball
+		orb.Size = Vector3.new(0.9, 0.9, 0.9)
+		orb.Material = Enum.Material.Neon
+		orb.Color = if def then Config.Rarity[def.rarity].color else Color3.new(1, 1, 1)
+		orb.Anchored = true
+		orb.CanCollide = false
+		orb.CFrame = CFrame.new(position)
+		local light = Instance.new("PointLight")
+		light.Color = orb.Color
+		light.Range = 8
+		light.Brightness = 1.5
+		light.Parent = orb
+		holder = orb
+	end
+	holder.Name = "Artifact_" .. itemId
+	holder:SetAttribute("ItemId", itemId)
+	holder.Parent = folder
+	CollectionService:AddTag(holder, Tags.ArtifactPickup)
+	local prompt = Markers.prompt(holder, {
+		kind = "PickUp",
+		action = "Подобрать",
+		object = if def then def.name else itemId,
+		holdDuration = 0.5,
+		distance = 8,
+	})
+	if prompt then
+		prompt.Triggered:Connect(function(player)
+			local s = PlayerService.alive(player)
+			if s == nil or holder.Parent == nil then
+				return
+			end
+			local ok, err = InventoryService.give(s, itemId, 1)
+			if not ok then
+				PlayerService.notify(player, "Warning", InventoryService.errorText(err))
+				return
+			end
+			PlayerService.notify(player, "Success", "Найден артефакт: " .. (if def then def.name else itemId))
+			holder:Destroy()
+			onTaken()
+		end)
+	end
+	return holder
+end
+
+local function spawnAtPoint(p: ArtifactPoint, multiplier: number)
+	if p.artifact and p.artifact.Parent then
+		return
+	end
+	local def = p.def
+	if def == nil then
+		return
+	end
+	local chance = math.clamp(Markers.num(p.inst, "SpawnChance", 0.5) * multiplier, 0, 1)
+	if rand() > chance then
+		return
+	end
+	local itemId = Anomalies.rollArtifact(def, p.tier, rand)
+	local pos = Markers.position(p.inst)
+	if itemId and pos then
+		p.artifact = createPickup(itemId, pos, function()
+			p.artifact = nil
+			p.nextRoll = os.clock() + p.respawn
+		end)
+	end
+end
+
+local function spawnAtAnomaly(a: Anomaly, multiplier: number)
+	if a.artifact and a.artifact.Parent then
+		return
+	end
+	if a.artifactChance <= 0 then
+		return
+	end
+	if rand() > math.clamp(a.artifactChance * multiplier, 0, 1) then
+		return
+	end
+	local itemId = Anomalies.rollArtifact(a.def, a.tier, rand)
+	local center = Markers.position(a.inst)
+	if itemId == nil or center == nil then
+		return
+	end
+	local angle = rand() * math.pi * 2
+	local r = a.radius * (0.3 + 0.4 * rand())
+	local pos = Markers.ground(center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r), { folder })
+	a.artifact = createPickup(itemId, pos + Vector3.new(0, 0.8, 0), function()
+		a.artifact = nil
+		a.nextArtifactRoll = os.clock() + 600
+	end)
+end
+
+-- Повторно разыграть артефакты (после выброса).
+function AnomalyService.respawnArtifacts(multiplier: number)
+	for _, p in points do
+		spawnAtPoint(p, multiplier)
+	end
+	for _, a in anomalies do
+		spawnAtAnomaly(a, multiplier)
+	end
+end
+
+-- ============================================================ урон
+
+local function trigger(a: Anomaly, s: Session, root: BasePart, center: Vector3)
+	local now = os.clock()
+	a.armedAt = now + a.cooldown
+	a.inst:SetAttribute("IsActive", false)
+	a.inst:SetAttribute("LastTriggeredAt", Workspace:GetServerTimeNow())
+	WorldBridge.anomalyDischarge(a.inst)
+	task.delay(a.cooldown, function()
+		if a.inst.Parent then
+			a.inst:SetAttribute("IsActive", true)
+		end
+	end)
+	VitalsService.damage(s.player, a.damage, a.def.damageType, { source = a.def.name, sourcePosition = center, bleed = 0 })
+	if a.def.impulse then
+		-- Толчок по горизонтали, подъём ограничен: иначе приземление само наносит урон от падения.
+		local away = (root.Position - center) * Vector3.new(1, 0, 1)
+		local dir = if away.Magnitude > 0.1 then away.Unit else Vector3.zero
+		local lift = math.min(math.abs(a.def.impulse) * 0.5, Config.Survival.FallDamageMinVelocity * 0.8)
+		local impulse = (dir * a.def.impulse + Vector3.new(0, lift, 0)) * root.AssemblyMass
+		Net.send(s.player, "AnomalyImpulse", impulse)
+	end
+end
+
+local function tick(dt: number)
+	local now = os.clock()
+	for _, s in PlayerService.all() do
+		if not s.loaded or s.dead or s.root == nil then
+			continue
+		end
+		local root = s.root :: BasePart
+		local pos = root.Position
+		for inst, a in anomalies do
+			if inst.Parent == nil then
+				continue
+			end
+			local center = Markers.position(inst)
+			if center == nil then
+				continue
+			end
+			local dist = (pos - center).Magnitude
+			if a.def.mode == "Continuous" then
+				if dist <= a.radius then
+					local falloff = 1 - 0.5 * (dist / a.radius)
+					if a.damage > 0 then
+						VitalsService.damage(s.player, a.damage * dt * falloff, a.def.damageType, {
+							source = a.def.name,
+							sourcePosition = center,
+							bleed = 0,
+						})
+					end
+					if a.def.radiation then
+						EnvironmentService.addRadiation(s, a.def.radiation * falloff)
+					end
+					if a.def.staminaDrain then
+						local st = s.profile.stats
+						st.stamina = math.max(0, st.stamina - a.def.staminaDrain * dt)
+					end
+				end
+			elseif dist <= a.radius and now >= a.armedAt then
+				trigger(a, s, root, center)
+			end
+		end
+	end
+	-- плановое появление артефактов
+	for _, p in points do
+		if (p.artifact == nil or p.artifact.Parent == nil) and now >= p.nextRoll then
+			p.nextRoll = now + p.respawn
+			spawnAtPoint(p, 1)
+		end
+	end
+	for _, a in anomalies do
+		if (a.artifact == nil or a.artifact.Parent == nil) and now >= a.nextArtifactRoll then
+			a.nextArtifactRoll = now + 900
+			spawnAtAnomaly(a, 1)
+		end
+	end
+end
+
+function AnomalyService.init()
+	local f = Instance.new("Folder")
+	f.Name = "ZoneArtifacts"
+	f.Parent = Workspace
+	folder = f
+
+	Markers.each(Tags.Anomaly, function(inst)
+		local typeName = Markers.str(inst, "AnomalyType")
+		local def = Anomalies.resolve(typeName)
+		if def == nil then
+			warn(("[Zone] unknown AnomalyType '%s' on %s"):format(tostring(typeName), inst:GetFullName()))
+			return
+		end
+		local a: Anomaly = {
+			inst = inst,
+			def = def,
+			radius = Markers.num(inst, "Radius", def.radius),
+			damage = Markers.num(inst, "Damage", def.damage),
+			cooldown = Markers.num(inst, "TriggerCooldown", def.cooldown),
+			armedAt = 0,
+			tier = Markers.num(inst, "ArtifactTier", 1),
+			artifactChance = Markers.num(inst, "ArtifactSpawnChance", 0),
+			artifact = nil,
+			nextArtifactRoll = 0,
+		}
+		anomalies[inst] = a
+		inst:SetAttribute("IsActive", true)
+	end, function(inst)
+		anomalies[inst] = nil
+	end)
+
+	Markers.each(Tags.ArtifactSpawn, function(inst)
+		points[inst] = {
+			inst = inst,
+			def = Anomalies.resolve(Markers.str(inst, "AnomalyType")) or Anomalies.resolve("Thermal"),
+			tier = Markers.num(inst, "Tier", 1),
+			respawn = Markers.num(inst, "RespawnSeconds", 900),
+			artifact = nil,
+			nextRoll = 0,
+		}
+	end, function(inst)
+		points[inst] = nil
+	end)
+end
+
+function AnomalyService.start()
+	task.spawn(function()
+		local last = os.clock()
+		while true do
+			task.wait(TICK)
+			local now = os.clock()
+			local dt = math.min(now - last, 1)
+			last = now
+			local ok, err = (pcall :: any)(tick, dt)
+			if not ok then
+				warn("[Zone] anomaly tick: " .. tostring(err))
+			end
+		end
+	end)
+end
+
+return AnomalyService

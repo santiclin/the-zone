@@ -1,0 +1,268 @@
+--!strict
+-- Выбросы и динамические события (стая мутантов, сброс припасов).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Types = require(Shared.Types)
+local Config = require(Shared.Config)
+local Tags = require(Shared.Tags)
+
+local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
+
+local Lib = script.Parent.Parent.Lib
+local Net = require(Lib.Net)
+local Markers = require(Lib.Markers)
+local WorldBridge = require(Lib.WorldBridge)
+local PlayerService = require(script.Parent.PlayerService)
+local VitalsService = require(script.Parent.VitalsService)
+local AnomalyService = require(script.Parent.AnomalyService)
+local AIService = require(script.Parent.AIService)
+local LootService = require(script.Parent.LootService)
+local QuestService = require(script.Parent.QuestService)
+
+type Session = PlayerService.Session
+
+local WorldEventService = {}
+
+local E = Config.Emission
+local rng = Random.new()
+
+local emission: Types.WorldEventSnapshot = {
+	kind = "Emission",
+	phase = "Calm",
+	startedAt = 0,
+	endsAt = 0,
+}
+local forceEmission = false
+local survivors: { [Player]: boolean } = {}
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function setPhase(phase: Types.WorldEventPhase, duration: number, message: string?)
+	emission = {
+		kind = "Emission",
+		phase = phase,
+		startedAt = now(),
+		endsAt = now() + duration,
+		message = message,
+	}
+	local zone = ReplicatedStorage.Zone
+	zone:SetAttribute("EmissionPhase", phase)
+	zone:SetAttribute("EmissionEndsAt", emission.endsAt)
+	Net.sendAll("WorldEvent", emission)
+end
+
+function WorldEventService.emissionPhase(): Types.WorldEventPhase
+	return emission.phase
+end
+
+-- Запустить выброс сейчас (отладка).
+function WorldEventService.triggerEmission()
+	forceEmission = true
+end
+
+local function waitOrForce(seconds: number)
+	local deadline = os.clock() + seconds
+	while os.clock() < deadline and not forceEmission do
+		task.wait(1)
+	end
+end
+
+local function damageUnsheltered()
+	for _, s in PlayerService.all() do
+		if s.loaded and not s.dead and s.root then
+			if s.inShelter then
+				continue
+			end
+			survivors[s.player] = nil
+			VitalsService.damage(s.player, E.DamagePerSecond, "Emission", {
+				source = "Выброс",
+				bleed = 0,
+			})
+		end
+	end
+end
+
+local function runEmission()
+	setPhase("Warning", E.WarningDuration, "Приближается выброс! Найдите укрытие")
+	WorldBridge.triggerBlowout(E.WarningDuration, E.ActiveDuration)
+	for _, s in PlayerService.all() do
+		if s.loaded then
+			PlayerService.notify(s.player, "Danger", "Приближается выброс! Срочно найдите укрытие", 8)
+		end
+	end
+	task.wait(E.WarningDuration)
+
+	survivors = {}
+	for _, s in PlayerService.all() do
+		if s.loaded and not s.dead then
+			survivors[s.player] = true
+		end
+	end
+	setPhase("Active", E.ActiveDuration, "Выброс!")
+	local deadline = os.clock() + E.ActiveDuration
+	while os.clock() < deadline do
+		damageUnsheltered()
+		task.wait(1)
+	end
+
+	setPhase("Aftermath", E.AftermathDuration, "Выброс закончился")
+	for player in survivors do
+		local s = PlayerService.alive(player)
+		if s then
+			QuestService.recordEvent(s, "EmissionSurvived")
+			PlayerService.notify(player, "Success", "Вы пережили выброс. Аномалии породили новые артефакты", 6)
+		end
+	end
+	survivors = {}
+	AnomalyService.respawnArtifacts(E.ArtifactRespawnMultiplier)
+	task.wait(E.AftermathDuration)
+end
+
+-- ============================================================ динамические события
+
+local function eventPoint(): Vector3?
+	local candidates = Markers.all(Tags.EventPoint)
+	if #candidates == 0 then
+		candidates = Markers.all(Tags.MutantSpawn)
+	end
+	if #candidates > 0 then
+		return Markers.position(candidates[rng:NextInteger(1, #candidates)])
+	end
+	-- рядом со случайным игроком
+	local list = {}
+	for _, s in PlayerService.all() do
+		if s.loaded and not s.dead and s.root then
+			table.insert(list, s)
+		end
+	end
+	if #list == 0 then
+		return nil
+	end
+	local s = list[rng:NextInteger(1, #list)]
+	local root = s.root :: BasePart
+	local angle = rng:NextNumber() * math.pi * 2
+	return root.Position + Vector3.new(math.cos(angle) * 90, 0, math.sin(angle) * 90)
+end
+
+local function broadcast(snapshot: Types.WorldEventSnapshot, kind: Types.NotifyKind, text: string)
+	Net.sendAll("WorldEvent", snapshot)
+	for _, s in PlayerService.all() do
+		if s.loaded then
+			PlayerService.notify(s.player, kind, text, 6)
+		end
+	end
+end
+
+function WorldEventService.mutantPack(position: Vector3?)
+	local pos = position or eventPoint()
+	if pos == nil then
+		return
+	end
+	local a = Npcs.get("mut_gnawer")
+	if a == nil then
+		return
+	end
+	local n = rng:NextInteger(3, 5)
+	for _ = 1, n do
+		local offset = Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6))
+		local npc = AIService.spawn(a, pos + offset, { lifetime = Config.Events.MutantPackLifetime, radius = 40 })
+		if npc then
+			-- стая сразу идёт на шум ближайшего игрока
+			local nearest: Session? = nil
+			local best = math.huge
+			for _, s in PlayerService.all() do
+				if s.loaded and not s.dead and s.root then
+					local d = ((s.root :: BasePart).Position - pos).Magnitude
+					if d < best then
+						best = d
+						nearest = s
+					end
+				end
+			end
+			if nearest and best < 200 then
+				npc.lastKnown = (nearest.root :: BasePart).Position
+				npc.target = nearest.player
+				npc.lastSeen = os.clock()
+			end
+		end
+	end
+	broadcast({
+		kind = "MutantPack",
+		phase = "Active",
+		startedAt = now(),
+		endsAt = now() + Config.Events.MutantPackLifetime,
+		position = pos,
+		message = "Где-то рядом воет стая",
+	}, "Warning", "Где-то рядом воет стая грызунов…")
+end
+
+function WorldEventService.supplyDrop(position: Vector3?)
+	local pos = position or eventPoint()
+	if pos == nil then
+		return
+	end
+	local drops, money = LootService.roll("supply_drop")
+	LootService.createStash(pos, drops, money, {
+		kind = "Supply",
+		label = "Сброшенный контейнер",
+		lifetime = Config.Events.SupplyDropLifetime,
+	})
+	broadcast({
+		kind = "SupplyDrop",
+		phase = "Active",
+		startedAt = now(),
+		endsAt = now() + Config.Events.SupplyDropLifetime,
+		position = pos,
+		message = "Перехвачен сигнал: сброшен контейнер с припасами",
+	}, "Info", "Перехвачен сигнал: сброшен контейнер с припасами. Координаты в КПК")
+end
+
+function WorldEventService.init()
+	PlayerService.registerSnapshot("WorldEvent", "WorldEvent", function()
+		return emission
+	end, 1)
+	ReplicatedStorage.Zone:SetAttribute("EmissionPhase", "Calm")
+	ReplicatedStorage.Zone:SetAttribute("EmissionEndsAt", 0)
+end
+
+function WorldEventService.start()
+	if E.Enabled then
+		task.spawn(function()
+			local first = Workspace:GetAttribute("ZoneEmissionFirstDelay")
+			local delay = if type(first) == "number" then first else E.FirstDelay
+			setPhase("Calm", delay)
+			waitOrForce(delay)
+			while true do
+				forceEmission = false
+				local ok, err = (pcall :: any)(runEmission)
+				if not ok then
+					warn("[Zone] emission error: " .. tostring(err))
+				end
+				local interval = rng:NextNumber(E.IntervalMin, E.IntervalMax)
+				setPhase("Calm", interval)
+				waitOrForce(interval)
+			end
+		end)
+	end
+	if Config.Events.Enabled then
+		task.spawn(function()
+			while true do
+				task.wait(rng:NextNumber(Config.Events.IntervalMin, Config.Events.IntervalMax))
+				if emission.phase == "Calm" then
+					local ok, err = (pcall :: any)(if rng:NextNumber() < 0.5 then WorldEventService.mutantPack else WorldEventService.supplyDrop)
+					if not ok then
+						warn("[Zone] world event error: " .. tostring(err))
+					end
+				end
+			end
+		end)
+	end
+end
+
+return WorldEventService

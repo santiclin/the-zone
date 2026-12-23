@@ -1,0 +1,204 @@
+--!strict
+-- Работа с маркерами карты: подписка на теги, атрибуты, геометрия объёмов, prompt'ы, лучи.
+
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
+
+local Markers = {}
+
+-- Вызвать onAdded для всех текущих и будущих экземпляров с тегом (только внутри Workspace).
+function Markers.each(tag: string, onAdded: (Instance) -> (), onRemoved: ((Instance) -> ())?)
+	local function added(inst: Instance)
+		if not inst:IsDescendantOf(Workspace) then
+			return
+		end
+		local ok, err = (pcall :: any)(onAdded, inst)
+		if not ok then
+			warn(("[Zone] marker %s (%s) error: %s"):format(tag, inst:GetFullName(), tostring(err)))
+		end
+	end
+	CollectionService:GetInstanceAddedSignal(tag):Connect(added)
+	if onRemoved then
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(onRemoved)
+	end
+	for _, inst in CollectionService:GetTagged(tag) do
+		added(inst)
+	end
+end
+
+function Markers.all(tag: string): { Instance }
+	local out = {}
+	for _, inst in CollectionService:GetTagged(tag) do
+		if inst:IsDescendantOf(Workspace) then
+			table.insert(out, inst)
+		end
+	end
+	return out
+end
+
+function Markers.hasTag(inst: Instance, tag: string): boolean
+	return CollectionService:HasTag(inst, tag)
+end
+
+function Markers.part(inst: Instance): BasePart?
+	if inst:IsA("BasePart") then
+		return inst
+	end
+	if inst:IsA("Model") then
+		local pp = inst.PrimaryPart
+		if pp then
+			return pp
+		end
+		local hrp = inst:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			return hrp
+		end
+		return inst:FindFirstChildWhichIsA("BasePart", true)
+	end
+	return nil
+end
+
+function Markers.position(inst: Instance): Vector3?
+	if inst:IsA("BasePart") then
+		return inst.Position
+	end
+	if inst:IsA("Model") then
+		return inst:GetPivot().Position
+	end
+	return nil
+end
+
+-- ============================================================ атрибуты
+
+function Markers.str(inst: Instance, name: string, default: string?): string?
+	local v = inst:GetAttribute(name)
+	if type(v) == "string" and v ~= "" then
+		return v
+	end
+	return default
+end
+
+function Markers.num(inst: Instance, name: string, default: number): number
+	local v = inst:GetAttribute(name)
+	if type(v) == "number" and v == v then
+		return v
+	end
+	return default
+end
+
+function Markers.bool(inst: Instance, name: string, default: boolean): boolean
+	local v = inst:GetAttribute(name)
+	if type(v) == "boolean" then
+		return v
+	end
+	return default
+end
+
+-- ============================================================ геометрия объёмов
+
+function Markers.contains(part: BasePart, point: Vector3): boolean
+	local size = part.Size
+	if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
+		return (point - part.Position).Magnitude <= size.X / 2
+	end
+	local p = part.CFrame:PointToObjectSpace(point)
+	return math.abs(p.X) <= size.X / 2 and math.abs(p.Y) <= size.Y / 2 and math.abs(p.Z) <= size.Z / 2
+end
+
+-- Расстояние от точки до поверхности объёма (0, если внутри).
+function Markers.distanceTo(part: BasePart, point: Vector3): number
+	local size = part.Size
+	if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
+		return math.max(0, (point - part.Position).Magnitude - size.X / 2)
+	end
+	local p = part.CFrame:PointToObjectSpace(point)
+	local dx = math.max(0, math.abs(p.X) - size.X / 2)
+	local dy = math.max(0, math.abs(p.Y) - size.Y / 2)
+	local dz = math.max(0, math.abs(p.Z) - size.Z / 2)
+	return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+function Markers.volume(part: BasePart): number
+	return part.Size.X * part.Size.Y * part.Size.Z
+end
+
+-- ============================================================ prompt'ы
+
+export type PromptOptions = {
+	kind: string, -- значение атрибута ZonePrompt
+	action: string,
+	object: string?,
+	holdDuration: number?,
+	distance: number?,
+}
+
+function Markers.prompt(inst: Instance, opts: PromptOptions): ProximityPrompt?
+	local part = Markers.part(inst)
+	if part == nil then
+		warn("[Zone] no part for prompt on " .. inst:GetFullName())
+		return nil
+	end
+	local name = "ZonePrompt_" .. opts.kind
+	local existing = part:FindFirstChild(name)
+	if existing and existing:IsA("ProximityPrompt") then
+		return existing
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = name
+	prompt.ActionText = opts.action
+	prompt.ObjectText = opts.object or ""
+	prompt.HoldDuration = opts.holdDuration or 0
+	prompt.MaxActivationDistance = opts.distance or 10
+	prompt.RequiresLineOfSight = false
+	-- Те же клавиши, что у действия Use на клиенте. По умолчанию были бы E (наклон) и X (перезарядка).
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.GamepadKeyCode = Enum.KeyCode.DPadDown
+	prompt:SetAttribute("ZonePrompt", opts.kind)
+	prompt.Parent = part
+	return prompt
+end
+
+-- ============================================================ лучи
+
+-- Raycast, пропускающий невидимые объёмы-триггеры (CanCollide=false, Transparency≈1).
+function Markers.raycast(origin: Vector3, direction: Vector3, exclude: { any }): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local list: { any } = table.clone(exclude)
+	params.FilterDescendantsInstances = list :: any
+	params.IgnoreWater = true
+	local from = origin
+	local remaining = direction
+	for _ = 1, 6 do
+		local result = Workspace:Raycast(from, remaining, params)
+		if result == nil then
+			return nil
+		end
+		local part = result.Instance
+		if part:IsA("BasePart") and not part.CanCollide and part.Transparency >= 0.95 then
+			table.insert(list, part)
+			params.FilterDescendantsInstances = list :: any
+			local travelled = (result.Position - from).Magnitude
+			local total = remaining.Magnitude
+			if travelled >= total then
+				return nil
+			end
+			remaining = remaining.Unit * (total - travelled)
+			from = result.Position
+		else
+			return result
+		end
+	end
+	return nil
+end
+
+-- Найти высоту земли под точкой.
+function Markers.ground(position: Vector3, exclude: { any }?): Vector3
+	local hit = Markers.raycast(position + Vector3.new(0, 50, 0), Vector3.new(0, -400, 0), exclude or {})
+	if hit then
+		return hit.Position
+	end
+	return position
+end
+
+return Markers

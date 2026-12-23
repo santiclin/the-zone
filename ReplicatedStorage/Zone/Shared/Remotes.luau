@@ -1,0 +1,128 @@
+--!strict
+-- The Zone: реестр сетевых каналов. Единственный источник правды по именам RemoteEvent/RemoteFunction.
+-- Сервер создаёт экземпляры в ReplicatedStorage.Zone.Remotes при старте (Remotes.createAll).
+-- Клиент получает их через Remotes.event(name) / Remotes.func(name) (с WaitForChild).
+-- Полное описание аргументов и ответов: CONTRACTS.md.
+-- Владелец: Claude (backend).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Remotes = {}
+
+-- Сервер -> клиент (RemoteEvent, OnClientEvent)
+Remotes.ServerEvents = {
+	StateSync = "StateSync", -- (StateSnapshot)
+	InventorySync = "InventorySync", -- (InventorySnapshot)
+	QuestSync = "QuestSync", -- (QuestSnapshot)
+	ReputationSync = "ReputationSync", -- (ReputationSnapshot)
+	WorldEvent = "WorldEvent", -- (WorldEventSnapshot)
+	Notify = "Notify", -- (Notification)
+	HitConfirm = "HitConfirm", -- (shotId: number, hits: {HitInfo})
+	ShotFired = "ShotFired", -- (shooter: Instance, origin: Vector3, endpoints: {Vector3}, weaponId: string)
+	DamageTaken = "DamageTaken", -- (amount: number, damageType: DamageType, sourcePosition: Vector3?)
+	AnomalyImpulse = "AnomalyImpulse", -- (impulse: Vector3) клиент применяет к своему HumanoidRootPart
+	TraderOpen = "TraderOpen", -- (TraderView)
+	DialogOpen = "DialogOpen", -- (DialogView)
+	InteractionClosed = "InteractionClosed", -- () торговля/диалог закрыты сервером (отошёл, умер)
+	Death = "Death", -- (DeathInfo)
+	Respawned = "Respawned", -- ()
+	ReloadState = "ReloadState", -- (reloading: boolean, duration: number)
+	ItemUsed = "ItemUsed", -- (itemId: string, duration: number) началось использование предмета (анимация)
+}
+
+-- Клиент -> сервер (RemoteEvent, FireServer). Без ответа.
+Remotes.ClientEvents = {
+	FireWeapon = "FireWeapon", -- (shotId: number, origin: Vector3, direction: Vector3)
+	MeleeAttack = "MeleeAttack", -- (direction: Vector3)
+	Reload = "Reload", -- ()
+	SwitchWeapon = "SwitchWeapon", -- (slot: WeaponSlot | nil)
+	SetSprint = "SetSprint", -- (sprinting: boolean)
+	CloseInteraction = "CloseInteraction", -- () игрок закрыл окно торговли/диалога
+}
+
+-- Клиент -> сервер (RemoteFunction, InvokeServer). Ответ: ActionResult.
+Remotes.Functions = {
+	RequestFullSync = "RequestFullSync", -- () -> ActionResult{data = FullSync}
+	UseItem = "UseItem", -- (uid: string)
+	EquipItem = "EquipItem", -- (uid: string, slot: EquipSlot?)
+	UnequipItem = "UnequipItem", -- (slot: EquipSlot)
+	MoveItem = "MoveItem", -- (uid: string, slot: number) перемещение/обмен в сетке рюкзака
+	DropItem = "DropItem", -- (uid: string, count: number?)
+	SplitStack = "SplitStack", -- (uid: string, count: number)
+	Buy = "Buy", -- (traderId: string, itemId: string, count: number)
+	Sell = "Sell", -- (traderId: string, uid: string, count: number)
+	Repair = "Repair", -- (traderId: string, uid: string)
+	AcceptQuest = "AcceptQuest", -- (questId: string)
+	TurnInQuest = "TurnInQuest", -- (questId: string)
+	AbandonQuest = "AbandonQuest", -- (questId: string)
+}
+
+local FOLDER_WAIT = 30
+
+local function getFolder(): Instance
+	local zone = ReplicatedStorage:WaitForChild("Zone", FOLDER_WAIT)
+	assert(zone, "ReplicatedStorage.Zone not found")
+	local folder = zone:WaitForChild("Remotes", FOLDER_WAIT)
+	assert(folder, "ReplicatedStorage.Zone.Remotes not found")
+	return folder
+end
+
+-- Только сервер: создать все каналы. Идемпотентно.
+function Remotes.createAll()
+	assert(RunService:IsServer(), "Remotes.createAll is server-only")
+	local zone = ReplicatedStorage:FindFirstChild("Zone")
+	if zone == nil then
+		local f = Instance.new("Folder")
+		f.Name = "Zone"
+		f.Parent = ReplicatedStorage
+		zone = f
+	end
+	assert(zone)
+	local folder = zone:FindFirstChild("Remotes")
+	if folder == nil then
+		local f = Instance.new("Folder")
+		f.Name = "Remotes"
+		f.Parent = zone
+		folder = f
+	end
+	assert(folder)
+
+	local function ensure(name: string, className: string)
+		local existing = folder:FindFirstChild(name)
+		if existing and existing.ClassName ~= className then
+			existing:Destroy()
+			existing = nil
+		end
+		if existing == nil then
+			local r = Instance.new(className)
+			r.Name = name
+			r.Parent = folder
+		end
+	end
+
+	for _, name in Remotes.ServerEvents do
+		ensure(tostring(name), "RemoteEvent")
+	end
+	for _, name in Remotes.ClientEvents do
+		ensure(tostring(name), "RemoteEvent")
+	end
+	for _, name in Remotes.Functions do
+		ensure(tostring(name), "RemoteFunction")
+	end
+	folder:SetAttribute("Ready", true)
+end
+
+function Remotes.event(name: string): RemoteEvent
+	local r = getFolder():WaitForChild(name, FOLDER_WAIT)
+	assert(r and r:IsA("RemoteEvent"), "RemoteEvent not found: " .. name)
+	return r
+end
+
+function Remotes.func(name: string): RemoteFunction
+	local r = getFolder():WaitForChild(name, FOLDER_WAIT)
+	assert(r and r:IsA("RemoteFunction"), "RemoteFunction not found: " .. name)
+	return r
+end
+
+return Remotes

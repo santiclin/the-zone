@@ -1,0 +1,310 @@
+--!strict
+-- Журнал заданий: принятие, прогресс по игровым событиям, сдача, награды.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Types = require(Shared.Types)
+local Tags = require(Shared.Tags)
+local Items = require(Shared.Items)
+
+local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
+local QuestLogic = require(ServerStorage.ZoneServer.Core.QuestLogic)
+local Quests = require(ServerStorage.ZoneServer.Data.Quests)
+local Traders = require(ServerStorage.ZoneServer.Data.Traders)
+
+local Lib = script.Parent.Parent.Lib
+local Net = require(Lib.Net)
+local Markers = require(Lib.Markers)
+local PlayerService = require(script.Parent.PlayerService)
+local InventoryService = require(script.Parent.InventoryService)
+local FactionService = require(script.Parent.FactionService)
+local AIService = require(script.Parent.AIService)
+local EnvironmentService = require(script.Parent.EnvironmentService)
+
+type Session = PlayerService.Session
+type QuestDef = Types.QuestDef
+
+local QuestService = {}
+
+local function countFn(s: Session): QuestLogic.CountFn
+	local inv = s.profile.inventory
+	return function(target: string): number
+		local category = string.match(target, "^category:(.+)$")
+		if category then
+			return InventoryCore.countOfCategory(inv, category)
+		end
+		return InventoryCore.countOf(inv, target)
+	end
+end
+
+function QuestService.view(s: Session, def: QuestDef): Types.QuestView
+	return QuestLogic.view(def, s.profile.quests.active[def.id], countFn(s), Traders.displayName(def.giver))
+end
+
+local function snapshot(s: Session): Types.QuestSnapshot
+	local active: { Types.QuestView } = {}
+	for _, id in Quests.order() do
+		local def = Quests.get(id)
+		if def and s.profile.quests.active[id] then
+			table.insert(active, QuestService.view(s, def))
+		end
+	end
+	local completed: { string } = {}
+	for id in s.profile.quests.completed do
+		table.insert(completed, id)
+	end
+	table.sort(completed)
+	return { active = active, completed = completed }
+end
+
+-- Задания, доступные у NPC, и готовые к сдаче.
+function QuestService.offersFor(s: Session, giverId: string): ({ Types.QuestView }, { string })
+	local offers: { Types.QuestView } = {}
+	local turnIns: { string } = {}
+	local count = countFn(s)
+	for _, def in Quests.byGiver(giverId) do
+		local progress = s.profile.quests.active[def.id]
+		if progress then
+			if QuestLogic.isComplete(def, progress, count) then
+				table.insert(turnIns, def.id)
+			end
+		elseif QuestLogic.isAvailable(s.profile.quests, def, s.profile.reputation) then
+			table.insert(offers, QuestLogic.view(def, nil, count, Traders.displayName(giverId)))
+		end
+	end
+	return offers, turnIns
+end
+
+local function notifyProgress(s: Session, changed: { string })
+	if #changed == 0 then
+		return
+	end
+	PlayerService.markDirty(s, "Quests")
+	local count = countFn(s)
+	for _, id in changed do
+		local def = Quests.get(id)
+		local progress = s.profile.quests.active[id]
+		if def and progress and QuestLogic.isComplete(def, progress, count) then
+			PlayerService.notify(
+				s.player,
+				"Quest",
+				("«%s»: всё готово, вернитесь к %s"):format(def.title, Traders.displayName(def.giver))
+			)
+		end
+	end
+end
+
+function QuestService.record(s: Session, kind: Types.QuestObjectiveKind, keys: { string }, amount: number?)
+	local changed = QuestLogic.record(s.profile.quests, Quests.get, kind, keys, amount)
+	notifyProgress(s, changed)
+end
+
+-- Событие мира для одного игрока (например, "EmissionSurvived").
+function QuestService.recordEvent(s: Session, eventId: string)
+	QuestService.record(s, "Event", { eventId })
+end
+
+-- Разговор с NPC засчитывается в цели Talk.
+function QuestService.talked(s: Session, giverId: string)
+	QuestService.record(s, "Talk", { giverId })
+end
+
+-- ============================================================ запросы клиента
+
+local function atGiver(s: Session, giverId: string): boolean
+	local it = s.interaction
+	if it == nil or it.id ~= giverId then
+		return false
+	end
+	local root = s.root
+	return root ~= nil and (root.Position - it.position).Magnitude <= 20
+end
+
+-- После действия с квестом обновить открытое окно торговли/диалога.
+QuestService.onOffersChanged = nil :: ((Session) -> ())?
+
+local function accept(player: Player, questId: any)
+	if not Net.isString(questId) then
+		return Net.fail("INVALID_ARGS")
+	end
+	local s = PlayerService.alive(player)
+	if s == nil then
+		return Net.fail("DEAD", "Недоступно")
+	end
+	local def = Quests.get(questId)
+	if def == nil then
+		return Net.fail("NOT_FOUND", "Задание не найдено")
+	end
+	if not atGiver(s, def.giver) then
+		return Net.fail("TOO_FAR", "Поговорите с " .. Traders.displayName(def.giver))
+	end
+	local ok, reason = QuestLogic.accept(s.profile.quests, def, s.profile.reputation, os.time())
+	if not ok then
+		return Net.fail("QUEST_UNAVAILABLE", reason)
+	end
+	PlayerService.markDirty(s, "Quests")
+	PlayerService.notify(player, "Quest", "Новое задание: " .. def.title)
+	if QuestService.onOffersChanged then
+		QuestService.onOffersChanged(s)
+	end
+	return Net.ok(nil, "Задание принято: " .. def.title)
+end
+
+local function turnIn(player: Player, questId: any)
+	if not Net.isString(questId) then
+		return Net.fail("INVALID_ARGS")
+	end
+	local s = PlayerService.alive(player)
+	if s == nil then
+		return Net.fail("DEAD", "Недоступно")
+	end
+	local def = Quests.get(questId)
+	local progress = def and s.profile.quests.active[questId]
+	if def == nil or progress == nil then
+		return Net.fail("NOT_FOUND", "Задание не взято")
+	end
+	if not atGiver(s, def.giver) then
+		return Net.fail("TOO_FAR", "Поговорите с " .. Traders.displayName(def.giver))
+	end
+	local count = countFn(s)
+	if not QuestLogic.isComplete(def, progress, count) then
+		return Net.fail("QUEST_INCOMPLETE", "Задание ещё не выполнено")
+	end
+	local inv = s.profile.inventory
+
+	-- проверить место под награду до списания
+	local rewards = def.rewards
+	local rewardItems: { { id: string, count: number } } = rewards.items or {}
+	local rewardRep: { [string]: number } = rewards.reputation or {}
+	local needSlots = 0
+	for _, r in rewardItems do
+		local itemDef = Items.get(r.id)
+		if itemDef then
+			needSlots += math.ceil(r.count / itemDef.maxStack)
+		end
+	end
+	if needSlots > InventoryCore.freeSlotCount(inv) + (if def.consumeCollected then 1 else 0) then
+		return Net.fail("NO_SPACE", "Освободите место в рюкзаке")
+	end
+
+	if def.consumeCollected then
+		for _, obj in def.objectives do
+			if obj.kind == "Collect" then
+				local category = string.match(obj.target, "^category:(.+)$")
+				local ok = if category
+					then InventoryCore.removeByCategory(inv, category, obj.count)
+					else InventoryCore.removeById(inv, obj.target, obj.count)
+				if not ok then
+					return Net.fail("QUEST_INCOMPLETE", "Не хватает предметов")
+				end
+			end
+		end
+	end
+
+	QuestLogic.finish(s.profile.quests, def)
+	local gained: { string } = {}
+	if rewards.money and rewards.money > 0 then
+		inv.money += rewards.money
+		table.insert(gained, tostring(rewards.money) .. " руб.")
+	end
+	for _, r in rewardItems do
+		local ok = InventoryCore.add(inv, r.id, r.count, { force = true })
+		if ok then
+			local itemDef = Items.get(r.id)
+			table.insert(gained, (if itemDef then itemDef.name else r.id) .. (if r.count > 1 then " ×" .. r.count else ""))
+		end
+	end
+	for faction, delta in rewardRep do
+		FactionService.change(s, faction, delta)
+	end
+	InventoryService.changed(s)
+	PlayerService.markDirty(s, "Quests")
+	PlayerService.notify(player, "Quest", "Задание выполнено: " .. def.title, 5)
+	if #gained > 0 then
+		PlayerService.notify(player, "Success", "Награда: " .. table.concat(gained, ", "), 5)
+	end
+	if QuestService.onOffersChanged then
+		QuestService.onOffersChanged(s)
+	end
+	return Net.ok(nil, "Задание выполнено: " .. def.title)
+end
+
+local function abandon(player: Player, questId: any)
+	if not Net.isString(questId) then
+		return Net.fail("INVALID_ARGS")
+	end
+	local s = PlayerService.ready(player)
+	if s == nil then
+		return Net.fail("NOT_READY")
+	end
+	local def = Quests.get(questId)
+	if def == nil then
+		return Net.fail("NOT_FOUND", "Задание не найдено")
+	end
+	local ok, err = QuestLogic.abandon(s.profile.quests, def)
+	if not ok then
+		return Net.fail(err or "LOCKED", if err == "LOCKED" then "Сюжетное задание нельзя бросить" else "Задание не взято")
+	end
+	PlayerService.markDirty(s, "Quests")
+	return Net.ok(nil, "Задание отменено")
+end
+
+function QuestService.init()
+	PlayerService.registerSnapshot("Quests", "QuestSync", snapshot, 0.3)
+	Net.onInvoke("AcceptQuest", accept)
+	Net.onInvoke("TurnInQuest", turnIn)
+	Net.onInvoke("AbandonQuest", abandon)
+
+	AIService.NpcKilled:Connect(function(killer, archetypeId, faction)
+		if killer == nil then
+			return
+		end
+		local s = PlayerService.ready(killer)
+		if s == nil then
+			return
+		end
+		s.profile.kills[archetypeId] = (s.profile.kills[archetypeId] or 0) + 1
+		FactionService.onKill(s, faction)
+		QuestService.record(s, "Kill", { archetypeId, "faction:" .. faction, "any" })
+	end)
+
+	EnvironmentService.RegionEntered:Connect(function(s, regionId, displayName)
+		QuestService.record(s, "Reach", { regionId })
+		PlayerService.notify(s.player, "Info", displayName, 3)
+	end)
+
+	-- Квестовые объекты на карте
+	Markers.each(Tags.QuestObject, function(inst)
+		local objectiveId = Markers.str(inst, "ObjectiveId")
+		if objectiveId == nil then
+			return
+		end
+		local prompt = Markers.prompt(inst, {
+			kind = "Interact",
+			action = Markers.str(inst, "InteractionText", "Осмотреть") or "Осмотреть",
+			object = Markers.str(inst, "DisplayName", "") or "",
+			holdDuration = 1.2,
+		})
+		if prompt then
+			prompt.Triggered:Connect(function(player)
+				local s = PlayerService.alive(player)
+				if s == nil then
+					return
+				end
+				local changed = QuestLogic.record(s.profile.quests, Quests.get, "Interact", { objectiveId })
+				if #changed == 0 then
+					PlayerService.notify(player, "Info", "Ничего интересного")
+				else
+					PlayerService.notify(player, "Quest", "Готово")
+					notifyProgress(s, changed)
+				end
+			end)
+		end
+	end)
+end
+
+function QuestService.start() end
+
+return QuestService

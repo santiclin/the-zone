@@ -1,0 +1,34 @@
+--!strict
+-- The Zone: теги CollectionService.
+-- Схема мировых тегов и атрибутов принадлежит Antigravity (CONTRACTS.md, раздел 2).
+-- Сервер (Claude) только читает их. Теги с пометкой [server] ставит сервер — их читают клиент и мир.
+
+local Tags = {
+	-- Мировые маркеры (ставит Antigravity) ---------------------------------------
+	PlayerSpawn = "Zone_PlayerSpawn", -- SpawnId, RegionId, IsDefault, FacingYaw
+	SafeZone = "Zone_SafeZone", -- ZoneId, DisplayName, HealPerSec, RadClearPerSec, DisableCombat, BlowoutShelter
+	BlowoutShelter = "Zone_BlowoutShelter", -- ShelterId, DisplayName
+	RadiationZone = "Zone_RadiationZone", -- ZoneId, RadPerSec, FalloffRadius, DangerTier
+	Anomaly = "Zone_Anomaly", -- AnomalyId, AnomalyType, Radius, Damage, TriggerCooldown, ArtifactSpawnChance, ArtifactTier, IsActive*, LastTriggeredAt*
+	LootContainer = "Zone_LootContainer", -- ContainerId, DisplayName, LootTable, Tier, RespawnSeconds, IsHiddenStash, Locked, RequiredKeyId
+	Trader = "Zone_Trader", -- TraderId, DisplayName, Faction, InventoryPool, BuyMultiplier, SellMultiplier, CanRepair
+	NpcSpawn = "Zone_NpcSpawn", -- SpawnId, Faction, NpcArchetype, Count, RespawnSeconds, PatrolRadius, DangerTier
+	MutantSpawn = "Zone_MutantSpawn", -- SpawnId, MutantType, Count, RespawnSeconds, TerritoryRadius, DangerTier
+	QuestObject = "Zone_QuestObject", -- QuestId, ObjectiveId, ObjectType, DisplayName, InteractionText
+	RegionVolume = "Zone_RegionVolume", -- RegionId, DisplayName, DangerTier, AmbientProfile
+	Campfire = "Zone_Campfire", -- CampfireId, RegionId, IsLit, WarmthRadius
+	ArtifactSpawn = "Zone_ArtifactSpawn", -- SpawnId, AnomalyType, Tier, RespawnSeconds
+	Portal = "Zone_Portal", -- PortalId, TargetPortalId, DisplayName, InteractionText, RequiresKeyId
+
+	-- Дополнения сервера (запрошены у Antigravity, CONTRACTS.md §5.7) ------------
+	QuestGiver = "Zone_QuestGiver", -- GiverId, DisplayName
+	EventPoint = "Zone_EventPoint", -- EventPointId (точки сброса припасов и появления стай)
+
+	-- [server] Ставит сервер ---------------------------------------------------------
+	Npc = "Zone_Npc", -- модель живого NPC: NpcId, Archetype, Faction, DisplayName, ZoneState, ZoneHealth, ZoneMaxHealth
+	ArtifactPickup = "Zone_ArtifactPickup", -- артефакт на земле: ItemId
+	Stash = "Zone_Stash", -- тайник с предметами: StashKind = "Corpse"|"Death"|"Drop"|"Supply"|"Ground"
+	Dev = "Zone_Dev", -- объекты отладочного полигона (только Studio)
+}
+
+return Tags

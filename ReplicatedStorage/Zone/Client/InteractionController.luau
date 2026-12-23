@@ -1,0 +1,64 @@
+--!strict
+local function new()
+	local params=RaycastParams.new()
+	local service=game:GetService("ProximityPromptService")
+	local visible:{[ProximityPrompt]:boolean}={}
+	local pressed:ProximityPrompt?=nil
+	local function release()
+		local prompt=pressed
+		pressed=nil
+		if prompt and prompt.Parent then prompt:InputHoldEnd() end
+	end
+	service.PromptShown:Connect(function(prompt) visible[prompt]=true end)
+	service.PromptHidden:Connect(function(prompt)
+		visible[prompt]=nil
+		if prompt==pressed then release() end
+	end)
+	local function nearby(obj:Instance):ProximityPrompt?
+		for prompt in visible do
+			if prompt.Enabled and prompt:IsDescendantOf(obj) then return prompt end
+		end
+		return nil
+	end
+	-- Prompts already bound to the Use key are held by the engine. Touch and foreign keys are held here.
+	local function native(prompt:ProximityPrompt):boolean
+		local input=game:GetService("UserInputService").PreferredInput
+		if input==Enum.PreferredInput.KeyboardAndMouse then return prompt.KeyboardKeyCode==Enum.KeyCode.F end
+		return input==Enum.PreferredInput.Gamepad and prompt.GamepadKeyCode==Enum.KeyCode.DPadDown
+	end
+	-- Dropped bags ignore raycasts, so without an aimed prompt the one on screen is used.
+	local function begin(obj:Instance?):boolean
+		local prompt=nearby(obj or workspace) or nearby(workspace)
+		if not prompt then return false end
+		if not native(prompt) then
+			release()
+			pressed=prompt
+			prompt:InputHoldBegin()
+		end
+		return true
+	end
+	local function ignore(character:Model?)
+		params.FilterDescendantsInstances=if character then {character} else {}
+	end
+	local function target(camera:Camera):Instance?
+		local ray=workspace:Raycast(camera.CFrame.Position,camera.CFrame.LookVector*16,params)
+		local node:Instance?=if ray then ray.Instance else nil
+		while node and node~=workspace do
+			if node:HasTag("Zone_Trader") or node:HasTag("Zone_QuestGiver") or node:HasTag("Zone_QuestObject")
+				or node:HasTag("Zone_LootContainer") or node:HasTag("Zone_Stash") or node:HasTag("Zone_ArtifactPickup")
+				or node:HasTag("Zone_Campfire") or node:HasTag("Zone_Portal") then return node end
+			node=node.Parent
+		end
+		return nil
+	end
+	local function label(obj:Instance?):string
+		if not obj then return "" end
+		local prompt=nearby(obj)
+		if prompt then return if prompt.Style==Enum.ProximityPromptStyle.Custom then "[F]  "..prompt.ActionText else "" end
+		local title=obj:GetAttribute("InteractionText") or obj:GetAttribute("DisplayName")
+		if not title and (obj:HasTag("Zone_Stash") or obj:HasTag("Zone_ArtifactPickup") or obj:HasTag("Zone_Campfire") or obj:HasTag("Zone_Portal")) then return "" end
+		return "[F]  "..tostring(title or obj.Name)
+	end
+	return {begin=begin,release=release,ignore=ignore,target=target,label=label,params=params}
+end
+return {new=new}

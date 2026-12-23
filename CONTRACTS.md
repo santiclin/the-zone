@@ -1,0 +1,422 @@
+# The Zone — Cross-Agent Integration Contracts (`CONTRACTS.md`)
+
+> **Multi-Agent Ownership & Boundaries**
+> - **Antigravity (World / Environment / Tech Art)**:
+>   - `Workspace/ZoneWorld`
+>   - `ReplicatedStorage/Zone/WorldAssets`
+>   - `ServerStorage/ZoneWorldAssets`
+>   - `ServerScriptService/ZoneWorld`
+> - **Claude Code (Server Gameplay Logic)**: server combat, inventory, quests, AI, trading, survival stats, persistence.
+> - **Codex (Client Systems & UI)**: HUD, inventory UI, PDA/map, camera/weapon client feel, sound/visual HUD reactions.
+>
+> **Rule**: Do not modify another agent's owned folders/scripts. Coordinate all cross-boundary interactions through the Tags, Attributes, and Contracts defined in this document.
+
+---
+
+## 1. World Hierarchy Contract
+
+```text
+Workspace/
+  ZoneWorld/
+    Regions/
+      DriftersCamp/            -- Tier 0 starting safe haven (center: 0, 12, 0)
+      RailwayStation/          -- Tier 1 northern embankment & depot (center: 0, 18, -340)
+      Swamps/                  -- Tier 1-2 western misty wetlands (center: -380, 6, -80)
+      VehicleGraveyard/        -- Tier 2 eastern irradiated scrapyard (center: 360, 14, -260)
+      AbandonedFactory/        -- Tier 2-3 industrial complex (center: 440, 16, -640)
+      MilitaryBase/            -- Tier 3 fortified barracks & helipad (center: -460, 22, -560)
+      DeadForest/              -- Tier 3 scorched red-bark ravine forest (center: -140, 20, -760)
+      ResidentialDistrict/     -- Tier 3-4 abandoned panel blocks (center: 220, 18, -1020)
+      UndergroundLab/          -- Tier 4 subterranean Depth facility (center: 440, -75, -640)
+      CentralZone/             -- Tier 5 Silent Reactor & blowout epicenter (center: 0, 26, -1380)
+    RoadsAndSignage/           -- Seamless dirt/asphalt road network & Zone signs
+    WorldMarkers/              -- Region volume triggers & navigation waypoints
+    RuntimeVFX/                -- Dynamic rain/blowout/anomaly world VFX instances
+
+ReplicatedStorage/
+  Zone/
+    WorldAssets/
+      WorldState               -- Folder holding live replicated World Attributes (read-only for client/gameplay)
+      Weapons/                 -- Original weapon 3D models (Tool-ready / visual prefabs)
+      Artifacts/               -- Original glowing anomaly artifact 3D models
+      Equipment/               -- Gas masks, medkits, bolts, detectors, backpacks, suits
+      Anomalies/               -- Anomaly VFX prefab templates
+      Audio/                   -- Spatial ambient / weather / blowout / anomaly audio definitions
+
+ServerStorage/
+  ZoneWorldAssets/
+    NPCModels/                 -- Original drifter, trader, bandit, military NPC rig templates
+    MutantModels/              -- Original mutant rig templates (Gnawer, Bloater, Tusker, Crawler, Shade, Howler)
+    PropPrefabs/               -- Reusable modular building/wreck/cover prefabs
+
+ServerScriptService/
+  ZoneWorld/
+    ZoneWorldAtmosphere.server.luau  -- Day/night cycle, dynamic weather (fog/rain/storm), Blowout (Emission) visual/audio cycle, spatial ambient & anomaly VFX controller
+    ZoneWorldAPI.luau                -- ModuleScript allowing server gameplay scripts to query world state or trigger weather/blowout events safely
+```
+
+---
+
+## 2. CollectionService Tags & Attributes Contract
+
+All world-placed gameplay hooks use **CollectionService** tags with the `Zone_` prefix and standardized **Attributes** on the tagged `Instance` (`BasePart` or `Model`).
+
+> **Convention for Volumes**: Trigger/zone volumes (`Zone_SafeZone`, `Zone_BlowoutShelter`, `Zone_RadiationZone`, `Zone_RegionVolume`) are anchored `Part`s with `Transparency = 1`, `CanCollide = false`, `CanTouch = false`, `CanQuery = true`, `CastShadow = false`. Server/client code can use `Workspace:GetPartBoundsInBox` or AABB/CFrame point-in-box checks reliably.
+
+### 2.1 `Zone_PlayerSpawn`
+Marks player spawn/respawn points.
+- **Instance Type**: `SpawnLocation` or `Part` (anchored, `CanCollide = false`, `Transparency = 1`)
+- **Attributes**:
+  - `SpawnId: string` (unique ID, e.g. `"village_campfire_01"`)
+  - `RegionId: string` (e.g. `"drifters_camp"`)
+  - `IsDefault: boolean` (`true` for initial game spawn)
+  - `FacingYaw: number` (degrees)
+
+### 2.2 `Zone_SafeZone`
+Safe havens where combat is disabled, radiation decays, and players can rest/trade.
+- **Instance Type**: `Part` (volume)
+- **Attributes**:
+  - `ZoneId: string` (e.g. `"safe_drifters_camp"`)
+  - `RegionId: string`
+  - `DisplayName: string` (e.g. `"Лагерь бродяг"`)
+  - `HealPerSec: number` (e.g. `1.5`)
+  - `RadClearPerSec: number` (e.g. `3.0`)
+  - `DisableCombat: boolean` (`true`)
+  - `BlowoutShelter: boolean` (`true` for bunkers/interiors, `false` for open village square)
+
+### 2.3 `Zone_BlowoutShelter`
+Hardened interiors (bunkers, cellars, concrete buildings, underground lab) that protect players/NPCs from Blowout (Выброс) damage.
+- **Instance Type**: `Part` (volume)
+- **Attributes**:
+  - `ShelterId: string` (e.g. `"shelter_trader_bunker"`)
+  - `RegionId: string`
+  - `DisplayName: string`
+
+### 2.4 `Zone_RadiationZone`
+Radioactive hotspots and border barriers.
+- **Instance Type**: `Part` (volume, Box or Ball)
+- **Attributes**:
+  - `ZoneId: string`
+  - `RegionId: string`
+  - `RadPerSec: number` (Tier 1: `2-5`, Tier 2: `6-12`, Tier 3: `14-24`, Tier 4: `25-40`, Tier 5: `45-80`, Border lethal barrier: `120`)
+  - `FalloffRadius: number` (studs outside core volume for smooth Geiger counter ramp-up)
+  - `DangerTier: number` (`1..5`)
+  - `GeigerClickIntensity: number` (`0.1..1.0`)
+
+### 2.5 `Zone_Anomaly`
+Environmental anomaly hazards with built-in VFX and audio emitters.
+- **Instance Type**: `Model` (with `PrimaryPart` as center `Core` part) or `Part`
+- **Attributes**:
+  - `AnomalyId: string`
+  - `AnomalyType: string` — one of:
+    - `"Arc"` (electric arc discharge, blue-cyan sparks)
+    - `"Thermal"` (thermal distortion & fire pillar, amber-orange)
+    - `"Gravity"` (gravitational pull & swirling leaves/dust, dark violet-gray)
+    - `"Shockwave"` (kinetic shockwave & rippling air, pale shock ring)
+    - `"Acid"` (acidic glowing green chemical puddle, toxic bubbles)
+    - `"Psi"` (psychic distortion zone, eerie pale-blue/magenta haze)
+  - `RegionId: string`
+  - `Radius: number` (trigger radius in studs, typically `7..16`)
+  - `Damage: number` (burst or DPS depending on type)
+  - `TriggerCooldown: number` (seconds before re-arming after trigger, e.g. `2.5..5.0`)
+  - `ArtifactSpawnChance: number` (`0.0..1.0`)
+  - `ArtifactTier: number` (`1..5`)
+  - `IsActive: boolean` (toggled to `false` briefly by server when discharged by a bolt or player; World VFX reacts automatically to `IsActive` and `LastTriggeredAt`!)
+  - `LastTriggeredAt: number` (`workspace:GetServerTimeNow()` timestamp written by server on trigger so client/world VFX plays discharge burst)
+
+### 2.6 `Zone_LootContainer`
+Searchable crates, wooden boxes, metal lockers, medboxes, and hidden drifter stashes.
+- **Instance Type**: `Model` (with `PrimaryPart`) or `BasePart`
+- **Attributes**:
+  - `ContainerId: string` (unique persistent ID)
+  - `RegionId: string`
+  - `DisplayName: string` (e.g. `"Ящик бродяги"`, `"Скрытый тайник"`, `"Армейский контейнер"`)
+  - `LootTable: string` (`"village_basic" | "village_stash" | "railway_cargo" | "swamp_cache" | "scrap_tech" | "factory_industrial" | "military_armory" | "forest_hunter" | "residential_apartment" | "lab_classified" | "central_legendary" | "medical_box"`)
+  - `Tier: number` (`1..5`)
+  - `RespawnSeconds: number` (e.g. `600..1800`)
+  - `IsHiddenStash: boolean`
+  - `Locked: boolean`
+  - `RequiredKeyId: string` (`""` if unlocked)
+
+### 2.7 `Zone_Trader`
+Interactive trader NPCs.
+- **Instance Type**: `Model` (with `PrimaryPart` / `HumanoidRootPart`)
+- **Attributes**:
+  - `TraderId: string` (e.g. `"trader_yakov"`)
+  - `DisplayName: string` (e.g. `"Старик Яков"`)
+  - `Faction: string` (`"Drifters" | "Researchers" | "Bulwark" | "Scavengers" | "Garrison"`)
+  - `RegionId: string`
+  - `InventoryPool: string` (e.g. `"village_starter"`)
+  - `BuyMultiplier: number` (e.g. `1.0`)
+  - `SellMultiplier: number` (e.g. `0.55`)
+  - `CanRepair: boolean`
+
+### 2.8 `Zone_NpcSpawn`
+Spawn anchor for human NPCs (friendly drifters, guards, bandits, military, scientists).
+- **Instance Type**: `Part` (anchored, invisible marker)
+- **Attributes**:
+  - `SpawnId: string`
+  - `RegionId: string`
+  - `Faction: string` (`"Drifters" | "Scavengers" | "Garrison" | "Researchers" | "Choir"`)
+  - `NpcArchetype: string` (`"rookie_drifter" | "veteran_drifter" | "campfire_drifter" | "village_guard" | "bandit_scout" | "bandit_raider" | "military_patrol" | "scientist"`)
+  - `Count: number`
+  - `RespawnSeconds: number`
+  - `PatrolRadius: number`
+  - `PatrolRouteId: string` (`""` if stationary/camp)
+  - `DangerTier: number` (`0..5`)
+
+### 2.9 `Zone_MutantSpawn`
+Spawn anchor for Zone mutants.
+- **Instance Type**: `Part` (anchored, invisible marker)
+- **Attributes**:
+  - `SpawnId: string`
+  - `RegionId: string`
+  - `MutantType: string` (`"Gnawer" | "Bloater" | "Tusker" | "Howler" | "Crawler" | "Shade" | "Puppeteer"`)
+  - `Count: number`
+  - `RespawnSeconds: number`
+  - `TerritoryRadius: number`
+  - `DangerTier: number` (`1..5`)
+
+### 2.10 `Zone_QuestObject`
+Quest-interactive world props (documents, dead drifter PDAs, radio beacons, power switches, stash coordinates).
+- **Instance Type**: `Model` (with `PrimaryPart`) or `BasePart`
+- **Attributes**:
+  - `QuestId: string` (e.g. `"q01_first_foray"`)
+  - `ObjectiveId: string` (e.g. `"find_scout_pda"`)
+  - `RegionId: string`
+  - `ObjectType: string` (`"Document" | "PDA" | "Beacon" | "Switch" | "ArtifactPickup" | "Stash" | "Body" | "Radio"`)
+  - `DisplayName: string`
+  - `InteractionText: string` (e.g. `"Осмотреть КПК разведчика"`)
+
+### 2.11 `Zone_RegionVolume`
+Macro region trigger volume for HUD location banners, minimap region detection, and ambient audio/lighting blending.
+- **Instance Type**: `Part` (volume)
+- **Attributes**:
+  - `RegionId: string` (`"drifters_camp" | "railway_station" | "swamps" | "vehicle_graveyard" | "abandoned_factory" | "military_base" | "dead_forest" | "residential_district" | "underground_lab" | "central_zone"`)
+  - `DisplayName: string`
+  - `DangerTier: number` (`0..5`)
+  - `AmbientProfile: string` (`"village" | "industrial" | "swamp" | "forest" | "urban" | "underground" | "wasteland"`)
+  - `FogDensityBias: number`
+
+### 2.12 `Zone_Campfire`
+Warm rest hubs in drifter camps.
+- **Instance Type**: `Model`
+- **Attributes**:
+  - `CampfireId: string`
+  - `RegionId: string`
+  - `IsLit: boolean`
+  - `WarmthRadius: number` (default `16`)
+
+### 2.13 `Zone_ArtifactSpawn`
+Potential artifact spawn point linked to an anomaly cluster.
+- **Instance Type**: `Part` (invisible marker, ~2 studs above ground)
+- **Attributes**:
+  - `SpawnId: string`
+  - `RegionId: string`
+  - `AnomalyType: string`
+  - `Tier: number` (`1..5`)
+  - `RespawnSeconds: number`
+
+### 2.14 `Zone_Portal`
+Vertical hatch/stairway transitions (used primarily for Underground Lab entry/exit).
+- **Instance Type**: `Model` or `BasePart`
+- **Attributes**:
+  - `PortalId: string`
+  - `TargetPortalId: string`
+  - `RegionId: string`
+  - `DisplayName: string`
+  - `InteractionText: string`
+  - `RequiresKeyId: string`
+
+---
+
+## 3. Replicated WorldState Contract (`ReplicatedStorage/Zone/WorldAssets/WorldState`)
+
+`ZoneWorldAtmosphere.server.luau` updates attributes on `ReplicatedStorage.Zone.WorldAssets.WorldState` so both Claude Code (server) and Codex (client HUD/SFX) can read live environmental state without tight coupling:
+
+| Attribute | Type | Values / Description |
+|---|---|---|
+| `ClockTime` | `number` | `0.0 .. 24.0` (synchronized with `Lighting.ClockTime`) |
+| `DayPhase` | `string` | `"Dawn" | "Day" | "Dusk" | "Night"` |
+| `WeatherState` | `string` | `"Overcast" | "Fog" | "LightRain" | "HeavyStorm" | "ClearDusk" | "BlowoutWarning" | "BlowoutActive" | "BlowoutAftermath"` |
+| `WeatherIntensity` | `number` | `0.0 .. 1.0` |
+| `BlowoutPhase` | `string` | `"None" | "Warning" | "BuildUp" | "Peak" | "Subsiding"` |
+| `BlowoutTimeRemaining` | `number` | Seconds left in current phase (`0` when `"None"`) |
+| `IsBlowoutLethal` | `boolean` | `true` during `"Peak"` — Claude Code applies blowout damage to anyone outside `Zone_BlowoutShelter`! |
+| `AmbientWindStrength` | `number` | `0.0 .. 1.0` |
+
+### Server-to-World API (`ServerScriptService/ZoneWorld/ZoneWorldAPI`)
+Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)`:
+- `ZoneWorldAPI.GetState() -> table`
+- `ZoneWorldAPI.SetWeather(weatherState: string, durationSec: number?)`
+- `ZoneWorldAPI.TriggerBlowout(warningSec: number?, peakSec: number?)`
+- `ZoneWorldAPI.TriggerAnomalyDischarge(anomalyInstance: Instance)`
+
+---
+
+## 4. Asset Catalog Contract (`ReplicatedStorage/Zone/WorldAssets` & `ServerStorage/ZoneWorldAssets`)
+
+- **Weapons** (`ReplicatedStorage/Zone/WorldAssets/Weapons`):
+  - `PM_Makarov`, `DoubleBarrel_Shotgun`, `AK74U_Rifle`, `VSS_Vintorez`, `Bolt_Throw`
+- **Artifacts** (`ReplicatedStorage/Zone/WorldAssets/Artifacts`):
+  - `art_shellstone` (Gravity, Tier 1), `art_stormheart` (Arc, Tier 2), `art_cinder` (Thermal, Tier 2), `art_veinroot` (Acid, Tier 1), `art_moonglass` (Psi/Gravity, Tier 3), `art_lodestar` (Central Zone, Tier 5)
+- **Equipment** (`ReplicatedStorage/Zone/WorldAssets/Equipment`):
+  - `Equip_Medkit`, `Equip_Bandage`, `Equip_AntiRad`, `Equip_GeigerDetector`, `Equip_GasMask`, `Equip_Backpack`, `Equip_CannedFood`
+- **Mutants** (`ServerStorage/ZoneWorldAssets/MutantModels`):
+  - `Gnawer`, `Howler`, `Bloater`, `Tusker`, `Crawler`, `Shade`
+- **NPCs** (`ServerStorage/ZoneWorldAssets/NPCModels`):
+  - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`
+
+---
+
+## 5. Server Gameplay Contracts (Claude Code)
+
+Версия серверного контракта: **1** (`Config.ContractVersion`). Источник правды по типам: `ReplicatedStorage/Zone/Shared/Types.luau`.
+
+### 5.1 Общие модули `ReplicatedStorage.Zone.Shared`
+
+| Модуль | Назначение |
+|---|---|
+| `Types` | Все экспортируемые типы (снимки, профиль, `ActionResult`) |
+| `Config` | Баланс: пределы статов, скорости, вес, тайминги выброса, экономика |
+| `Items` | База предметов: `Items.get(id)`, `Items.all()`, `Items.equipSlotKind(def)` |
+| `Factions` | Фракции: `get`, `all`, `relation(a,b)`, `resolve(mapValue)` |
+| `Remotes` | Имена каналов: `Remotes.event(name)`, `Remotes.func(name)` (клиент ждёт через WaitForChild) |
+| `Tags` | Имена тегов CollectionService (мировые из §2 и серверные) |
+
+```lua
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Zone"):WaitForChild("Shared")
+local Remotes = require(Shared.Remotes)
+local res = Remotes.func("RequestFullSync"):InvokeServer()   -- ActionResult{ data = FullSync }
+Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
+```
+
+### 5.2 Модель данных игрока
+
+- **Статы** (`StateSnapshot`): `health` 0..`maxHealth` (100); `food`/`water` 0..100, где **100 означает сыт и напоен**; `stamina` 0..`maxStamina`; `radiation` 0..`maxRadiation` (**1000**, урон начинается выше 150; для HUD показывайте `radiation / maxRadiation`); `bleeding` 0..10 (0 значит нет кровотечения).
+- **Здоровье — сервер.** `Humanoid.Health` зеркалит `health`, но правду содержит `StateSync`. Регенерацию Roblox сервер отключает.
+- **Инвентарь** ограничен весом. При `weight > maxWeight` действует перегруз: нельзя бежать. При `weight > hardWeight` игрок почти не двигается, новые предметы не подбираются. Сетка `gridSlots` (40) нужна для раскладки в UI. У каждого предмета есть уникальный `slot`.
+- **Предмет** (`ItemInstance`): `uid` (уникален в инвентаре), `id` (ключ в `Items`), `count`, `slot`, `condition` 0..1 (у оружия и брони), `loaded`/`loadedAmmo` (у огнестрела).
+- **Экипировка**: `equipment[EquipSlot] = uid`. Слоты: `Primary`, `Secondary`, `Melee`, `Armor`, `Helmet`, `Artifact1..3` (доступно `artifactSlots`, зависит от брони). Экипированный предмет остаётся в `items`.
+- **Активное оружие**: `activeWeapon` ∈ `Primary|Secondary|Melee|nil` (nil значит кулаки).
+
+### 5.3 Сервер → клиент (RemoteEvent)
+
+| Событие | Аргументы | Когда |
+|---|---|---|
+| `StateSync` | `StateSnapshot` | каждые 0.5 с и сразу при важных изменениях |
+| `InventorySync` | `InventorySnapshot` | при любом изменении инвентаря |
+| `QuestSync` | `QuestSnapshot` | при изменении журнала |
+| `ReputationSync` | `ReputationSnapshot` | при изменении репутации |
+| `WorldEvent` | `WorldEventSnapshot` | фазы выброса и динамические события |
+| `Notify` | `Notification {kind, text, duration?}` | сообщения игроку (RU) |
+| `HitConfirm` | `shotId, {HitInfo}` | итог выстрела или удара игрока (хитмаркер) |
+| `ShotFired` | `shooter: Instance, origin, endpoints: {Vector3}, weaponId` | выстрелы NPC и других игроков (трассеры, звук) |
+| `DamageTaken` | `amount, damageType, sourcePosition?` | игрок получил урон (индикатор направления) |
+| `AnomalyImpulse` | `impulse: Vector3` | **клиент обязан** применить импульс к своему `HumanoidRootPart` (`ApplyImpulse`), потому что физикой персонажа владеет клиент |
+| `TraderOpen` | `TraderView` | игрок открыл торговлю |
+| `DialogOpen` | `DialogView` | игрок заговорил с квестодателем |
+| `InteractionClosed` | — | сервер закрыл торговлю или диалог (отошёл, умер) |
+| `Death` | `DeathInfo` | смерть: причина, время возрождения, позиция тайника |
+| `Respawned` | — | персонаж возродился |
+| `ReloadState` | `reloading, duration` | перезарядка началась или закончилась |
+| `ItemUsed` | `itemId, duration` | началось применение расходника (анимация, прогресс) |
+
+### 5.4 Клиент → сервер (RemoteEvent, без ответа)
+
+| Событие | Аргументы | Валидация на сервере |
+|---|---|---|
+| `FireWeapon` | `shotId: number, origin: Vector3, direction: Vector3` | активное огнестрельное оружие, патроны в магазине, темп `rpm`, `origin` не дальше 10 studs от головы, нет перезарядки, вне `Zone_SafeZone(DisableCombat)`. **Разброс и попадание считает сервер** |
+| `MeleeAttack` | `direction: Vector3` | темп, выносливость; конус 70°, дальность 7 |
+| `Reload` | — | совместимые патроны в инвентаре |
+| `SwitchWeapon` | `slot: "Primary"\|"Secondary"\|"Melee"\|nil` | слот не пуст |
+| `SetSprint` | `sprinting: boolean` | выносливость и перегруз. `WalkSpeed` выставляет **сервер** |
+| `CloseInteraction` | — | — |
+
+Клиент рисует выстрел сразу (трассер, звук, отдача), а хитмаркер берёт только из `HitConfirm`. `shotId` — монотонный счётчик клиента.
+
+### 5.5 Клиент → сервер (RemoteFunction → `ActionResult`)
+
+`ActionResult = { ok, err?, message?, data? }`. `message` содержит готовый русский текст для показа игроку.
+
+| Функция | Аргументы | `data` при успехе |
+|---|---|---|
+| `RequestFullSync` | — | `FullSync` |
+| `UseItem` | `uid` | — (приходит `ItemUsed`; эффект через `useTime`) |
+| `EquipItem` | `uid, slot?` | — (`slot` нужен для артефактов, иначе определяется сам) |
+| `UnequipItem` | `slot` | — |
+| `MoveItem` | `uid, slot: number` | — (если слот занят, предметы меняются местами) |
+| `DropItem` | `uid, count?` | — (на земле появляется `Zone_Stash`) |
+| `SplitStack` | `uid, count` | `{ uid = newUid }` |
+| `Buy` | `traderId, itemId, count` | — |
+| `Sell` | `traderId, uid, count` | `{ money = earned }` |
+| `Repair` | `traderId, uid` | `{ cost }` |
+| `AcceptQuest` | `questId` | — |
+| `TurnInQuest` | `questId` | — |
+| `AbandonQuest` | `questId` | — (сюжетные квесты бросить нельзя) |
+
+Коды `err`: `INVALID_ARGS`, `NOT_FOUND`, `NOT_READY`, `DEAD`, `BUSY`, `RATE_LIMITED`, `OVERWEIGHT`, `NO_SPACE`, `NOT_ENOUGH_MONEY`, `OUT_OF_STOCK`, `NOT_EQUIPPABLE`, `EQUIPPED`, `NO_SLOT`, `TOO_FAR`, `HOSTILE`, `NOT_ACCEPTED`, `QUEST_UNAVAILABLE`, `QUEST_INCOMPLETE`, `LOCKED`, `INTERNAL`.
+Rate limit: 12 вызовов RemoteFunction в секунду на игрока.
+
+### 5.6 Как сервер использует мировые маркеры (§2)
+
+Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `ZonePrompt`). Клиент может их стилизовать (`Style = Custom`), но не создаёт свои. Клавиши задаёт `Markers.prompt`: `F` и `DPadDown`, как у действия Use на клиенте. `E` остаётся только наклоном.
+
+| Тег | Поведение сервера | `ZonePrompt` |
+|---|---|---|
+| `Zone_PlayerSpawn` | точки возрождения; первый вход — `IsDefault` | — |
+| `Zone_Campfire` | отдых: лечение, сохранение ближайшего `Zone_PlayerSpawn` как точки возрождения | `Rest` |
+| `Zone_SafeZone` | `HealPerSec`, `RadClearPerSec`; при `DisableCombat` огонь игрока блокируется, NPC не атакуют; `BlowoutShelter=true` укрывает от выброса | — |
+| `Zone_BlowoutShelter` | укрытие от выброса | — |
+| `Zone_RadiationZone` | `RadPerSec` внутри объёма + линейный спад в `FalloffRadius` (единицы дозы, шкала 0..1000) | — |
+| `Zone_Anomaly` | урон по `AnomalyType`/`Radius`/`Damage`; **сервер пишет** `IsActive` и `LastTriggeredAt` при срабатывании, перевзвод через `TriggerCooldown` | — |
+| `Zone_ArtifactSpawn` | появление артефактов (`Tier`, `AnomalyType` → пул); после выброса шанс ×2 | `PickUp` |
+| `Zone_LootContainer` | обыск → предметы по `LootTable`, перезаполнение через `RespawnSeconds`; `Locked` + `RequiredKeyId` (предмет-ключ) | `Search` |
+| `Zone_Trader` | торговля: `InventoryPool` → ассортимент, `BuyMultiplier`/`SellMultiplier`/`CanRepair`, `Faction` | `Trade` |
+| `Zone_NpcSpawn` / `Zone_MutantSpawn` | AI: `Count`, `RespawnSeconds`, `PatrolRadius`/`TerritoryRadius` | — |
+| `Zone_QuestObject` | цель квеста типа `Interact` (`ObjectiveId`) | `Interact` |
+| `Zone_RegionVolume` | цель квеста `Reach` (`RegionId`); атрибут игрока `ZoneRegion` | — |
+| `Zone_Portal` | телепорт к `TargetPortalId` (с `RequiresKeyId`) | `Portal` |
+
+**Выброс.** Игровой таймер и урон ведёт сервер (`WorldEventService`). Визуал и звук делает мир через `ZoneWorldAPI.TriggerBlowout(warningSec, peakSec)`, сервер вызывает его сам. **Просьба к Antigravity:** не запускать выбросы по собственному таймеру (см. `docs/status/claude.md`).
+
+**Значения атрибутов карты.** В §1–4 указаны новые имена, утверждённые 23.12.2026. Пока карта в Studio не переименована, сервер принимает и старые значения через временные алиасы:
+
+| Атрибут | Старое значение на карте | Оригинальный id (сервер) |
+|---|---|---|
+| `Faction` | Loners / Military / Duty / Freedom / Ecologists / Bandits / Monolith | `Drifters` / `Garrison` / `Bulwark` / `Drifters` / `Researchers` / `Scavengers` / `Choir` |
+| `MutantType` | BlindDog / Pseudodog / Flesh / Boar / Snork / Bloodsucker / Controller | `Gnawer` / `Howler` / `Bloater` / `Tusker` / `Crawler` / `Shade` / `Puppeteer` |
+| `AnomalyType` | Electro / Burner / Vortex / Springboard / FruitPunch / PsiField | `Arc` / `Thermal` / `Gravity` / `Shockwave` / `Acid` / `Psi` |
+| `NpcArchetype` | rookie_stalker / veteran_stalker / campfire_stalker | `rookie_drifter` / `veteran_drifter` / `campfire_drifter` |
+| `InventoryPool` | cordon_starter | `village_starter` |
+| `TraderId` | trader_sidor | `trader_yakov` |
+| `LootTable` | pripyat_apartment | `residential_apartment` |
+| `RegionId` | stalker_village | `drifters_camp` (в скриптах не используется, алиас не нужен) |
+
+### 5.7 Дополнительные теги (запрос к Antigravity)
+
+- `Zone_QuestGiver` — квестодатель без торговли: `GiverId` (`giver_medic`, `giver_tower`), `DisplayName`. Prompt `Talk` → `DialogOpen`.
+- `Zone_EventPoint` — точки динамических событий (сброс припасов, стаи): `EventPointId`.
+- Модели: `ServerStorage/ZoneWorldAssets/MutantModels/<MutantType>` и `NPCModels/<любое>`. Сервер клонирует Model с `Humanoid` и `HumanoidRootPart` (PrimaryPart). Если модели нет, собирает блочную заглушку. Модели артефактов: `ReplicatedStorage/Zone/WorldAssets/Artifacts/<itemId>`.
+
+### 5.8 Атрибуты, которые ставит сервер (только чтение)
+
+- `Player`: `ZoneLoaded`, `ZoneDead`, `ZoneRegion` (RegionId).
+- Персонаж: `ZoneActiveWeapon` (itemId или ""), `ZoneSprinting`, `ZoneInShelter`, `ZoneInSafeZone`, `ZoneReloading`.
+- NPC-модель (тег `Zone_Npc`): `NpcId`, `Archetype`, `Faction`, `DisplayName`, `ZoneState` (`Idle|Patrol|Alert|Chase|Attack|Flee|Dead`), `ZoneHealth`, `ZoneMaxHealth`.
+- `ReplicatedStorage.Zone`: `EmissionPhase` (`Calm|Warning|Active|Aftermath`), `EmissionEndsAt` (ServerTimeNow).
+
+### 5.9 Сохранение (DataStore)
+
+`TheZone_Profiles_v1`, ключ `u_<UserId>`, значение `ProfileData` (`Types.luau`) + `lock = {jobId, time}` (сессионная блокировка). Автосейв каждые 120 с, при выходе и в `BindToClose`. Если в Studio нет доступа к API, сервер работает с профилем в памяти и пишет предупреждение.
+
+### 5.10 Объекты карты, без которых задания недоступны
+
+- `Zone_Trader`: `trader_yakov`, `trader_lab`, `trader_garrison`. `Zone_QuestGiver`: `giver_medic`, `giver_tower`. `Zone_QuestObject`: `ObjectiveId = "tower_relay"`. Что ещё добавить и где: `docs/map-objects-to-add.md`.
+- В Studio `ReachabilityService` при старте пишет в Output каждое непроходимое задание и отсутствующего торговца.
+- Имя известного торговца или квестодателя берётся из `Data/Traders`, а не из `DisplayName` маркера, чтобы совпадать с журналом заданий.
+
+---
+
+## 6. Client UI & Input Contracts (Reserved for Codex)
+*(Codex: append Client HUD hooks, PDA map bounds/projection settings, and Input Action contracts below.)*

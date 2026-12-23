@@ -1,0 +1,210 @@
+--!strict
+-- Торговцы и квестодатели.
+-- Zone_Trader: TraderId ищется в byId; иначе используется InventoryPool + DisplayName с маркера.
+
+export type StockEntry = { id: string, count: number, condition: number? }
+
+export type Pool = {
+	id: string,
+	stock: { StockEntry },
+	buysCategories: { string },
+}
+
+export type TraderDef = {
+	id: string,
+	name: string,
+	faction: string,
+	pool: string,
+	greeting: string,
+	buyMultiplier: number,
+	sellMultiplier: number,
+	canRepair: boolean,
+}
+
+export type GiverDef = {
+	id: string,
+	name: string,
+	faction: string,
+	greeting: string,
+}
+
+local pools: { [string]: Pool } = {
+	village_starter = {
+		id = "village_starter",
+		buysCategories = { "Weapon", "Ammo", "Armor", "Helmet", "Consumable", "Artifact", "Misc" },
+		stock = {
+			{ id = "food_bread", count = 15 },
+			{ id = "food_canned", count = 10 },
+			{ id = "drink_water", count = 15 },
+			{ id = "drink_energy", count = 5 },
+			{ id = "drink_spirit", count = 8 },
+			{ id = "med_bandage", count = 15 },
+			{ id = "med_kit", count = 8 },
+			{ id = "med_antirad", count = 4 },
+			{ id = "ammo_9x18", count = 300 },
+			{ id = "ammo_12g", count = 120 },
+			{ id = "ammo_545", count = 90 },
+			{ id = "knife_field", count = 2, condition = 1 },
+			{ id = "pistol_vektor", count = 2, condition = 1 },
+			{ id = "shotgun_hound", count = 1, condition = 0.9 },
+			{ id = "smg_kestrel", count = 1, condition = 0.85 },
+			{ id = "armor_jacket", count = 2, condition = 1 },
+			{ id = "armor_drifter", count = 1, condition = 0.9 },
+			{ id = "helmet_gasmask", count = 2, condition = 1 },
+		},
+	},
+	military_supply = {
+		id = "military_supply",
+		buysCategories = { "Weapon", "Ammo", "Armor", "Helmet", "Consumable" },
+		stock = {
+			{ id = "ammo_545", count = 300 },
+			{ id = "ammo_762", count = 120 },
+			{ id = "med_kit_army", count = 6 },
+			{ id = "food_canned", count = 10 },
+			{ id = "rifle_kvr", count = 2, condition = 1 },
+			{ id = "dmr_lance", count = 1, condition = 1 },
+			{ id = "helmet_combat", count = 2, condition = 1 },
+			{ id = "armor_garrison", count = 1, condition = 1 },
+		},
+	},
+	research_lab = {
+		id = "research_lab",
+		buysCategories = { "Artifact", "Misc", "Consumable" },
+		stock = {
+			{ id = "med_antirad", count = 15 },
+			{ id = "med_kit_army", count = 4 },
+			{ id = "drink_energy", count = 10 },
+			{ id = "helmet_gasmask", count = 3, condition = 1 },
+			{ id = "armor_hazmat", count = 1, condition = 1 },
+		},
+	},
+}
+
+local traders: { [string]: TraderDef } = {
+	trader_yakov = {
+		id = "trader_yakov",
+		name = "Старик Яков",
+		faction = "Drifters",
+		pool = "village_starter",
+		greeting = "Ну, заходи, раз пришёл. Деньги есть — товар будет.",
+		buyMultiplier = 1.0,
+		sellMultiplier = 0.5,
+		canRepair = true,
+	},
+	trader_garrison = {
+		id = "trader_garrison",
+		name = "Прапорщик Сомов",
+		faction = "Garrison",
+		pool = "military_supply",
+		greeting = "Документы потом. Чего надо?",
+		buyMultiplier = 1.15,
+		sellMultiplier = 0.4,
+		canRepair = true,
+	},
+	trader_lab = {
+		id = "trader_lab",
+		name = "Доктор Вельц",
+		faction = "Researchers",
+		pool = "research_lab",
+		greeting = "Принесли образцы? Плачу щедро за всё, что светится.",
+		buyMultiplier = 1.05,
+		sellMultiplier = 0.6,
+		canRepair = false,
+	},
+}
+
+local givers: { [string]: GiverDef } = {
+	giver_medic = {
+		id = "giver_medic",
+		name = "Фельдшер Ника",
+		faction = "Drifters",
+		greeting = "Раненых много, лекарств мало. Поможешь?",
+	},
+	giver_tower = {
+		id = "giver_tower",
+		name = "Связист Гена",
+		faction = "Drifters",
+		greeting = "Вышка молчит третью неделю. Без связи мы тут как слепые.",
+	},
+}
+
+-- Временные алиасы значений с карты (CONTRACTS §5.6).
+local traderAliases: { [string]: string } = {
+	trader_sidor = "trader_yakov",
+	trader_haron = "trader_yakov",
+}
+local poolAliases: { [string]: string } = {
+	cordon_starter = "village_starter",
+}
+
+local Traders = {}
+
+function Traders.get(id: string?): TraderDef?
+	if id == nil then
+		return nil
+	end
+	return traders[id] or traders[traderAliases[id] or ""]
+end
+
+function Traders.canonicalId(id: string): string
+	return traderAliases[id] or id
+end
+
+-- Торговец по атрибутам маркера. Незнакомый TraderId узнаём по ассортименту,
+-- иначе его задания стали бы недоступны.
+function Traders.resolveMarker(traderId: string?, poolId: string?): string
+	local id = Traders.canonicalId(traderId or "")
+	if traders[id] then
+		return id
+	end
+	local pool = Traders.pool(poolId)
+	if pool then
+		for candidate, def in traders do
+			if def.pool == pool.id then
+				return candidate
+			end
+		end
+	end
+	return if traderId then traderId else "trader_yakov"
+end
+
+function Traders.pool(id: string?): Pool?
+	if id == nil then
+		return nil
+	end
+	return pools[id] or pools[poolAliases[id] or ""]
+end
+
+function Traders.giver(id: string?): GiverDef?
+	if id == nil then
+		return nil
+	end
+	return givers[id]
+end
+
+function Traders.allTraders(): { [string]: TraderDef }
+	return traders
+end
+
+function Traders.allPools(): { [string]: Pool }
+	return pools
+end
+
+function Traders.allGivers(): { [string]: GiverDef }
+	return givers
+end
+
+-- Имя NPC по id торговца или квестодателя (для журнала квестов).
+function Traders.displayName(id: string): string
+	local t = Traders.get(id)
+	if t then
+		return t.name
+	end
+	local g = givers[id]
+	if g then
+		return g.name
+	end
+	return id
+end
+
+return Traders

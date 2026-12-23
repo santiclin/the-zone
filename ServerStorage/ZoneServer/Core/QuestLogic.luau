@@ -1,0 +1,198 @@
+--!strict
+-- Чистая логика квестов: доступность, принятие, прогресс, сдача.
+-- Цели Collect не хранят прогресс: он считается по инвентарю в момент проверки.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage.Zone.Shared
+local Types = require(Shared.Types)
+local ReputationCore = require(script.Parent.Reputation)
+
+type QuestDef = Types.QuestDef
+type QuestLog = Types.QuestLog
+type QuestProgress = Types.QuestProgress
+
+export type CountFn = (target: string) -> number
+
+local QuestLogic = {}
+
+function QuestLogic.newLog(): QuestLog
+	return { active = {}, completed = {} }
+end
+
+function QuestLogic.sanitize(raw: any, getDef: (string) -> QuestDef?): QuestLog
+	local log = QuestLogic.newLog()
+	if type(raw) ~= "table" then
+		return log
+	end
+	if type(raw.completed) == "table" then
+		for id, n in raw.completed do
+			if type(id) == "string" and getDef(id) and type(n) == "number" then
+				log.completed[id] = math.max(1, math.floor(n))
+			end
+		end
+	end
+	if type(raw.active) == "table" then
+		for id, p in raw.active do
+			local def = if type(id) == "string" then getDef(id) else nil
+			if def and type(p) == "table" then
+				local progress: { number } = {}
+				for i = 1, #def.objectives do
+					local v = if type(p.progress) == "table" then p.progress[i] else nil
+					progress[i] = if type(v) == "number" then math.clamp(math.floor(v), 0, def.objectives[i].count) else 0
+				end
+				log.active[id] = {
+					id = id,
+					progress = progress,
+					acceptedAt = if type(p.acceptedAt) == "number" then p.acceptedAt else 0,
+				}
+			end
+		end
+	end
+	return log
+end
+
+function QuestLogic.isAvailable(log: QuestLog, def: QuestDef, rep: ReputationCore.ReputationMap): (boolean, string?)
+	if log.active[def.id] then
+		return false, "Задание уже взято"
+	end
+	if log.completed[def.id] and not def.repeatable then
+		return false, "Задание уже выполнено"
+	end
+	if def.requires then
+		for _, req in def.requires do
+			if not log.completed[req] then
+				return false, "Сначала выполните предыдущие задания"
+			end
+		end
+	end
+	if def.minReputation then
+		if ReputationCore.get(rep, def.minReputation.faction) < def.minReputation.value then
+			return false, "Недостаточная репутация"
+		end
+	end
+	return true, nil
+end
+
+function QuestLogic.accept(
+	log: QuestLog,
+	def: QuestDef,
+	rep: ReputationCore.ReputationMap,
+	now: number
+): (boolean, string?)
+	local ok, reason = QuestLogic.isAvailable(log, def, rep)
+	if not ok then
+		return false, reason
+	end
+	local progress: { number } = {}
+	for i = 1, #def.objectives do
+		progress[i] = 0
+	end
+	log.active[def.id] = { id = def.id, progress = progress, acceptedAt = now }
+	return true, nil
+end
+
+-- Текущий прогресс цели (Collect — по инвентарю).
+function QuestLogic.current(def: QuestDef, progress: QuestProgress, index: number, countOf: CountFn): number
+	local obj = def.objectives[index]
+	if obj.kind == "Collect" then
+		return math.min(obj.count, countOf(obj.target))
+	end
+	return math.min(obj.count, progress.progress[index] or 0)
+end
+
+function QuestLogic.isComplete(def: QuestDef, progress: QuestProgress, countOf: CountFn): boolean
+	for i, obj in def.objectives do
+		if QuestLogic.current(def, progress, i, countOf) < obj.count then
+			return false
+		end
+	end
+	return true
+end
+
+-- Зарегистрировать игровое событие. keys — все ключи, которыми может совпасть цель
+-- (например, для убийства: {"mut_gnawer", "faction:Mutants"}). Возвращает изменённые квесты.
+function QuestLogic.record(
+	log: QuestLog,
+	getDef: (string) -> QuestDef?,
+	kind: Types.QuestObjectiveKind,
+	keys: { string },
+	amount: number?
+): { string }
+	local changed: { string } = {}
+	for id, progress in log.active do
+		local def = getDef(id)
+		if def == nil then
+			continue
+		end
+		local touched = false
+		for i, obj in def.objectives do
+			if obj.kind == kind and table.find(keys, obj.target) ~= nil then
+				-- «Поговорить» засчитывается только после предыдущих целей (кроме Collect — она по инвентарю)
+				if kind == "Talk" then
+					local blocked = false
+					for j = 1, i - 1 do
+						local prev = def.objectives[j]
+						if prev.kind ~= "Collect" and (progress.progress[j] or 0) < prev.count then
+							blocked = true
+							break
+						end
+					end
+					if blocked then
+						continue
+					end
+				end
+				local before = progress.progress[i] or 0
+				if before < obj.count then
+					progress.progress[i] = math.min(obj.count, before + (amount or 1))
+					touched = true
+				end
+			end
+		end
+		if touched then
+			table.insert(changed, id)
+		end
+	end
+	return changed
+end
+
+function QuestLogic.finish(log: QuestLog, def: QuestDef)
+	log.active[def.id] = nil
+	log.completed[def.id] = (log.completed[def.id] or 0) + 1
+end
+
+function QuestLogic.abandon(log: QuestLog, def: QuestDef): (boolean, string?)
+	if log.active[def.id] == nil then
+		return false, "NOT_FOUND"
+	end
+	if def.story then
+		return false, "LOCKED"
+	end
+	log.active[def.id] = nil
+	return true, nil
+end
+
+function QuestLogic.view(def: QuestDef, progress: QuestProgress?, countOf: CountFn, giverName: string): Types.QuestView
+	local objectives = {}
+	local ready = progress ~= nil
+	for i, obj in def.objectives do
+		local cur = if progress then QuestLogic.current(def, progress, i, countOf) else 0
+		local done = cur >= obj.count
+		if not done then
+			ready = false
+		end
+		table.insert(objectives, { text = obj.text, current = cur, required = obj.count, done = done })
+	end
+	return {
+		id = def.id,
+		title = def.title,
+		description = def.description,
+		story = def.story,
+		giver = def.giver,
+		giverName = giverName,
+		ready = ready,
+		objectives = objectives,
+		rewards = def.rewards,
+	}
+end
+
+return QuestLogic

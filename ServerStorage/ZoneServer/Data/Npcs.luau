@@ -1,0 +1,439 @@
+--!strict
+-- Архетипы NPC и мутантов. Все существа оригинальные.
+
+export type AttackDef = {
+	kind: "Melee" | "Ranged",
+	damage: number,
+	damageType: string,
+	range: number,
+	cooldown: number,
+	accuracy: number?, -- 0..1 для дальнего боя
+	pellets: number?,
+	weaponId: string?, -- для визуала (ShotFired)
+	windup: number?, -- задержка перед ударом
+}
+
+export type Archetype = {
+	id: string,
+	name: string,
+	faction: string,
+	kind: "Mutant" | "Human",
+	health: number,
+	walkSpeed: number,
+	runSpeed: number,
+	detectRange: number,
+	fov: number, -- градусы
+	hearingRange: number,
+	attack: AttackDef,
+	protection: { [string]: number }?,
+	lootTable: string?,
+	fleeHealth: number?, -- доля здоровья, при которой убегает
+	stealth: boolean?, -- прозрачен, пока не атакует
+	passive: boolean?, -- не нападает первым даже на врагов
+	model: string?, -- имя модели в ServerStorage.ZoneWorldAssets
+	body: { size: Vector3, color: Color3, quadruped: boolean },
+}
+
+local Npcs = {}
+
+local defs: { [string]: Archetype } = {}
+
+local function add(a: Archetype)
+	defs[a.id] = a
+end
+
+-- ============================================================ мутанты
+
+add({
+	id = "mut_gnawer",
+	name = "Грызун",
+	faction = "Mutants",
+	kind = "Mutant",
+	health = 45,
+	walkSpeed = 10,
+	runSpeed = 22,
+	detectRange = 70,
+	fov = 200,
+	hearingRange = 90,
+	attack = { kind = "Melee", damage = 7, damageType = "Claw", range = 5, cooldown = 0.9 },
+	lootTable = "corpse_gnawer",
+	fleeHealth = 0.2,
+	model = "Gnawer",
+	body = { size = Vector3.new(1.6, 1.4, 3.2), color = Color3.fromRGB(95, 75, 60), quadruped = true },
+})
+
+add({
+	id = "mut_howler",
+	name = "Воющий пёс",
+	faction = "Mutants",
+	kind = "Mutant",
+	health = 110,
+	walkSpeed = 11,
+	runSpeed = 23,
+	detectRange = 90,
+	fov = 220,
+	hearingRange = 120,
+	attack = { kind = "Melee", damage = 14, damageType = "Claw", range = 5.5, cooldown = 1.1 },
+	lootTable = "corpse_gnawer",
+	model = "Howler",
+	body = { size = Vector3.new(2, 2, 4), color = Color3.fromRGB(70, 60, 55), quadruped = true },
+})
+
+add({
+	id = "mut_bloater",
+	name = "Пузырь",
+	faction = "Mutants",
+	kind = "Mutant",
+	health = 160,
+	walkSpeed = 6,
+	runSpeed = 11,
+	detectRange = 40,
+	fov = 140,
+	hearingRange = 50,
+	attack = { kind = "Melee", damage = 16, damageType = "Melee", range = 5, cooldown = 1.6, windup = 0.3 },
+	lootTable = "corpse_mutant",
+	model = "Bloater",
+	body = { size = Vector3.new(3, 2.6, 3.4), color = Color3.fromRGB(170, 120, 110), quadruped = true },
+})
+
+add({
+	id = "mut_tusker",
+	name = "Секач",
+	faction = "Mutants",
+	kind = "Mutant",
+	health = 220,
+	walkSpeed = 8,
+	runSpeed = 25,
+	detectRange = 60,
+	fov = 160,
+	hearingRange = 70,
+	attack = { kind = "Melee", damage = 28, damageType = "Melee", range = 6, cooldown = 2.0, windup = 0.25 },
+	protection = { Bullet = 0.25 },
+	lootTable = "corpse_tusker",
+	model = "Tusker",
+	body = { size = Vector3.new(3, 2.6, 5), color = Color3.fromRGB(110, 85, 65), quadruped = true },
+})
+
+add({
+	id = "mut_crawler",
+	name = "Ползун",
+	faction = "Mutants",
+	kind = "Mutant",
+	health = 130,
+	walkSpeed = 9,
+	runSpeed = 24,
+	detectRange = 60,
+	fov = 180,
+	hearingRange = 90,
+	attack = { kind = "Melee", damage = 18, damageType = "Claw", range = 5, cooldown = 1.0 },
+	lootTable = "corpse_mutant",
+	model = "Crawler",
+	body = { size = Vector3.new(2, 3.6, 1.4), color = Color3.fromRGB(90, 100, 80), quadruped = false },
+})
+
+add({
+	id = "mut_shade",
+	name = "Теневик",
+	faction = "Mutants",
+	kind = "Mutant",
+	health = 280,
+	walkSpeed = 10,
+	runSpeed = 26,
+	detectRange = 75,
+	fov = 200,
+	hearingRange = 100,
+	attack = { kind = "Melee", damage = 32, damageType = "Claw", range = 6, cooldown = 1.4, windup = 0.2 },
+	lootTable = "corpse_mutant_rare",
+	stealth = true,
+	model = "Shade",
+	body = { size = Vector3.new(2.2, 5.4, 1.6), color = Color3.fromRGB(60, 40, 45), quadruped = false },
+})
+
+add({
+	id = "mut_puppeteer",
+	name = "Кукловод",
+	faction = "Mutants",
+	kind = "Mutant",
+	health = 350,
+	walkSpeed = 6,
+	runSpeed = 9,
+	detectRange = 80,
+	fov = 360,
+	hearingRange = 80,
+	attack = { kind = "Ranged", damage = 9, damageType = "Psi", range = 60, cooldown = 1.5, accuracy = 1 },
+	lootTable = "corpse_mutant_rare",
+	model = "Puppeteer",
+	body = { size = Vector3.new(2.4, 5, 1.6), color = Color3.fromRGB(150, 130, 150), quadruped = false },
+})
+
+-- ============================================================ люди
+
+local humanBody = function(color: Color3)
+	return { size = Vector3.new(2, 5, 1.2), color = color, quadruped = false }
+end
+
+add({
+	id = "rookie_drifter",
+	name = "Новичок",
+	faction = "Drifters",
+	kind = "Human",
+	health = 100,
+	walkSpeed = 9,
+	runSpeed = 17,
+	detectRange = 80,
+	fov = 150,
+	hearingRange = 90,
+	attack = {
+		kind = "Ranged",
+		damage = 9,
+		damageType = "Bullet",
+		range = 120,
+		cooldown = 0.6,
+		accuracy = 0.45,
+		weaponId = "pistol_vektor",
+	},
+	protection = { Bullet = 0.05 },
+	lootTable = "corpse_drifter",
+	fleeHealth = 0.25,
+	model = "Drifter_Rookie",
+	body = humanBody(Color3.fromRGB(120, 110, 90)),
+})
+
+add({
+	id = "veteran_drifter",
+	name = "Опытный бродяга",
+	faction = "Drifters",
+	kind = "Human",
+	health = 140,
+	walkSpeed = 9,
+	runSpeed = 17,
+	detectRange = 120,
+	fov = 160,
+	hearingRange = 120,
+	attack = {
+		kind = "Ranged",
+		damage = 13,
+		damageType = "Bullet",
+		range = 220,
+		cooldown = 0.35,
+		accuracy = 0.55,
+		weaponId = "rifle_kvr",
+	},
+	protection = { Bullet = 0.2 },
+	lootTable = "corpse_drifter_rich",
+	model = "Drifter_Veteran",
+	body = humanBody(Color3.fromRGB(100, 110, 80)),
+})
+
+add({
+	id = "campfire_drifter",
+	name = "Бродяга у костра",
+	faction = "Drifters",
+	kind = "Human",
+	health = 100,
+	walkSpeed = 7,
+	runSpeed = 16,
+	detectRange = 70,
+	fov = 140,
+	hearingRange = 80,
+	attack = {
+		kind = "Ranged",
+		damage = 9,
+		damageType = "Bullet",
+		range = 120,
+		cooldown = 0.6,
+		accuracy = 0.45,
+		weaponId = "pistol_vektor",
+	},
+	lootTable = "corpse_drifter",
+	model = "Drifter_Rookie",
+	body = humanBody(Color3.fromRGB(130, 115, 95)),
+})
+
+add({
+	id = "village_guard",
+	name = "Часовой лагеря",
+	faction = "Drifters",
+	kind = "Human",
+	health = 180,
+	walkSpeed = 8,
+	runSpeed = 16,
+	detectRange = 140,
+	fov = 180,
+	hearingRange = 140,
+	attack = {
+		kind = "Ranged",
+		damage = 14,
+		damageType = "Bullet",
+		range = 250,
+		cooldown = 0.3,
+		accuracy = 0.6,
+		weaponId = "rifle_kvr",
+	},
+	protection = { Bullet = 0.3 },
+	lootTable = "corpse_drifter_rich",
+	model = "Drifter_Veteran",
+	body = humanBody(Color3.fromRGB(90, 100, 75)),
+})
+
+add({
+	id = "bandit_scout",
+	name = "Падальщик",
+	faction = "Scavengers",
+	kind = "Human",
+	health = 90,
+	walkSpeed = 9,
+	runSpeed = 18,
+	detectRange = 90,
+	fov = 150,
+	hearingRange = 100,
+	attack = {
+		kind = "Ranged",
+		damage = 8,
+		damageType = "Bullet",
+		range = 120,
+		cooldown = 0.55,
+		accuracy = 0.4,
+		weaponId = "pistol_vektor",
+	},
+	lootTable = "corpse_scavenger",
+	fleeHealth = 0.2,
+	model = "Bandit_Scout",
+	body = humanBody(Color3.fromRGB(50, 50, 50)),
+})
+
+add({
+	id = "bandit_raider",
+	name = "Налётчик",
+	faction = "Scavengers",
+	kind = "Human",
+	health = 120,
+	walkSpeed = 9,
+	runSpeed = 18,
+	detectRange = 80,
+	fov = 150,
+	hearingRange = 100,
+	attack = {
+		kind = "Ranged",
+		damage = 7,
+		pellets = 5,
+		damageType = "Bullet",
+		range = 45,
+		cooldown = 1.2,
+		accuracy = 0.5,
+		weaponId = "shotgun_hound",
+	},
+	protection = { Bullet = 0.1 },
+	lootTable = "corpse_scavenger",
+	model = "Bandit_Scout",
+	body = humanBody(Color3.fromRGB(40, 40, 45)),
+})
+
+add({
+	id = "military_patrol",
+	name = "Солдат Гарнизона",
+	faction = "Garrison",
+	kind = "Human",
+	health = 160,
+	walkSpeed = 9,
+	runSpeed = 17,
+	detectRange = 150,
+	fov = 160,
+	hearingRange = 150,
+	attack = {
+		kind = "Ranged",
+		damage = 13,
+		damageType = "Bullet",
+		range = 260,
+		cooldown = 0.3,
+		accuracy = 0.6,
+		weaponId = "rifle_kvr",
+	},
+	protection = { Bullet = 0.4 },
+	lootTable = "corpse_military",
+	model = "Military_Trooper",
+	body = humanBody(Color3.fromRGB(85, 100, 70)),
+})
+
+add({
+	id = "scientist",
+	name = "Исследователь",
+	faction = "Researchers",
+	kind = "Human",
+	health = 80,
+	walkSpeed = 7,
+	runSpeed = 15,
+	detectRange = 60,
+	fov = 140,
+	hearingRange = 70,
+	attack = { kind = "Melee", damage = 4, damageType = "Melee", range = 4, cooldown = 1.5 },
+	passive = true,
+	fleeHealth = 1,
+	lootTable = "corpse_scientist",
+	model = "Scientist",
+	body = humanBody(Color3.fromRGB(200, 190, 90)),
+})
+
+-- ============================================================ алиасы значений с карты
+
+-- MutantType из Zone_MutantSpawn -> архетип. Оригинальные значения и временные алиасы (CONTRACTS §5.6).
+local mutantTypes: { [string]: string } = {
+	Gnawer = "mut_gnawer",
+	Howler = "mut_howler",
+	Bloater = "mut_bloater",
+	Tusker = "mut_tusker",
+	Crawler = "mut_crawler",
+	Shade = "mut_shade",
+	Puppeteer = "mut_puppeteer",
+	-- временные алиасы
+	BlindDog = "mut_gnawer",
+	Pseudodog = "mut_howler",
+	Flesh = "mut_bloater",
+	Boar = "mut_tusker",
+	Snork = "mut_crawler",
+	Bloodsucker = "mut_shade",
+	Controller = "mut_puppeteer",
+}
+
+-- Прежние NpcArchetype с карты.
+local npcAliases: { [string]: string } = {
+	rookie_stalker = "rookie_drifter",
+	veteran_stalker = "veteran_drifter",
+	campfire_stalker = "campfire_drifter",
+}
+
+-- Прежние имена моделей в ServerStorage.ZoneWorldAssets.NPCModels.
+local legacyModels: { [string]: string } = {
+	Drifter_Rookie = "Stalker_Rookie",
+	Drifter_Veteran = "Stalker_Veteran",
+}
+
+function Npcs.legacyModel(name: string?): string?
+	return if name then legacyModels[name] else nil
+end
+
+function Npcs.get(id: string): Archetype?
+	return defs[id]
+end
+
+function Npcs.all(): { [string]: Archetype }
+	return defs
+end
+
+-- Архетип по значению MutantType либо прямому id.
+function Npcs.resolveMutant(value: string?): Archetype?
+	if value == nil then
+		return nil
+	end
+	local id = mutantTypes[value] or value
+	return defs[id]
+end
+
+function Npcs.resolve(value: string?): Archetype?
+	if value == nil then
+		return nil
+	end
+	return defs[value] or defs[npcAliases[value] or ""] or Npcs.resolveMutant(value)
+end
+
+return Npcs

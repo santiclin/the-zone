@@ -1,0 +1,282 @@
+--!strict
+local Players=game:GetService("Players")
+local Run=game:GetService("RunService")
+local UIS=game:GetService("UserInputService")
+local Gui=game:GetService("GuiService")
+local Starter=game:GetService("StarterGui")
+local player=Players.LocalPlayer
+local Data=require(script.Parent.MockData)
+local Weapon=require(script.Parent.WeaponController)
+local Feedback=require(script.Parent.FeedbackController)
+local Interact=require(script.Parent.InteractionController)
+local Hud=require(script.Parent.HudController)
+local Panel=require(script.Parent.PanelController)
+local function start(screen:ScreenGui)
+	screen.ResetOnSpawn=false
+	screen.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
+	screen.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
+	screen.DisplayOrder=30
+	local root=Instance.new("Frame")
+	root.Size=UDim2.fromScale(1,1)
+	root.Name="Terminal"
+	root.BackgroundTransparency=1
+	root.Parent=screen
+	local zone=script.Parent.Parent
+	local remotes=zone:FindFirstChild("Remotes")
+	if Run:IsStudio() and zone:FindFirstChild("Shared") then
+		local deadline=os.clock()+4
+		repeat
+			task.wait(.1)
+			remotes=zone:FindFirstChild("Remotes")
+		until (remotes and remotes:GetAttribute("Ready")) or os.clock()>deadline
+	end
+	local s=Data.new(not remotes or remotes:GetAttribute("Ready")~=true)
+	local hud=Hud.new(root)
+	local gun=Weapon.new()
+	local feedback=Feedback.new()
+	local interaction=Interact.new()
+	local humanoid:Humanoid?=nil
+	local menu=true
+	local entered=false
+	local crouch=false
+	local held:{[string]:boolean}={}
+	local sprint=false
+	local function reset()
+		table.clear(held)
+		interaction.release()
+		if sprint then s.send("SetSprint",false) end
+		sprint=false
+	end
+	local function click() if s.options.sound then feedback.click() end end
+	local panels=Panel.new(root,s,click,function(page:string)
+		menu=page~=""
+		if not menu then entered=true end
+		reset()
+		hud.root.Visible=not menu
+		player.CameraMode=if menu then Enum.CameraMode.Classic else Enum.CameraMode.LockFirstPerson
+		UIS.MouseIconEnabled=menu
+		if menu then UIS.MouseBehavior=Enum.MouseBehavior.Default end
+		game:GetService("ProximityPromptService").Enabled=not menu
+	end)
+	panels.show("Main")
+	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)
+	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Health,false)
+	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
+	local function character(model:Model)
+		local h=model:WaitForChild("Humanoid",12)
+		if not h or not h:IsA("Humanoid") or player.Character~=model then return end
+		humanoid=h
+		crouch=false
+		interaction.ignore(model)
+		if panels.current()=="Death" and not s.online then panels.show(if entered then "" else "Main") end
+		h.Died:Once(function()
+			if humanoid==h then panels.show("Death") end
+		end)
+	end
+	player.CharacterAdded:Connect(character)
+	player.CharacterRemoving:Connect(function() humanoid=nil; reset() end)
+	if player.Character then task.spawn(character,player.Character) end
+	local function reload(duration:number)
+		gun.reload(duration)
+		if duration>0 and s.options.sound then feedback.reload() end
+	end
+	local effects={
+		hurt=function(amount:number,source:Vector3?)
+			hud.hurt(source)
+			if s.options.fx and not menu then feedback.hit(amount) end
+		end,
+		shot=feedback.shot,
+		push=function(impulse:Vector3)
+			local h=humanoid
+			local body=h and h.RootPart
+			if not h or not body or h.Health<=0 then return end
+			-- On the ground the humanoid cancels outside velocity, so it has to be airborne first.
+			h:ChangeState(Enum.HumanoidStateType.Freefall)
+			body:ApplyImpulse(impulse)
+		end,
+	}
+	if not s.preview then
+		task.spawn(function()
+			local folder=zone:FindFirstChild("Remotes")
+			local shared=zone:FindFirstChild("Shared")
+			while not (folder and folder:GetAttribute("Ready") and shared and shared:FindFirstChild("Remotes")
+				and shared:FindFirstChild("Types") and shared:FindFirstChild("Config") and shared:FindFirstChild("Items")) do
+				task.wait(1)
+				folder=zone:FindFirstChild("Remotes")
+				shared=zone:FindFirstChild("Shared")
+			end
+			require(script.Parent.NetworkController).connect(s,panels.draw,panels.show,panels.current,reload,effects)
+		end)
+	end
+	local shot=0
+	local lastShot=0
+	local function fire()
+		local cam=workspace.CurrentCamera
+		if not cam or not s.equipped or gun.busy() or os.clock()-lastShot<60/math.max(s.rpm,1) then return end
+		lastShot=os.clock()
+		shot+=1
+		if s.melee then
+			s.send("MeleeAttack",cam.CFrame.LookVector)
+			return
+		end
+		gun.fire()
+		s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector)
+	end
+	local function press(name:string)
+		if UIS:GetFocusedTextBox() or Gui.MenuIsOpen then return end
+		if name=="Pause" or name=="Bag" or name=="PDA" then
+			if panels.current()=="Main" or panels.current()=="Death" then return end
+			if menu then panels.close() else panels.show(name) end
+			click()
+			return
+		end
+		if menu then return end
+		held[name]=true
+		if name=="Crouch" then crouch=not crouch
+		elseif name=="Fire" then fire()
+		elseif name=="Reload" and s.equipped and not gun.busy() then
+			if s.preview then reload(1.65) else s.send("Reload") end
+		elseif name=="Use" and workspace.CurrentCamera then
+			local obj=interaction.target(workspace.CurrentCamera)
+			if interaction.begin(obj) then return end
+			if obj and interaction.label(obj)~="" then
+				click()
+				if s.preview and (obj:HasTag("Zone_Trader") or obj:HasTag("Zone_QuestGiver")) then
+					s.npc=tostring(obj:GetAttribute("DisplayName") or obj.Name)
+					panels.show("Talk")
+				else
+					local info=tostring(obj:GetAttribute("DisplayName") or obj.Name)
+					s.message=info
+					task.delay(3,function() if s.message==info then s.message="" end end)
+				end
+			end
+		elseif name=="Primary" or name=="Secondary" or name=="Melee" then s.send("SwitchWeapon",name)
+		end
+	end
+	local context=Instance.new("InputContext")
+	context.Name="ZoneInput"
+	context.Enabled=true
+	context.Parent=screen
+	local K=Enum.KeyCode
+	local keys:{[string]:{Enum.KeyCode}}={Bag={K.B,K.ButtonY},PDA={K.M,K.DPadUp},Pause={K.P,K.ButtonSelect},
+		Use={K.F,K.DPadDown},Run={K.LeftShift,K.ButtonL3},Crouch={K.C,K.ButtonB},Left={K.Q,K.ButtonL1},Right={K.E,K.ButtonR1},
+		Aim={K.MouseRightButton,K.ButtonL2},Fire={K.MouseLeftButton,K.ButtonR2},Reload={K.R,K.ButtonX},
+		Primary={K.One},Secondary={K.Two},Melee={K.Three}}
+	local W=require(script.Parent.Widgets)
+	local pad=W.frame(hud.root,"Touch",UDim2.new(),UDim2.fromScale(1,1),W.ink)
+	pad.BackgroundTransparency=1
+	local function adapt()
+		pad.Visible=UIS.PreferredInput==Enum.PreferredInput.Touch
+	end
+	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(adapt)
+	adapt()
+	local touch:{[string]:{string}}={Pause={"II","1"},PDA={"КПК","2"},Bag={"Вещи","3"},
+		Crouch={"Сесть","4"},Run={"Бег","5"},Use={"Взять","6"},Reload={"Маг.","7"},Aim={"Цель","8"},Fire={"Огонь","9"}}
+	for name,codes in keys do
+		local action=Instance.new("InputAction")
+		action.Name=name
+		action.Type=Enum.InputActionType.Bool
+		for _,key in codes do
+			local binding=Instance.new("InputBinding")
+			binding.KeyCode=key
+			binding.Parent=action
+		end
+		local spec=touch[name]
+		if spec then
+			local i=(tonumber(spec[2]) or 1)-1
+			local button=W.button(pad,spec[1],UDim2.new(1,-57*(i%3+1),0,4+56*math.floor(i/3)),UDim2.fromOffset(48,48),function() end)
+			button.BackgroundTransparency=.22
+			local binding=Instance.new("InputBinding")
+			binding.UIButton=button
+			binding.Parent=action
+		end
+		action.Pressed:Connect(function() press(name) end)
+		action.Released:Connect(function()
+			held[name]=false
+			if name=="Use" then interaction.release() end
+		end)
+		action.Parent=context
+	end
+	UIS.WindowFocusReleased:Connect(reset)
+	Gui.MenuOpened:Connect(reset)
+	local phase,lean,low,aim,travel=0,0,0,0,0
+	local source:Camera?=nil
+	local base=CFrame.identity
+	local priority=Enum.RenderPriority.Camera.Value
+	Run:BindToRenderStep("ZoneBefore",priority-1,function()
+		if source and source==workspace.CurrentCamera then source.CFrame=base end
+		source=nil
+		if menu then
+			player:Move(Vector3.zero,false)
+			if humanoid then humanoid.Jump=false end
+		end
+	end)
+	local clock=0
+	local lastHealth=-1
+	local lastDose=-1
+	local lastSound=false
+	local lastFx=false
+	Run:BindToRenderStep("ZoneView",priority+1,function(dt)
+		local cam=workspace.CurrentCamera
+		local h=humanoid
+		if not cam then return end
+		local active=not menu and h~=nil and h.Health>0
+		local reduced=Gui.ReducedMotionEnabled or not s.options.bob
+		local moving=active and h~=nil and h.MoveDirection.Magnitude>.05
+		if active and held.Fire and s.automatic then fire() end
+		local ads=active and not s.melee and held.Aim and s.equipped~=nil and not gun.busy()
+		local running=moving and held.Run==true and not crouch and not ads and (s.stats["Силы"] or 100)>0
+		if running~=sprint then sprint=running; s.send("SetSprint",sprint) end
+		if h and s.preview then
+			local speed=if crouch then 6 elseif running then 20 else 12
+			if h.WalkSpeed~=speed then h.WalkSpeed=speed end
+		elseif h and active and crouch then player:Move(h.MoveDirection*.5,false) end
+		local blend=1-math.exp(-14*dt)
+		local pace=if s.online then s.liveSprint else sprint
+		aim+=((if ads then 1 else 0)-aim)*blend
+		low+=((if crouch then 1 else 0)-low)*blend
+		lean+=((if held.Left then -1 elseif held.Right then 1 else 0)-lean)*blend
+		travel+=((if moving and h and h.FloorMaterial~=Enum.Material.Air and not reduced then 1 else 0)-travel)*blend
+		phase+=dt*(if pace then 13 elseif crouch then 6 else 9)
+		local sway=math.sin(phase)*travel*.035*(1-aim)
+		local bob=math.sin(phase*2)*travel*.033*(1-aim)
+		local desired=if active then s.fov-aim*24+(if pace and not reduced then 6 else 0) else 70
+		cam.FieldOfView+=(desired-cam.FieldOfView)*blend
+		if active and cam.CameraType==Enum.CameraType.Custom then
+			source=cam
+			base=cam.CFrame
+			local delta=base.RightVector*(lean*.74+sway)+Vector3.yAxis*(bob-low*1.16)
+			if delta.Magnitude>.08 then
+				local result=workspace:Raycast(base.Position,delta.Unit*(delta.Magnitude+.23),interaction.params)
+				if result then delta=delta.Unit*math.max(0,result.Distance-.23) end
+			end
+			cam.CFrame=(base+delta)*CFrame.Angles(0,0,if reduced then 0 else -.15*lean)
+		end
+		hud.track(cam,dt)
+		gun.update(cam,dt,active and not s.melee and s.equipped~=nil,aim,sway,bob,reduced)
+		clock+=dt
+		if clock<.1 then return end
+		if h and not s.online then s.stats["Здоровье"]=100*h.Health/math.max(1,h.MaxHealth) end
+		if s.preview then
+			s.stats["Силы"]=math.clamp(s.stats["Силы"]+clock*(if sprint then -12 else 7),0,100)
+		end
+		clock=0
+		local hp=s.stats["Здоровье"] or 100
+		local dose=s.stats["Радиация"] or 0
+		local sound=active and s.options.sound
+		local fx=active and s.options.fx
+		if hp~=lastHealth or dose~=lastDose or sound~=lastSound or fx~=lastFx then
+			feedback.update(hp,dose,fx,sound)
+			lastHealth,lastDose,lastSound,lastFx=hp,dose,sound,fx
+		end
+		if not active then return end
+		local msg=if gun.busy() then "ПЕРЕЗАРЯДКА" elseif s.message~="" then s.message elseif crouch then "ПРИСЕД" elseif pace then "БЕГ" else s.ammo
+		local assets=zone:FindFirstChild("WorldAssets")
+		local world=assets and assets:FindFirstChild("WorldState")
+		if world and (world:GetAttribute("IsBlowoutLethal") or world:GetAttribute("BlowoutPhase")=="Warning") then
+			msg="ВЫБРОС   /   ИЩИТЕ УКРЫТИЕ"
+		end
+		hud.update(s.stats,interaction.label(interaction.target(cam)),msg,aim>.5)
+	end)
+end
+return {start=start}

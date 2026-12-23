@@ -1,0 +1,354 @@
+--!strict
+-- Стрельба, ближний бой, перезарядка и смена оружия с серверной валидацией.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Players = game:GetService("Players")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Types = require(Shared.Types)
+local Config = require(Shared.Config)
+local Items = require(Shared.Items)
+
+local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
+local Combat = require(ServerStorage.ZoneServer.Core.Combat)
+local Survival = require(ServerStorage.ZoneServer.Core.Survival)
+
+local Lib = script.Parent.Parent.Lib
+local Net = require(Lib.Net)
+local Markers = require(Lib.Markers)
+local PlayerService = require(script.Parent.PlayerService)
+local InventoryService = require(script.Parent.InventoryService)
+local VitalsService = require(script.Parent.VitalsService)
+local AIService = require(script.Parent.AIService)
+
+type Session = PlayerService.Session
+
+local C = Config.Combat
+local CombatService = {}
+local rng = Random.new()
+
+local function spreadDirection(dir: Vector3, degrees: number): Vector3
+	if degrees <= 0 then
+		return dir
+	end
+	local cf = CFrame.lookAt(Vector3.zero, dir)
+	local angle = math.rad(degrees) * math.sqrt(rng:NextNumber()) -- равномерно по кругу
+	local roll = rng:NextNumber() * math.pi * 2
+	return (cf * CFrame.Angles(0, 0, roll) * CFrame.Angles(angle, 0, 0)).LookVector
+end
+
+local function charactersToIgnore(s: Session): { Instance }
+	local list: { Instance } = {}
+	if s.character then
+		table.insert(list, s.character)
+	end
+	if not C.AllowPvP then
+		for _, p in Players:GetPlayers() do
+			if p ~= s.player and p.Character then
+				table.insert(list, p.Character)
+			end
+		end
+	end
+	return list
+end
+
+local function notifyThrottled(s: Session, key: string, kind: Types.NotifyKind, text: string)
+	local now = os.clock()
+	if now - (s.lastSent[key] or 0) > 2 then
+		s.lastSent[key] = now
+		PlayerService.notify(s.player, kind, text, 2)
+	end
+end
+
+-- ============================================================ стрельба
+
+type NpcHit = { npc: AIService.Npc, damage: number, headshot: boolean, position: Vector3 }
+
+local function fire(player: Player, shotId: any, origin: any, direction: any)
+	if type(shotId) ~= "number" or not Net.isVector(origin) or not Net.isVector(direction) then
+		return
+	end
+	local s = PlayerService.alive(player)
+	if s == nil then
+		return
+	end
+	local dirVec = direction :: Vector3
+	if dirVec.Magnitude < 0.5 or dirVec.Magnitude > 1.5 then
+		return
+	end
+	dirVec = dirVec.Unit
+	local originVec = origin :: Vector3
+	local head = (s.head or s.root) :: BasePart
+	if (originVec - head.Position).Magnitude > C.MaxOriginOffset then
+		originVec = head.Position
+	end
+	if s.combatDisabled then
+		notifyThrottled(s, "safezone", "Warning", "В лагере стрелять нельзя")
+		return
+	end
+	if s.reloading or os.clock() < s.busyUntil then
+		return
+	end
+	local inv = s.profile.inventory
+	local item, def = InventoryCore.activeWeapon(inv)
+	if item == nil or def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
+		return
+	end
+	local weapon = def.weapon
+	local now = os.clock()
+	if not Combat.canFire(s.lastShot, now, weapon.rpm) then
+		return
+	end
+	if s.jammed[item.uid] then
+		notifyThrottled(s, "jam", "Warning", "Оружие заклинило — перезарядитесь (R)")
+		return
+	end
+	if (item.loaded or 0) <= 0 then
+		return
+	end
+	if (item.condition or 1) <= 0 then
+		notifyThrottled(s, "broken", "Danger", "Оружие сломано — нужен ремонт")
+		return
+	end
+	s.lastShot = now
+	if rng:NextNumber() < Combat.jamChance(item.condition) then
+		s.jammed[item.uid] = true
+		notifyThrottled(s, "jam", "Warning", "Оружие заклинило — перезарядитесь (R)")
+		InventoryService.changed(s)
+		return
+	end
+
+	item.loaded = (item.loaded or 1) - 1
+	item.condition = math.max(0, (item.condition or 1) - weapon.conditionLossPerShot)
+	InventoryService.changed(s)
+
+	local ammoDef = if item.loadedAmmo then Items.get(item.loadedAmmo) else nil
+	local ammo = if ammoDef then ammoDef.ammo else nil
+	local spread = Combat.spread(weapon, item.condition, s.sprinting and s.moving)
+	local ignore = charactersToIgnore(s)
+	local hits: { Types.HitInfo } = {}
+	local endpoints: { Vector3 } = {}
+	local pellets = weapon.pellets or 1
+	local perNpc: { [string]: NpcHit } = {}
+
+	for _ = 1, pellets do
+		local dir = spreadDirection(dirVec, spread)
+		local result = Markers.raycast(originVec, dir * weapon.range, ignore)
+		if result then
+			table.insert(endpoints, result.Position)
+			local npc = AIService.fromPart(result.Instance)
+			if npc and npc.alive then
+				local headshot = Combat.isHeadshotPart(result.Instance.Name)
+				local distance = (result.Position - originVec).Magnitude
+				local dmg = Combat.firearmDamage(weapon, ammo, item.condition, distance, headshot)
+				local acc = perNpc[npc.id]
+				if acc then
+					acc.damage += dmg
+					acc.headshot = acc.headshot or headshot
+				else
+					perNpc[npc.id] = { npc = npc, damage = dmg, headshot = headshot, position = result.Position }
+				end
+			end
+		else
+			table.insert(endpoints, originVec + dir * weapon.range)
+		end
+	end
+
+	for id, acc in perNpc do
+		local applied, killed = AIService.damage(acc.npc, acc.damage, "Bullet", player, if ammo then ammo.penetration else 0)
+		table.insert(hits, {
+			position = acc.position,
+			targetId = id,
+			damage = math.floor(applied * 10) / 10,
+			headshot = acc.headshot,
+			killed = killed,
+		})
+	end
+
+	s.lastNoise = now
+	AIService.noise(originVec, C.NoiseRadiusShot, player)
+	Net.send(player, "HitConfirm", shotId, hits)
+	Net.sendAllExcept(player, "ShotFired", s.character, originVec, endpoints, def.id)
+end
+
+-- ============================================================ ближний бой
+
+local function melee(player: Player, direction: any)
+	if not Net.isVector(direction) then
+		return
+	end
+	local s = PlayerService.alive(player)
+	if s == nil or s.combatDisabled or os.clock() < s.busyUntil then
+		return
+	end
+	local dirVec = direction :: Vector3
+	if dirVec.Magnitude < 0.1 then
+		return
+	end
+	local inv = s.profile.inventory
+	local item, def = InventoryCore.activeWeapon(inv)
+	local damage = C.FistDamage
+	local rpm = C.FistRpm
+	local range = C.MeleeRange
+	local staminaCost = 5
+	local headMult = 1.5
+	if item and def and def.weapon then
+		if def.weapon.kind ~= "Melee" then
+			return -- удар прикладом не реализован: только нож или кулаки
+		end
+		damage = def.weapon.damage * Combat.conditionDamageFactor(item.condition)
+		rpm = def.weapon.rpm
+		range = def.weapon.range
+		staminaCost = def.weapon.staminaCost or 6
+		headMult = def.weapon.headshotMultiplier
+	end
+	local now = os.clock()
+	if not Combat.canFire(s.lastMelee, now, rpm) then
+		return
+	end
+	if not Survival.spendStamina(s.profile.stats, staminaCost) then
+		notifyThrottled(s, "stamina", "Warning", "Нет сил")
+		return
+	end
+	s.lastMelee = now
+	s.staminaIdle = 0
+	local root = s.root :: BasePart
+	local flat = Vector3.new(dirVec.X, 0, dirVec.Z)
+	if flat.Magnitude < 0.05 then
+		flat = root.CFrame.LookVector
+	end
+	local targets = AIService.inCone(root.Position, flat, range, C.MeleeAngle)
+	local hits: { Types.HitInfo } = {}
+	local target = targets[1]
+	if target then
+		local headshot = rng:NextNumber() < 0.15
+		local dmg = damage * (if headshot then headMult else 1)
+		local applied, killed = AIService.damage(target, dmg, "Melee", player, 0)
+		table.insert(hits, {
+			position = target.root.Position,
+			targetId = target.id,
+			damage = math.floor(applied * 10) / 10,
+			headshot = headshot,
+			killed = killed,
+		})
+		if item and item.condition and def and def.weapon then
+			item.condition = math.max(0, item.condition - def.weapon.conditionLossPerShot)
+			InventoryService.changed(s)
+		end
+	end
+	AIService.noise(root.Position, C.NoiseRadiusMelee, player)
+	Net.send(player, "HitConfirm", -1, hits)
+	PlayerService.markDirty(s, "State")
+end
+
+-- ============================================================ перезарядка
+
+local function pickAmmo(inv: Types.Inventory, item: Types.ItemInstance, weapon: Types.WeaponStats): string?
+	local types: { string } = weapon.ammoTypes or {}
+	if item.loadedAmmo and table.find(types, item.loadedAmmo) and InventoryCore.countOf(inv, item.loadedAmmo) > 0 then
+		return item.loadedAmmo
+	end
+	for _, id in types do
+		if InventoryCore.countOf(inv, id) > 0 then
+			return id
+		end
+	end
+	return nil
+end
+
+local function reload(player: Player)
+	local s = PlayerService.alive(player)
+	if s == nil or s.reloading or os.clock() < s.busyUntil then
+		return
+	end
+	local inv = s.profile.inventory
+	local item, def = InventoryCore.activeWeapon(inv)
+	if item == nil or def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
+		return
+	end
+	local weapon = def.weapon
+	local magazine = weapon.magazine or 0
+	local jammed = s.jammed[item.uid] == true
+	if (item.loaded or 0) >= magazine and not jammed then
+		return
+	end
+	local ammoId = pickAmmo(inv, item, weapon)
+	if ammoId == nil and not jammed then
+		notifyThrottled(s, "noammo", "Warning", "Нет подходящих патронов")
+		return
+	end
+	local duration = weapon.reloadTime or 2
+	s.reloadToken += 1
+	local token = s.reloadToken
+	s.reloading = true
+	s.sprintRequested = false
+	PlayerService.refreshCharacterAttributes(s)
+	Net.send(player, "ReloadState", true, duration)
+	PlayerService.markDirty(s, "State")
+	local uid = item.uid
+	task.delay(duration, function()
+		if s.reloadToken ~= token or s.dead then
+			return
+		end
+		s.reloading = false
+		local cur = InventoryCore.get(inv, uid)
+		local active = InventoryCore.activeWeapon(inv)
+		if cur and active == cur then
+			s.jammed[uid] = nil
+			if ammoId then
+				-- смена типа патронов: старые возвращаются в рюкзак
+				if cur.loadedAmmo and cur.loadedAmmo ~= ammoId and (cur.loaded or 0) > 0 then
+					InventoryCore.add(inv, cur.loadedAmmo, cur.loaded or 0, { force = true, partial = true })
+					cur.loaded = 0
+				end
+				local need = magazine - (cur.loaded or 0)
+				local have = InventoryCore.countOf(inv, ammoId)
+				local take = math.min(need, have)
+				if take > 0 and InventoryCore.removeById(inv, ammoId, take) then
+					cur.loaded = (cur.loaded or 0) + take
+					cur.loadedAmmo = ammoId
+				end
+			end
+			InventoryService.changed(s)
+		end
+		PlayerService.refreshCharacterAttributes(s)
+		Net.send(player, "ReloadState", false, 0)
+		PlayerService.markDirty(s, "State")
+	end)
+end
+
+local function switchWeapon(player: Player, slot: any)
+	if slot ~= nil and not Net.isString(slot) then
+		return
+	end
+	local s = PlayerService.alive(player)
+	if s == nil then
+		return
+	end
+	local ok = InventoryCore.setActiveWeapon(s.profile.inventory, slot)
+	if not ok then
+		return
+	end
+	if s.reloading then
+		s.reloadToken += 1
+		s.reloading = false
+		Net.send(player, "ReloadState", false, 0)
+	end
+	InventoryService.changed(s)
+end
+
+function CombatService.init()
+	Net.onEvent("FireWeapon", 20, 20, fire)
+	Net.onEvent("MeleeAttack", 4, 4, melee)
+	Net.onEvent("Reload", 2, 3, reload)
+	Net.onEvent("SwitchWeapon", 5, 5, switchWeapon)
+end
+
+function CombatService.start()
+	VitalsService.Died:Connect(function(s)
+		s.jammed = {}
+	end)
+end
+
+return CombatService

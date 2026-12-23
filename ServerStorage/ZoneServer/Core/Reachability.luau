@@ -1,0 +1,80 @@
+--!strict
+-- Чистая проверка: может ли игрок взять, выполнить и сдать каждое задание на данной карте.
+-- Описание карты (WorldInfo) собирает ReachabilityService по маркерам Zone_*.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Types = require(ReplicatedStorage.Zone.Shared.Types)
+
+type QuestDef = Types.QuestDef
+type Set = { [string]: boolean }
+
+export type WorldInfo = {
+	npcs: Set, -- id торговцев и квестодателей, стоящих на карте
+	regions: Set, -- RegionId объёмов Zone_RegionVolume
+	objectives: Set, -- ObjectiveId объектов Zone_QuestObject
+	kills: Set, -- "<archetypeId>" и "faction:<id>" из точек спавна
+	items: Set, -- "<itemId>" и "category:<категория>", которые можно добыть
+	shelter: boolean, -- есть ли укрытие от выброса
+}
+
+local Reachability = {}
+
+local function objectiveProblem(kind: string, target: string, world: WorldInfo): string?
+	if kind == "Kill" then
+		return if target == "any" or world.kills[target] then nil else "нет точки спавна для цели " .. target
+	elseif kind == "Collect" then
+		return if world.items[target] then nil else "негде добыть " .. target
+	elseif kind == "Reach" then
+		return if world.regions[target] then nil else "нет Zone_RegionVolume с RegionId=" .. target
+	elseif kind == "Interact" then
+		return if world.objectives[target] then nil else "нет Zone_QuestObject с ObjectiveId=" .. target
+	elseif kind == "Talk" then
+		return if world.npcs[target] then nil else "нет на карте NPC " .. target
+	elseif kind == "Event" then
+		if target == "EmissionSurvived" then
+			return if world.shelter then nil else "нет укрытия от выброса"
+		end
+		return "неизвестное событие " .. target
+	end
+	return "неизвестный тип цели " .. kind
+end
+
+-- Возвращает {questId -> список причин}. Пустая таблица — проходимы все задания.
+function Reachability.check(quests: { [string]: QuestDef }, world: WorldInfo): { [string]: { string } }
+	local out: { [string]: { string } } = {}
+	local function add(id: string, text: string)
+		local list = out[id] or {}
+		out[id] = list
+		table.insert(list, text)
+	end
+	for id, def in quests do
+		if not world.npcs[def.giver] then
+			add(id, "нет на карте NPC " .. def.giver)
+		end
+		for _, obj in def.objectives do
+			local problem = objectiveProblem(obj.kind, obj.target, world)
+			if problem then
+				add(id, problem)
+			end
+		end
+	end
+	-- задание, стоящее после непроходимого, тоже недоступно
+	local changed = true
+	while changed do
+		changed = false
+		for id, def in quests do
+			if out[id] == nil then
+				local requires: { string } = def.requires or {}
+				for _, req in requires do
+					if out[req] or quests[req] == nil then
+						add(id, "не выполнить предыдущее задание " .. req)
+						changed = true
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+return Reachability

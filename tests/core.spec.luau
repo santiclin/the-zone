@@ -1,0 +1,256 @@
+--!nocheck
+return function(H)
+	local Survival = H.module("ServerStorage.ZoneServer.Core.Survival")
+	local Inv = H.module("ServerStorage.ZoneServer.Core.Inventory")
+	local Combat = H.module("ServerStorage.ZoneServer.Core.Combat")
+	local Economy = H.module("ServerStorage.ZoneServer.Core.Economy")
+	local Loot = H.module("ServerStorage.ZoneServer.Core.Loot")
+	local Rep = H.module("ServerStorage.ZoneServer.Core.Reputation")
+	local QL = H.module("ServerStorage.ZoneServer.Core.QuestLogic")
+	local Profile = H.module("ServerStorage.ZoneServer.Core.Profile")
+	local Quests = H.module("ServerStorage.ZoneServer.Data.Quests")
+	local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
+	local Config = H.module("ReplicatedStorage.Zone.Shared.Config")
+	local describe, it, expect = H.describe, H.it, H.expect
+
+	local function ctx(over)
+		local c = {
+			sprinting = false,
+			moving = false,
+			staminaIdleTime = 10,
+			environmentRadiation = 0,
+			radiationProtection = 0,
+			artifacts = Inv.artifactEffects(Inv.new(0)),
+			safeHeal = 0,
+			safeRadClear = 0,
+		}
+		for k, v in over or {} do
+			c[k] = v
+		end
+		return c
+	end
+
+	describe("Survival", function()
+		it("food and water decay; starvation hurts", function()
+			local s = Survival.newStats()
+			s.food, s.water = 0, 50
+			local r = Survival.tick(s, 10, ctx())
+			expect(r.damage.Starvation).toBeNear(Config.Survival.StarvationDamagePerSecond * 10, 1e-6)
+			expect(s.water < 50).toBeTruthy()
+			expect(Survival.dominantCause(r)).toBe("Starvation")
+		end)
+
+		it("sprint drains stamina, rest regenerates", function()
+			local s = Survival.newStats()
+			Survival.tick(s, 2, ctx({ sprinting = true, moving = true }))
+			expect(s.stamina).toBeNear(100 - 24, 1e-6)
+			Survival.tick(s, 1, ctx({ staminaIdleTime = 0 }))
+			expect(s.stamina).toBeNear(76, 1e-6) -- задержка регенерации
+			Survival.tick(s, 1, ctx())
+			expect(s.stamina).toBeNear(76 + Config.Survival.StaminaRegenPerSecond, 1e-6)
+		end)
+
+		it("radiation accumulates with protection and damages above threshold", function()
+			local s = Survival.newStats()
+			Survival.tick(s, 10, ctx({ environmentRadiation = 20, radiationProtection = 0.5 }))
+			expect(s.radiation).toBeNear((10 - Config.Survival.RadiationDecayPerSecond) * 10, 1e-6)
+			s.radiation = 1000
+			local r = Survival.tick(s, 1, ctx())
+			expect(r.damage.Radiation).toBeGreaterThan(3)
+		end)
+
+		it("bleeding damages and decays; consumables stop it", function()
+			local s = Survival.newStats()
+			s.bleeding = 4
+			local r = Survival.tick(s, 1, ctx())
+			expect(r.damage.Bleeding).toBeNear(4 * Config.Survival.BleedDamagePerPointPerSecond, 1e-6)
+			Survival.applyConsumable(s, Items.get("med_bandage").consumable)
+			expect(s.bleeding).toBe(0)
+		end)
+
+		it("health never drops below zero, regen when fed", function()
+			local s = Survival.newStats()
+			s.health = 50
+			s.food, s.water = 90, 90
+			Survival.tick(s, 10, ctx())
+			expect(s.health).toBeNear(50 + Config.Survival.HealthRegenPerSecond * 10, 1e-6)
+			Survival.applyDamage(s, 1000)
+			expect(s.health).toBe(0)
+		end)
+
+		it("fall damage threshold", function()
+			expect(Survival.fallDamage(30)).toBe(0)
+			expect(Survival.fallDamage(-85)).toBeGreaterThan(30)
+		end)
+	end)
+
+	describe("Combat", function()
+		local kvr = Items.get("rifle_kvr").weapon
+		local ammo = Items.get("ammo_545").ammo
+		it("falloff and headshots", function()
+			local near = Combat.firearmDamage(kvr, ammo, 1, 10, false)
+			local far = Combat.firearmDamage(kvr, ammo, 1, kvr.range, false)
+			local head = Combat.firearmDamage(kvr, ammo, 1, 10, true)
+			expect(near).toBeNear(26, 1e-6)
+			expect(far).toBeNear(26 * Config.Combat.MinDamageFalloff, 1e-6)
+			expect(head).toBeNear(26 * kvr.headshotMultiplier, 1e-6)
+		end)
+		it("armor mitigation and penetration", function()
+			expect(Combat.mitigate(100, "Bullet", { Bullet = 0.5 }, 0)).toBeNear(50, 1e-6)
+			expect(Combat.mitigate(100, "Bullet", { Bullet = 0.5 }, 0.5)).toBeNear(75, 1e-6)
+			expect(Combat.mitigate(100, "Fire", { Bullet = 0.5 }, 0)).toBeNear(100, 1e-6)
+		end)
+		it("fire rate and jams", function()
+			expect(Combat.canFire(0, 0.05, 600)).toBeFalsy()
+			expect(Combat.canFire(0, 0.09, 600)).toBeTruthy()
+			expect(Combat.jamChance(1)).toBe(0)
+			expect(Combat.jamChance(0)).toBeNear(Config.Combat.JamChanceAtZeroCondition, 1e-6)
+		end)
+	end)
+
+	describe("Economy", function()
+		local kvr = Items.get("rifle_kvr")
+		it("condition and attitude affect prices", function()
+			local full = Economy.buyPrice(kvr, 1, 1, "Neutral")
+			expect(full).toBe(3800)
+			expect(Economy.buyPrice(kvr, 1, 1, "Friendly") < full).toBeTruthy()
+			expect(Economy.buyPrice(kvr, 0.5, 1, "Neutral") < full).toBeTruthy()
+			expect(Economy.sellPrice(kvr, 1, 0.5, "Neutral")).toBe(1900)
+			expect(Economy.sellPrice(Items.get("quest_datapad"), nil, 0.5, "Neutral")).toBe(0)
+			expect(Economy.repairCost(kvr, 1)).toBe(0)
+			expect(Economy.repairCost(kvr, 0.5) > 0).toBeTruthy()
+		end)
+		it("selling never exceeds buying (no arbitrage)", function()
+			for _, def in Items.all() do
+				for _, att in { "Hostile", "Neutral", "Friendly" } do
+					local buy = Economy.buyPrice(def, 1, 1.0, att)
+					local sell = Economy.sellPrice(def, 1, 0.6, att)
+					if sell > buy then
+						error(def.id .. " arbitrage at " .. att)
+					end
+				end
+			end
+		end)
+	end)
+
+	describe("Loot", function()
+		it("deterministic with seed and merges stacks", function()
+			local tbl = {
+				rolls = { 5, 5 },
+				money = { 10, 10 },
+				entries = { { id = "ammo_9x18", min = 2, max = 2, weight = 1 } },
+			}
+			local drops, money = Loot.roll(tbl, H.rng(1))
+			expect(#drops).toBe(1)
+			expect(drops[1].count).toBe(10)
+			expect(money).toBe(10)
+		end)
+		it("condition ranges respected", function()
+			local tbl = { rolls = { 20, 20 }, entries = { { id = "rifle_kvr", min = 1, max = 1, weight = 1, condition = { 0.4, 0.6 } } } }
+			local drops = Loot.roll(tbl, H.rng(7))
+			expect(#drops).toBe(20)
+			for _, d in drops do
+				if d.condition < 0.4 or d.condition > 0.6 then
+					error("condition out of range " .. d.condition)
+				end
+			end
+		end)
+	end)
+
+	describe("Reputation", function()
+		it("keeps reputation saved under the old Ward id", function()
+			local rep = Rep.sanitize({ Ward = 321, Drifters = 10 })
+			expect(rep.Bulwark).toBe(321)
+			expect(rep.Drifters).toBe(10)
+			expect(rep.Ward == nil).toBeTruthy()
+		end)
+
+		it("killing scavengers pleases their enemies", function()
+			local rep = Rep.new()
+			local before = rep.Drifters
+			local deltas = Rep.onKill(rep, "Scavengers")
+			expect(deltas.Drifters).toBe(Config.Reputation.KillEnemyBonus)
+			expect(rep.Drifters).toBe(before + Config.Reputation.KillEnemyBonus)
+			expect(Rep.attitude(rep, "Scavengers")).toBe("Hostile")
+		end)
+		it("mutants never change reputation and are always hostile", function()
+			local rep = Rep.new()
+			local deltas = Rep.onKill(rep, "Mutants")
+			expect(next(deltas)).toBe(nil)
+			expect(Rep.attitude(rep, "Mutants")).toBe("Hostile")
+		end)
+		it("killing drifters angers drifters and allies", function()
+			local rep = Rep.new()
+			local deltas = Rep.onKill(rep, "Drifters")
+			expect(deltas.Drifters).toBe(-Config.Reputation.KillPenalty)
+			expect(deltas.Researchers).toBe(-Config.Reputation.KillAllyPenalty)
+		end)
+	end)
+
+	describe("QuestLogic", function()
+		it("chain, kill progress, collect by inventory, finish", function()
+			local log = QL.newLog()
+			local rep = Rep.new()
+			local q1 = Quests.get("story_01_first_steps")
+			local q2 = Quests.get("story_02_depot")
+			expect((QL.isAvailable(log, q2, rep))).toBeFalsy()
+			expect((QL.accept(log, q1, rep, 0))).toBeTruthy()
+			expect((QL.accept(log, q1, rep, 0))).toBeFalsy()
+			local none = function()
+				return 0
+			end
+			local changed = QL.record(log, Quests.get, "Kill", { "mut_gnawer", "faction:Mutants" })
+			expect(#changed).toBe(1)
+			QL.record(log, Quests.get, "Kill", { "mut_gnawer" }, 5)
+			expect(log.active[q1.id].progress[1]).toBe(3)
+			expect(QL.isComplete(q1, log.active[q1.id], none)).toBeTruthy()
+			QL.finish(log, q1)
+			expect((QL.isAvailable(log, q2, rep))).toBeTruthy()
+			expect((QL.accept(log, q1, rep, 0))).toBeFalsy()
+
+			local hides = Quests.get("side_hides")
+			QL.accept(log, hides, rep, 0)
+			local count = 2
+			local countOf = function(id)
+				return if id == "loot_hide" then count else 0
+			end
+			expect(QL.isComplete(hides, log.active.side_hides, countOf)).toBeFalsy()
+			count = 3
+			expect(QL.isComplete(hides, log.active.side_hides, countOf)).toBeTruthy()
+			local view = QL.view(hides, log.active.side_hides, countOf, "Яков")
+			expect(view.ready).toBeTruthy()
+			QL.finish(log, hides)
+			expect((QL.accept(log, hides, rep, 0))).toBeTruthy() -- повторяемый
+		end)
+		it("story quests cannot be abandoned", function()
+			local log = QL.newLog()
+			local q1 = Quests.get("story_01_first_steps")
+			QL.accept(log, q1, Rep.new(), 0)
+			local ok, err = QL.abandon(log, q1)
+			expect(ok).toBeFalsy()
+			expect(err).toBe("LOCKED")
+		end)
+	end)
+
+	describe("Profile", function()
+		it("new profile has loaded pistol and equipment", function()
+			local p = Profile.new(0)
+			expect(p.inventory.activeWeapon).toBe("Secondary")
+			local pistol = p.inventory.items[p.inventory.equipment.Secondary]
+			expect(pistol.loaded).toBe(8)
+			expect(p.inventory.equipment.Armor ~= nil).toBeTruthy()
+			expect(p.inventory.equipment.Melee ~= nil).toBeTruthy()
+		end)
+		it("sanitize round-trips and survives garbage", function()
+			local p = Profile.new(5)
+			local again = Profile.sanitize(p, Quests.get, 9)
+			expect(again.inventory.money).toBe(p.inventory.money)
+			expect(again.createdAt).toBe(5)
+			local fresh = Profile.sanitize("garbage", Quests.get, 9)
+			expect(fresh.createdAt).toBe(9)
+			local partial = Profile.sanitize({ stats = { health = -5, food = 1e9 } }, Quests.get, 1)
+			expect(partial.stats.health).toBe(1)
+			expect(partial.stats.food).toBe(100)
+		end)
+	end)
+end

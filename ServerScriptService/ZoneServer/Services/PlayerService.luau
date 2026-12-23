@@ -1,0 +1,469 @@
+--!strict
+-- Сессии игроков: загрузка/сохранение профиля, персонаж, синхронизация снимков с клиентом.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Types = require(Shared.Types)
+local Config = require(Shared.Config)
+
+local Core = ServerStorage.ZoneServer.Core
+local InventoryCore = require(Core.Inventory)
+local Profile = require(Core.Profile)
+local QuestsData = require(ServerStorage.ZoneServer.Data.Quests)
+
+local Lib = script.Parent.Parent.Lib
+local Net = require(Lib.Net)
+local Signal = require(Lib.Signal)
+local DataService = require(script.Parent.DataService)
+
+export type Interaction = {
+	kind: "Trader" | "Dialog",
+	id: string,
+	position: Vector3,
+}
+
+export type Session = {
+	player: Player,
+	profile: Types.ProfileData,
+	loaded: boolean,
+	dead: boolean,
+	character: Model?,
+	humanoid: Humanoid?,
+	root: BasePart?,
+	head: BasePart?,
+
+	sprintRequested: boolean,
+	sprinting: boolean,
+	moving: boolean,
+	staminaIdle: number,
+
+	-- окружение (заполняет EnvironmentService / AnomalyService)
+	inSafeZone: boolean,
+	combatDisabled: boolean,
+	inShelter: boolean,
+	safeHeal: number,
+	safeRadClear: number,
+	envRadiation: number,
+	region: string?,
+
+	-- бой
+	lastShot: number,
+	lastMelee: number,
+	reloadToken: number,
+	reloading: boolean,
+	jammed: { [string]: boolean },
+	lastNoise: number,
+
+	busyUntil: number,
+	interaction: Interaction?,
+	dirty: { [string]: boolean },
+	lastSent: { [string]: number },
+	joinedAt: number,
+	lastDamageBy: string?,
+}
+
+local PlayerService = {}
+
+PlayerService.Loaded = Signal.new() :: Signal.Signal<Session>
+PlayerService.CharacterSpawned = Signal.new() :: Signal.Signal<Session>
+PlayerService.Removing = Signal.new() :: Signal.Signal<Session>
+
+local sessions: { [Player]: Session } = {}
+
+-- Построители снимков: ключ -> (имя события, функция). Другие сервисы регистрируют свои.
+type Builder = { event: string, build: (Session) -> any, minInterval: number }
+local builders: { [string]: Builder } = {}
+
+function PlayerService.registerSnapshot(key: string, event: string, build: (Session) -> any, minInterval: number?)
+	builders[key] = { event = event, build = build, minInterval = minInterval or 0 }
+end
+
+function PlayerService.get(player: Player): Session?
+	return sessions[player]
+end
+
+-- Сессия, готовая к игре (профиль загружен).
+function PlayerService.ready(player: Player): Session?
+	local s = sessions[player]
+	if s and s.loaded then
+		return s
+	end
+	return nil
+end
+
+-- Сессия живого игрока с персонажем.
+function PlayerService.alive(player: Player): Session?
+	local s = sessions[player]
+	if s and s.loaded and not s.dead and s.character and s.root and s.humanoid then
+		return s
+	end
+	return nil
+end
+
+function PlayerService.all(): { [Player]: Session }
+	return sessions
+end
+
+function PlayerService.markDirty(session: Session, key: string)
+	session.dirty[key] = true
+	if key == "Inventory" then
+		session.dirty.Quests = true -- цели Collect зависят от инвентаря
+		session.dirty.State = true -- вес
+	end
+end
+
+function PlayerService.notify(player: Player, kind: Types.NotifyKind, text: string, duration: number?)
+	local n: Types.Notification = { kind = kind, text = text, duration = duration }
+	Net.send(player, "Notify", n)
+end
+
+function PlayerService.flush(session: Session, force: boolean?)
+	local now = os.clock()
+	for key in session.dirty do
+		local b = builders[key]
+		if b then
+			if not force and now - (session.lastSent[key] or 0) < b.minInterval then
+				continue
+			end
+			session.dirty[key] = nil
+			session.lastSent[key] = now
+			local ok, payload = pcall(b.build, session)
+			if ok then
+				Net.send(session.player, b.event, payload)
+			else
+				warn("[Zone] snapshot " .. key .. " failed: " .. tostring(payload))
+			end
+		else
+			session.dirty[key] = nil
+		end
+	end
+end
+
+function PlayerService.buildSnapshot(session: Session, key: string): any
+	local b = builders[key]
+	return if b then b.build(session) else nil
+end
+
+-- ============================================================ встроенные снимки
+
+local function stateSnapshot(s: Session): Types.StateSnapshot
+	local st = s.profile.stats
+	local inv = s.profile.inventory
+	return {
+		health = math.floor(st.health * 10 + 0.5) / 10,
+		maxHealth = st.maxHealth,
+		food = math.floor(st.food * 10) / 10,
+		water = math.floor(st.water * 10) / 10,
+		stamina = math.floor(st.stamina),
+		maxStamina = Config.Survival.MaxStamina,
+		radiation = math.floor(st.radiation),
+		maxRadiation = Config.Survival.MaxRadiation,
+		bleeding = math.floor(st.bleeding * 10) / 10,
+		weight = InventoryCore.weight(inv),
+		maxWeight = InventoryCore.maxWeight(inv),
+		hardWeight = InventoryCore.hardWeight(inv),
+		sprinting = s.sprinting,
+		dead = s.dead,
+		inShelter = s.inShelter,
+		reloading = s.reloading,
+	}
+end
+
+-- ============================================================ персонаж
+
+local function activeWeaponId(s: Session): string
+	local item = InventoryCore.activeWeapon(s.profile.inventory)
+	return if item then item.id else ""
+end
+
+function PlayerService.refreshCharacterAttributes(s: Session)
+	local char = s.character
+	if char then
+		char:SetAttribute("ZoneActiveWeapon", activeWeaponId(s))
+		char:SetAttribute("ZoneSprinting", s.sprinting)
+		char:SetAttribute("ZoneInShelter", s.inShelter)
+		char:SetAttribute("ZoneInSafeZone", s.inSafeZone)
+		char:SetAttribute("ZoneReloading", s.reloading)
+	end
+end
+
+local function setupCharacter(s: Session, char: Model)
+	s.character = char
+	local humanoid = char:WaitForChild("Humanoid", 10)
+	local root = char:WaitForChild("HumanoidRootPart", 10)
+	local head = char:WaitForChild("Head", 10)
+	if not (humanoid and humanoid:IsA("Humanoid") and root and root:IsA("BasePart")) then
+		warn("[Zone] character without humanoid/root for " .. s.player.Name)
+		return
+	end
+	s.humanoid = humanoid
+	s.root = root
+	s.head = if head and head:IsA("BasePart") then head else root
+
+	-- регенерацию Roblox отключаем: здоровьем управляет сервер
+	local function killRegen(child: Instance)
+		if child.Name == "Health" and child:IsA("Script") then
+			child:Destroy()
+		end
+	end
+	for _, c in char:GetChildren() do
+		killRegen(c)
+	end
+	char.ChildAdded:Connect(killRegen)
+
+	humanoid.MaxHealth = s.profile.stats.maxHealth
+	humanoid.Health = math.max(1, s.profile.stats.health)
+	humanoid.UseJumpPower = false
+	humanoid.JumpHeight = Config.Movement.JumpHeight
+	humanoid.WalkSpeed = Config.Movement.WalkSpeed
+	humanoid.BreakJointsOnDeath = false
+	PlayerService.refreshCharacterAttributes(s)
+	PlayerService.CharacterSpawned:Fire(s)
+end
+
+function PlayerService.streamAround(player: Player, position: Vector3)
+	if Workspace.StreamingEnabled then
+		pcall(function()
+			player:RequestStreamAroundAsync(position, 10)
+		end)
+	end
+end
+
+-- Закрепить персонажа на мгновение после телепорта, пока клиент догружает окружение.
+function PlayerService.freezeBriefly(char: Model)
+	local root = char:FindFirstChild("HumanoidRootPart") or char:WaitForChild("HumanoidRootPart", 5)
+	if root and root:IsA("BasePart") then
+		root.Anchored = true
+		task.delay(1.5, function()
+			if root.Parent then
+				root.Anchored = false
+			end
+		end)
+	end
+end
+
+-- Безопасный телепорт персонажа (порталы, отладка).
+function PlayerService.teleport(s: Session, cf: CFrame)
+	local char = s.character
+	if char == nil then
+		return
+	end
+	PlayerService.streamAround(s.player, cf.Position)
+	char:PivotTo(cf)
+	PlayerService.freezeBriefly(char)
+end
+
+-- Загрузить персонажа и поставить в точку cf.
+function PlayerService.spawnCharacter(s: Session, cf: CFrame)
+	local player = s.player
+	if player.Parent == nil then
+		return
+	end
+	-- При StreamingEnabled клиент должен получить землю вокруг точки до появления персонажа,
+	-- иначе персонаж (физикой владеет клиент) проваливается сквозь ещё не загруженную карту.
+	PlayerService.streamAround(player, cf.Position)
+	local conn: RBXScriptConnection? = nil
+	conn = player.CharacterAdded:Connect(function(char)
+		if conn then
+			conn:Disconnect()
+		end
+		char:PivotTo(cf + Vector3.new(0, 3, 0))
+		PlayerService.freezeBriefly(char)
+	end)
+	-- LoadCharacterAsync — новое API; на старых версиях откатываемся на LoadCharacter
+	local ok = pcall(function()
+		(player :: any):LoadCharacterAsync()
+	end)
+	if not ok and player.Parent then
+		(player :: any):LoadCharacter()
+	end
+end
+
+-- ============================================================ загрузка и сохранение
+
+local function snapshotProfile(s: Session): any
+	-- в DataStore уходит копия без ссылок на живые структуры
+	return Profile.sanitize(s.profile, QuestsData.get, s.profile.createdAt)
+end
+
+function PlayerService.save(s: Session, release: boolean): boolean
+	if not s.loaded then
+		return false
+	end
+	s.profile.playTime += os.clock() - s.joinedAt
+	s.joinedAt = os.clock()
+	return DataService.save(s.player.UserId, snapshotProfile(s), release)
+end
+
+local function newSession(player: Player): Session
+	return {
+		player = player,
+		profile = Profile.new(os.time()),
+		loaded = false,
+		dead = false,
+		character = nil,
+		humanoid = nil,
+		root = nil,
+		head = nil,
+		sprintRequested = false,
+		sprinting = false,
+		moving = false,
+		staminaIdle = 10,
+		inSafeZone = false,
+		combatDisabled = false,
+		inShelter = false,
+		safeHeal = 0,
+		safeRadClear = 0,
+		envRadiation = 0,
+		region = nil,
+		lastShot = 0,
+		lastMelee = 0,
+		reloadToken = 0,
+		reloading = false,
+		jammed = {},
+		lastNoise = 0,
+		busyUntil = 0,
+		interaction = nil,
+		dirty = {},
+		lastSent = {},
+		joinedAt = os.clock(),
+		lastDamageBy = nil,
+	}
+end
+
+local function onPlayerAdded(player: Player)
+	local s = newSession(player)
+	sessions[player] = s
+	player:SetAttribute("ZoneLoaded", false)
+
+	local ok, raw = DataService.load(player.UserId)
+	if player.Parent == nil then
+		sessions[player] = nil
+		return
+	end
+	if not ok then
+		player:Kick("Не удалось загрузить сохранение. Попробуйте зайти позже.")
+		sessions[player] = nil
+		return
+	end
+	if raw == nil then
+		s.profile = Profile.new(os.time())
+	else
+		s.profile = Profile.sanitize(raw, QuestsData.get, os.time())
+	end
+	s.loaded = true
+	s.joinedAt = os.clock()
+	player:SetAttribute("ZoneLoaded", true)
+	player:SetAttribute("ZoneDead", false)
+	player.CharacterAdded:Connect(function(char)
+		setupCharacter(s, char)
+	end)
+	for key in builders do
+		s.dirty[key] = true
+	end
+	PlayerService.Loaded:Fire(s)
+end
+
+local function onPlayerRemoving(player: Player)
+	local s = sessions[player]
+	if s == nil then
+		return
+	end
+	PlayerService.Removing:Fire(s)
+	if s.loaded then
+		PlayerService.save(s, true)
+	end
+	sessions[player] = nil
+end
+
+function PlayerService.fullSync(s: Session): Types.FullSync
+	return {
+		state = PlayerService.buildSnapshot(s, "State"),
+		inventory = PlayerService.buildSnapshot(s, "Inventory"),
+		quests = PlayerService.buildSnapshot(s, "Quests"),
+		reputation = PlayerService.buildSnapshot(s, "Reputation"),
+		worldEvent = PlayerService.buildSnapshot(s, "WorldEvent"),
+		serverTime = Workspace:GetServerTimeNow(),
+		contractVersion = Config.ContractVersion,
+	}
+end
+
+function PlayerService.init()
+	Players.CharacterAutoLoads = false
+	PlayerService.registerSnapshot("State", "StateSync", stateSnapshot, 0.1)
+	PlayerService.registerSnapshot("Inventory", "InventorySync", function(s: Session)
+		return InventoryCore.snapshot(s.profile.inventory)
+	end, 0.15)
+
+	Net.onInvoke("RequestFullSync", function(player: Player)
+		local s = PlayerService.ready(player)
+		if s == nil then
+			return Net.fail("NOT_READY", "Загрузка профиля…")
+		end
+		return Net.ok(PlayerService.fullSync(s))
+	end)
+end
+
+function PlayerService.start()
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, p in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, p)
+	end
+
+	-- отправка изменений и периодический StateSync
+	local stateTimer = 0
+	RunService.Heartbeat:Connect(function(dt)
+		stateTimer += dt
+		local periodic = stateTimer >= Config.Survival.SyncInterval
+		if periodic then
+			stateTimer = 0
+		end
+		for _, s in sessions do
+			if s.loaded then
+				if periodic then
+					s.dirty.State = true
+				end
+				if next(s.dirty) ~= nil then
+					PlayerService.flush(s)
+				end
+			end
+		end
+	end)
+
+	-- автосейв
+	task.spawn(function()
+		while true do
+			task.wait(Config.Data.AutosaveInterval)
+			for _, s in sessions do
+				if s.loaded then
+					task.spawn(PlayerService.save, s, false)
+				end
+			end
+		end
+	end)
+
+	game:BindToClose(function()
+		local pending = 0
+		for _, s in sessions do
+			if s.loaded then
+				pending += 1
+				task.spawn(function()
+					PlayerService.save(s, true)
+					pending -= 1
+				end)
+			end
+		end
+		local deadline = os.clock() + 25
+		while pending > 0 and os.clock() < deadline do
+			task.wait(0.2)
+		end
+	end)
+end
+
+return PlayerService

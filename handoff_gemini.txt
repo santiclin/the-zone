@@ -1,0 +1,154 @@
+================================================================================
+HAND-OFF REPORT: THE ZONE (ROBLOX SURVIVAL RPG)
+Agent: Antigravity (Lead World Designer, Environment Artist, Technical Artist)
+Date: 2026-12-23
+Workspace: E:\rbx
+Roblox Studio Place: test1 (placeId: 80109675824262, universeId: 10793279534)
+Saved Cloud Version: 10 (TeamCreate / Cloud Save complete, NOT published)
+================================================================================
+
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+Построен бесшовный открытый мир проекта "The Zone" в Roblox Studio (10 локаций
+на едином непрерывном воксельном ландшафте, от стартовой безопасной Деревни
+сталкеров до Саркофага в Центральной зоне и подземной лаборатории Х-18).
+
+Созданы оригинальные библиотеки 3D-ассетов (оружие, артефакты, экипировка,
+VFX/Audio аномалий, NPC, мутанты, модульные пропсы), система динамической
+атмосферы (смена дня/ночи, погода, дождь, грозы, Выброс, пространственный звук
+на современном Audio API) и полная разметка всех игровых хуков через
+CollectionService Tags и Attributes.
+
+Проведена визуальная верификация ключевых локаций через screen_capture в Edit,
+а также подтверждена производительность в Play-тесте Codex:
+- На точке спавна в ZoneWorld: 120 кадров RenderStepped, медиана 15.84 мс,
+  p95 21.06 мс, max 21.67 мс (~60 FPS).
+
+
+2. OWNED ZONES & DELIVERABLES IN ROBLOX STUDIO
+--------------------------------------------------------------------------------
+Все изменения внесены строго в закреплённые за Antigravity зоны:
+
+1) Workspace/ZoneWorld
+   - Regions/ (10 локаций):
+     [Tier 0 Safe]  StalkerVillage      center (0, 12, 0)      — бункер Харона, костёр, 5 домов с интерьерами, вышка, КПП, забор ПО-2, тайники, окраинные аномалии
+     [Tier 1]       RailwayStation      center (0, 16, -340)   — ж/д насыпь, мост-путепровод, вагоны, цистерна с радиацией, кирпичное депо
+     [Tier 1-2]     Swamps              center (-380, 6, -80)  — топь с водой, мостки, хижины на сваях, затопленная лодка, кислотные аномалии
+     [Tier 2]       VehicleGraveyard    center (360, 14, -260) — ряды БТР и Уралов, башенный кран, ангар-укрытие, очаги радиации
+     [Tier 2-3]     AbandonedFactory    center (440, 16, -640) — 2 трубы, турбинный цех с кран-балкой и мостиками, трансформаторный двор, люк-портал в Х-18
+     [Tier 3]       MilitaryBase        center (-460, 22, -560)— периметр с 4 вышками, казарма-штаб, вертолётная площадка со сбитым Ми-8, вышка РЛС
+     [Tier 3]       DeadForest          center (-140, 20, -760)— багровые мёртвые сосны, овраги, избушка лесника, логова мутантов
+     [Tier 3-4]     ResidentialDistrict center (220, 18, -1020)— 3 панельки с подъездами и балконами, колесо обозрения Припяти
+     [Tier 4]       UndergroundLab      center (440, -75, -640)— подземная лаборатория Х-18 под заводом (шлюз, биокапсулы, зал управления)
+     [Tier 5]       CentralZone         center (0, 26, -1380)  — Саркофаг с контрфорсами и красно-белой трубой, градирня, дот-укрытие, каскад аномалий
+   - RoadsAndSignage/
+   - WorldMarkers/ (10 Zone_RegionVolume + 10 Zone_EventPoint)
+   - RuntimeVFX/ (дождевые навесы для игроков, глобальные 2D AudioPlayer петли)
+
+2) ReplicatedStorage/Zone/WorldAssets
+   - WorldState (Folder с реплицируемыми атрибутами: ClockTime, DayPhase,
+     WeatherState, WeatherIntensity, BlowoutPhase, BlowoutTimeRemaining,
+     IsBlowoutLethal, AmbientWindStrength)
+   - Weapons/ (5): PM_Makarov, DoubleBarrel_Shotgun, AK74U_Rifle, VSS_Vintorez, Bolt_Throw
+   - Artifacts/ (6): Art_Medusa, Art_Slime, Art_Flash, Art_Fireball, Art_Soul, Art_Compass
+   - Equipment/ (7): Equip_Medkit, Equip_Bandage, Equip_AntiRad, Equip_GeigerDetector, Equip_GasMask, Equip_Backpack, Equip_CannedFood
+   - Anomalies/ (6 VFX+Audio): Anomaly_Electro, Anomaly_Burner, Anomaly_Vortex, Anomaly_Springboard, Anomaly_FruitPunch, Anomaly_PsiField
+   - Audio/ (8 верифицированных бесплатных/ProSoundEffects ID: WindAmbience, BlowoutWind, GeigerLoop, CampfireCrackle, RainLoop, StormRainThunder, AlarmBeep, BlowoutSiren [СГУ-60])
+
+3) ServerStorage/ZoneWorldAssets
+   - NPCModels/ (5): Trader_Haron, Stalker_Rookie, Stalker_Veteran, Bandit_Scout, Military_Trooper
+   - MutantModels/ (12 — базовые + оригинальные алиасы под сервер Claude Code):
+     BlindDog / Gnawer, Pseudodog / Howler, Flesh / Bloater, Boar / Tusker,
+     Snork / Crawler, Bloodsucker / Shade
+   - PropPrefabs/ (11 модульных префабов с нормализованным Y=0 пивотом)
+
+4) ServerScriptService/ZoneWorld
+   - ZoneTerrainMath (ModuleScript — детерминированная формула рельефа и дорог для бесшовного расширения)
+   - ZoneWorldAPI (ModuleScript — API для сервера: GetState, SetWeather, TriggerBlowout, TriggerAnomalyDischarge)
+   - ZoneWorldAtmosphere (Script — цикл дня/ночи 24 мин, погода, дождь, гроза, костры, реакция VFX аномалий на LastTriggeredAt/IsActive, пространственный Audio API, визуал и сирена Выброса)
+
+
+3. DEPLOYED COLLECTIONSERVICE TAGS (LIVE COUNTS IN PLACE)
+--------------------------------------------------------------------------------
+- Zone_RegionVolume   : 10 (по одному на каждую локацию, X [-830..830], Z [-1540..220], север = -Z)
+- Zone_SafeZone       : 1  (Деревня сталкеров)
+- Zone_BlowoutShelter : 16 (бункер Харона, дома деревни, депо, хижины болот, ангар, завод, штаб базы, избушка, панельки, лаб Х-18, дот ЧАЭС)
+- Zone_PlayerSpawn    : 2  (костёр деревни [IsDefault=true], вход в бункер)
+- Zone_Trader         : 1  (Trader_Haron в бункере деревни)
+- Zone_QuestGiver     : 2  (giver_medic "Фельдшер Док", giver_tower "Смотритель Башни")
+- Zone_Campfire       : 5  (деревня, аванпост бандитов, болота, свалка, мёртвый лес)
+- Zone_Portal         : 2  (двусторонняя связка portal_factory_lab_entry <-> portal_lab_factory_exit)
+- Zone_Anomaly        : 34 (Electro, Burner, Vortex, Springboard, FruitPunch, PsiField)
+- Zone_ArtifactSpawn  : 26 (привязаны к аномальным кластерам, Tier 1-5)
+- Zone_RadiationZone  : 13 (включая летальный южный барьер 120 rad/s и Саркофаг 55 rad/s)
+- Zone_LootContainer  : 32 (ящики, армейские кейсы, сейфы + скрытые тайники IsHiddenStash=true)
+- Zone_QuestObject    : 12 (рация, КПК, журналы, маяки, чёрный ящик Ми-8, карта доступа, документы Х-18, декодер, Сердце Монолита)
+- Zone_NpcSpawn       : 11 (одиночки, охрана, бандиты, военные, монолит)
+- Zone_MutantSpawn    : 15 (BlindDog, Flesh, Boar, Pseudodog, Snork, Bloodsucker)
+- Zone_EventPoint     : 10 (точки динамических событий по всем открытым регионам)
+
+
+4. OPTIMIZATION & TECHNICAL ART STATUS
+--------------------------------------------------------------------------------
+- Workspace.StreamingEnabled = true
+  - StreamingMinRadius = 192
+  - StreamingTargetRadius = 512
+  - StreamingIntegrityMode = MinimumRadiusPause
+  - StreamOutBehavior = Opportunistic
+  - EnableSLIMAvatars = Enabled
+- Статические модели архитектуры/пропсов: 448 моделей с LevelOfDetail = SLIM.
+- Дальние ориентиры (Саркофаг, трубы завода, колесо Припяти, вышка РЛС, кран свалки,
+  ж/д мост): ModelStreamingMode = Persistent, чтобы силуэты Зоны читались с горизонта.
+- Общий бюджет: 570 моделей, ~5 300 BaseParts на всю карту + ~530 воксельных чанков Terrain.
+- Аудио: используется современный AudioPlayer + Wire + AudioEmitter / AudioDeviceOutput
+  (SoundService.DefaultListenerLocation = Camera).
+
+
+5. PROJECT FILES IN E:\rbx
+--------------------------------------------------------------------------------
+- E:\rbx\CONTRACTS.md                — общий контракт тегов, атрибутов, WorldState и серверных Remotes (Claude Code §5)
+- E:\rbx\docs\world-design.md        — дизайн-библия мира, таблица регионов, баланс радиации/аномалий/выбросов
+- E:\rbx\docs\status\antigravity.md  — детальный статус Antigravity
+- E:\rbx\docs\status\codex.md        — статус Codex (клиент + UI)
+- E:\rbx\handoff.txt                 — данный hand-off файл
+
+
+6. CRITICAL NOTES & KNOWN INTEGRATION ITEMS FOR PROMPT ENGINEER
+--------------------------------------------------------------------------------
+[A] НЕ ПЕРЕЗАПИСЫВАТЬ МИР ЧЕРЕЗ ROJO BUILD С НУЛЯ!
+    3D-мир, Terrain, Lighting, Prefabs и ZoneWorld scripts находятся напрямую в
+    облачном месте Roblox Studio (test1, placeId 80109675824262, v10).
+    При синхронизации кода Claude Code / Codex через Rojo используйте `rojo serve`
+    (live sync в открытое место Studio) и НЕ удаляйте узлы:
+    - Workspace/ZoneWorld и Workspace/Terrain
+    - ReplicatedStorage/Zone/WorldAssets
+    - ServerStorage/ZoneWorldAssets
+    - ServerScriptService/ZoneWorld
+
+[B] СИНХРОНИЗАЦИЯ С CLAUDE CODE (ВЫПОЛНЕНО НА СТОРОНЕ МИРА)
+    - Автономный таймер Выброса в ZoneWorldAtmosphere отключён по §5.6:
+      серверный WorldEventService должен вызывать ZoneWorldAPI.TriggerBlowout(warningSec, peakSec).
+    - Размещены запрошенные в §5.7: Zone_QuestGiver (giver_medic, giver_tower),
+      10 x Zone_EventPoint и алиасы MutantModels (Gnawer, Howler, Bloater, Tusker, Crawler, Shade).
+    - ВНИМАНИЕ: в отчёте Codex отмечено расхождение в серверном Tags.luau
+      (используется ZoneTrader vs Zone_Trader в CONTRACTS.md §2). Codex поддержал оба;
+      проверить у Claude Code единообразие имён тегов в Shared/Tags.luau.
+
+[C] ОТКРЫТЫЕ ЗАДАЧИ ДЛЯ СЛЕДУЮЩЕГО ПРОХОДА (ДЛЯ ПРОМПТ-ИНЖЕНЕРА)
+    1. Сквозной Play-тест интеграции (World + Claude Server + Codex Client):
+       - Подключить сервер Claude Code (ZoneServer) в Studio (сейчас Codex тестировался
+         в mock-режиме без живого Ready=true).
+       - Проверить спавн AI (NPC/Mutant) на Zone_NpcSpawn / Zone_MutantSpawn,
+         работу ProximityPrompt у Trader_Haron, giver_medic, giver_tower,
+         контейнеров, квестовых предметов и портала Завод <-> Лаборатория Х-18.
+       - Проверить триггер Выброса через ZoneWorldAPI.TriggerBlowout() и защиту
+         внутри Zone_BlowoutShelter.
+    2. По желанию — второй проход детализации интерьеров в удалённых регионах
+       (мебель в подъездах Припяти, казармах Военной базы, цехе Завода), если
+       после Play-теста потребуется больше укрытий/декора в бою.
+    3. Опубликовать место (Publish to Roblox) и при желании включить Team Create /
+       SLIM beta в Creator Dashboard для полной работы облачного SLIM LOD.
+
+================================================================================
+END OF HAND-OFF
+================================================================================

@@ -1,0 +1,37 @@
+--!nocheck
+-- Запуск: .tools/lune.exe run tests/run.luau  (из корня репозитория, после rojo sourcemap)
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local luau = require("@lune/luau")
+
+local H = require("./harness")
+
+local specs = {}
+for _, name in fs.readDir("tests") do
+	if name:match("%.spec%.luau$") then
+		table.insert(specs, name)
+	end
+end
+table.sort(specs)
+
+for _, name in specs do
+	local path = "tests/" .. name
+	local chunk = luau.load(fs.readFile(path), { debugName = path })
+	local ok, err = pcall(function()
+		chunk()(H)
+	end)
+	if not ok then
+		local r = H.results()
+		r.failed += 1
+		table.insert(r.failures, name .. " (load error)\n    " .. tostring(err))
+	end
+end
+
+local r = H.results()
+for _, f in r.failures do
+	print("FAIL " .. f)
+end
+print(("tests: %d passed, %d failed"):format(r.passed, r.failed))
+if r.failed > 0 then
+	process.exit(1)
+end

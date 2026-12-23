@@ -1,0 +1,69 @@
+--!strict
+-- Private preview. No replicated mutations or outgoing requests.
+export type Item = {name:string, id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string}
+export type State = {
+	send:(string,...any)->(), invoke:((string,number,number?)->string)?, online:boolean,
+	offers:{{id:string,label:string,turn:boolean}},trader:string,ammo:string,rpm:number,melee:boolean,automatic:boolean,liveSprint:boolean,
+	capacity:number,options:{[string]:boolean},fov:number,message:string,npc:string,greeting:string,
+	journal:{string},rep:{string},preview:boolean, bag:{[number]:Item}, shop:{Item}, equipped:number?,
+	cash:number, stats:{[string]:number}, accepted:boolean, known:boolean,
+}
+local function item(name:string, price:number, kind:string, note:string):Item
+	return {sell=math.floor(price/2),name=name,price=price,kind=kind,note=note}
+end
+local function new(preview:boolean):State
+	local s:State={send=function() end,online=false,offers={},trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,capacity=12,options={bob=true,sound=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
+		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",journal={},rep={},preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
+		cash=0, stats={},accepted=false,known=false}
+	if not s.preview then s.npc=""; s.greeting="" end
+	if s.preview then
+		local water=item("Фляга",65,"Вода","Питьевая вода. Утоляет жажду.")
+		local bread=item("Сухари",40,"Еда","Армейский паёк. Утоляет голод.")
+		local med=item("Радиопротектор",180,"Радиация","Снижает облучение.")
+		s.bag={item("Карабин",950,"Оружие","Старый карабин с открытым прицелом."),water,bread,med}
+		s.shop={water,bread,med}
+		s.cash=320
+		s.stats={["Силы"]=100,["Еда"]=63,["Вода"]=49,["Радиация"]=14}
+		s.equipped=1
+	end
+	return s
+end
+local function request(s:State, action:string, i:number, target:number?):string
+	if s.invoke then return s.invoke(action,i,target) end
+	if not s.preview then return "Нет связи с сервером" end
+	if action=="buy" then
+		local offer=s.shop[i]
+		if not offer or offer.price>s.cash then return "Недостаточно средств" end
+		for k=1,12 do
+			if not s.bag[k] then
+				s.cash-=offer.price
+				s.bag[k]=offer
+				return "Куплено • "..offer.name
+			end
+		end
+		return "Рюкзак полон"
+	end
+	local it=s.bag[i]
+	if not it then return "Пустая ячейка" end
+	if action=="move" and target and target>=1 and target<=12 then
+		s.bag[i],s.bag[target]=s.bag[target],it
+		if s.equipped==i then s.equipped=target elseif s.equipped==target then s.equipped=i end
+		return "Перемещено"
+	elseif action=="sell" then
+		if s.equipped==i then return "Сначала снимите оружие" end
+		s.cash+=math.floor(it.price/2)
+		s.bag[i]=nil
+		return "Продано • "..it.name
+	elseif action=="use" then
+		if it.kind=="Оружие" then
+			s.equipped=if s.equipped==i then nil else i
+			return if s.equipped then "В руках" else "Убрано"
+		end
+		local dv=if it.kind=="Радиация" then -30 else 30
+		s.stats[it.kind]=math.clamp(s.stats[it.kind]+dv,0,100)
+		s.bag[i]=nil
+		return "Использовано • "..it.name
+	end
+	return "Действие недоступно"
+end
+return {new=new,request=request}

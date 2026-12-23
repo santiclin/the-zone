@@ -1,0 +1,102 @@
+--!strict
+local function new()
+	local output=Instance.new("AudioDeviceOutput")
+	output.Name="ZoneOutput"
+	output.Player=game:GetService("Players").LocalPlayer
+	output.Parent=game:GetService("SoundService")
+	local function voice(id:string,volume:number):AudioPlayer
+		local player=Instance.new("AudioPlayer")
+		player.Asset="rbxassetid://"..id
+		player.Volume=volume
+		player.Parent=output
+		local wire=Instance.new("Wire")
+		wire.SourceInstance=player
+		wire.TargetInstance=output
+		wire.Parent=player
+		return player
+	end
+	local click=voice("9119717523",.35)
+	local reload=voice("140069224599018",.4)
+	local geiger=voice("17541330396",.17)
+	geiger.Looping=true
+	local tint=Instance.new("ColorCorrectionEffect")
+	tint.Name="ZoneExposure"
+	tint.Parent=game:GetService("Lighting")
+	local Tween=game:GetService("TweenService")
+	local flash=Instance.new("ColorCorrectionEffect")
+	flash.Name="ZoneHit"
+	flash.Enabled=false
+	flash.Parent=game:GetService("Lighting")
+	local fading:Tween?=nil
+	local strength=0
+	local struck=0
+	local FADE=.45
+	local function hit(amount:number)
+		-- Continuous damage arrives in small ticks, a weak tick must not cut a strong flash short.
+		local left=strength*math.max(0,1-(os.clock()-struck)/FADE)
+		strength=math.max(left,math.clamp(amount/40,.12,.75))
+		struck=os.clock()
+		if fading then fading:Cancel() end
+		flash.TintColor=Color3.new(1,1-strength,1-strength)
+		flash.Enabled=true
+		local fade=Tween:Create(flash,TweenInfo.new(FADE,Enum.EasingStyle.Linear),{TintColor=Color3.new(1,1,1)})
+		fading=fade
+		fade.Completed:Once(function(state) if state==Enum.PlaybackState.Completed then flash.Enabled=false end end)
+		fade:Play()
+	end
+	local shots=Instance.new("Folder")
+	shots.Name="ZoneShots"
+	shots.Parent=workspace
+	local function glow(size:Vector3,frame:CFrame,seconds:number):Part
+		local p=Instance.new("Part")
+		p.Anchored=true
+		p.CanCollide=false
+		p.CanTouch=false
+		p.CanQuery=false
+		p.CastShadow=false
+		p.Material=Enum.Material.Neon
+		p.Color=Color3.fromRGB(255,214,140)
+		p.Transparency=.25
+		p.Size=size
+		p.CFrame=frame
+		p.Parent=shots
+		Tween:Create(p,TweenInfo.new(seconds),{Transparency=1}):Play()
+		game:GetService("Debris"):AddItem(p,seconds)
+		return p
+	end
+	local function shot(origin:Vector3,endpoints:{Vector3})
+		local cam=workspace.CurrentCamera
+		if not cam or (origin-cam.CFrame.Position).Magnitude>600 then return end
+		local muzzle=glow(Vector3.one*.5,CFrame.new(origin),.08)
+		local light=Instance.new("PointLight")
+		light.Color=muzzle.Color
+		light.Range=14
+		light.Brightness=4
+		light.Parent=muzzle
+		for _,point in endpoints do
+			local path=point-origin
+			local length=path.Magnitude
+			-- A line that ends in the player's eyes would fill the screen.
+			if (point-cam.CFrame.Position).Magnitude<3 then length-=3 end
+			if length>1 then
+				local tip=origin+path.Unit*length
+				glow(Vector3.new(.07,.07,length),CFrame.lookAt(origin:Lerp(tip,.5),tip),.14)
+			end
+		end
+	end
+	local function update(hp:number,rad:number,enabled:boolean,audio:boolean)
+		local hurt=if enabled then math.clamp((40-hp)/40,0,1) else 0
+		local dose=if enabled then math.clamp((rad-25)/75,0,1) else 0
+		tint.Enabled=hurt+dose>0
+		tint.Saturation=-hurt*.7
+		tint.TintColor=Color3.new(1-dose*.25,1-hurt*.37,1-hurt*.4-dose*.3)
+		local alarm=audio and rad>=30
+		if alarm~=geiger.IsPlaying then
+			if alarm then geiger:Play() else geiger:Stop() end
+		end
+		if not audio then reload:Stop() end
+	end
+	return {update=update,hit=hit,shot=shot,click=function() click.TimePosition=0; click:Play() end,
+		reload=function() reload.TimePosition=0; reload:Play() end}
+end
+return {new=new}

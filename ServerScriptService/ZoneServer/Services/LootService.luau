@@ -1,0 +1,306 @@
+--!strict
+-- Лут: контейнеры карты, тайники (трупы, выброшенное, тайник после смерти, сброс припасов).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Tags = require(Shared.Tags)
+local Items = require(Shared.Items)
+
+local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
+local LootCore = require(ServerStorage.ZoneServer.Core.Loot)
+local LootTables = require(ServerStorage.ZoneServer.Data.LootTables)
+
+local Lib = script.Parent.Parent.Lib
+local Net = require(Lib.Net)
+local Markers = require(Lib.Markers)
+local PlayerService = require(script.Parent.PlayerService)
+local InventoryService = require(script.Parent.InventoryService)
+
+type Session = PlayerService.Session
+type LootDrop = LootCore.LootDrop
+
+local LootService = {}
+
+local rng = Random.new()
+local function roll(): number
+	return rng:NextNumber()
+end
+
+export type StashOptions = {
+	kind: "Corpse" | "Death" | "Drop" | "Supply" | "Ground",
+	owner: Player?,
+	lifetime: number?,
+	label: string?,
+	adornee: Instance?, -- повесить prompt на существующий объект (труп) вместо ящика
+}
+
+type Stash = {
+	drops: { LootDrop },
+	money: number,
+	owner: Player?,
+	holder: Instance,
+	prompt: ProximityPrompt?,
+	ownsHolder: boolean,
+}
+
+type Container = {
+	inst: Instance,
+	tableName: string,
+	respawn: number,
+	contents: { LootDrop }?,
+	money: number,
+	emptyUntil: number,
+	locked: boolean,
+	keyId: string?,
+}
+
+local containers: { [Instance]: Container } = {}
+local folder: Folder
+
+local function itemName(id: string): string
+	local def = Items.get(id)
+	return if def then def.name else id
+end
+
+-- Перенести предметы в инвентарь. Возвращает (оставшиеся, текст полученного, был ли перегруз).
+function LootService.transfer(s: Session, drops: { LootDrop }, money: number): ({ LootDrop }, string, boolean)
+	local got: { string } = {}
+	local remaining: { LootDrop } = {}
+	local blocked = false
+	for _, d in drops do
+		local ok, err, added = InventoryService.give(s, d.id, d.count, { condition = d.condition, partial = true })
+		if ok and added > 0 then
+			table.insert(got, itemName(d.id) .. (if added > 1 then " ×" .. added else ""))
+		end
+		local left = d.count - (if ok then added else 0)
+		if left > 0 then
+			blocked = blocked or err == "OVERWEIGHT" or err == "NO_SPACE" or (ok and added < d.count)
+			table.insert(remaining, { id = d.id, count = left, condition = d.condition })
+		end
+	end
+	if money > 0 then
+		InventoryService.addMoney(s, money)
+		table.insert(got, tostring(money) .. " руб.")
+	end
+	return remaining, table.concat(got, ", "), blocked
+end
+
+local function describeResult(s: Session, text: string, blocked: boolean)
+	if text ~= "" then
+		PlayerService.notify(s.player, "Success", "Получено: " .. text)
+	end
+	if blocked then
+		PlayerService.notify(s.player, "Warning", "Не всё влезло — рюкзак полон или слишком тяжёл")
+	elseif text == "" then
+		PlayerService.notify(s.player, "Info", "Пусто")
+	end
+end
+
+-- ============================================================ тайники
+
+function LootService.createStash(position: Vector3?, drops: { LootDrop }, money: number, opts: StashOptions): Instance?
+	if #drops == 0 and money <= 0 then
+		return nil
+	end
+	local holder: Instance
+	local ownsHolder = false
+	if opts.adornee then
+		holder = opts.adornee
+	else
+		local box = Instance.new("Part")
+		box.Name = "Stash_" .. opts.kind
+		box.Size = if opts.kind == "Supply" then Vector3.new(3, 2, 3) else Vector3.new(1.6, 0.8, 1.2)
+		box.Color = if opts.kind == "Supply"
+			then Color3.fromRGB(70, 90, 60)
+			elseif opts.kind == "Death" then Color3.fromRGB(120, 40, 40)
+			else Color3.fromRGB(110, 90, 60)
+		box.Material = Enum.Material.Fabric
+		box.Anchored = true
+		box.CanCollide = false
+		box.CanQuery = false
+		local ground = Markers.ground(position or Vector3.zero, { folder })
+		box.CFrame = CFrame.new(ground + Vector3.new(0, box.Size.Y / 2, 0))
+		box.Parent = folder
+		holder = box
+		ownsHolder = true
+	end
+	holder:SetAttribute("StashKind", opts.kind)
+	CollectionService:AddTag(holder, Tags.Stash)
+
+	local stash: Stash = {
+		drops = drops,
+		money = money,
+		owner = opts.owner,
+		holder = holder,
+		prompt = nil,
+		ownsHolder = ownsHolder,
+	}
+	local prompt = Markers.prompt(holder, {
+		kind = "Search",
+		action = if opts.kind == "Drop" or opts.kind == "Ground" then "Подобрать" else "Обыскать",
+		object = opts.label or "",
+		holdDuration = if opts.kind == "Corpse" or opts.kind == "Supply" then 0.8 else 0.3,
+		distance = 9,
+	})
+	stash.prompt = prompt
+
+	local function close()
+		if stash.prompt then
+			stash.prompt:Destroy()
+			stash.prompt = nil
+		end
+		CollectionService:RemoveTag(holder, Tags.Stash)
+		if stash.ownsHolder then
+			holder:Destroy()
+		end
+	end
+
+	if prompt then
+		prompt.Triggered:Connect(function(player)
+			local s = PlayerService.alive(player)
+			if s == nil then
+				return
+			end
+			if stash.owner and stash.owner ~= player and stash.owner.Parent ~= nil then
+				PlayerService.notify(player, "Warning", "Это не ваш тайник")
+				return
+			end
+			local remaining, text, blocked = LootService.transfer(s, stash.drops, stash.money)
+			stash.drops = remaining
+			stash.money = 0
+			describeResult(s, text, blocked)
+			if #remaining == 0 then
+				close()
+			end
+		end)
+	end
+	if opts.lifetime then
+		task.delay(opts.lifetime, function()
+			if holder.Parent then
+				close()
+			end
+		end)
+	end
+	return holder
+end
+
+-- Бросить таблицу лута (для AI/событий).
+function LootService.roll(tableName: string, multiplier: number?): ({ LootDrop }, number)
+	local tbl = LootTables.get(tableName)
+	if tbl == nil then
+		warn("[Zone] unknown loot table " .. tostring(tableName))
+		return {}, 0
+	end
+	return LootCore.roll(tbl, roll, multiplier)
+end
+
+-- ============================================================ контейнеры карты
+
+local function searchContainer(c: Container, player: Player)
+	local s = PlayerService.alive(player)
+	if s == nil then
+		return
+	end
+	local now = os.clock()
+	if c.locked and c.keyId then
+		if InventoryCore.countOf(s.profile.inventory, c.keyId) <= 0 then
+			PlayerService.notify(player, "Warning", "Заперто. Нужен ключ: " .. itemName(c.keyId))
+			return
+		end
+	end
+	if now < c.emptyUntil then
+		PlayerService.notify(player, "Info", "Пусто. Загляните позже")
+		return
+	end
+	if c.contents == nil then
+		local drops, money = LootService.roll(c.tableName)
+		c.contents = drops
+		c.money = money
+	end
+	local remaining, text, blocked = LootService.transfer(s, c.contents or {}, c.money)
+	c.contents = remaining
+	c.money = 0
+	describeResult(s, text, blocked)
+	if #remaining == 0 then
+		c.contents = nil
+		c.emptyUntil = now + c.respawn
+		c.inst:SetAttribute("ZoneEmpty", true)
+		task.delay(c.respawn, function()
+			if c.inst.Parent then
+				c.inst:SetAttribute("ZoneEmpty", false)
+			end
+		end)
+	end
+end
+
+local function dropItem(player: Player, uid: any, count: any)
+	if not Net.isString(uid) or (count ~= nil and not Net.isCount(count)) then
+		return Net.fail("INVALID_ARGS")
+	end
+	local s = PlayerService.alive(player)
+	if s == nil then
+		return Net.fail("DEAD", "Недоступно")
+	end
+	local inv = s.profile.inventory
+	local item = InventoryCore.get(inv, uid)
+	if item == nil then
+		return Net.fail("NOT_FOUND", "Предмет не найден")
+	end
+	local n = if count then math.min(count, item.count) else item.count
+	local drop: LootDrop = { id = item.id, count = n, condition = item.condition }
+	-- патроны из магазина выброшенного оружия возвращаются в рюкзак
+	if item.loaded and item.loaded > 0 and item.loadedAmmo then
+		InventoryCore.add(inv, item.loadedAmmo, item.loaded, { force = true, partial = true })
+	end
+	InventoryCore.remove(inv, uid, n)
+	InventoryService.changed(s)
+	local root = s.root :: BasePart
+	local pos = root.Position + root.CFrame.LookVector * 3
+	LootService.createStash(pos, { drop }, 0, { kind = "Drop", lifetime = 600, label = itemName(drop.id) })
+	return Net.ok(nil, "Выброшено")
+end
+
+function LootService.init()
+	local f = Instance.new("Folder")
+	f.Name = "ZoneLoot"
+	f.Parent = Workspace
+	folder = f
+
+	Net.onInvoke("DropItem", dropItem)
+
+	Markers.each(Tags.LootContainer, function(inst)
+		local tableName = Markers.str(inst, "LootTable", "village_basic") or "village_basic"
+		local c: Container = {
+			inst = inst,
+			tableName = tableName,
+			respawn = Markers.num(inst, "RespawnSeconds", 900),
+			contents = nil,
+			money = 0,
+			emptyUntil = 0,
+			locked = Markers.bool(inst, "Locked", false),
+			keyId = Markers.str(inst, "RequiredKeyId"),
+		}
+		containers[inst] = c
+		local prompt = Markers.prompt(inst, {
+			kind = "Search",
+			action = "Обыскать",
+			object = Markers.str(inst, "DisplayName", "") or "",
+			holdDuration = 0.6,
+		})
+		if prompt then
+			prompt.Triggered:Connect(function(player)
+				searchContainer(c, player)
+			end)
+		end
+	end, function(inst)
+		containers[inst] = nil
+	end)
+end
+
+function LootService.start() end
+
+return LootService

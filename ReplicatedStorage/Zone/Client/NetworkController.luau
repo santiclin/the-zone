@@ -1,0 +1,190 @@
+--!strict
+local Shared=script.Parent.Parent.Shared
+local T=require(Shared.Types)
+local Net=require(Shared.Remotes)
+local Items=require(Shared.Items)
+local Config=require(Shared.Config)
+local Data=require(script.Parent.MockData)
+export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3})->(),push:(Vector3)->()}
+local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
+	local busy=false
+	local function state(v:T.StateSnapshot)
+		s.stats["Здоровье"]=100*v.health/math.max(1,v.maxHealth)
+		s.stats["Силы"]=100*v.stamina/math.max(1,v.maxStamina)
+		s.stats["Еда"]=100*v.food/Config.Survival.MaxFood
+		s.stats["Вода"]=100*v.water/Config.Survival.MaxWater
+		s.stats["Радиация"]=100*v.radiation/math.max(1,v.maxRadiation)
+		s.liveSprint=v.sprinting
+		if v.dead and current()~="Death" then show("Death") end
+	end
+	local prices:{[string]:number}={}
+	local function inventory(v:T.InventorySnapshot)
+		s.bag={}
+		s.capacity=v.gridSlots
+		s.cash=v.money
+		s.equipped=nil
+		s.ammo=""
+		for _,entry in v.items do
+			local def=Items.get(entry.id)
+			if not def then continue end
+			local worn:string?=nil
+			for slot,uid in v.equipment do if uid==entry.uid then worn=slot end end
+			s.bag[entry.slot]={id=entry.id,uid=entry.uid,price=def.basePrice,sell=prices[entry.uid],kind=def.category,
+				name=def.name..(if entry.count>1 then " ×"..entry.count else ""),note=def.description,
+				slot=Items.equipSlotKind(def),worn=worn}
+			if worn and worn==v.activeWeapon and def.weapon then
+				s.equipped=entry.slot
+				s.rpm=def.weapon.rpm
+				s.melee=def.weapon.kind=="Melee"
+				s.automatic=def.weapon.automatic
+				s.ammo=def.name.."   "..tostring(entry.loaded or "—")
+			end
+		end
+		if current()=="Bag" or current()=="Trade" then refresh() end
+	end
+	local function quests(v:T.QuestSnapshot)
+		s.journal={}
+		for _,q in v.active do
+			table.insert(s.journal,q.title.."   /   "..q.description)
+			for _,obj in q.objectives do table.insert(s.journal,obj.text.."   "..obj.current.." / "..obj.required) end
+		end
+		if current()=="PDA" then refresh() end
+	end
+	local function reputation(v:T.ReputationSnapshot)
+		s.rep={}
+		for faction,r in v do table.insert(s.rep,faction.."   /   "..r.value.."   "..r.attitude) end
+		table.sort(s.rep)
+		if current()=="PDA" then refresh() end
+	end
+	local function offers(list:{T.QuestView},turns:{string})
+		s.offers={}
+		for _,id in turns do table.insert(s.offers,{id=id,label="Сдать   /   "..id,turn=true}) end
+		for _,q in list do table.insert(s.offers,{id=q.id,label="Принять   /   "..q.title,turn=false}) end
+	end
+	local function trader(v:T.TraderView)
+		s.npc=v.name
+		s.trader=v.traderId
+		s.shop={}
+		prices=v.sellPrices
+		for _,it in s.bag do it.sell=prices[it.uid or ""] end
+		for _,offer in v.stock do
+			local def=Items.get(offer.id)
+			if def and offer.count>0 then
+				table.insert(s.shop,{id=offer.id,name=def.name,price=offer.price,kind=def.category,note=def.description} :: Data.Item)
+			end
+		end
+		offers(v.questOffers,v.questTurnIns)
+		show("Trade")
+	end
+	local function dialog(v:T.DialogView)
+		s.npc=v.name
+		s.greeting=v.greeting
+		offers(v.questOffers,v.questTurnIns)
+		show("Talk")
+	end
+	local function invoke(name:string,...:any):T.ActionResult
+		local remote=Net.func(name)
+		local args=table.pack(...)
+		local response:T.ActionResult?=nil
+		local finished=false
+		local worker=task.spawn(function()
+			local ok,result=pcall(remote.InvokeServer,remote,table.unpack(args,1,args.n))
+			if ok and type(result)=="table" then response=result :: T.ActionResult end
+			finished=true
+		end)
+		local deadline=os.clock()+10
+		while not finished and os.clock()<deadline do task.wait(.05) end
+		if not finished then task.cancel(worker) end
+		return response or {ok=false,message="Нет ответа. Проверьте состояние перед повтором."}
+	end
+	local F=Net.Functions
+	local function perform(action:string,i:number,j:number?):T.ActionResult
+		local it=s.bag[i]
+		if action=="quest" and s.offers[i] then
+			local q=s.offers[i]
+			return invoke(if q.turn then F.TurnInQuest else F.AcceptQuest,q.id)
+		elseif action=="buy" and s.shop[i] then return invoke(F.Buy,s.trader,s.shop[i].id,1)
+		elseif (action=="sell" or action=="move" or action=="use") and it and it.uid then
+			if action=="move" then return invoke(F.MoveItem,it.uid,j)
+			elseif action=="sell" then return invoke(F.Sell,s.trader,it.uid,1)
+			elseif it.worn then return invoke(F.UnequipItem,it.worn)
+			elseif it.slot then return invoke(F.EquipItem,it.uid)
+			else return invoke(F.UseItem,it.uid) end
+		end
+		return {ok=false,message="Обновите список"}
+	end
+	local E=Net.ServerEvents
+	local function notify(text:string,seconds:number)
+		s.message=text
+		if current()~="" then refresh() end
+		task.delay(seconds,function()
+			if s.message~=text then return end
+			s.message=""
+			if current()~="" then refresh() end
+		end)
+	end
+	Net.event(E.WorldEvent).OnClientEvent:Connect(function(v:T.WorldEventSnapshot)
+		if v.message then notify(v.message,5) end
+	end)
+	Net.event(E.HitConfirm).OnClientEvent:Connect(function(_id:number,hits:{T.HitInfo})
+		if #hits>0 then notify("Попадание",.55) end
+	end)
+	Net.event(E.DamageTaken).OnClientEvent:Connect(function(amount:number,_kind:T.DamageType,source:Vector3?)
+		if amount>0 then effects.hurt(amount,source) end
+	end)
+	Net.event(E.ShotFired).OnClientEvent:Connect(function(_shooter:Instance?,origin:Vector3,endpoints:{Vector3},_weapon:string)
+		effects.shot(origin,endpoints)
+	end)
+	Net.event(E.AnomalyImpulse).OnClientEvent:Connect(effects.push)
+	Net.event(E.ItemUsed).OnClientEvent:Connect(function(id:string,duration:number)
+		local def=Items.get(id)
+		if def then notify(def.name,duration) end
+	end)
+	Net.event(E.StateSync).OnClientEvent:Connect(state)
+	Net.event(E.InventorySync).OnClientEvent:Connect(inventory)
+	Net.event(E.QuestSync).OnClientEvent:Connect(quests)
+	Net.event(E.ReputationSync).OnClientEvent:Connect(reputation)
+	Net.event(E.TraderOpen).OnClientEvent:Connect(trader)
+	Net.event(E.DialogOpen).OnClientEvent:Connect(dialog)
+	Net.event(E.InteractionClosed).OnClientEvent:Connect(function()
+		if current()=="Talk" or current()=="Trade" then show("") end
+	end)
+	Net.event(E.Death).OnClientEvent:Connect(function() show("Death") end)
+	Net.event(E.Respawned).OnClientEvent:Connect(function() if current()=="Death" then show("") end end)
+	Net.event(E.ReloadState).OnClientEvent:Connect(function(active:boolean,duration:number) reload(if active then duration else 0) end)
+	Net.event(E.Notify).OnClientEvent:Connect(function(n:T.Notification)
+		notify(n.text,n.duration or 4)
+	end)
+	local attempt=0
+	while not s.online do
+		attempt+=1
+		local result=invoke(F.RequestFullSync)
+		if result.ok then
+			local full:T.FullSync=result.data :: T.FullSync
+			if full.contractVersion~=Config.ContractVersion then s.message="Версия клиента устарела"; refresh(); return end
+			state(full.state)
+			inventory(full.inventory)
+			quests(full.quests)
+			reputation(full.reputation)
+			s.online=true
+			s.message=""
+			s.send=function(name:string,...:any)
+				local allowed:{[string]:string}=Net.ClientEvents
+				if allowed[name] then Net.event(allowed[name]):FireServer(...) end
+			end
+			s.invoke=function(action:string,i:number,j:number?):string
+				if busy then return "Ожидание ответа…" end
+				busy=true
+				local response=perform(action,i,j)
+				busy=false
+				return response.message or (if response.ok then "Готово" else response.err or "Отказано")
+			end
+			refresh()
+			return
+		end
+		s.message="Нет ответа сервера. Повторное подключение…"
+		refresh()
+		task.wait(math.min(attempt*2,15))
+	end
+end
+return {connect=connect}

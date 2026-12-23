@@ -1,0 +1,56 @@
+{
+  "name": "TheZone",
+  "globIgnorePaths": ["**/.gitkeep", "**/*.md"],
+  "tree": {
+    "$className": "DataModel",
+
+    "ReplicatedStorage": {
+      "$ignoreUnknownInstances": true,
+      "Zone": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Shared": { "$path": "ReplicatedStorage/Zone/Shared" },
+        "Remotes": { "$path": "ReplicatedStorage/Zone/Remotes", "$ignoreUnknownInstances": true },
+        "Client": { "$path": { "optional": "ReplicatedStorage/Zone/Client" }, "$ignoreUnknownInstances": true },
+        "WorldAssets": { "$path": { "optional": "ReplicatedStorage/Zone/WorldAssets" }, "$ignoreUnknownInstances": true }
+      }
+    },
+
+    "ServerScriptService": {
+      "$ignoreUnknownInstances": true,
+      "ZoneServer": { "$path": "ServerScriptService/ZoneServer" },
+      "ZoneWorld": { "$path": { "optional": "ServerScriptService/ZoneWorld" }, "$ignoreUnknownInstances": true }
+    },
+
+    "ServerStorage": {
+      "$ignoreUnknownInstances": true,
+      "ZoneServer": { "$path": "ServerStorage/ZoneServer" },
+      "ZoneWorldAssets": { "$path": { "optional": "ServerStorage/ZoneWorldAssets" }, "$ignoreUnknownInstances": true }
+    },
+
+    "StarterGui": {
+      "$ignoreUnknownInstances": true,
+      "ZoneUI": { "$path": { "optional": "StarterGui/ZoneUI" }, "$ignoreUnknownInstances": true }
+    },
+
+    "StarterPlayer": {
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$ignoreUnknownInstances": true,
+        "ZoneClient": { "$path": { "optional": "StarterPlayer/StarterPlayerScripts/ZoneClient" }, "$ignoreUnknownInstances": true }
+      },
+      "StarterCharacterScripts": {
+        "$ignoreUnknownInstances": true,
+        "ZoneCharacter": { "$path": { "optional": "StarterPlayer/StarterCharacterScripts/ZoneCharacter" }, "$ignoreUnknownInstances": true }
+      }
+    },
+
+    "Workspace": {
+      "$ignoreUnknownInstances": true,
+      "ZoneWorld": { "$path": { "optional": "Workspace/ZoneWorld" }, "$ignoreUnknownInstances": true }
+    },
+
+    "Lighting": { "$ignoreUnknownInstances": true },
+    "SoundService": { "$ignoreUnknownInstances": true }
+  }
+}

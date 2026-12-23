@@ -1,0 +1,254 @@
+--!strict
+-- Здоровье, выживание, урон, смерть и скорость передвижения игроков.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Config = require(Shared.Config)
+
+local Core = ServerStorage.ZoneServer.Core
+local InventoryCore = require(Core.Inventory)
+local Survival = require(Core.Survival)
+local Combat = require(Core.Combat)
+
+local Lib = script.Parent.Parent.Lib
+local Net = require(Lib.Net)
+local Signal = require(Lib.Signal)
+local PlayerService = require(script.Parent.PlayerService)
+local InventoryService = require(script.Parent.InventoryService)
+
+type Session = PlayerService.Session
+
+export type DamageOptions = {
+	source: string?, -- имя/архетип источника (для DeathInfo)
+	sourcePosition: Vector3?,
+	penetration: number?,
+	bleed: number?, -- добавочное кровотечение до сопротивления
+	ignoreArmor: boolean?,
+}
+
+local VitalsService = {}
+
+-- (session, cause, killerName, position)
+VitalsService.Died = Signal.new() :: Signal.Signal<Session, string, string?, Vector3>
+
+local S = Config.Survival
+local M = Config.Movement
+
+function VitalsService.kill(s: Session, cause: string, killer: string?)
+	if s.dead then
+		return
+	end
+	s.dead = true
+	s.sprinting = false
+	s.sprintRequested = false
+	s.reloading = false
+	s.reloadToken += 1
+	s.profile.stats.health = 0
+	local position = if s.root then s.root.Position else Vector3.zero
+	if s.humanoid then
+		s.humanoid.Health = 0
+	end
+	s.player:SetAttribute("ZoneDead", true)
+	PlayerService.markDirty(s, "State")
+	VitalsService.Died:Fire(s, cause, killer, position)
+end
+
+-- Нанести урон игроку с учётом брони. Возвращает фактический урон.
+function VitalsService.damage(player: Player, amount: number, damageType: string, opts: DamageOptions?): number
+	local s = PlayerService.alive(player)
+	if s == nil or amount <= 0 then
+		return 0
+	end
+	local o: DamageOptions = opts or {}
+	local inv = s.profile.inventory
+	local dmg = amount
+	if not o.ignoreArmor then
+		dmg = Combat.mitigate(amount, damageType, InventoryCore.protection(inv), o.penetration)
+		if damageType == "Bullet" or damageType == "Claw" or damageType == "Melee" then
+			if InventoryCore.degradeArmor(inv, amount) then
+				InventoryService.changed(s)
+			end
+		end
+	end
+	local applied = Survival.applyDamage(s.profile.stats, dmg)
+	local bleed = o.bleed or Combat.bleedAmount(damageType, dmg)
+	if bleed > 0 then
+		Survival.addBleeding(s.profile.stats, bleed, InventoryCore.artifactEffects(inv).bleedingResist)
+	end
+	if s.humanoid then
+		s.humanoid.Health = math.max(s.profile.stats.health, 0)
+	end
+	s.lastDamageBy = o.source
+	Net.send(player, "DamageTaken", applied, damageType, o.sourcePosition)
+	PlayerService.markDirty(s, "State")
+	if s.profile.stats.health <= 0 then
+		VitalsService.kill(s, damageType, o.source)
+	end
+	return applied
+end
+
+function VitalsService.heal(s: Session, amount: number)
+	local st = s.profile.stats
+	st.health = math.clamp(st.health + amount, 0, st.maxHealth)
+	if s.humanoid then
+		s.humanoid.Health = st.health
+	end
+	PlayerService.markDirty(s, "State")
+end
+
+local function updateMovement(s: Session)
+	local humanoid = s.humanoid
+	if humanoid == nil then
+		return
+	end
+	local inv = s.profile.inventory
+	local weight = InventoryCore.weight(inv)
+	local maxW = InventoryCore.maxWeight(inv)
+	local hardW = InventoryCore.hardWeight(inv)
+	local overweight = weight > maxW
+	local busy = os.clock() < s.busyUntil
+
+	local canSprint = s.sprintRequested and not busy and not s.reloading and Survival.canSprint(s.profile.stats, overweight)
+	-- спринт продолжается, пока есть выносливость (порог нужен только для старта)
+	if s.sprinting and s.sprintRequested and not overweight and not busy and s.profile.stats.stamina > 0 then
+		canSprint = true
+	end
+	s.sprinting = canSprint
+
+	local speed: number
+	if weight > hardW then
+		speed = M.HardOverweightSpeed
+	elseif overweight then
+		speed = M.OverweightSpeed
+	elseif s.sprinting then
+		speed = M.SprintSpeed
+	else
+		speed = M.WalkSpeed
+	end
+	if busy then
+		speed = math.min(speed, M.WalkSpeed * 0.6)
+	end
+	speed *= InventoryCore.speedMultiplier(inv)
+	if humanoid.WalkSpeed ~= speed then
+		humanoid.WalkSpeed = speed
+	end
+	local jump = if s.profile.stats.stamina >= S.StaminaMinToJump and weight <= hardW then M.JumpHeight else 0
+	if humanoid.JumpHeight ~= jump then
+		humanoid.JumpHeight = jump
+	end
+	local char = s.character
+	if char and char:GetAttribute("ZoneSprinting") ~= s.sprinting then
+		char:SetAttribute("ZoneSprinting", s.sprinting)
+	end
+end
+
+local function tick(dt: number)
+	for _, s in PlayerService.all() do
+		if not s.loaded or s.dead or s.root == nil or s.humanoid == nil then
+			continue
+		end
+		local root = s.root :: BasePart
+		local v = root.AssemblyLinearVelocity
+		s.moving = Vector3.new(v.X, 0, v.Z).Magnitude > 2
+		local spending = s.sprinting and s.moving
+		if spending then
+			s.staminaIdle = 0
+		else
+			s.staminaIdle += dt
+		end
+		local inv = s.profile.inventory
+		local result = Survival.tick(s.profile.stats, dt, {
+			sprinting = s.sprinting,
+			moving = s.moving,
+			staminaIdleTime = s.staminaIdle,
+			environmentRadiation = s.envRadiation,
+			radiationProtection = InventoryCore.protection(inv).Radiation or 0,
+			artifacts = InventoryCore.artifactEffects(inv),
+			safeHeal = s.safeHeal,
+			safeRadClear = s.safeRadClear,
+		})
+		local humanoid = s.humanoid :: Humanoid
+		if math.abs(humanoid.Health - s.profile.stats.health) > 0.05 then
+			humanoid.Health = math.max(s.profile.stats.health, 0)
+		end
+		if s.profile.stats.health <= 0 then
+			VitalsService.kill(s, Survival.dominantCause(result) or "Starvation", nil)
+		else
+			updateMovement(s)
+		end
+	end
+end
+
+local function hookCharacter(s: Session)
+	local humanoid = s.humanoid
+	local root = s.root
+	if humanoid == nil or root == nil then
+		return
+	end
+	local peakFall = 0
+	humanoid.StateChanged:Connect(function(_, new)
+		if s.dead then
+			return
+		end
+		if new == Enum.HumanoidStateType.Jumping then
+			if Survival.spendStamina(s.profile.stats, S.StaminaJumpCost) then
+				s.staminaIdle = 0
+			end
+		elseif new == Enum.HumanoidStateType.Freefall then
+			peakFall = 0
+		elseif new == Enum.HumanoidStateType.Landed then
+			local dmg = Survival.fallDamage(peakFall)
+			peakFall = 0
+			if dmg > 0 then
+				VitalsService.damage(s.player, dmg, "Fall", { ignoreArmor = true, bleed = 0 })
+			end
+		end
+	end)
+	-- пиковая скорость падения (на сервере персонаж реплицируется с клиента)
+	task.spawn(function()
+		while humanoid.Parent and not s.dead do
+			local vy = root.AssemblyLinearVelocity.Y
+			if vy < peakFall then
+				peakFall = vy
+			end
+			task.wait(0.05)
+		end
+	end)
+	humanoid.Died:Connect(function()
+		-- смерть не через сервер (упал в пропасть, сброс персонажа)
+		if not s.dead then
+			VitalsService.kill(s, "Fall", nil)
+		end
+	end)
+end
+
+function VitalsService.init()
+	Net.onEvent("SetSprint", 10, 10, function(player: Player, sprinting: any)
+		if type(sprinting) ~= "boolean" then
+			return
+		end
+		local s = PlayerService.alive(player)
+		if s then
+			s.sprintRequested = sprinting
+			updateMovement(s)
+		end
+	end)
+	PlayerService.CharacterSpawned:Connect(hookCharacter)
+end
+
+function VitalsService.start()
+	task.spawn(function()
+		local last = os.clock()
+		while true do
+			task.wait(S.TickRate)
+			local now = os.clock()
+			local dt = math.min(now - last, 1)
+			last = now
+			tick(dt)
+		end
+	end)
+end
+
+return VitalsService

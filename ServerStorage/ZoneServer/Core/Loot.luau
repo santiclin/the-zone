@@ -1,0 +1,100 @@
+--!strict
+-- Чистая логика случайного лута. ГСЧ передаётся снаружи: () -> [0,1).
+
+local Loot = {}
+
+export type LootEntry = {
+	id: string,
+	min: number,
+	max: number,
+	weight: number,
+	condition: { number }?, -- {min, max} для предметов с состоянием
+}
+
+export type LootTable = {
+	rolls: { number }, -- {min, max} число бросков
+	money: { number }?, -- {min, max}
+	entries: { LootEntry },
+	guaranteed: { LootEntry }?,
+	emptyChance: number?, -- шанс, что контейнер пуст
+}
+
+export type LootDrop = { id: string, count: number, condition: number? }
+
+local function randInt(rng: () -> number, lo: number, hi: number): number
+	if hi <= lo then
+		return lo
+	end
+	return lo + math.floor(rng() * (hi - lo + 1))
+end
+
+local function randRange(rng: () -> number, lo: number, hi: number): number
+	return lo + (hi - lo) * rng()
+end
+
+local function makeDrop(rng: () -> number, e: LootEntry): LootDrop
+	local drop: LootDrop = { id = e.id, count = randInt(rng, e.min, e.max) }
+	if e.condition then
+		drop.condition = math.floor(randRange(rng, e.condition[1], e.condition[2]) * 100) / 100
+	end
+	return drop
+end
+
+function Loot.pick(rng: () -> number, entries: { LootEntry }): LootEntry?
+	local total = 0
+	for _, e in entries do
+		total += e.weight
+	end
+	if total <= 0 then
+		return nil
+	end
+	local r = rng() * total
+	for _, e in entries do
+		r -= e.weight
+		if r < 0 then
+			return e
+		end
+	end
+	return entries[#entries]
+end
+
+-- Бросить таблицу. Одинаковые id без состояния объединяются.
+function Loot.roll(tbl: LootTable, rng: () -> number, multiplier: number?): ({ LootDrop }, number)
+	local drops: { LootDrop } = {}
+	local money = 0
+	if tbl.emptyChance and rng() < tbl.emptyChance then
+		return drops, 0
+	end
+	if tbl.guaranteed then
+		for _, e in tbl.guaranteed do
+			table.insert(drops, makeDrop(rng, e))
+		end
+	end
+	local rolls = randInt(rng, tbl.rolls[1], tbl.rolls[2])
+	rolls = math.max(0, math.floor(rolls * (multiplier or 1) + 0.5))
+	for _ = 1, rolls do
+		local e = Loot.pick(rng, tbl.entries)
+		if e then
+			table.insert(drops, makeDrop(rng, e))
+		end
+	end
+	if tbl.money then
+		money = randInt(rng, tbl.money[1], tbl.money[2])
+	end
+	-- объединение
+	local merged: { LootDrop } = {}
+	local index: { [string]: LootDrop } = {}
+	for _, d in drops do
+		if d.condition == nil and index[d.id] then
+			index[d.id].count += d.count
+		else
+			table.insert(merged, d)
+			if d.condition == nil then
+				index[d.id] = d
+			end
+		end
+	end
+	return merged, money
+end
+
+return Loot

@@ -1,0 +1,178 @@
+--!nocheck
+return function(H)
+	local Inv = H.module("ServerStorage.ZoneServer.Core.Inventory")
+	local Config = H.module("ReplicatedStorage.Zone.Shared.Config")
+	local describe, it, expect = H.describe, H.it, H.expect
+
+	describe("Inventory", function()
+		it("stacks ammo and splits by maxStack", function()
+			local inv = Inv.new(0)
+			local ok, err, _, added = Inv.add(inv, "ammo_9x18", 250)
+			expect(ok).toBeTruthy()
+			expect(err).toBe(nil)
+			expect(added).toBe(250)
+			expect(Inv.countOf(inv, "ammo_9x18")).toBe(250)
+			local stacks = 0
+			for _ in inv.items do
+				stacks += 1
+			end
+			expect(stacks).toBe(3) -- 120 + 120 + 10
+			Inv.add(inv, "ammo_9x18", 100)
+			expect(Inv.countOf(inv, "ammo_9x18")).toBe(350)
+			stacks = 0
+			for _ in inv.items do
+				stacks += 1
+			end
+			expect(stacks).toBe(3) -- 120 120 110
+		end)
+
+		it("rejects unknown items and bad counts", function()
+			local inv = Inv.new(0)
+			expect((Inv.add(inv, "nope", 1))).toBeFalsy()
+			expect((Inv.add(inv, "ammo_9x18", 0))).toBeFalsy()
+			expect((Inv.add(inv, "ammo_9x18", 1.5))).toBeFalsy()
+		end)
+
+		it("enforces hard weight limit atomically", function()
+			local inv = Inv.new(0)
+			-- 70 кг лимит без брони; лом 1 кг/шт
+			local ok, err = Inv.add(inv, "loot_scrap", 80)
+			expect(ok).toBeFalsy()
+			expect(err).toBe("OVERWEIGHT")
+			expect(Inv.weight(inv)).toBe(0)
+			local ok2, _, _, added = Inv.add(inv, "loot_scrap", 80, { partial = true })
+			expect(ok2).toBeTruthy()
+			expect(added).toBe(Config.Inventory.BaseCarryWeight + Config.Inventory.HardWeightBonus)
+		end)
+
+		it("force ignores weight", function()
+			local inv = Inv.new(0)
+			local ok = Inv.add(inv, "loot_scrap", 80, { force = true })
+			expect(ok).toBeTruthy()
+		end)
+
+		it("equips weapons, armor and artifacts with slot limits", function()
+			local inv = Inv.new(0)
+			local _, _, pistol = Inv.add(inv, "pistol_vektor", 1)
+			local _, _, jacket = Inv.add(inv, "armor_jacket", 1)
+			local _, _, a1 = Inv.add(inv, "art_cinder", 1)
+			local _, _, a2 = Inv.add(inv, "art_moonglass", 1)
+			expect((Inv.equip(inv, pistol[1]))).toBeTruthy()
+			expect(inv.equipment.Secondary).toBe(pistol[1])
+			expect(inv.activeWeapon).toBe("Secondary")
+			expect((Inv.equip(inv, jacket[1]))).toBeTruthy()
+			expect(Inv.artifactSlots(inv)).toBe(1)
+			expect((Inv.equip(inv, a1[1]))).toBeTruthy()
+			local ok, err = Inv.equip(inv, a2[1])
+			expect(ok).toBeFalsy()
+			expect(err).toBe("NO_SLOT")
+			-- комбинезон даёт 2 слота
+			local _, _, suit = Inv.add(inv, "armor_drifter", 1)
+			Inv.equip(inv, suit[1])
+			expect(Inv.artifactSlots(inv)).toBe(2)
+			expect((Inv.equip(inv, a2[1]))).toBeTruthy()
+			-- снова куртка: второй артефакт снимается
+			Inv.equip(inv, jacket[1])
+			expect(inv.equipment.Artifact2).toBe(nil)
+			expect(inv.equipment.Artifact1).toBe(a1[1])
+		end)
+
+		it("cannot equip consumables", function()
+			local inv = Inv.new(0)
+			local _, _, b = Inv.add(inv, "food_bread", 1)
+			local ok, err = Inv.equip(inv, b[1])
+			expect(ok).toBeFalsy()
+			expect(err).toBe("NOT_EQUIPPABLE")
+		end)
+
+		it("removing equipped item clears slot and active weapon", function()
+			local inv = Inv.new(0)
+			local _, _, k = Inv.add(inv, "knife_field", 1)
+			Inv.equip(inv, k[1])
+			expect(inv.activeWeapon).toBe("Melee")
+			Inv.remove(inv, k[1])
+			expect(inv.equipment.Melee).toBe(nil)
+			expect(inv.activeWeapon).toBe(nil)
+		end)
+
+		it("moves and swaps slots, merges stacks", function()
+			local inv = Inv.new(0)
+			local _, _, a = Inv.add(inv, "food_bread", 1)
+			local _, _, b = Inv.add(inv, "drink_water", 1)
+			local sa, sb = inv.items[a[1]].slot, inv.items[b[1]].slot
+			expect((Inv.move(inv, a[1], sb))).toBeTruthy()
+			expect(inv.items[a[1]].slot).toBe(sb)
+			expect(inv.items[b[1]].slot).toBe(sa)
+			-- split then merge back
+			Inv.add(inv, "food_bread", 3)
+			local ok, _, newUid = Inv.split(inv, a[1], 2)
+			expect(ok).toBeTruthy()
+			expect(inv.items[a[1]].count).toBe(2)
+			expect(inv.items[newUid].count).toBe(2)
+			Inv.move(inv, newUid, inv.items[a[1]].slot)
+			expect(inv.items[newUid]).toBe(nil)
+			expect(inv.items[a[1]].count).toBe(4)
+		end)
+
+		it("removeById prefers unequipped and is atomic", function()
+			local inv = Inv.new(0)
+			Inv.add(inv, "med_kit", 3)
+			expect(Inv.removeById(inv, "med_kit", 5)).toBeFalsy()
+			expect(Inv.countOf(inv, "med_kit")).toBe(3)
+			expect(Inv.removeById(inv, "med_kit", 2)).toBeTruthy()
+			expect(Inv.countOf(inv, "med_kit")).toBe(1)
+		end)
+
+		it("protection combines armor, helmet and artifacts with condition", function()
+			local inv = Inv.new(0)
+			local _, _, suit = Inv.add(inv, "armor_garrison", 1, { condition = 1 })
+			Inv.equip(inv, suit[1])
+			local p = Inv.protection(inv)
+			expect(p.Bullet).toBeNear(0.45, 1e-6)
+			inv.items[suit[1]].condition = 0
+			expect(Inv.protection(inv).Bullet).toBeNear(0.45 * 0.3, 1e-6)
+			local _, _, helm = Inv.add(inv, "helmet_combat", 1)
+			Inv.equip(inv, helm[1])
+			inv.items[suit[1]].condition = 1
+			expect(Inv.protection(inv).Bullet).toBeNear(1 - 0.55 * 0.75, 1e-6)
+		end)
+
+		it("sanitize repairs broken saves", function()
+			local raw = {
+				money = 120.7,
+				nextUid = 3,
+				items = {
+					{ uid = "i1", id = "pistol_vektor", count = 1, slot = 1, condition = 5, loaded = 99, loadedAmmo = "ammo_9x18" },
+					{ uid = "i2", id = "unknown_thing", count = 1, slot = 2 },
+					{ uid = "i7", id = "food_bread", count = 50, slot = 1 },
+				},
+				equipment = { Secondary = "i1", Armor = "i7", Bogus = "i1" },
+				activeWeapon = "Secondary",
+			}
+			local inv = Inv.sanitize(raw)
+			expect(inv.money).toBe(120)
+			expect(inv.items.i1.condition).toBe(1)
+			expect(inv.items.i1.loaded).toBe(8)
+			expect(inv.items.i2).toBe(nil)
+			expect(inv.items.i7.count).toBe(10)
+			expect(inv.items.i7.slot ~= 1).toBeTruthy()
+			expect(inv.equipment.Secondary).toBe("i1")
+			expect(inv.equipment.Armor).toBe(nil)
+			expect(inv.activeWeapon).toBe("Secondary")
+			expect(inv.nextUid).toBe(8)
+		end)
+
+		it("snapshot is sorted and detached", function()
+			local inv = Inv.new(10)
+			Inv.add(inv, "food_bread", 1)
+			Inv.add(inv, "drink_water", 1)
+			local snap = Inv.snapshot(inv)
+			expect(#snap.items).toBe(2)
+			expect(snap.items[1].slot < snap.items[2].slot).toBeTruthy()
+			snap.items[1].count = 99
+			for _, item in inv.items do
+				expect(item.count).toBe(1)
+			end
+		end)
+	end)
+end

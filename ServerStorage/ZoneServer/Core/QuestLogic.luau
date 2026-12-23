@@ -65,6 +65,13 @@ function QuestLogic.isAvailable(log: QuestLog, def: QuestDef, rep: ReputationCor
 			end
 		end
 	end
+	if def.excludes then
+		for _, other in def.excludes do
+			if log.active[other] or log.completed[other] then
+				return false, "Вы уже выбрали другую сторону"
+			end
+		end
+	end
 	if def.minReputation then
 		if ReputationCore.get(rep, def.minReputation.faction) < def.minReputation.value then
 			return false, "Недостаточная репутация"

@@ -1,0 +1,250 @@
+--!nocheck
+-- Фоновая симуляция отрядов: маршруты, расписание, выброс, потери, сохранение.
+return function(H)
+	local ALife = H.module("ServerStorage.ZoneServer.Core.ALife")
+	local Regions = H.module("ServerStorage.ZoneServer.Data.Regions")
+	local Squads = H.module("ServerStorage.ZoneServer.Data.Squads")
+	local Npcs = H.module("ServerStorage.ZoneServer.Data.Npcs")
+	local Factions = H.module("ReplicatedStorage.Zone.Shared.Factions")
+	local Config = H.module("ReplicatedStorage.Zone.Shared.Config")
+	local describe, it, expect = H.describe, H.it, H.expect
+
+	local DAY = { hour = 12, emission = "Calm" }
+	local NIGHT = { hour = 23, emission = "Calm" }
+
+	local function everything()
+		local out = {}
+		for id in Regions.all() do
+			out[id] = true
+		end
+		return out
+	end
+
+	local function new(seed)
+		return ALife.new(everything(), H.rng(seed or 7))
+	end
+
+	-- оставить в мире только перечисленные отряды
+	local function only(world, ids)
+		world.order = ids
+		local keep = {}
+		for _, id in ids do
+			keep[id] = world.squads[id]
+		end
+		world.squads = keep
+	end
+
+	describe("ALife data", function()
+		it("region links are mutual and exist", function()
+			for id, r in Regions.all() do
+				for _, l in r.links do
+					local other = Regions.get(l)
+					if other == nil or not table.find(other.links, id) then
+						error(id .. " -> " .. l .. " is not mutual")
+					end
+				end
+			end
+		end)
+
+		it("squads reference real archetypes, factions and reachable homes", function()
+			local world = new()
+			for _, def in Squads do
+				expect(Npcs.get(def.archetype) ~= nil).toBeTruthy()
+				expect(Factions.exists(def.faction)).toBe(true)
+				expect(ALife.canEnter(world, world.squads[def.id], def.home)).toBe(true)
+				expect(Config.ALife.Strength[def.archetype] ~= nil).toBeTruthy()
+				expect(def.size <= Config.ALife.MaxOnlineNpcs).toBe(true)
+			end
+		end)
+	end)
+
+	describe("ALife movement", function()
+		it("hostile squads never enter the camp and nobody exceeds maxTier", function()
+			local world = new(3)
+			for _ = 1, 20000 do
+				ALife.step(world, 1, DAY)
+				for _, id in world.order do
+					local sq = world.squads[id]
+					local r = Regions.get(sq.region)
+					if r.tier > sq.def.maxTier then
+						error(id .. " went too deep: " .. sq.region)
+					end
+					if r.safe and Factions.relation(sq.def.faction, "Drifters") < 0 then
+						error(id .. " entered the camp")
+					end
+				end
+			end
+		end)
+
+		it("a squad travels to a neighbour over time", function()
+			local world = new()
+			only(world, { "drifters_a" })
+			local sq = world.squads.drifters_a
+			local arrived
+			for _ = 1, 1000 do
+				for _, e in ALife.step(world, 1, DAY) do
+					if e.kind == "Arrived" then
+						arrived = arrived or e.region
+					end
+				end
+			end
+			expect(table.find(Regions.get("drifters_camp").links, arrived) ~= nil).toBe(true)
+			expect(sq.size).toBe(3)
+		end)
+
+		it("people rest at night, nocturnal mutants rest by day", function()
+			local world = new()
+			only(world, { "drifters_a", "howlers_a" })
+			for _ = 1, 600 do
+				ALife.step(world, 1, NIGHT)
+			end
+			expect(world.squads.drifters_a.state).toBe("Rest")
+			expect(world.squads.drifters_a.region).toBe("drifters_camp")
+			world = new()
+			only(world, { "howlers_a" })
+			for _ = 1, 600 do
+				ALife.step(world, 1, DAY)
+			end
+			expect(world.squads.howlers_a.state).toBe("Rest")
+		end)
+
+		it("people shelter from the emission and leave after it", function()
+			local world = new()
+			only(world, { "drifters_a", "gnawers_a" })
+			ALife.step(world, 1, { hour = 12, emission = "Warning" })
+			expect(world.squads.drifters_a.state).toBe("Shelter")
+			expect(world.squads.gnawers_a.state).toBe("Patrol")
+			ALife.step(world, 1, DAY)
+			expect(world.squads.drifters_a.state).toBe("Patrol")
+		end)
+
+		it("a squad arriving during the emission shelters at once", function()
+			local world = new()
+			only(world, { "drifters_b", "scavengers_a" })
+			world.rng = function()
+				return 0
+			end
+			local a, b = world.squads.drifters_b, world.squads.scavengers_a
+			a.region, a.to, a.progress = "vehicle_graveyard", "railway_station", 0.9999
+			b.region, b.to, b.progress = "vehicle_graveyard", "railway_station", 0.9999
+			local events = ALife.step(world, 1, { hour = 12, emission = "Active" })
+			expect(a.state).toBe("Shelter")
+			expect(a.size + b.size).toBe(7)
+			expect(#events).toBe(2)
+		end)
+
+		it("an engaged squad holds its route", function()
+			local world = new()
+			only(world, { "drifters_a" })
+			local sq = world.squads.drifters_a
+			sq.to, sq.progress, sq.engaged = "swamps", 0.5, true
+			ALife.step(world, 30, DAY)
+			expect(sq.progress).toBe(0.5)
+		end)
+
+		it("map without regions gives an empty world", function()
+			local world = ALife.new({}, H.rng(1))
+			expect(#world.order).toBe(0)
+			expect(#ALife.step(world, 1, DAY)).toBe(0)
+		end)
+	end)
+
+	describe("ALife combat", function()
+		local function duel(a, b, online)
+			local world = new(11)
+			only(world, { a, b })
+			local events = {}
+			for _, id in { a, b } do
+				local sq = world.squads[id]
+				sq.region, sq.timer, sq.online = "railway_station", 1e9, online == true
+			end
+			for _ = 1, 400 do
+				for _, e in ALife.step(world, 1, DAY) do
+					table.insert(events, e)
+				end
+			end
+			return world, events
+		end
+
+		it("enemies in one region fight until one is wiped", function()
+			local _, events = duel("drifters_b", "scavengers_a")
+			local wiped = false
+			for _, e in events do
+				wiped = wiped or e.kind == "Wiped"
+			end
+			expect(wiped).toBe(true)
+		end)
+
+		it("neutral and online squads do not auto-resolve", function()
+			local _, neutral = duel("drifters_b", "bulwark_a")
+			expect(#neutral).toBe(0)
+			local _, online = duel("drifters_b", "scavengers_a", true)
+			expect(#online).toBe(0)
+		end)
+
+		it("a wiped squad stays dead, then returns home", function()
+			local world = new()
+			only(world, { "drifters_b" })
+			local sq = world.squads.drifters_b
+			expect(ALife.lose(sq, 2)).toBe(false)
+			expect(ALife.lose(sq, 1)).toBe(true)
+			expect(ALife.lose(sq, 1)).toBe(false)
+			ALife.step(world, sq.def.respawn - 10, DAY)
+			expect(sq.size).toBe(0)
+			local events = ALife.step(world, 20, DAY)
+			expect(events[1].kind).toBe("Returned")
+			expect(sq.size).toBe(3)
+			expect(sq.region).toBe("railway_station")
+		end)
+	end)
+
+	describe("ALife save", function()
+		it("round-trips losses and route", function()
+			local a = new()
+			local sq = a.squads.drifters_a
+			ALife.lose(sq, 1)
+			sq.to, sq.progress = "swamps", 0.25
+			ALife.lose(a.squads.garrison_a, 99)
+			local b = new(99)
+			ALife.restore(b, ALife.sanitize(ALife.save(a)))
+			expect(b.squads.drifters_a.size).toBe(2)
+			expect(b.squads.drifters_a.to).toBe("swamps")
+			expect(b.squads.drifters_a.progress).toBe(0.25)
+			expect(b.squads.garrison_a.state).toBe("Dead")
+		end)
+
+		it("a partial map keeps squads it cannot place", function()
+			local full = new()
+			ALife.lose(full.squads.garrison_a, 99)
+			ALife.lose(full.squads.drifters_a, 2)
+			full.squads.drifters_a.region = "swamps"
+			local saved = ALife.save(full)
+			for _, regions in { {}, { drifters_camp = true, railway_station = true } } do
+				local partial = ALife.new(regions, H.rng(5))
+				local leftover = ALife.restore(partial, ALife.sanitize(saved))
+				expect(partial.squads.drifters_a).toBe(nil)
+				ALife.step(partial, 1, DAY)
+				local back = new(3)
+				ALife.restore(back, ALife.sanitize(ALife.merge(partial, leftover)))
+				expect(back.squads.garrison_a.state).toBe("Dead")
+				expect(back.squads.garrison_a.timer).toBe(1500)
+				expect(back.squads.drifters_a.size).toBe(1)
+				expect(back.squads.drifters_a.region).toBe("swamps")
+			end
+		end)
+
+		it("rejects broken data", function()
+			expect(ALife.sanitize("x")).toBe(nil)
+			local s = ALife.sanitize({
+				drifters_a = { size = 900, region = "drifters_camp", progress = 0 / 0, to = "nowhere", timer = -5 },
+				drifters_b = { size = 1, region = "nowhere" },
+				unknown = { size = 1, region = "swamps" },
+			})
+			expect(s.drifters_a.size).toBe(3)
+			expect(s.drifters_a.progress).toBe(0)
+			expect(s.drifters_a.to).toBe(nil)
+			expect(s.drifters_b).toBe(nil)
+			expect(s.unknown).toBe(nil)
+		end)
+	end)
+end

@@ -294,9 +294,22 @@ local function snapshotProfile(s: Session): any
 	return Profile.sanitize(s.profile, QuestsData.get, s.profile.createdAt)
 end
 
+-- Вызывается синхронно перед каждым сохранением: сервис дописывает в профиль своё состояние.
+local beforeSave: { (Session) -> () } = {}
+
+function PlayerService.onBeforeSave(fn: (Session) -> ())
+	table.insert(beforeSave, fn)
+end
+
 function PlayerService.save(s: Session, release: boolean): boolean
 	if not s.loaded then
 		return false
+	end
+	for _, fn in beforeSave do
+		local ok, err = (pcall :: any)(fn, s)
+		if not ok then
+			warn("[Zone] beforeSave error: " .. tostring(err))
+		end
 	end
 	s.profile.playTime += os.clock() - s.joinedAt
 	s.joinedAt = os.clock()
@@ -348,11 +361,24 @@ local function onPlayerAdded(player: Player)
 	local ok, raw = DataService.load(player.UserId)
 	if player.Parent == nil then
 		sessions[player] = nil
+		if ok then
+			DataService.release(player.UserId)
+		end
 		return
 	end
 	if not ok then
-		player:Kick("Не удалось загрузить сохранение. Попробуйте зайти позже.")
+		player:Kick(
+			if raw == "LOCKED"
+				then "Прошлая сессия ещё сохраняется. Зайдите через несколько минут."
+				else "Не удалось загрузить сохранение. Попробуйте зайти позже."
+		)
 		sessions[player] = nil
+		return
+	end
+	if Profile.isNewer(raw) then
+		sessions[player] = nil
+		DataService.release(player.UserId)
+		player:Kick("Сохранение создано более новой версией игры. Зайдите на обновлённый сервер.")
 		return
 	end
 	if raw == nil then

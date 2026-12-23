@@ -1,0 +1,116 @@
+--!nocheck
+-- Сюжет проходится от начала до каждой концовки, развилка взаимоисключающая.
+return function(H)
+	local QL = H.module("ServerStorage.ZoneServer.Core.QuestLogic")
+	local Quests = H.module("ServerStorage.ZoneServer.Data.Quests")
+	local Endings = H.module("ServerStorage.ZoneServer.Data.Endings")
+	local Profile = H.module("ServerStorage.ZoneServer.Core.Profile")
+	local describe, it, expect = H.describe, H.it, H.expect
+
+	local function plenty()
+		return 99
+	end
+
+	local function complete(log, id)
+		local def = Quests.get(id)
+		local ok, reason = QL.accept(log, def, {}, 0)
+		if not ok then
+			error(id .. ": " .. tostring(reason))
+		end
+		for _, o in def.objectives do
+			QL.record(log, Quests.get, o.kind, { o.target }, o.count)
+		end
+		expect(QL.isComplete(def, log.active[id], plenty)).toBe(true)
+		QL.finish(log, def)
+	end
+
+	local TRUNK = {
+		"story_01_first_steps",
+		"story_02_depot",
+		"story_03_first_artifact",
+		"story_04_the_storm",
+		"story_05_signal",
+		"story_06_dispatch_log",
+		"story_07_forest_beacon",
+		"story_08_decoder",
+		"story_09_depth",
+	}
+	local PATHS = {
+		tuned = { "story_10_researchers", "story_11_tuned" },
+		silence = { "story_10_garrison", "story_11_silence" },
+		open_air = { "story_10_drifters", "story_11_open_air" },
+	}
+
+	describe("Story", function()
+		for ending, path in PATHS do
+			it("reaches ending " .. ending .. " and closes the others", function()
+				local log = QL.newLog()
+				for _, id in TRUNK do
+					complete(log, id)
+				end
+				for _, id in path do
+					complete(log, id)
+				end
+				expect(Quests.get(path[2]).ending).toBe(ending)
+				for other, p in PATHS do
+					if other ~= ending then
+						for _, id in p do
+							expect((QL.isAvailable(log, Quests.get(id), {}))).toBe(false)
+						end
+					end
+				end
+			end)
+		end
+
+		it("accepting one side locks the rest before completion", function()
+			local log = QL.newLog()
+			for _, id in TRUNK do
+				complete(log, id)
+			end
+			expect((QL.accept(log, Quests.get("story_10_garrison"), {}, 0))).toBe(true)
+			expect((QL.isAvailable(log, Quests.get("story_10_drifters"), {}))).toBe(false)
+			expect((QL.abandon(log, Quests.get("story_10_garrison")))).toBe(false)
+		end)
+
+		it("every ending has a quest and every excluded quest exists", function()
+			local used = {}
+			for id, q in Quests.all() do
+				if q.ending then
+					expect(Endings.get(q.ending) ~= nil).toBe(true)
+					used[q.ending] = true
+				end
+				for _, other in q.excludes or {} do
+					if Quests.get(other) == nil or other == id then
+						error("bad exclude in " .. id)
+					end
+				end
+			end
+			for id in Endings.all() do
+				expect(used[id]).toBe(true)
+			end
+		end)
+
+		it("detects a profile from a newer build and migrates the old one", function()
+			local p = Profile.new(0)
+			expect(Profile.isNewer(p)).toBe(false)
+			p.version += 1
+			expect(Profile.isNewer(p)).toBe(true)
+			expect(Profile.isNewer(nil)).toBe(false)
+			expect(Profile.sanitize({ version = 1, playTime = 7 }, Quests.get, 1).playTime).toBe(7)
+		end)
+
+		it("ending and squads survive a save, junk does not", function()
+			local p = Profile.new(0)
+			p.ending = "silence"
+			p.alife = { drifters_a = { size = 1, region = "swamps", progress = 0, timer = 5 } }
+			local again = Profile.sanitize(p, Quests.get, 1)
+			expect(again.ending).toBe("silence")
+			expect(again.alife.drifters_a.size).toBe(1)
+			p.ending = "nope"
+			p.alife = 5
+			again = Profile.sanitize(p, Quests.get, 1)
+			expect(again.ending).toBe(nil)
+			expect(again.alife).toBe(nil)
+		end)
+	end)
+end

@@ -13,6 +13,7 @@ local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local QuestLogic = require(ServerStorage.ZoneServer.Core.QuestLogic)
 local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 local Traders = require(ServerStorage.ZoneServer.Data.Traders)
+local Endings = require(ServerStorage.ZoneServer.Data.Endings)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -56,7 +57,7 @@ local function snapshot(s: Session): Types.QuestSnapshot
 		table.insert(completed, id)
 	end
 	table.sort(completed)
-	return { active = active, completed = completed }
+	return { active = active, completed = completed, ending = s.profile.ending }
 end
 
 -- Задания, доступные у NPC, и готовые к сдаче.
@@ -146,6 +147,10 @@ local function accept(player: Player, questId: any)
 	end
 	PlayerService.markDirty(s, "Quests")
 	PlayerService.notify(player, "Quest", "Новое задание: " .. def.title)
+	-- игрок уже стоит в нужном регионе: RegionEntered второй раз не придёт
+	if s.region then
+		QuestService.record(s, "Reach", { s.region })
+	end
 	if QuestService.onOffersChanged then
 		QuestService.onOffersChanged(s)
 	end
@@ -225,6 +230,12 @@ local function turnIn(player: Player, questId: any)
 	if #gained > 0 then
 		PlayerService.notify(player, "Success", "Награда: " .. table.concat(gained, ", "), 5)
 	end
+	local ending = if def.ending then Endings.get(def.ending) else nil
+	if ending then
+		s.profile.ending = ending.id
+		player:SetAttribute("ZoneEnding", ending.id)
+		PlayerService.notify(player, "Quest", ("Концовка «%s». %s"):format(ending.title, ending.text), 20)
+	end
 	if QuestService.onOffersChanged then
 		QuestService.onOffersChanged(s)
 	end
@@ -253,6 +264,9 @@ end
 
 function QuestService.init()
 	PlayerService.registerSnapshot("Quests", "QuestSync", snapshot, 0.3)
+	PlayerService.Loaded:Connect(function(s)
+		s.player:SetAttribute("ZoneEnding", s.profile.ending or "")
+	end)
 	Net.onInvoke("AcceptQuest", accept)
 	Net.onInvoke("TurnInQuest", turnIn)
 	Net.onInvoke("AbandonQuest", abandon)

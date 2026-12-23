@@ -167,7 +167,7 @@ local function spawnAtAnomaly(a: Anomaly, multiplier: number)
 	end
 	local angle = rand() * math.pi * 2
 	local r = a.radius * (0.3 + 0.4 * rand())
-	local pos = Markers.ground(center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r), { folder })
+	local pos = Markers.floor(center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r), { folder })
 	a.artifact = createPickup(itemId, pos + Vector3.new(0, 0.8, 0), function()
 		a.artifact = nil
 		a.nextArtifactRoll = os.clock() + 600

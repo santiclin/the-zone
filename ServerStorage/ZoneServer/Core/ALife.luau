@@ -1,0 +1,376 @@
+--!strict
+-- Чистая фоновая симуляция Зоны (offline-уровень): отряды ходят между регионами, отдыхают по расписанию,
+-- прячутся от выброса, воюют и гибнут. Когда игрок рядом, ALifeService переводит отряд в online:
+-- бой ведёт AIService, а здесь продолжается только маршрут.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Factions = require(ReplicatedStorage.Zone.Shared.Factions)
+local Config = require(ReplicatedStorage.Zone.Shared.Config)
+local Regions = require(ServerStorage.ZoneServer.Data.Regions)
+local Squads = require(ServerStorage.ZoneServer.Data.Squads)
+
+type RegionDef = Regions.RegionDef
+type SquadDef = Squads.SquadDef
+
+export type SquadState = "Rest" | "Patrol" | "Travel" | "Shelter" | "Dead"
+
+export type Squad = {
+	def: SquadDef,
+	size: number,
+	region: string,
+	to: string?,
+	progress: number, -- 0..1 между region и to
+	state: SquadState,
+	timer: number,
+	online: boolean,
+	engaged: boolean, -- online-отряд ведёт бой: маршрут стоит
+}
+
+export type Event = {
+	kind: "Arrived" | "Skirmish" | "Wiped" | "Returned",
+	squad: string,
+	faction: string,
+	region: string,
+	enemy: string?, -- фракция противника
+}
+
+export type Conditions = {
+	hour: number, -- 0..24
+	emission: string, -- WorldEventPhase
+}
+
+export type World = {
+	graph: { [string]: RegionDef },
+	squads: { [string]: Squad },
+	order: { string },
+	rng: () -> number,
+}
+
+local ALife = {}
+
+local C = Config.ALife
+
+local function isMutant(sq: Squad): boolean
+	return sq.def.faction == "Mutants"
+end
+
+function ALife.isNight(hour: number): boolean
+	return hour >= C.NightFrom or hour < C.NightTo
+end
+
+-- Время отдыха отряда: люди ночью, ночные мутанты днём.
+function ALife.isRestTime(sq: Squad, hour: number): boolean
+	local night = ALife.isNight(hour)
+	if isMutant(sq) then
+		return sq.def.nocturnal == true and not night
+	end
+	return night
+end
+
+local function freshSquad(def: SquadDef, rng: () -> number): Squad
+	return {
+		def = def,
+		size = def.size,
+		region = def.home,
+		to = nil,
+		progress = 0,
+		state = "Patrol",
+		timer = C.StayMin + rng() * (C.StayMax - C.StayMin),
+		online = false,
+		engaged = false,
+	}
+end
+
+-- available: какие регионы есть на карте. Отряды без дома на этой карте не создаются.
+function ALife.new(available: { [string]: boolean }, rng: () -> number): World
+	local graph: { [string]: RegionDef } = {}
+	for id, r in Regions.all() do
+		if available[id] then
+			graph[id] = r
+		end
+	end
+	local world: World = { graph = graph, squads = {}, order = {}, rng = rng }
+	for _, def in Squads do
+		if graph[def.home] then
+			world.squads[def.id] = freshSquad(def, rng)
+			table.insert(world.order, def.id)
+		end
+	end
+	table.sort(world.order)
+	return world
+end
+
+function ALife.canEnter(world: World, sq: Squad, regionId: string): boolean
+	local r = world.graph[regionId]
+	if r == nil or r.tier > sq.def.maxTier then
+		return false
+	end
+	if r.safe and Factions.relation(sq.def.faction, "Drifters") < 0 then
+		return false
+	end
+	return true
+end
+
+-- Куда отряд может пойти из текущего региона.
+function ALife.destinations(world: World, sq: Squad): { string }
+	local out: { string } = {}
+	local here = world.graph[sq.region]
+	if here then
+		for _, id in here.links do
+			if ALife.canEnter(world, sq, id) then
+				table.insert(out, id)
+			end
+		end
+	end
+	return out
+end
+
+local function distance(a: RegionDef, b: RegionDef): number
+	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+end
+
+-- Точка отряда на карте (x, y, z); y — приблизительная, землю находит сервис.
+function ALife.position(world: World, sq: Squad): (number, number, number)
+	local a = world.graph[sq.region]
+	local b = if sq.to then world.graph[sq.to] else nil
+	if b == nil then
+		return a.x, a.y, a.z
+	end
+	local t = sq.progress
+	return a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t
+end
+
+local function isDanger(cond: Conditions): boolean
+	return cond.emission == "Warning" or cond.emission == "Active"
+end
+
+local function stay(world: World, sq: Squad, cond: Conditions)
+	if isDanger(cond) and not isMutant(sq) then
+		sq.state = "Shelter"
+	else
+		sq.state = if ALife.isRestTime(sq, cond.hour) then "Rest" else "Patrol"
+	end
+	sq.timer = C.StayMin + world.rng() * (C.StayMax - C.StayMin)
+	sq.to = nil
+	sq.progress = 0
+end
+
+local function advance(world: World, sq: Squad, dt: number, cond: Conditions, events: { Event })
+	if sq.size <= 0 then
+		sq.state = "Dead"
+		sq.timer -= dt
+		if sq.timer <= 0 then
+			sq.size = sq.def.size
+			sq.region = sq.def.home
+			stay(world, sq, cond)
+			table.insert(events, { kind = "Returned", squad = sq.def.id, faction = sq.def.faction, region = sq.region })
+		end
+		return
+	end
+	if sq.engaged then
+		return
+	end
+	local danger = isDanger(cond)
+	if danger and not isMutant(sq) and sq.to == nil then
+		sq.state = "Shelter"
+		return
+	end
+	if sq.state == "Shelter" then
+		stay(world, sq, cond)
+	end
+
+	local target = sq.to
+	if target then
+		local a, b = world.graph[sq.region], world.graph[target]
+		sq.state = "Travel"
+		-- перед выбросом отряд в пути торопится к цели
+		local speed = C.TravelSpeed * (if danger then 1.5 else 1)
+		sq.progress += dt * speed / math.max(1, distance(a, b))
+		if sq.progress >= 1 then
+			sq.region = target
+			stay(world, sq, cond)
+			table.insert(events, { kind = "Arrived", squad = sq.def.id, faction = sq.def.faction, region = sq.region })
+		end
+		return
+	end
+
+	local resting = ALife.isRestTime(sq, cond.hour)
+	sq.state = if resting then "Rest" else "Patrol"
+	sq.timer -= dt
+	if sq.timer > 0 or resting then
+		return
+	end
+	local options = ALife.destinations(world, sq)
+	if #options == 0 then
+		stay(world, sq, cond)
+		return
+	end
+	sq.to = options[math.min(#options, 1 + math.floor(world.rng() * #options))]
+	sq.progress = 0
+	sq.state = "Travel"
+end
+
+-- Снять бойцов с отряда. Возвращает true, если отряд уничтожен.
+function ALife.lose(sq: Squad, count: number): boolean
+	if sq.size <= 0 then
+		return false
+	end
+	sq.size = math.max(0, sq.size - count)
+	if sq.size == 0 then
+		sq.state = "Dead"
+		sq.timer = sq.def.respawn
+		sq.to = nil
+		sq.progress = 0
+		sq.engaged = false
+		return true
+	end
+	return false
+end
+
+local function strength(sq: Squad): number
+	return sq.size * (C.Strength[sq.def.archetype] or 1)
+end
+
+local function meet(world: World, a: Squad, b: Squad): boolean
+	if a.region == b.region and a.to == nil and b.to == nil then
+		return true
+	end
+	local ax, _, az = ALife.position(world, a)
+	local bx, _, bz = ALife.position(world, b)
+	return (ax - bx) ^ 2 + (az - bz) ^ 2 <= C.MeetRadius ^ 2
+end
+
+local function skirmishes(world: World, dt: number, events: { Event })
+	-- вероятность не зависит от частоты шага симуляции
+	local chance = 1 - math.exp(-C.SkirmishPerSecond * dt)
+	for i = 1, #world.order do
+		local a = world.squads[world.order[i]]
+		for j = i + 1, #world.order do
+			local b = world.squads[world.order[j]]
+			if a.online or b.online or a.size <= 0 or b.size <= 0 then
+				continue
+			end
+			if a.state == "Shelter" or b.state == "Shelter" then
+				continue
+			end
+			if Factions.relation(a.def.faction, b.def.faction) >= 0 or not meet(world, a, b) then
+				continue
+			end
+			if world.rng() >= chance then
+				continue
+			end
+			local pa, pb = strength(a), strength(b)
+			local loser, winner = a, b
+			if world.rng() < pa / (pa + pb) then
+				loser, winner = b, a
+			end
+			local wiped = ALife.lose(loser, 1)
+			table.insert(events, {
+				kind = if wiped then "Wiped" else "Skirmish",
+				squad = loser.def.id,
+				faction = loser.def.faction,
+				region = loser.region,
+				enemy = winner.def.faction,
+			})
+		end
+	end
+end
+
+function ALife.step(world: World, dt: number, cond: Conditions): { Event }
+	local events: { Event } = {}
+	for _, id in world.order do
+		advance(world, world.squads[id], dt, cond, events)
+	end
+	skirmishes(world, dt, events)
+	return events
+end
+
+-- ============================================================ сохранение
+
+export type SavedSquad = { size: number, region: string, to: string?, progress: number, timer: number }
+export type Saved = { [string]: SavedSquad }
+
+function ALife.save(world: World): Saved
+	local out: Saved = {}
+	for id, sq in world.squads do
+		out[id] = { size = sq.size, region = sq.region, to = sq.to, progress = sq.progress, timer = sq.timer }
+	end
+	return out
+end
+
+local function num(v: any, min: number, max: number, default: number): number
+	if type(v) ~= "number" or v ~= v then
+		return default
+	end
+	return math.clamp(v, min, max)
+end
+
+-- Очистка сырых данных из DataStore без привязки к карте.
+function ALife.sanitize(raw: any): Saved?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local out: Saved = {}
+	for _, def in Squads do
+		local r = raw[def.id]
+		if type(r) == "table" and type(r.region) == "string" and Regions.get(r.region) then
+			out[def.id] = {
+				size = math.floor(num(r.size, 0, def.size, def.size)),
+				region = r.region,
+				to = if type(r.to) == "string" and Regions.get(r.to) then r.to else nil,
+				progress = num(r.progress, 0, 1, 0),
+				timer = num(r.timer, 0, math.max(def.respawn, C.StayMax), 0),
+			}
+		end
+	end
+	return out
+end
+
+-- Применить сохранение. Записи, которым нет места на этой карте, возвращаются вызывающему:
+-- их надо сохранить обратно без изменений (ALife.merge), а сам отряд из мира убирается.
+function ALife.restore(world: World, saved: Saved?): Saved
+	local leftover: Saved = {}
+	if saved == nil then
+		return leftover
+	end
+	for id, r in saved do
+		local sq = world.squads[id]
+		if sq == nil or not ALife.canEnter(world, sq, r.region) then
+			leftover[id] = r
+			world.squads[id] = nil
+			local i = table.find(world.order, id)
+			if i then
+				table.remove(world.order, i)
+			end
+			continue
+		end
+		sq.size = r.size
+		sq.region = r.region
+		sq.timer = r.timer
+		sq.to = nil
+		sq.progress = 0
+		sq.engaged = false
+		sq.state = if r.size <= 0 then "Dead" else "Patrol"
+		if r.size > 0 and r.to and table.find(ALife.destinations(world, sq), r.to) then
+			sq.to = r.to
+			sq.progress = r.progress
+			sq.state = "Travel"
+		end
+	end
+	return leftover
+end
+
+-- Снимок мира вместе с записями, которые эта карта не смогла разместить.
+function ALife.merge(world: World, leftover: Saved): Saved
+	local out = ALife.save(world)
+	for id, r in leftover do
+		if out[id] == nil then
+			out[id] = r
+		end
+	end
+	return out
+end
+
+return ALife

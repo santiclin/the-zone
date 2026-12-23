@@ -122,7 +122,9 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 		box.Anchored = true
 		box.CanCollide = false
 		box.CanQuery = false
-		local ground = Markers.ground(position or Vector3.zero, { folder })
+		local at = position or Vector3.zero
+		-- контейнер падает с неба, остальное остаётся на том же этаже, что и игрок
+		local ground = if opts.kind == "Supply" then Markers.ground(at, { folder }) else Markers.floor(at, { folder })
 		box.CFrame = CFrame.new(ground + Vector3.new(0, box.Size.Y / 2, 0))
 		box.Parent = folder
 		holder = box
@@ -259,7 +261,10 @@ local function dropItem(player: Player, uid: any, count: any)
 	InventoryCore.remove(inv, uid, n)
 	InventoryService.changed(s)
 	local root = s.root :: BasePart
-	local pos = root.Position + root.CFrame.LookVector * 3
+	-- не выбрасывать сквозь стену: предмет остаётся там, откуда его можно поднять
+	local ahead = root.CFrame.LookVector * 3
+	local blocked = Markers.raycast(root.Position, ahead, { s.character :: any, folder })
+	local pos = if blocked then root.Position else root.Position + ahead
 	LootService.createStash(pos, { drop }, 0, { kind = "Drop", lifetime = 600, label = itemName(drop.id) })
 	return Net.ok(nil, "Выброшено")
 end

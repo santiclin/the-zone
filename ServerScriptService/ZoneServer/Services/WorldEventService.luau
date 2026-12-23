@@ -171,7 +171,7 @@ function WorldEventService.mutantPack(position: Vector3?)
 	local n = rng:NextInteger(3, 5)
 	for _ = 1, n do
 		local offset = Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6))
-		local npc = AIService.spawn(a, pos + offset, { lifetime = Config.Events.MutantPackLifetime, radius = 40 })
+		local npc = AIService.spawn(a, pos + offset, { lifetime = Config.Events.MutantPackLifetime, radius = 40, fromSky = true })
 		if npc then
 			-- стая сразу идёт на шум ближайшего игрока
 			local nearest: Session? = nil

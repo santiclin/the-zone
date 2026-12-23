@@ -192,7 +192,13 @@ function Markers.raycast(origin: Vector3, direction: Vector3, exclude: { any }):
 	return nil
 end
 
--- Найти высоту земли под точкой.
+-- Пол под точкой на том же этаже: луч начинается чуть выше неё и не цепляет крышу.
+function Markers.floor(position: Vector3, exclude: { any }?): Vector3
+	local hit = Markers.raycast(position + Vector3.new(0, 4, 0), Vector3.new(0, -64, 0), exclude or {})
+	return if hit then hit.Position else Markers.ground(position, exclude)
+end
+
+-- Поверхность под открытым небом (луч сверху). В помещениях использовать Markers.floor.
 function Markers.ground(position: Vector3, exclude: { any }?): Vector3
 	local hit = Markers.raycast(position + Vector3.new(0, 50, 0), Vector3.new(0, -400, 0), exclude or {})
 	if hit then

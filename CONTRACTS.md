@@ -404,12 +404,12 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 - `Player`: `ZoneLoaded`, `ZoneDead`, `ZoneRegion` (RegionId).
 - Персонаж: `ZoneActiveWeapon` (itemId или ""), `ZoneSprinting`, `ZoneStance` (`Stand|Crouch`), `ZoneInShelter`, `ZoneInSafeZone`, `ZoneReloading`.
-- NPC-модель (тег `Zone_Npc`): `NpcId`, `Archetype`, `Faction`, `DisplayName`, `ZoneState` (`Idle|Patrol|Alert|Chase|Attack|Flee|Dead`), `ZoneHealth`, `ZoneMaxHealth`.
+- NPC-модель (тег `Zone_Npc`): `NpcId`, `Archetype`, `Faction`, `DisplayName`, `ZoneState` (`Idle|Patrol|Alert|Chase|Attack|Cover|Flee|Dead`), `ZoneHealth`, `ZoneMaxHealth`.
 - `ReplicatedStorage.Zone`: `EmissionPhase` (`Calm|Warning|Active|Aftermath`), `EmissionEndsAt` (ServerTimeNow).
 
 ### 5.9 Сохранение (DataStore)
 
-`TheZone_Profiles_v1`, ключ `u_<UserId>`, значение `ProfileData` (`Types.luau`) + `lock = {jobId, time}` (сессионная блокировка). Автосейв каждые 120 с, при выходе и в `BindToClose`. Если в Studio нет доступа к API, сервер работает с профилем в памяти и пишет предупреждение.
+`TheZone_Profiles_v1`, ключ `u_<UserId>`, значение `ProfileData` (`Types.luau`) + `lock = {token, jobId, time}` (аренда сессии, 360 с). Автосейв каждые 120 с, при выходе и в `BindToClose`. Если в Studio нет доступа к API, сервер работает с профилем в памяти и пишет предупреждение.
 
 ### 5.10 Объекты карты, без которых задания недоступны
 
@@ -432,6 +432,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v3 (2026-12-23)**: `QuestDef.excludes` и `QuestDef.ending`; `QuestSnapshot.ending: string?` и атрибут игрока `ZoneEnding` (`tuned`/`silence`/`open_air` или `""`); `ZoneState` NPC получил значение `Cover`; `ShotFired` приходит и от боя NPC между собой (до 300 studs от игрока); предмет `art_lodestar`; `DisableCombat` действует и на бой NPC с NPC. `ProfileData.ending`, `ProfileData.alife`, `ProfileVersion = 2`. Новых remotes нет.
 - **v2 (2026-12-23)**: добавлены `SetCrouch` (§5.11), поле `StateSnapshot.crouching`, атрибут `ZoneStance`, константы `Config.Movement.CrouchDetectMultiplier`/`CrouchSpreadMultiplier`. `SetSprint(true)` снимает присед.
 - **v1 (2026-12-23)**: первая публикация §5.
 

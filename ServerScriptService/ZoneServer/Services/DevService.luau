@@ -352,8 +352,10 @@ local function command(player: Player, text: string)
 			local ok = PlayerService.save(s, false)
 			PlayerService.notify(player, "Info", if ok then "Сохранено" else "Сохранение не удалось")
 		end)
+	elseif cmd == "/alife" then
+		print("[Zone] отряды:\n" .. require(Services.ALifeService).describe())
 	elseif cmd == "/help" then
-		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /pack, /drop, /kill, /rep faction n, /save", 10)
+		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /pack, /drop, /kill, /rep faction n, /save, /alife", 10)
 	end
 end
 

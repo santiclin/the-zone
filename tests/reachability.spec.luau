@@ -17,8 +17,22 @@ return function(H)
 	local function fullWorld()
 		return {
 			npcs = set({ "trader_yakov", "trader_lab", "trader_garrison", "giver_medic", "giver_tower" }),
-			regions = set({ "railway_station" }),
-			objectives = set({ "tower_relay" }),
+			regions = set({ "railway_station", "dead_forest", "underground_lab", "central_zone" }),
+			objectives = set({
+				"tower_relay",
+				"activate_eco_beacon",
+				"find_decoder_parts",
+				"find_dispatch_log",
+				"find_forest_beacon",
+				"find_lab_access",
+				"find_scout_pda",
+				"listen_bunker_radio",
+				"reach_reactor_core",
+				"read_scout_notes",
+				"recover_btr_radio",
+				"recover_depth_docs",
+				"recover_mi8_box",
+			}),
 			kills = set({ "mut_gnawer", "mut_tusker", "faction:Scavengers" }),
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
 			shelter = true,
@@ -34,29 +48,33 @@ return function(H)
 		return table.concat(ids, ",")
 	end
 
+	-- всё, что идёт в сюжете после «Тихого сигнала»
+	local AFTER_SIGNAL = "story_05_signal,story_06_dispatch_log,story_07_forest_beacon,story_08_decoder,story_09_depth,"
+		.. "story_10_drifters,story_10_garrison,story_10_researchers,story_11_open_air,story_11_silence,story_11_tuned"
+
 	describe("Reachability", function()
 		it("all quests pass on a complete map", function()
 			expect(blocked(fullWorld())).toBe("")
 		end)
 
-		it("map from the notes blocks only the signal and lab quests", function()
+		it("without the relay and two traders the signal, lab quests and the rest of the story are blocked", function()
 			local w = fullWorld()
-			w.objectives = {}
+			w.objectives.tower_relay = nil
 			w.npcs.trader_lab = nil
 			w.npcs.trader_garrison = nil
-			expect(blocked(w)).toBe("side_lab_samples,story_05_signal")
+			expect(blocked(w)).toBe("side_lab_samples," .. AFTER_SIGNAL)
 		end)
 
 		it("a blocked quest blocks everything after it", function()
 			local w = fullWorld()
-			w.regions = {}
-			expect(blocked(w)).toBe("story_02_depot,story_03_first_artifact,story_04_the_storm,story_05_signal")
+			w.regions.railway_station = nil
+			expect(blocked(w)).toBe("story_02_depot,story_03_first_artifact,story_04_the_storm," .. AFTER_SIGNAL)
 		end)
 
 		it("emission quest needs a shelter", function()
 			local w = fullWorld()
 			w.shelter = false
-			expect(blocked(w)).toBe("story_04_the_storm,story_05_signal")
+			expect(blocked(w)).toBe("story_04_the_storm," .. AFTER_SIGNAL)
 		end)
 	end)
 

@@ -23,11 +23,12 @@ local PlayerService = require(script.Parent.PlayerService)
 local VitalsService = require(script.Parent.VitalsService)
 local FactionService = require(script.Parent.FactionService)
 local LootService = require(script.Parent.LootService)
+local EnvironmentService = require(script.Parent.EnvironmentService)
 
 type Session = PlayerService.Session
 type Archetype = Npcs.Archetype
 
-export type NpcState = "Idle" | "Patrol" | "Alert" | "Chase" | "Attack" | "Flee" | "Dead"
+export type NpcState = "Idle" | "Patrol" | "Alert" | "Chase" | "Attack" | "Cover" | "Flee" | "Dead"
 
 type Spawner = {
 	marker: Instance,
@@ -47,6 +48,8 @@ export type SpawnOptions = {
 	radius: number?,
 	lifetime: number?,
 	assetHint: string?,
+	fromSky: boolean?, -- высота точки приблизительная: искать поверхность сверху
+	onRemoved: ((npc: any, died: boolean) -> ())?,
 }
 
 export type Npc = {
@@ -60,6 +63,12 @@ export type Npc = {
 	maxHealth: number,
 	state: NpcState,
 	target: Player?,
+	foe: Npc?, -- враждебный NPC, с которым идёт бой
+	foeLastSeen: number,
+	nextFoeScan: number,
+	coverUntil: number,
+	nextCoverAt: number,
+	onRemoved: ((npc: any, died: boolean) -> ())?,
 	lastSeen: number,
 	lastKnown: Vector3?,
 	home: Vector3,
@@ -306,7 +315,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	model:SetAttribute("ZoneMaxHealth", a.health)
 	model:SetAttribute("ZoneState", "Idle")
 
-	local ground = Markers.ground(position, { folder })
+	local ground = if o.fromSky then Markers.ground(position, { folder }) else Markers.floor(position, { folder })
 	model:PivotTo(
 		CFrame.new(ground + Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight + 0.5, 0))
 			* CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0)
@@ -337,6 +346,12 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		maxHealth = a.health,
 		state = "Idle",
 		target = nil,
+		foe = nil,
+		foeLastSeen = 0,
+		nextFoeScan = os.clock() + rng:NextNumber(0, A.FoeScanInterval),
+		coverUntil = 0,
+		nextCoverAt = 0,
+		onRemoved = o.onRemoved,
 		lastSeen = 0,
 		lastKnown = nil,
 		home = ground,
@@ -364,14 +379,30 @@ local function onSpawnerDeath(sp: Spawner)
 	table.insert(sp.pendingUntil, os.clock() + sp.respawn)
 end
 
+local function removed(npc: Npc, died: boolean)
+	local callback = npc.onRemoved
+	npc.onRemoved = nil
+	if callback then
+		callback(npc, died)
+	end
+end
+
 local function despawn(npc: Npc)
 	npcs[npc.id] = nil
 	npc.alive = false
+	removed(npc, false)
 	if npc.spawner then
 		onSpawnerDeath(npc.spawner)
 	end
 	if npc.model.Parent then
 		npc.model:Destroy()
+	end
+end
+
+-- Убрать NPC без смерти, добычи и события NpcKilled (отряд ушёл в фоновую симуляцию).
+function AIService.despawn(npc: Npc)
+	if npc.alive then
+		despawn(npc)
 	end
 end
 
@@ -393,7 +424,7 @@ local function die(npc: Npc, killer: Player?)
 	task.defer(function()
 		if npc.model.Parent then
 			npc.root.Anchored = true
-			local ground = Markers.ground(pos, { npc.model })
+			local ground = Markers.floor(pos, { npc.model })
 			local lie = CFrame.new(ground + Vector3.new(0, math.min(npc.root.Size.X, npc.root.Size.Y) / 2, 0))
 				* (npc.root.CFrame - npc.root.Position)
 				* CFrame.Angles(0, 0, math.rad(90))
@@ -417,11 +448,12 @@ local function die(npc: Npc, killer: Player?)
 			npc.model:Destroy()
 		end
 	end)
+	removed(npc, true)
 	AIService.NpcKilled:Fire(killer, npc.archetype.id, npc.faction, pos)
 end
 
 -- Урон NPC. Возвращает (нанесённый урон, убит ли).
-function AIService.damage(npc: Npc, amount: number, damageType: string, attacker: Player?, penetration: number?): (number, boolean)
+function AIService.damage(npc: Npc, amount: number, damageType: string, attacker: Player?, penetration: number?, attackerNpc: Npc?): (number, boolean)
 	if not npc.alive then
 		return 0, false
 	end
@@ -429,6 +461,10 @@ function AIService.damage(npc: Npc, amount: number, damageType: string, attacker
 	npc.health = math.max(0, npc.health - dmg)
 	npc.humanoid.Health = math.max(npc.health, 0.01)
 	npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
+	if attackerNpc and attackerNpc.alive then
+		npc.foe = attackerNpc
+		npc.foeLastSeen = os.clock()
+	end
 	if attacker then
 		npc.aggro[attacker] = os.clock()
 		if not npc.archetype.passive then
@@ -644,6 +680,179 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 	end
 end
 
+-- ============================================================ бой NPC между собой
+
+local function playerWithin(position: Vector3, radius: number): boolean
+	for _, s in PlayerService.all() do
+		if s.root and (s.root.Position - position).Magnitude < radius then
+			return true
+		end
+	end
+	return false
+end
+
+local function clearLine(from: Npc, to: Npc): boolean
+	local eye = from.root.Position + Vector3.new(0, from.root.Size.Y * 0.4, 0)
+	return Markers.raycast(eye, to.root.Position - eye, { folder }) == nil
+end
+
+-- DisableCombat действует и на бой NPC между собой.
+local function truce(a: Npc, b: Npc): boolean
+	return EnvironmentService.isCombatDisabled(a.root.Position) or EnvironmentService.isCombatDisabled(b.root.Position)
+end
+
+local function validFoe(npc: Npc, foe: Npc?): Npc?
+	if foe and foe.alive and foe.root.Parent and not truce(npc, foe) then
+		if (foe.root.Position - npc.root.Position).Magnitude <= npc.archetype.detectRange * 1.4 then
+			return foe
+		end
+	end
+	return nil
+end
+
+-- Ближайший видимый враг. Луч пускается только к ближайшему кандидату.
+local function scanFoe(npc: Npc, now: number): Npc?
+	local current = validFoe(npc, npc.foe)
+	npc.foe = current
+	if npc.archetype.passive or now < npc.nextFoeScan then
+		return current
+	end
+	npc.nextFoeScan = now + A.FoeScanInterval
+	if current then
+		if clearLine(npc, current) then
+			npc.foeLastSeen = now
+		elseif now - npc.foeLastSeen > A.LoseTargetAfter then
+			npc.foe = nil -- давно за стеной: бросить погоню
+		end
+	end
+	local best: Npc? = nil
+	local bestDist = npc.archetype.detectRange
+	for _, other in npcs do
+		if other ~= npc and other.alive and Factions.relation(npc.faction, other.faction) < 0 then
+			local d = (other.root.Position - npc.root.Position).Magnitude
+			if d < bestDist then
+				best = other
+				bestDist = d
+			end
+		end
+	end
+	if best and best ~= current and not truce(npc, best) and clearLine(npc, best) then
+		npc.foe = best
+		npc.foeLastSeen = now
+	end
+	return npc.foe
+end
+
+local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
+	local atk = npc.archetype.attack
+	if now - npc.lastAttack < atk.cooldown then
+		return
+	end
+	npc.lastAttack = now
+	face(npc, foe.root.Position)
+	if atk.kind == "Melee" then
+		task.delay(atk.windup or 0, function()
+			if npc.alive and foe.alive and not truce(npc, foe) and clearLine(npc, foe) then
+				local d = (foe.root.Position - npc.root.Position).Magnitude
+				if d <= atk.range + 2 + (npc.root.Size.Z + foe.root.Size.Z) / 2 then
+					AIService.damage(foe, atk.damage, atk.damageType, nil, nil, npc)
+				end
+			end
+		end)
+		return
+	end
+	local origin = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.35, 0)
+	local chance = (atk.accuracy or 0.5) * (1 - 0.5 * math.clamp(dist / atk.range, 0, 1))
+	local endpoints: { Vector3 } = {}
+	local total = 0
+	for _ = 1, atk.pellets or 1 do
+		if rng:NextNumber() < chance then
+			total += atk.damage
+			table.insert(endpoints, foe.root.Position)
+		else
+			table.insert(
+				endpoints,
+				foe.root.Position + Vector3.new(rng:NextNumber(-4, 4), rng:NextNumber(-2, 3), rng:NextNumber(-4, 4))
+			)
+		end
+	end
+	if atk.damageType == "Bullet" and playerWithin(origin, 300) then
+		Net.sendAll("ShotFired", npc.model, origin, endpoints, atk.weaponId or "")
+	end
+	if total > 0 then
+		AIService.damage(foe, total, atk.damageType, nil, 0.1, npc)
+	end
+end
+
+local function fightFoe(npc: Npc, foe: Npc, now: number)
+	local atk = npc.archetype.attack
+	local pos = foe.root.Position
+	local dist = (pos - npc.root.Position).Magnitude
+	local reach = if atk.kind == "Melee"
+		then atk.range + (npc.root.Size.Z + foe.root.Size.Z) / 2
+		else atk.range * 0.85
+	if dist > reach or not clearLine(npc, foe) then
+		moveTo(npc, pos, true)
+		setState(npc, "Chase")
+	else
+		stop(npc)
+		setState(npc, "Attack")
+		attackFoe(npc, foe, dist, now)
+	end
+end
+
+-- Точка рядом, закрытая от угрозы стеной или рельефом.
+local function findCover(npc: Npc, threat: Vector3): Vector3?
+	local origin = npc.root.Position
+	local best: Vector3? = nil
+	local bestDist = math.huge
+	local offset = rng:NextNumber() * math.pi * 2
+	for i = 0, 7 do
+		local angle = offset + i * math.pi / 4
+		local r = rng:NextNumber(8, 20)
+		local step = Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+		local p = origin + step
+		local blocked = Markers.raycast(p, threat - p, { folder })
+		-- последние studs у самой угрозы не считаются: луч упирается в неё саму
+		if blocked and (blocked.Position - threat).Magnitude > 6 and r < bestDist then
+			if Markers.raycast(origin, step, { folder }) == nil then
+				best = p
+				bestDist = r
+			end
+		end
+	end
+	return best
+end
+
+-- Раненый стрелок уходит за укрытие. true — тик потрачен на укрытие.
+local function takeCover(npc: Npc, threat: Vector3, now: number): boolean
+	if now < npc.coverUntil then
+		setState(npc, "Cover")
+		return true
+	end
+	if
+		npc.archetype.kind ~= "Human"
+		or npc.archetype.attack.kind ~= "Ranged"
+		or npc.health / npc.maxHealth > A.CoverHealth
+		or now < npc.nextCoverAt
+	then
+		return false
+	end
+	npc.nextCoverAt = now + A.CoverCooldown
+	local cover = findCover(npc, threat)
+	if cover == nil then
+		return false
+	end
+	npc.coverUntil = now + A.CoverDuration
+	moveTo(npc, cover, true)
+	setState(npc, "Cover")
+	return true
+end
+
+function AIService.inCombat(npc: Npc): boolean
+	return npc.target ~= nil or npc.foe ~= nil
+end
+
 local function patrol(npc: Npc, now: number)
 	if npc.goal and (npc.root.Position - npc.goal).Magnitude > 3 and now < npc.nextMoveAt + 10 then
 		setState(npc, "Patrol")
@@ -694,7 +903,31 @@ local function think(npc: Npc, now: number)
 		end
 	end
 
+	-- раненый или мирный NPC бежит и от враждебного NPC
+	local foe = scanFoe(npc, now)
+	if foe and a.fleeHealth and npc.health / npc.maxHealth <= a.fleeHealth then
+		local away = npc.root.Position - foe.root.Position
+		local flat = Vector3.new(away.X, 0, away.Z)
+		local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(1, 0, 0)
+		moveTo(npc, npc.root.Position + dir * 45, true)
+		npc.fleeUntil = now + 5
+		npc.foe = nil
+		setState(npc, "Flee")
+		return
+	end
+
 	local s = chooseTarget(npc, now)
+	-- игрок важнее, если враждебный NPC не стоит заметно ближе
+	if foe and not a.passive then
+		local foeDist = (foe.root.Position - npc.root.Position).Magnitude
+		local playerDist = if s and s.root then (s.root.Position - npc.root.Position).Magnitude else math.huge
+		if foeDist < playerDist * 0.6 then
+			if not takeCover(npc, foe.root.Position, now) then
+				fightFoe(npc, foe, now)
+			end
+			return
+		end
+	end
 	if s == nil then
 		if npc.target and npc.lastKnown and now - npc.lastSeen < A.LoseTargetAfter then
 			-- идти к последней известной позиции
@@ -720,6 +953,9 @@ local function think(npc: Npc, now: number)
 	npc.lastKnown = root.Position
 	local dist = (root.Position - npc.root.Position).Magnitude
 	local atk = a.attack
+	if takeCover(npc, root.Position, now) then
+		return
+	end
 
 	if atk.kind == "Melee" then
 		local reach = atk.range + math.max(npc.root.Size.X, npc.root.Size.Z) / 2
@@ -913,6 +1149,8 @@ function AIService.start()
 					end
 				elseif npc.model.Parent == nil then
 					npcs[npc.id] = nil
+					npc.alive = false
+					removed(npc, false)
 					if npc.spawner then
 						onSpawnerDeath(npc.spawner)
 					end

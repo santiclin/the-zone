@@ -1,28 +1,37 @@
-# Полная проверка серверной части: sourcemap -> типы (strict) -> юнит-тесты -> сборка .rbxl
+# Полная проверка: sourcemap -> параллельно типы сервера, типы клиента, юнит-тесты, сборка .rbxl
 # Запуск из корня репозитория:  powershell -File scripts/check.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $tools = Join-Path $root '.tools'
-$failed = $false
+$logs = Join-Path $root 'build/logs'
+New-Item -ItemType Directory -Force $logs | Out-Null
 
-Write-Host '== rojo sourcemap' -ForegroundColor Cyan
 & "$tools\rojo.exe" sourcemap default.project.json --output sourcemap.json --include-non-scripts | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'sourcemap failed' }
 
-Write-Host '== luau-lsp analyze (strict)' -ForegroundColor Cyan
-$paths = @('ServerScriptService/ZoneServer', 'ServerStorage/ZoneServer', 'ReplicatedStorage/Zone/Shared')
-& "$tools\luau-lsp.exe" analyze --platform=roblox --sourcemap=sourcemap.json "--definitions=@roblox=$tools\globalTypes.d.luau" --no-strict-dm-types @paths
-if ($LASTEXITCODE -ne 0) { $failed = $true; Write-Host 'type check FAILED' -ForegroundColor Red }
+$lsp = @('analyze', '--platform=roblox', '--sourcemap=sourcemap.json', '--definitions=@roblox=.tools/globalTypes.d.luau', '--no-strict-dm-types')
+$jobs = @(
+    @{ Name = 'types-server'; Exe = 'luau-lsp.exe'; Args = $lsp + @('ServerScriptService/ZoneServer', 'ServerStorage/ZoneServer', 'ReplicatedStorage/Zone/Shared') },
+    @{ Name = 'types-client'; Exe = 'luau-lsp.exe'; Args = $lsp + @('ReplicatedStorage/Zone/Client', 'StarterPlayer/StarterPlayerScripts/ZoneClient') },
+    @{ Name = 'tests'; Exe = 'lune.exe'; Args = @('run', 'tests/run.luau') },
+    @{ Name = 'build'; Exe = 'rojo.exe'; Args = @('build', 'default.project.json', '--output', 'build/TheZone.rbxl') }
+)
+foreach ($j in $jobs) {
+    $j.Out = Join-Path $logs "$($j.Name).out.log"
+    $j.Err = Join-Path $logs "$($j.Name).err.log"
+    $j.Process = Start-Process -FilePath (Join-Path $tools $j.Exe) -ArgumentList $j.Args -WorkingDirectory $root `
+        -NoNewWindow -PassThru -RedirectStandardOutput $j.Out -RedirectStandardError $j.Err
+    $null = $j.Process.Handle # иначе ExitCode недоступен после завершения
+}
 
-Write-Host '== unit tests (lune)' -ForegroundColor Cyan
-& "$tools\lune.exe" run tests/run.luau
-if ($LASTEXITCODE -ne 0) { $failed = $true; Write-Host 'tests FAILED' -ForegroundColor Red }
-
-Write-Host '== rojo build' -ForegroundColor Cyan
-New-Item -ItemType Directory -Force build | Out-Null
-& "$tools\rojo.exe" build default.project.json --output build/TheZone.rbxl
-if ($LASTEXITCODE -ne 0) { $failed = $true; Write-Host 'build FAILED' -ForegroundColor Red }
-
+$failed = $false
+foreach ($j in $jobs) {
+    $j.Process.WaitForExit()
+    $ok = $j.Process.ExitCode -eq 0
+    Write-Host "== $($j.Name): $(if ($ok) { 'ok' } else { 'FAILED' })" -ForegroundColor $(if ($ok) { 'Cyan' } else { 'Red' })
+    if (-not $ok -or $j.Name -eq 'tests') { Get-Content -Encoding UTF8 $j.Out, $j.Err }
+    if (-not $ok) { $failed = $true }
+}
 if ($failed) { exit 1 }
 Write-Host 'ALL CHECKS PASSED' -ForegroundColor Green

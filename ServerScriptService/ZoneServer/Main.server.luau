@@ -21,6 +21,7 @@ local order: { ModuleScript } = {
 	Services.QuestService,
 	Services.TraderService,
 	Services.WorldEventService,
+	Services.ALifeService,
 	Services.RespawnService,
 	Services.ReachabilityService, -- последним: только отчёт в Output
 }

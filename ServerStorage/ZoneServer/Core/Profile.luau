@@ -10,6 +10,8 @@ local InventoryCore = require(script.Parent.Inventory)
 local Survival = require(script.Parent.Survival)
 local ReputationCore = require(script.Parent.Reputation)
 local QuestLogic = require(script.Parent.QuestLogic)
+local ALife = require(script.Parent.ALife)
+local Endings = require(game:GetService("ServerStorage").ZoneServer.Data.Endings)
 
 type ProfileData = Types.ProfileData
 
@@ -61,7 +63,10 @@ end
 
 -- Миграции по версиям. Каждая функция принимает сырые данные версии N и возвращает N+1.
 local migrations: { [number]: (any) -> any } = {
-	-- [1] = function(raw) ... return raw end,
+	-- 1 → 2: добавлены необязательные поля ending и alife
+	[1] = function(raw)
+		return raw
+	end,
 }
 
 -- Прежние id архетипов в счётчике убийств.
@@ -70,6 +75,11 @@ local renamedKills: { [string]: string } = {
 	veteran_stalker = "veteran_drifter",
 	campfire_stalker = "campfire_drifter",
 }
+
+-- Профиль записан более новой сборкой. Его нельзя ни очищать, ни сохранять: потеряются новые поля.
+function Profile.isNewer(raw: any): boolean
+	return type(raw) == "table" and type(raw.version) == "number" and raw.version > Config.Data.ProfileVersion
+end
 
 function Profile.migrate(raw: any): any
 	if type(raw) ~= "table" then
@@ -112,6 +122,8 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		deaths = if type(raw.deaths) == "number" then math.max(0, math.floor(raw.deaths)) else 0,
 		kills = kills,
 		createdAt = if type(raw.createdAt) == "number" then raw.createdAt else now,
+		ending = if type(raw.ending) == "string" and Endings.get(raw.ending) then raw.ending else nil,
+		alife = ALife.sanitize(raw.alife),
 	}
 end
 

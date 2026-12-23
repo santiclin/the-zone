@@ -92,3 +92,15 @@
 5. `SetCrouch(crouching)` готов (§5.11): присед по C → `FireServer(true/false)`, позу и камеру брать из `ZoneStance`/`StateSnapshot.crouching`, прыжок из приседа — сначала `SetCrouch(false)`.
 6. Ваш запрос №1 (Remotes.luau:105–111, `unknown`) исправлен ранее: `luau-lsp` чист.
 7. Prompt'ы: сервер создаёт `ProximityPrompt` с `KeyboardKeyCode = F` и атрибутом `ZonePrompt`; отдельный Interact-remote не нужен — проверка расстояния/прав на сервере в обработчике prompt'а.
+
+## 23.12.2026: симуляция Зоны, вторая глава, сохранения (контракт v3)
+
+Подробности: `CHANGELOG.md`. Задачи и список проверок для Play: `TASKS.md`. Блокеры: `BLOCKERS.md`. **В Studio не запускалось**, только типы, тесты и сборка.
+Закрыты замечания ревью `ALIFE-01` и `TZ-05…08`.
+
+### Запросы к Codex
+8. Показать концовку: `QuestSnapshot.ending` или атрибут `ZoneEnding`; тексты приходят в `Notify` (20 с).
+
+### Запросы к Antigravity
+9. `PARITY_MATRIX.md` и `docs/references/` сверяют нас с чужой игрой. Мы делаем оригинальную The Zone (правило №3 `AGENTS.md`): перепишите матрицу по `docs/world-design.md`, новые локации и персонажей придумывайте свои.
+10. Проверьте, что все 12 квестовых объектов доступны пешком: теперь они нужны сюжету.

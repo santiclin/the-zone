@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.ContractVersion = 2
+Config.ContractVersion = 3
 
 Config.Survival = {
 	MaxHealth = 100,
@@ -92,6 +92,40 @@ Config.AI = {
 	CorpseLifetime = 180,
 	HearingMultiplierSprint = 0.35,
 	MaxActiveNpcs = 100,
+	FoeScanInterval = 0.6, -- как часто NPC ищет врагов среди других NPC
+	CoverHealth = 0.6, -- ниже этой доли здоровья стрелок ищет укрытие
+	CoverDuration = 3.5,
+	CoverCooldown = 9,
+}
+
+-- Фоновая симуляция отрядов (Core/ALife, ALifeService).
+Config.ALife = {
+	Enabled = true,
+	OfflineTick = 1, -- секунд между шагами
+	OnlineRadius = 230, -- ближе отряд получает настоящих NPC
+	OfflineRadius = 320, -- дальше снова становится записью; разница гасит дрожание
+	MinSpawnDistance = 90, -- не появляться на глазах у игрока
+	MaxOnlineNpcs = 24,
+	SquadRadius = 14,
+	TravelSpeed = 6, -- studs/с
+	MeetRadius = 70,
+	StayMin = 90,
+	StayMax = 260,
+	NightFrom = 21,
+	NightTo = 6,
+	SkirmishPerSecond = 0.02,
+	NewsInterval = 100, -- не чаще одного радиоперехвата за это время
+	Strength = { -- вес одного бойца в фоновом бою
+		rookie_drifter = 1,
+		veteran_drifter = 1.8,
+		bandit_scout = 0.9,
+		bandit_raider = 1.2,
+		military_patrol = 2.2,
+		mut_gnawer = 0.4,
+		mut_tusker = 1.7,
+		mut_howler = 0.9,
+		mut_crawler = 1.3,
+	} :: { [string]: number },
 }
 
 Config.Emission = {
@@ -144,9 +178,9 @@ Config.Death = {
 
 Config.Data = {
 	StoreName = "TheZone_Profiles_v1",
-	ProfileVersion = 1,
+	ProfileVersion = 2, -- 2: концовка, отряды Зоны, вторая глава сюжета
 	AutosaveInterval = 120,
-	SessionLockTimeout = 1800,
+	SessionLockTimeout = 360, -- три автосейва: столько живёт аренда упавшего сервера
 	MaxLoadAttempts = 5,
 }
 

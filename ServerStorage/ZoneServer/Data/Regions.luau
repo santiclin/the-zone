@@ -1,0 +1,43 @@
+--!strict
+-- Граф регионов The Zone для фоновой симуляции. Координаты — docs/world-design.md §2.
+-- Сервис симуляции берёт только те регионы, для которых на карте есть Zone_RegionVolume.
+
+export type RegionDef = {
+	id: string,
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	tier: number, -- 0..5
+	links: { string },
+	safe: boolean?, -- сюда не заходят мутанты и враждебные отряды
+}
+
+local Regions = {}
+
+local defs: { [string]: RegionDef } = {}
+
+local function add(r: RegionDef)
+	defs[r.id] = r
+end
+
+add({ id = "drifters_camp", name = "Лагерь бродяг", x = 0, y = 12, z = 0, tier = 0, safe = true, links = { "railway_station", "swamps" } })
+add({ id = "railway_station", name = "Железнодорожная станция", x = 0, y = 16, z = -340, tier = 1, links = { "drifters_camp", "swamps", "vehicle_graveyard", "dead_forest" } })
+add({ id = "swamps", name = "Болота", x = -380, y = 6, z = -80, tier = 1, links = { "drifters_camp", "railway_station", "military_base" } })
+add({ id = "vehicle_graveyard", name = "Свалка техники", x = 360, y = 14, z = -260, tier = 2, links = { "railway_station", "abandoned_factory" } })
+add({ id = "abandoned_factory", name = "Заброшенный завод", x = 440, y = 16, z = -640, tier = 2, links = { "vehicle_graveyard", "residential_district" } })
+add({ id = "military_base", name = "Заброшенная военная база", x = -460, y = 22, z = -560, tier = 3, links = { "swamps", "dead_forest" } })
+add({ id = "dead_forest", name = "Мёртвый лес", x = -140, y = 20, z = -760, tier = 3, links = { "railway_station", "military_base", "residential_district" } })
+add({ id = "residential_district", name = "Жилой район", x = 220, y = 18, z = -1020, tier = 4, links = { "abandoned_factory", "dead_forest", "central_zone" } })
+add({ id = "central_zone", name = "Центральная зона", x = 0, y = 26, z = -1380, tier = 5, links = { "residential_district" } })
+-- underground_lab намеренно отсутствует: туда ведёт только портал, пешком отряды не проходят.
+
+function Regions.get(id: string): RegionDef?
+	return defs[id]
+end
+
+function Regions.all(): { [string]: RegionDef }
+	return defs
+end
+
+return Regions

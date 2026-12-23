@@ -538,6 +538,19 @@ add({
 	artifact = { staminaRegen = 0.6, carryWeight = 8, protection = { Electric = 0.2 }, radiationPerSecond = 0.8 },
 })
 
+add({
+	id = "art_lodestar",
+	name = "Путеводный камень",
+	description = "Всегда чуть тянет в сторону реактора. Рядом с ним легче дышать и тяжелее думать о доме.",
+	category = "Artifact",
+	rarity = "Legendary",
+	weight = 0.8,
+	basePrice = 14000,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { radiationPerSecond = 2.0, healthPerSecond = 0.5, staminaRegen = 0.3, carryWeight = 10 },
+})
+
 -- ============================================================ Разное и квестовое
 
 add({

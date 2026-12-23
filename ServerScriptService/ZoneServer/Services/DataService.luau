@@ -3,14 +3,16 @@
 -- В Studio без доступа к API работает в памяти (с предупреждением).
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Zone.Shared.Config)
+local Lease = require(game:GetService("ServerStorage").ZoneServer.Core.Lease)
 
 local DataService = {}
 
-type Record = { data: any, lock: { jobId: string, time: number }?, savedAt: number? }
+type Record = Lease.Record
 
 local store: DataStore? = nil
 local mock = false
@@ -71,63 +73,113 @@ local function update(k: string, transform: (Record?) -> Record?): (boolean, str
 	return ok, if ok then nil else tostring(err)
 end
 
--- Загрузить данные с захватом блокировки. Возвращает (данные или nil для нового игрока, ошибка).
-function DataService.load(userId: number): (boolean, any)
-	local k = key(userId)
-	for attempt = 1, Config.Data.MaxLoadAttempts do
-		local locked = false
-		local loaded: any = nil
-		local ok, err = update(k, function(old: Record?): Record?
-			local now = os.time()
-			if old and old.lock and old.lock.jobId ~= jobId() then
-				local age = now - old.lock.time
-				if age < Config.Data.SessionLockTimeout and attempt < Config.Data.MaxLoadAttempts then
-					locked = true
-					return nil
-				end
-			end
-			loaded = if old then old.data else nil
-			return { data = loaded, lock = { jobId = jobId(), time = now }, savedAt = if old then old.savedAt else nil }
-		end)
-		if ok and not locked then
-			return true, loaded
-		end
-		if not ok then
-			warn(("[Zone] load attempt %d for %d failed: %s"):format(attempt, userId, tostring(err)))
-		end
-		task.wait(math.min(2 ^ attempt, 10))
+-- Операции с одним профилем идут строго по очереди: автосейв, выход и повторный вход не обгоняют друг друга.
+local queues: { [string]: { tail: number, serving: number } } = {}
+
+local function exclusive(k: string, fn: () -> (boolean, any)): (boolean, any)
+	local q = queues[k]
+	if q == nil then
+		q = { tail = 0, serving = 1 }
+		queues[k] = q
 	end
-	return false, "LOAD_FAILED"
+	q.tail += 1
+	local ticket = q.tail
+	while q.serving ~= ticket do
+		task.wait(0.05)
+	end
+	local ran, ok, value = (pcall :: any)(fn)
+	q.serving += 1
+	if q.serving > q.tail then
+		queues[k] = nil
+	end
+	if not ran then
+		error(ok, 0) -- при сбое здесь текст ошибки
+	end
+	return ok, value
 end
 
--- Сохранить профиль. release=true снимает блокировку (выход игрока).
-function DataService.save(userId: number, data: any, release: boolean): boolean
+-- Токен текущей сессии игрока на этом сервере.
+local tokens: { [number]: string } = {}
+
+-- Загрузить данные с захватом аренды. Возвращает (true, данные или nil для нового игрока)
+-- либо (false, "LOCKED" | "LOAD_FAILED").
+function DataService.load(userId: number): (boolean, any)
 	local k = key(userId)
-	for attempt = 1, 3 do
-		local stolen = false
-		local ok, err = update(k, function(old: Record?): Record?
-			if old and old.lock and old.lock.jobId ~= jobId() then
-				-- блокировку забрал другой сервер: не затираем его данные
-				stolen = true
-				return nil
+	return exclusive(k, function(): (boolean, any)
+		local token = HttpService:GenerateGUID(false)
+		local reason = "LOAD_FAILED"
+		for attempt = 1, Config.Data.MaxLoadAttempts do
+			local locked = false
+			local loaded: any = nil
+			local ok, err = update(k, function(old: Record?): Record?
+				local record = Lease.acquire(old, token, jobId(), os.time(), Config.Data.SessionLockTimeout)
+				locked = record == nil
+				loaded = if record then record.data else nil
+				return record
+			end)
+			if ok and not locked then
+				tokens[userId] = token
+				return true, loaded
 			end
-			return {
-				data = data,
-				lock = if release then nil else { jobId = jobId(), time = os.time() },
-				savedAt = os.time(),
-			}
-		end)
-		if ok then
-			if stolen then
-				warn(("[Zone] save skipped for %d: session lock held by another server"):format(userId))
-				return false
+			reason = if locked then "LOCKED" else "LOAD_FAILED"
+			if not ok then
+				warn(("[Zone] load attempt %d for %d failed: %s"):format(attempt, userId, tostring(err)))
 			end
-			return true
+			if attempt < Config.Data.MaxLoadAttempts then
+				task.wait(math.min(2 ^ attempt, 10))
+			end
 		end
-		warn(("[Zone] save attempt %d for %d failed: %s"):format(attempt, userId, tostring(err)))
-		task.wait(attempt)
+		return false, reason
+	end)
+end
+
+-- Общая запись владельца аренды: повторы, отказ чужой или завершённой сессии.
+local function commit(userId: number, finish: boolean, transform: (Record?, string) -> Record?): boolean
+	local token = tokens[userId]
+	if token == nil then
+		return false
 	end
-	return false
+	local k = key(userId)
+	local saved = exclusive(k, function(): (boolean, any)
+		if tokens[userId] ~= token then
+			return false, nil -- сессия уже завершена более ранней операцией из очереди
+		end
+		for attempt = 1, 3 do
+			local rejected = false
+			local ok, err = update(k, function(old: Record?): Record?
+				local record = transform(old, token)
+				rejected = record == nil
+				return record
+			end)
+			if ok then
+				if finish or rejected then
+					tokens[userId] = nil
+				end
+				if rejected then
+					warn(("[Zone] save skipped for %d: lease is owned by another session"):format(userId))
+				end
+				return not rejected, nil
+			end
+			warn(("[Zone] save attempt %d for %d failed: %s"):format(attempt, userId, tostring(err)))
+			task.wait(attempt)
+		end
+		return false, nil
+	end)
+	return saved
+end
+
+-- Сохранить профиль. release=true завершает сессию (выход игрока).
+function DataService.save(userId: number, data: any, release: boolean): boolean
+	return commit(userId, release, function(old, token)
+		return Lease.write(old, token, jobId(), data, os.time(), release)
+	end)
+end
+
+-- Завершить сессию, не трогая сохранённые данные (вход отменён).
+function DataService.release(userId: number): boolean
+	return commit(userId, true, function(old, token)
+		return Lease.release(old, token)
+	end)
 end
 
 return DataService

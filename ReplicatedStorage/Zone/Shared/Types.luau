@@ -154,6 +154,8 @@ export type QuestDef = {
 	giver: string, -- traderId / giverId
 	story: boolean,
 	requires: { string }?,
+	excludes: { string }?, -- взятое или выполненное задание из списка закрывает это (развилка)
+	ending: string?, -- id концовки (Data/Endings), наступает при сдаче
 	minReputation: { faction: string, value: number }?,
 	objectives: { QuestObjectiveDef },
 	rewards: QuestReward,
@@ -176,6 +178,14 @@ export type QuestLog = {
 
 -- ============================================================ Профиль (DataStore)
 
+export type SavedSquad = {
+	size: number,
+	region: string,
+	to: string?,
+	progress: number,
+	timer: number,
+}
+
 export type ProfileData = {
 	version: number,
 	stats: SurvivalStats,
@@ -187,6 +197,8 @@ export type ProfileData = {
 	deaths: number,
 	kills: { [string]: number },
 	createdAt: number,
+	ending: string?, -- достигнутая концовка
+	alife: { [string]: SavedSquad }?, -- состояние отрядов Зоны
 }
 
 -- ============================================================ Снимки для клиента (S->C)
@@ -238,6 +250,7 @@ export type QuestView = {
 export type QuestSnapshot = {
 	active: { QuestView },
 	completed: { string },
+	ending: string?, -- id концовки, если сюжет завершён
 }
 
 export type ReputationSnapshot = {

@@ -22,7 +22,7 @@ Workspace.ZoneWorld + ZoneWorld* мир Antigravity: карта, маркеры 
 | # | Сервис | Ответственность |
 |---|---|---|
 | 1 | DevService | Только Studio: отладочный полигон без маркеров, чат-команды, `ZoneDevHook` для автотестов |
-| 2 | DataService | DataStore с сессионной блокировкой, повторами, режимом «в памяти» для Studio |
+| 2 | DataService | DataStore с арендой по токену сессии (`Core/Lease`), очередью записи, повторами, режимом «в памяти» для Studio |
 | 3 | PlayerService | Сессии, профиль, спавн персонажа (стриминг + кратковременный Anchored), снимки и их рассылка, автосейв |
 | 4 | InventoryService | UseItem/Equip/Unequip/Move/Split, выдача предметов другим сервисам |
 | 5 | VitalsService | Тик выживания, урон с бронёй, смерть, скорость (вес, спринт, присед), прыжок, падение |
@@ -35,8 +35,9 @@ Workspace.ZoneWorld + ZoneWorld* мир Antigravity: карта, маркеры 
 | 12 | QuestService | Журнал заданий, прогресс по событиям, награды |
 | 13 | TraderService | Торговля, квестодатели, ремонт |
 | 14 | WorldEventService | Выброс (+ `ZoneWorldAPI.TriggerBlowout`), стаи, сбросы припасов |
-| 15 | RespawnService | Смерть и возрождение, костры, порталы |
-| 16 | ReachabilityService | Отчёт в Output: какие задания и торговцы недоступны на текущей карте |
+| 15 | ALifeService | Фоновые отряды (`Core/ALife`): offline-запись ↔ настоящие NPC рядом с игроком, радиоперехваты |
+| 16 | RespawnService | Смерть и возрождение, костры, порталы |
+| 17 | ReachabilityService | Отчёт в Output: какие задания и торговцы недоступны на текущей карте |
 
 Связь между сервисами: прямые `require` по направленному графу (порядок выше) и `Lib/Signal` для событий снизу вверх (`VitalsService.Died`, `AIService.NpcKilled`, `EnvironmentService.RegionEntered`). Циклов нет.
 

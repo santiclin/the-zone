@@ -104,7 +104,201 @@ add({
 	},
 })
 
+-- Вторая глава: откуда идёт сигнал.
+
+add({
+	id = "story_06_dispatch_log",
+	title = "Последняя смена",
+	description = "Ретранслятор ожил, и Гена узнал позывной: им пользовалась станция. Найдите журнал диспетчера — в нём должны быть часы передач.",
+	giver = "giver_tower",
+	story = true,
+	requires = { "story_05_signal" },
+	objectives = {
+		{ kind = "Interact", target = "find_dispatch_log", count = 1, text = "Найти журнал диспетчера" },
+	},
+	rewards = { money = 1600, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 80 } },
+})
+
+add({
+	id = "story_07_forest_beacon",
+	title = "Голос в лесу",
+	description = "По журналу, сигнал передавали через маяк в Мёртвом лесу. Дойдите до него и снимите запись. Ночью в лесу воют — идите днём.",
+	giver = "giver_tower",
+	story = true,
+	requires = { "story_06_dispatch_log" },
+	objectives = {
+		{ kind = "Reach", target = "dead_forest", count = 1, text = "Дойти до Мёртвого леса" },
+		{ kind = "Interact", target = "find_forest_beacon", count = 1, text = "Найти лесной маяк" },
+	},
+	rewards = { money = 2200, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 100 } },
+})
+
+add({
+	id = "story_08_decoder",
+	title = "Чужая азбука",
+	description = "Запись с маяка не похожа ни на один известный код. Доктор Вельц берётся её прочесть, но ему нужны детали декодера.",
+	giver = "trader_lab",
+	story = true,
+	requires = { "story_07_forest_beacon" },
+	objectives = {
+		{ kind = "Interact", target = "find_decoder_parts", count = 1, text = "Найти детали декодера" },
+	},
+	rewards = { money = 2600, reputation = { Researchers = 120 } },
+})
+
+add({
+	id = "story_09_depth",
+	title = "«Глубина»",
+	description = "Сигнал отвечает на запросы из лаборатории под заводом. Найдите карту доступа, спуститесь в «Глубину» и вынесите документы.",
+	giver = "trader_lab",
+	story = true,
+	requires = { "story_08_decoder" },
+	objectives = {
+		{ kind = "Interact", target = "find_lab_access", count = 1, text = "Найти карту доступа" },
+		{ kind = "Reach", target = "underground_lab", count = 1, text = "Спуститься в «Глубину»" },
+		{ kind = "Interact", target = "recover_depth_docs", count = 1, text = "Забрать документы" },
+	},
+	rewards = { money = 4000, reputation = { Researchers = 120, Drifters = 60 } },
+})
+
+-- Развилка: документы можно отдать только одной стороне.
+
+local BRANCHES = { "story_10_researchers", "story_10_garrison", "story_10_drifters" }
+
+local function branch(q: QuestDef)
+	local others: { string } = {}
+	for _, id in BRANCHES do
+		if id ~= q.id then
+			table.insert(others, id)
+		end
+	end
+	q.excludes = others
+	add(q)
+end
+
+branch({
+	id = "story_10_researchers",
+	title = "Ответная частота",
+	description = "Вельц уверен, что с сигналом можно говорить. Включите полевой маяк, чтобы он подобрал частоту. Взяв это задание, вы отдаёте документы исследователям.",
+	giver = "trader_lab",
+	story = true,
+	requires = { "story_09_depth" },
+	objectives = {
+		{ kind = "Interact", target = "activate_eco_beacon", count = 1, text = "Включить полевой маяк" },
+	},
+	rewards = { money = 3000, reputation = { Researchers = 200, Garrison = -80 } },
+})
+
+branch({
+	id = "story_10_garrison",
+	title = "Приказ о тишине",
+	description = "Сомов хочет, чтобы передатчик замолчал навсегда. Заряд лежит в ящике на борту разбитого вертолёта. Взяв это задание, вы отдаёте документы Гарнизону.",
+	giver = "trader_garrison",
+	story = true,
+	requires = { "story_09_depth" },
+	objectives = {
+		{ kind = "Interact", target = "recover_mi8_box", count = 1, text = "Забрать ящик с вертолёта" },
+	},
+	rewards = { money = 5000, reputation = { Garrison = 250, Researchers = -120 } },
+})
+
+branch({
+	id = "story_10_drifters",
+	title = "Всем, кто слышит",
+	description = "Яков считает, что о «Глубине» должны узнать все. Нужна мощная рация из бронемашины. Взяв это задание, вы оставляете документы бродягам.",
+	giver = "trader_yakov",
+	story = true,
+	requires = { "story_09_depth" },
+	objectives = {
+		{ kind = "Interact", target = "recover_btr_radio", count = 1, text = "Снять рацию с бронемашины" },
+	},
+	rewards = { money = 2500, reputation = { Drifters = 200, Garrison = -150 } },
+})
+
+add({
+	id = "story_11_tuned",
+	title = "Настройка",
+	description = "Дойдите до Тихого реактора и передайте ответ Вельца в точке, откуда идёт сигнал.",
+	giver = "trader_lab",
+	story = true,
+	requires = { "story_10_researchers" },
+	ending = "tuned",
+	objectives = {
+		{ kind = "Reach", target = "central_zone", count = 1, text = "Войти в Центральную зону" },
+		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Передать ответ у реактора" },
+	},
+	rewards = { money = 10000, items = { { id = "art_lodestar", count = 1 } }, reputation = { Researchers = 300 } },
+})
+
+add({
+	id = "story_11_silence",
+	title = "Тишина",
+	description = "Дойдите до Тихого реактора и заставьте передатчик замолчать.",
+	giver = "trader_garrison",
+	story = true,
+	requires = { "story_10_garrison" },
+	ending = "silence",
+	objectives = {
+		{ kind = "Reach", target = "central_zone", count = 1, text = "Войти в Центральную зону" },
+		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Заложить заряд у реактора" },
+	},
+	rewards = { money = 15000, items = { { id = "armor_garrison", count = 1 } }, reputation = { Garrison = 300 } },
+})
+
+add({
+	id = "story_11_open_air",
+	title = "Открытый эфир",
+	description = "Дойдите до Тихого реактора и пустите записи «Глубины» через сам передатчик.",
+	giver = "trader_yakov",
+	story = true,
+	requires = { "story_10_drifters" },
+	ending = "open_air",
+	objectives = {
+		{ kind = "Reach", target = "central_zone", count = 1, text = "Войти в Центральную зону" },
+		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Подключить рацию у реактора" },
+	},
+	rewards = { money = 10000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 300 } },
+})
+
 -- ============================================================ побочные
+
+add({
+	id = "side_scout_pda",
+	title = "Не вернулся к ужину",
+	description = "Разведчик Якова ушёл и пропал. Найдите его планшет: родным нужна хоть какая-то ясность.",
+	giver = "trader_yakov",
+	story = false,
+	requires = { "story_01_first_steps" },
+	objectives = {
+		{ kind = "Interact", target = "find_scout_pda", count = 1, text = "Найти планшет разведчика" },
+	},
+	rewards = { money = 600, reputation = { Drifters = 40 } },
+})
+
+add({
+	id = "side_scout_notes",
+	title = "Последняя запись",
+	description = "В планшете упомянуты бумажные заметки. Ника просит прочесть их: разведчик жаловался на странную болезнь.",
+	giver = "giver_medic",
+	story = false,
+	requires = { "side_scout_pda" },
+	objectives = {
+		{ kind = "Interact", target = "read_scout_notes", count = 1, text = "Прочесть заметки разведчика" },
+	},
+	rewards = { money = 500, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 40 } },
+})
+
+add({
+	id = "side_bunker_radio",
+	title = "Частота бункера",
+	description = "Гена просит послушать старый приёмник в бункере и записать, что в нём шипит по ночам.",
+	giver = "giver_tower",
+	story = false,
+	objectives = {
+		{ kind = "Interact", target = "listen_bunker_radio", count = 1, text = "Послушать приёмник в бункере" },
+	},
+	rewards = { money = 300, reputation = { Drifters = 20 } },
+})
 
 add({
 	id = "side_hides",

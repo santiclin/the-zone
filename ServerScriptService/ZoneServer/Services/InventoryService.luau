@@ -25,6 +25,8 @@ local ERR_TEXT: { [string]: string } = {
 	NO_SLOT = "Нет свободного слота",
 	INVALID_ARGS = "Неверный запрос",
 	BUSY = "Вы заняты",
+	NOT_COMPATIBLE = "Не подходит к этому оружию",
+	MOD_SLOT_BUSY = "Это место на оружии занято",
 	DEAD = "Вы мертвы",
 }
 
@@ -194,7 +196,38 @@ local function splitStack(player: Player, uid: any, count: any)
 	return Net.ok({ uid = newUid })
 end
 
+local function changeMods(player: Player, weaponUid: any, arg: any, attach: boolean)
+	if not Net.isString(weaponUid) or not Net.isString(arg) then
+		return Net.fail("INVALID_ARGS")
+	end
+	local s, fail = guard(player)
+	if s == nil then
+		return fail
+	end
+	if s.reloading or os.clock() < s.busyUntil then
+		return Net.fail("BUSY", ERR_TEXT.BUSY)
+	end
+	local inv = s.profile.inventory
+	local ok: boolean, err: string?
+	if attach then
+		ok, err = InventoryCore.attachMod(inv, weaponUid, arg)
+	else
+		ok, err = InventoryCore.detachMod(inv, weaponUid, arg)
+	end
+	if not ok then
+		return Net.fail(err or "INVALID_ARGS", InventoryService.errorText(err))
+	end
+	InventoryService.changed(s)
+	return Net.ok(nil, if attach then "Установлено" else "Снято")
+end
+
 function InventoryService.init()
+	Net.onInvoke("AttachMod", function(player, weaponUid, modUid)
+		return changeMods(player, weaponUid, modUid, true)
+	end)
+	Net.onInvoke("DetachMod", function(player, weaponUid, slot)
+		return changeMods(player, weaponUid, slot, false)
+	end)
 	Net.onInvoke("UseItem", useItem)
 	Net.onInvoke("EquipItem", equipItem)
 	Net.onInvoke("UnequipItem", unequipItem)

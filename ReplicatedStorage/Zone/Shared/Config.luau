@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.ContractVersion = 4
+Config.ContractVersion = 5
 
 Config.Survival = {
 	MaxHealth = 100,

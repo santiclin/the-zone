@@ -52,12 +52,14 @@ local function blast(player: Player, position: Vector3, stats: Types.ThrowableSt
 			and Markers.raycast(center, target - center, characters) == nil
 	end
 
+	-- бросивший мог выйти, пока горел запал
+	local attacker = if player.Parent then player else nil
 	local hits: { Types.HitInfo } = {}
 	for _, npc in victims do
 		local at = npc.root.Position
 		if reaches(at) then
 			local amount = damage * Throwing.blastFactor((at - center).Magnitude, radius)
-			local applied, killed = AIService.damage(npc, amount, "Bullet", player, T.BlastPenetration)
+			local applied, killed = AIService.damage(npc, amount, "Bullet", attacker, T.BlastPenetration)
 			table.insert(hits, {
 				position = at,
 				targetId = npc.id,

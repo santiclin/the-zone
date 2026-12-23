@@ -54,6 +54,8 @@ local pools: { [string]: Pool } = {
 			{ id = "tool_bolt", count = 100 },
 			{ id = "tool_detector", count = 1 },
 			{ id = "grenade_burr", count = 3 },
+			{ id = "mod_choke", count = 1 },
+			{ id = "mod_damper", count = 1 },
 		},
 	},
 	military_supply = {
@@ -68,6 +70,9 @@ local pools: { [string]: Pool } = {
 			{ id = "dmr_lance", count = 1, condition = 1 },
 			{ id = "helmet_combat", count = 2, condition = 1 },
 			{ id = "grenade_burr", count = 10 },
+			{ id = "mod_sight", count = 2 },
+			{ id = "mod_drum", count = 2 },
+			{ id = "mod_damper", count = 1 },
 			{ id = "armor_garrison", count = 1, condition = 1 },
 		},
 	},

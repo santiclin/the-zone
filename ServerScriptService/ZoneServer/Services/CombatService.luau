@@ -12,6 +12,7 @@ local Items = require(Shared.Items)
 
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local Combat = require(ServerStorage.ZoneServer.Core.Combat)
+local WeaponMods = require(ServerStorage.ZoneServer.Core.WeaponMods)
 local Survival = require(ServerStorage.ZoneServer.Core.Survival)
 
 local Lib = script.Parent.Parent.Lib
@@ -95,7 +96,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any)
 	if item == nil or def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
 		return
 	end
-	local weapon = def.weapon
+	local weapon = WeaponMods.effective(def.weapon, item.mods)
 	local now = os.clock()
 	if not Combat.canFire(s.lastShot, now, weapon.rpm) then
 		return
@@ -170,7 +171,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any)
 	end
 
 	s.lastNoise = now
-	AIService.noise(originVec, C.NoiseRadiusShot, player)
+	AIService.noise(originVec, C.NoiseRadiusShot * WeaponMods.noise(item.mods), player)
 	Net.send(player, "HitConfirm", shotId, hits)
 	Net.sendAllExcept(player, "ShotFired", s.character, originVec, endpoints, def.id)
 end
@@ -270,7 +271,7 @@ local function reload(player: Player)
 	if item == nil or def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
 		return
 	end
-	local weapon = def.weapon
+	local weapon = WeaponMods.effective(def.weapon, item.mods)
 	local magazine = weapon.magazine or 0
 	local jammed = s.jammed[item.uid] == true
 	if (item.loaded or 0) >= magazine and not jammed then

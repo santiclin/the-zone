@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local WeaponMods = require(script.Parent.WeaponMods)
 
 type Inventory = Types.Inventory
 type ItemInstance = Types.ItemInstance
@@ -26,6 +27,7 @@ export type AddOptions = {
 	condition: number?,
 	force: boolean?, -- игнорировать ограничение веса (награды квестов)
 	partial: boolean?, -- добавить сколько влезет
+	mods: { [string]: string }?, -- модификации поднятого оружия
 }
 
 local Inventory = {}
@@ -103,7 +105,7 @@ function Inventory.weight(inv: Inventory): number
 	for _, item in inv.items do
 		local def = Items.get(item.id)
 		if def then
-			total += def.weight * item.count
+			total += def.weight * item.count + WeaponMods.weight(item.mods)
 		end
 	end
 	return math.floor(total * 100 + 0.5) / 100
@@ -266,6 +268,7 @@ function Inventory.add(inv: Inventory, id: string, count: number, opts: AddOptio
 		end
 		if def.weapon and def.weapon.kind == "Firearm" then
 			item.loaded = 0
+			item.mods = WeaponMods.sanitize(options.mods, id)
 		end
 		inv.items[uid] = item
 		used[slot] = uid
@@ -586,6 +589,59 @@ function Inventory.degradeArmor(inv: Inventory, damage: number): boolean
 	return changed
 end
 
+-- ============================================================ модификации оружия
+
+function Inventory.attachMod(inv: Inventory, weaponUid: string, modUid: string): (boolean, string?)
+	local weapon, mod = inv.items[weaponUid], inv.items[modUid]
+	if weapon == nil or mod == nil then
+		return false, "NOT_FOUND"
+	end
+	local def = Items.get(mod.id)
+	if def == nil or def.mod == nil or not WeaponMods.fits(weapon.id, mod.id) then
+		return false, "NOT_COMPATIBLE"
+	end
+	local mods: { [string]: string } = weapon.mods or {}
+	if mods[def.mod.slot] then
+		return false, "MOD_SLOT_BUSY"
+	end
+	mods[def.mod.slot] = mod.id
+	weapon.mods = mods
+	Inventory.remove(inv, modUid, 1)
+	return true, nil
+end
+
+-- Снять модификацию в рюкзак. Патроны сверх обычного магазина возвращаются стопкой.
+function Inventory.detachMod(inv: Inventory, weaponUid: string, slot: string): (boolean, string?)
+	local weapon = inv.items[weaponUid]
+	local modId = weapon and weapon.mods and weapon.mods[slot]
+	local def = weapon and Items.get(weapon.id)
+	if weapon == nil or modId == nil or def == nil or def.weapon == nil then
+		return false, "NOT_FOUND"
+	end
+	local left = table.clone(weapon.mods :: { [string]: string })
+	left[slot] = nil
+	local magazine = WeaponMods.effective(def.weapon, left).magazine or 0
+	local extra = math.max(0, (weapon.loaded or 0) - magazine)
+	local free = Inventory.freeSlotCount(inv)
+	-- один слот нужен самой модификации, остальное — патронам
+	local ammoId = weapon.loadedAmmo
+	local ammoRoom = 0
+	if extra > 0 and ammoId then
+		local ammoDef = Items.get(ammoId)
+		ammoRoom = Inventory.capacityFor(inv, ammoId, true) - (if ammoDef then ammoDef.maxStack else 0)
+	end
+	if free < 1 or (extra > 0 and ammoRoom < extra) then
+		return false, "NO_SPACE"
+	end
+	weapon.mods = if next(left) then left else nil
+	Inventory.add(inv, modId, 1, { force = true })
+	if extra > 0 and ammoId then
+		weapon.loaded = magazine
+		Inventory.add(inv, ammoId, extra, { force = true })
+	end
+	return true, nil
+end
+
 -- ============================================================ снимок и санитизация
 
 function Inventory.snapshot(inv: Inventory): Types.InventorySnapshot
@@ -647,7 +703,8 @@ function Inventory.sanitize(raw: any): Inventory
 		end
 		if def.weapon and def.weapon.kind == "Firearm" then
 			local loaded = if type(it.loaded) == "number" then math.floor(it.loaded) else 0
-			item.loaded = math.clamp(loaded, 0, def.weapon.magazine or 0)
+			item.mods = WeaponMods.sanitize(it.mods, it.id)
+			item.loaded = math.clamp(loaded, 0, WeaponMods.effective(def.weapon, item.mods).magazine or 0)
 			if type(it.loadedAmmo) == "string" and Items.exists(it.loadedAmmo) then
 				item.loadedAmmo = it.loadedAmmo
 			elseif item.loaded and item.loaded > 0 then

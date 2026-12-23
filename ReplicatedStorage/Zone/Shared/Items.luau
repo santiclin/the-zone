@@ -551,6 +551,60 @@ add({
 	artifact = { radiationPerSecond = 2.0, healthPerSecond = 0.5, staminaRegen = 0.3, carryWeight = 10 },
 })
 
+-- ============================================================ Модификации оружия
+
+add({
+	id = "mod_damper",
+	name = "Глушитель «Войлок»",
+	description = "Самоточка с набивкой. Выстрел слышат только рядом, но пуля летит ближе.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.3,
+	basePrice = 1100,
+	maxStack = 1,
+	hasCondition = false,
+	mod = { slot = "Muzzle", fits = { "pistol_vektor", "smg_kestrel", "rifle_kvr" }, noise = 0.35, range = 0.85 },
+})
+
+add({
+	id = "mod_choke",
+	name = "Насадка «Горловина»",
+	description = "Сужает сноп картечи. Гончая начинает кусать дальше вытянутой руки.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.3,
+	basePrice = 600,
+	maxStack = 1,
+	hasCondition = false,
+	mod = { slot = "Muzzle", fits = { "shotgun_hound" }, spread = 0.65, range = 1.2 },
+})
+
+add({
+	id = "mod_sight",
+	name = "Прицел «Риска»",
+	description = "Простая планка с точной насечкой вместо сбитой мушки.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.2,
+	basePrice = 900,
+	maxStack = 1,
+	hasCondition = false,
+	mod = { slot = "Sight", fits = { "smg_kestrel", "rifle_kvr", "dmr_lance" }, spread = 0.75 },
+})
+
+add({
+	id = "mod_drum",
+	name = "Барабан «Улитка»",
+	description = "Плюс пятнадцать патронов. Менять его дольше.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.6,
+	basePrice = 1400,
+	maxStack = 1,
+	hasCondition = false,
+	mod = { slot = "Magazine", fits = { "smg_kestrel", "rifle_kvr" }, magazine = 15, reload = 1.3 },
+})
+
 -- ============================================================ Метательное и инструменты
 
 add({

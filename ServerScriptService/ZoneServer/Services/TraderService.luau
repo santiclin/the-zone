@@ -271,6 +271,9 @@ local function sell(player: Player, traderId: any, uid: any, count: any)
 	if InventoryCore.equippedSlotOf(inv, uid) then
 		return Net.fail("EQUIPPED", "Сначала снимите предмет")
 	end
+	if item.mods then
+		return Net.fail("HAS_MODS", "Сначала снимите модификации")
+	end
 	local def = Items.get(item.id)
 	if def == nil or not table.find(t.buysCategories, def.category) then
 		return Net.fail("NOT_ACCEPTED", "Торговец такое не берёт")

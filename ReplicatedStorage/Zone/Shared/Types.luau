@@ -85,6 +85,19 @@ export type ThrowableStats = {
 	fuse: number?, -- секунд до взрыва
 }
 
+export type ModSlot = "Muzzle" | "Sight" | "Magazine"
+
+-- Модификация оружия. Множители по умолчанию 1, magazine — прибавка.
+export type ModStats = {
+	slot: ModSlot,
+	fits: { string }, -- id оружия
+	spread: number?,
+	range: number?,
+	noise: number?,
+	reload: number?,
+	magazine: number?,
+}
+
 export type ItemDef = {
 	id: string,
 	name: string,
@@ -102,6 +115,7 @@ export type ItemDef = {
 	armor: ArmorStats?,
 	consumable: ConsumableStats?,
 	artifact: ArtifactStats?,
+	mod: ModStats?, -- ставится через AttachMod
 	throwable: ThrowableStats?, -- бросается через ThrowItem
 }
 
@@ -114,6 +128,7 @@ export type ItemInstance = {
 	condition: number?, -- 0..1, только для hasCondition
 	loaded: number?, -- патронов в магазине
 	loadedAmmo: string?, -- id патронов в магазине
+	mods: { [string]: string }?, -- ModSlot -> id модификации
 }
 
 export type Inventory = {

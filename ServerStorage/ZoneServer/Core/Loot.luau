@@ -19,7 +19,7 @@ export type LootTable = {
 	emptyChance: number?, -- шанс, что контейнер пуст
 }
 
-export type LootDrop = { id: string, count: number, condition: number? }
+export type LootDrop = { id: string, count: number, condition: number?, mods: { [string]: string }? }
 
 local function randInt(rng: () -> number, lo: number, hi: number): number
 	if hi <= lo then

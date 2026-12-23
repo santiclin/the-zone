@@ -72,14 +72,14 @@ function LootService.transfer(s: Session, drops: { LootDrop }, money: number): (
 	local remaining: { LootDrop } = {}
 	local blocked = false
 	for _, d in drops do
-		local ok, err, added = InventoryService.give(s, d.id, d.count, { condition = d.condition, partial = true })
+		local ok, err, added = InventoryService.give(s, d.id, d.count, { condition = d.condition, mods = d.mods, partial = true })
 		if ok and added > 0 then
 			table.insert(got, itemName(d.id) .. (if added > 1 then " ×" .. added else ""))
 		end
 		local left = d.count - (if ok then added else 0)
 		if left > 0 then
 			blocked = blocked or err == "OVERWEIGHT" or err == "NO_SPACE" or (ok and added < d.count)
-			table.insert(remaining, { id = d.id, count = left, condition = d.condition })
+			table.insert(remaining, { id = d.id, count = left, condition = d.condition, mods = d.mods })
 		end
 	end
 	if money > 0 then
@@ -264,7 +264,7 @@ local function dropItem(player: Player, uid: any, count: any)
 		return Net.fail("NOT_FOUND", "Предмет не найден")
 	end
 	local n = if count then math.min(count, item.count) else item.count
-	local drop: LootDrop = { id = item.id, count = n, condition = item.condition }
+	local drop: LootDrop = { id = item.id, count = n, condition = item.condition, mods = item.mods }
 	local loaded, loadedAmmo = item.loaded or 0, item.loadedAmmo
 	InventoryCore.remove(inv, uid, n)
 	local drops: { LootDrop } = { drop }

@@ -551,6 +551,46 @@ add({
 	artifact = { radiationPerSecond = 2.0, healthPerSecond = 0.5, staminaRegen = 0.3, carryWeight = 10 },
 })
 
+-- ============================================================ Метательное и инструменты
+
+add({
+	id = "tool_bolt",
+	name = "Горсть железа",
+	description = "Гайки, обрезки арматуры, ржавые болты. Бросьте вперёд — аномалия выдаст себя раньше, чем вы в неё шагнёте.",
+	category = "Misc",
+	rarity = "Common",
+	weight = 0.05,
+	basePrice = 1,
+	maxStack = 50,
+	hasCondition = false,
+	throwable = { kind = "Bolt" },
+})
+
+add({
+	id = "grenade_burr",
+	name = "Граната «Репей»",
+	description = "Осколочная, с трёхсекундным запалом. Бросьте и спрячьтесь: своих она не различает.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.4,
+	basePrice = 260,
+	maxStack = 5,
+	hasCondition = false,
+	throwable = { kind = "Grenade", damage = 160, radius = 24, fuse = 3 },
+})
+
+add({
+	id = "tool_detector",
+	name = "Детектор «Сверчок»",
+	description = "Самодельный прибор. Чем ближе артефакт, тем чаще стрекочет. Достаточно носить в рюкзаке.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.6,
+	basePrice = 900,
+	maxStack = 1,
+	hasCondition = false,
+})
+
 -- ============================================================ Разное и квестовое
 
 add({

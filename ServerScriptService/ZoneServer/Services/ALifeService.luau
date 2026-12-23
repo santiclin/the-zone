@@ -224,10 +224,32 @@ local function tick(w: ALife.World, dt: number)
 	news(events)
 end
 
-local function restore(s: PlayerService.Session)
-	local w = world
-	if w then
-		leftovers = ALife.restore(w, s.profile.alife)
+-- Мир принадлежит одному игроку: тому, кто вошёл первым. Гости его не меняют и к себе не сохраняют.
+local owner: PlayerService.Session? = nil
+local available: { [string]: boolean } = {}
+
+local function rebuild(s: PlayerService.Session?)
+	if world then
+		for _, sq in world.squads do
+			if sq.online then
+				goOffline(sq)
+			end
+		end
+	end
+	local w = ALife.new(available, function()
+		return rng:NextNumber()
+	end)
+	leftovers = if s then ALife.restore(w, s.profile.alife) else {}
+	world = w
+end
+
+local function claim(s: PlayerService.Session)
+	if owner and owner.loaded and owner.player.Parent then
+		return
+	end
+	owner = s
+	if world then
+		rebuild(s)
 	end
 end
 
@@ -247,10 +269,10 @@ function ALifeService.describe(): string
 end
 
 function ALifeService.init()
-	PlayerService.Loaded:Connect(restore)
+	PlayerService.Loaded:Connect(claim)
 	-- игра одиночная: Зона хранится в профиле игрока. Снимок берётся в момент сохранения.
 	PlayerService.onBeforeSave(function(s)
-		if world then
+		if world and s == owner then
 			s.profile.alife = ALife.merge(world, leftovers)
 		end
 	end)
@@ -260,28 +282,20 @@ function ALifeService.start()
 	if not C.Enabled then
 		return
 	end
-	local available: { [string]: boolean } = {}
 	for _, inst in Markers.all(Tags.RegionVolume) do
 		local id = Markers.str(inst, "RegionId")
 		if id then
 			available[id] = true
 		end
 	end
-	local w = ALife.new(available, function()
-		return rng:NextNumber()
-	end)
-	world = w
-	-- профиль мог загрузиться раньше, чем построен граф
-	for _, s in PlayerService.all() do
-		if s.loaded then
-			restore(s)
-		end
-	end
-	print(("[Zone] симуляция: отрядов %d"):format(#w.order))
+	-- владелец мог войти раньше, чем построен граф
+	rebuild(owner)
+	local count = #(world :: ALife.World).order
+	print(("[Zone] симуляция: отрядов %d"):format(count))
 	task.spawn(function()
 		while true do
 			local dt = task.wait(C.OfflineTick)
-			local ok, err = (pcall :: any)(tick, w, dt)
+			local ok, err = (pcall :: any)(tick, world, dt)
 			if not ok then
 				warn("[Zone] alife error: " .. tostring(err))
 			end

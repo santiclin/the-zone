@@ -432,6 +432,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v4 (2026-12-23)**: `ThrowItem(itemId, direction)` — бросок болта или гранаты из рюкзака (предмет с `ItemDef.throwable`), направление — единичный вектор взгляда, пауза 0.8 с; полёт и урон считает сервер. `Explosion(position, radius)` — вспышка и звук. Атрибут игрока `ZoneArtifactSignal` 0..1 (шаг 0.05) — сигнал детектора `tool_detector`, 0 без прибора. Предметы `tool_bolt`, `grenade_burr`, `tool_detector`. Разряженная болтом аномалия любого типа не наносит урон до перевзвода.
 - **v3 (2026-12-23)**: `QuestDef.excludes` и `QuestDef.ending`; `QuestSnapshot.ending: string?` и атрибут игрока `ZoneEnding` (`tuned`/`silence`/`open_air` или `""`); `ZoneState` NPC получил значение `Cover`; `ShotFired` приходит и от боя NPC между собой (до 300 studs от игрока); предмет `art_lodestar`; `DisableCombat` действует и на бой NPC с NPC. `ProfileData.ending`, `ProfileData.alife`, `ProfileVersion = 2`. Новых remotes нет.
 - **v2 (2026-12-23)**: добавлены `SetCrouch` (§5.11), поле `StateSnapshot.crouching`, атрибут `ZoneStance`, константы `Config.Movement.CrouchDetectMultiplier`/`CrouchSpreadMultiplier`. `SetSprint(true)` снимает присед.
 - **v1 (2026-12-23)**: первая публикация §5.

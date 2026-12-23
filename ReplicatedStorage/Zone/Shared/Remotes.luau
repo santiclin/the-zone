@@ -25,6 +25,7 @@ Remotes.ServerEvents = {
 	TraderOpen = "TraderOpen", -- (TraderView)
 	DialogOpen = "DialogOpen", -- (DialogView)
 	InteractionClosed = "InteractionClosed", -- () торговля/диалог закрыты сервером (отошёл, умер)
+	Explosion = "Explosion", -- (position: Vector3, radius: number) вспышка и звук взрыва
 	Death = "Death", -- (DeathInfo)
 	Respawned = "Respawned", -- ()
 	ReloadState = "ReloadState", -- (reloading: boolean, duration: number)
@@ -39,6 +40,7 @@ Remotes.ClientEvents = {
 	SwitchWeapon = "SwitchWeapon", -- (slot: WeaponSlot | nil)
 	SetSprint = "SetSprint", -- (sprinting: boolean)
 	SetCrouch = "SetCrouch", -- (crouching: boolean) стойку и скорость задаёт сервер
+	ThrowItem = "ThrowItem", -- (itemId: string, direction: Vector3) болт или граната из рюкзака
 	CloseInteraction = "CloseInteraction", -- () игрок закрыл окно торговли/диалога
 }
 

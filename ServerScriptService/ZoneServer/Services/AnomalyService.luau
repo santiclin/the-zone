@@ -12,6 +12,8 @@ local Items = require(Shared.Items)
 local Config = require(Shared.Config)
 
 local Anomalies = require(ServerStorage.ZoneServer.Data.Anomalies)
+local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
+local Throwing = require(ServerStorage.ZoneServer.Core.Throwing)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -186,17 +188,51 @@ end
 
 -- ============================================================ урон
 
-local function trigger(a: Anomaly, s: Session, root: BasePart, center: Vector3)
-	local now = os.clock()
-	a.armedAt = now + a.cooldown
+-- Разрядить аномалию: визуал мира и пауза до перевзвода.
+local function release(a: Anomaly, pause: number)
+	a.armedAt = os.clock() + pause
 	a.inst:SetAttribute("IsActive", false)
 	a.inst:SetAttribute("LastTriggeredAt", Workspace:GetServerTimeNow())
 	WorldBridge.anomalyDischarge(a.inst)
-	task.delay(a.cooldown, function()
-		if a.inst.Parent then
+	task.delay(pause, function()
+		if a.inst.Parent and os.clock() >= a.armedAt - 0.05 then
 			a.inst:SetAttribute("IsActive", true)
 		end
 	end)
+end
+
+-- Болт в точке position. true — аномалия сработала вхолостую.
+function AnomalyService.discharge(position: Vector3): boolean
+	for inst, a in anomalies do
+		local center = Markers.position(inst)
+		if inst.Parent and center and os.clock() >= a.armedAt and (position - center).Magnitude <= a.radius then
+			release(a, math.max(a.cooldown, Config.Throwing.BoltDisarmMin))
+			return true
+		end
+	end
+	return false
+end
+
+-- Детектор в рюкзаке: сила сигнала ближайшего артефакта, 0..1 с шагом 0.05.
+local function updateDetector(s: Session, position: Vector3)
+	local signal = 0
+	if InventoryCore.countOf(s.profile.inventory, "tool_detector") > 0 then
+		local nearest = math.huge
+		for _, holder in folder:GetChildren() do
+			local at = Markers.position(holder)
+			if at then
+				nearest = math.min(nearest, (at - position).Magnitude)
+			end
+		end
+		signal = math.round(Throwing.signal(nearest, Config.Throwing.DetectorRange) * 20) / 20
+	end
+	if s.player:GetAttribute("ZoneArtifactSignal") ~= signal then
+		s.player:SetAttribute("ZoneArtifactSignal", signal)
+	end
+end
+
+local function trigger(a: Anomaly, s: Session, root: BasePart, center: Vector3)
+	release(a, a.cooldown)
 	VitalsService.damage(s.player, a.damage, a.def.damageType, { source = a.def.name, sourcePosition = center, bleed = 0 })
 	if a.def.impulse then
 		-- Толчок по горизонтали, подъём ограничен: иначе приземление само наносит урон от падения.
@@ -216,6 +252,7 @@ local function tick(dt: number)
 		end
 		local root = s.root :: BasePart
 		local pos = root.Position
+		updateDetector(s, pos)
 		for inst, a in anomalies do
 			if inst.Parent == nil then
 				continue
@@ -226,7 +263,7 @@ local function tick(dt: number)
 			end
 			local dist = (pos - center).Magnitude
 			if a.def.mode == "Continuous" then
-				if dist <= a.radius then
+				if dist <= a.radius and now >= a.armedAt then
 					local falloff = 1 - 0.5 * (dist / a.radius)
 					if a.damage > 0 then
 						VitalsService.damage(s.player, a.damage * dt * falloff, a.def.damageType, {

@@ -32,12 +32,13 @@ Workspace.ZoneWorld + ZoneWorld* мир Antigravity: карта, маркеры 
 | 9 | AIService | NPC и мутанты: спавн по кругу, восприятие, состояния, атаки, трупы |
 | 10 | CombatService | Стрельба (серверный разброс и raycast), ближний бой, перезарядка |
 | 11 | AnomalyService | Урон/импульсы аномалий, артефакты |
-| 12 | QuestService | Журнал заданий, прогресс по событиям, награды |
-| 13 | TraderService | Торговля, квестодатели, ремонт |
-| 14 | WorldEventService | Выброс (+ `ZoneWorldAPI.TriggerBlowout`), стаи, сбросы припасов |
-| 15 | ALifeService | Фоновые отряды (`Core/ALife`): offline-запись ↔ настоящие NPC рядом с игроком, радиоперехваты |
-| 16 | RespawnService | Смерть и возрождение, костры, порталы |
-| 17 | ReachabilityService | Отчёт в Output: какие задания и торговцы недоступны на текущей карте |
+| 12 | ThrowService | Болты и гранаты: полёт, взрыв, разрядка аномалий |
+| 13 | QuestService | Журнал заданий, прогресс по событиям, награды |
+| 14 | TraderService | Торговля, квестодатели, ремонт |
+| 15 | WorldEventService | Выброс (+ `ZoneWorldAPI.TriggerBlowout`), стаи, сбросы припасов |
+| 16 | ALifeService | Фоновые отряды (`Core/ALife`): offline-запись ↔ настоящие NPC рядом с игроком, радиоперехваты |
+| 17 | RespawnService | Смерть и возрождение, костры, порталы |
+| 18 | ReachabilityService | Отчёт в Output: какие задания и торговцы недоступны на текущей карте |
 
 Связь между сервисами: прямые `require` по направленному графу (порядок выше) и `Lib/Signal` для событий снизу вверх (`VitalsService.Died`, `AIService.NpcKilled`, `EnvironmentService.RegionEntered`). Циклов нет.
 

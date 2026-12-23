@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.ContractVersion = 3
+Config.ContractVersion = 4
 
 Config.Survival = {
 	MaxHealth = 100,
@@ -91,7 +91,7 @@ Config.AI = {
 	PatrolIdleMax = 6,
 	CorpseLifetime = 180,
 	HearingMultiplierSprint = 0.35,
-	MaxActiveNpcs = 100,
+	MaxActiveNpcs = 124, -- 100 для точек спавна карты + ALife.MaxOnlineNpcs для отрядов
 	FoeScanInterval = 0.6, -- как часто NPC ищет врагов среди других NPC
 	StuckAfter = 5, -- погоня без продвижения дольше этого прекращается
 	IgnoreDuration = 10, -- сколько не выбирать недостижимую цель снова
@@ -128,6 +128,17 @@ Config.ALife = {
 		mut_howler = 0.9,
 		mut_crawler = 1.3,
 	} :: { [string]: number },
+}
+
+Config.Throwing = {
+	Speed = 70,
+	Lift = 12,
+	Cooldown = 0.8,
+	BoltLifetime = 6,
+	BlastPenetration = 0.2,
+	BlastNoise = 200,
+	DetectorRange = 60,
+	BoltDisarmMin = 2.5, -- на сколько болт усмиряет постоянную аномалию
 }
 
 Config.Emission = {

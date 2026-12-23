@@ -78,6 +78,13 @@ export type ArtifactStats = {
 	protection: Protection?,
 }
 
+export type ThrowableStats = {
+	kind: "Bolt" | "Grenade",
+	damage: number?,
+	radius: number?, -- studs
+	fuse: number?, -- секунд до взрыва
+}
+
 export type ItemDef = {
 	id: string,
 	name: string,
@@ -95,6 +102,7 @@ export type ItemDef = {
 	armor: ArmorStats?,
 	consumable: ConsumableStats?,
 	artifact: ArtifactStats?,
+	throwable: ThrowableStats?, -- бросается через ThrowItem
 }
 
 -- Экземпляр предмета в инвентаре.

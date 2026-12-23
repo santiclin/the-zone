@@ -29,6 +29,7 @@ Profile.StarterKit = {
 	{ id = "med_kit", count = 2 },
 	{ id = "food_bread", count = 2 },
 	{ id = "drink_water", count = 2 },
+	{ id = "tool_bolt", count = 15 },
 } :: { KitEntry }
 
 function Profile.new(now: number): ProfileData

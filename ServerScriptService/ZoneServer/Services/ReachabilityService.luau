@@ -181,10 +181,11 @@ function ReachabilityService.report()
 		print("[Zone] Zone_QuestObject без задания: " .. table.concat(unused, ", "))
 	end
 
-	if npcTotal > Config.AI.MaxActiveNpcs then
+	local mapLimit = Config.AI.MaxActiveNpcs - Config.ALife.MaxOnlineNpcs
+	if npcTotal > mapLimit then
 		print(("[Zone] точки спавна просят %d NPC, лимит %d: часть появится по мере гибели других"):format(
 			npcTotal,
-			Config.AI.MaxActiveNpcs
+			mapLimit
 		))
 	end
 	if count == 0 then

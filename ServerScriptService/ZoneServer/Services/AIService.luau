@@ -1094,6 +1094,11 @@ local function playerNear(position: Vector3, radius: number): boolean
 end
 
 local function spawnFrom(sp: Spawner)
+	-- место для отрядов фоновой симуляции точки карты не занимают
+	if AIService.count() >= A.MaxActiveNpcs - Config.ALife.MaxOnlineNpcs then
+		table.insert(sp.pendingUntil, os.clock() + 5)
+		return
+	end
 	local center = Markers.position(sp.marker)
 	if center == nil then
 		return

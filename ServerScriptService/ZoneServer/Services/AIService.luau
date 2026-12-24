@@ -22,6 +22,7 @@ local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
 local Markers = require(Lib.Markers)
 local Signal = require(Lib.Signal)
+local Rig = require(Lib.Rig)
 local PlayerService = require(script.Parent.PlayerService)
 local VitalsService = require(script.Parent.VitalsService)
 local FactionService = require(script.Parent.FactionService)
@@ -261,9 +262,12 @@ local function prepareAsset(model: Model, root: BasePart)
 	for _, d in model:GetDescendants() do
 		if d:IsA("JointInstance") then
 			link(d.Part0, d.Part1)
-		elseif d:IsA("WeldConstraint") or d:IsA("RigidConstraint") then
-			local c = d :: any
-			link(c.Part0 or (c.Attachment0 and c.Attachment0.Parent), c.Part1 or (c.Attachment1 and c.Attachment1.Parent))
+		elseif d:IsA("WeldConstraint") then
+			link(d.Part0, d.Part1)
+		elseif d:IsA("RigidConstraint") or d:IsA("AnimationConstraint") then
+			local a, b = d.Attachment0, d.Attachment1
+			-- крепление может лежать внутри кости, поэтому ищем деталь выше по дереву
+			link(a and a:FindFirstAncestorWhichIsA("BasePart"), b and b:FindFirstAncestorWhichIsA("BasePart"))
 		end
 	end
 	local connected: { [BasePart]: boolean } = { [root] = true }
@@ -341,6 +345,9 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	if asset then
 		prepareAsset(model, root)
+		if a.kind == "Human" then
+			Rig.giveWeapon(model, root, a.attack.weaponId)
+		end
 	end
 	nextId += 1
 	local id = "npc" .. tostring(nextId)
@@ -491,9 +498,9 @@ local function die(npc: Npc, killer: Player?)
 	npc.humanoid:MoveTo(npc.root.Position)
 	CollectionService:RemoveTag(npc.model, Tags.Npc)
 	local pos = npc.root.Position
-	-- труп ложится на бок
+	-- тело падает само; модель без шарниров просто ложится на бок
 	task.defer(function()
-		if npc.model.Parent then
+		if npc.model.Parent and not Rig.collapse(npc.model, npc.humanoid, npc.root) then
 			npc.root.Anchored = true
 			local ground = (Markers.below(pos, { folder }) or pos)
 			local lie = CFrame.new(ground + Vector3.new(0, math.min(npc.root.Size.X, npc.root.Size.Y) / 2, 0))
@@ -933,7 +940,7 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 			end
 		end
 		if atk.damageType == "Bullet" then
-			Net.sendAll("ShotFired", npc.model, origin, endpoints, atk.weaponId or "")
+			Net.sendAll("ShotFired", npc.model, Rig.muzzle(npc.model) or origin, endpoints, atk.weaponId or "")
 		end
 		if total > 0 then
 			VitalsService.damage(s.player, total, atk.damageType, {
@@ -1047,7 +1054,7 @@ local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
 		end
 	end
 	if atk.damageType == "Bullet" and playerWithin(origin, 300) then
-		Net.sendAll("ShotFired", npc.model, origin, endpoints, atk.weaponId or "")
+		Net.sendAll("ShotFired", npc.model, Rig.muzzle(npc.model) or origin, endpoints, atk.weaponId or "")
 	end
 	if total > 0 then
 		AIService.damage(foe, total, atk.damageType, nil, 0.1, npc)
@@ -1124,6 +1131,18 @@ function AIService.inCombat(npc: Npc): boolean
 	return npc.target ~= nil or npc.foe ~= nil
 end
 
+-- Гуляя без дела, никто не ходит через костёр.
+local FIRE_RADIUS = 3.6
+local function awayFromFire(from: Vector3, to: Vector3): boolean
+	for _, fire in CollectionService:GetTagged(Tags.Campfire) do
+		local at = Markers.position(fire)
+		if at and math.abs(at.Y - from.Y) < 12 and not Route.avoids(from.X, from.Z, to.X, to.Z, at.X, at.Z, FIRE_RADIUS) then
+			return false
+		end
+	end
+	return true
+end
+
 local function patrol(npc: Npc, now: number)
 	if npc.goal and (npc.root.Position - npc.goal).Magnitude > 3 and now < npc.nextMoveAt + 10 then
 		setState(npc, "Patrol")
@@ -1133,11 +1152,22 @@ local function patrol(npc: Npc, now: number)
 		setState(npc, "Idle")
 		return
 	end
-	local angle = rng:NextNumber() * math.pi * 2
-	local r = rng:NextNumber() * npc.radius
-	local goal = npc.home + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
-	npc.goal = goal
+	local goal: Vector3? = nil
+	for _ = 1, 6 do
+		local angle = rng:NextNumber() * math.pi * 2
+		local r = rng:NextNumber() * npc.radius
+		local point = npc.home + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+		if awayFromFire(npc.root.Position, point) then
+			goal = point
+			break
+		end
+	end
 	npc.nextMoveAt = now + rng:NextNumber(A.PatrolIdleMin, A.PatrolIdleMax)
+	if goal == nil then
+		setState(npc, "Idle")
+		return
+	end
+	npc.goal = goal
 	moveTo(npc, goal, false)
 	setState(npc, "Patrol")
 end

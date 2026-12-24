@@ -33,4 +33,18 @@ function Route.valid(goalX: number, goalZ: number, x: number, z: number, toleran
 	return flat(goalX, goalZ, x, z) <= tolerance
 end
 
+-- Отрезок пути обходит круг (костёр) стороной. Если начало уже внутри, важно лишь выйти наружу.
+function Route.avoids(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, radius: number): boolean
+	if flat(bx, bz, cx, cz) < radius then
+		return false
+	end
+	if flat(ax, az, cx, cz) < radius then
+		return true
+	end
+	local dx, dz = bx - ax, bz - az
+	local length = dx * dx + dz * dz
+	local t = if length > 0 then math.clamp(((cx - ax) * dx + (cz - az) * dz) / length, 0, 1) else 0
+	return flat(ax + dx * t, az + dz * t, cx, cz) >= radius
+end
+
 return Route

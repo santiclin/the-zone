@@ -370,7 +370,7 @@ add({
 	passive = true,
 	fleeHealth = 1,
 	lootTable = "corpse_scientist",
-	model = "Scientist",
+	model = "Researcher_Scientist",
 	body = humanBody(Color3.fromRGB(200, 190, 90)),
 })
 

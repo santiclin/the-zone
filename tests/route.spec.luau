@@ -27,5 +27,15 @@ return function(H)
 			expect(Route.valid(0, 0, 3, 4, 6)).toBe(true)
 			expect(Route.valid(0, 0, 6, 8, 6)).toBe(false)
 		end)
+
+		it("walks around a campfire", function()
+			expect(Route.avoids(-10, 0, 10, 0, 0, 1, 3)).toBe(false)
+			expect(Route.avoids(-10, 0, 10, 0, 0, 5, 3)).toBe(true)
+			expect(Route.avoids(-10, 0, 1, 0, 0, 0, 3)).toBe(false)
+			-- the fire is behind the starting point
+			expect(Route.avoids(5, 0, 10, 0, 0, 0, 3)).toBe(true)
+			-- already standing in it: any way out is fine
+			expect(Route.avoids(1, 0, 10, 0, 0, 0, 3)).toBe(true)
+		end)
 	end)
 end

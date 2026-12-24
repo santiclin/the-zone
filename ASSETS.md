@@ -21,6 +21,26 @@
 | `UndergroundDrone` | `rbxassetid://9119409849` | ProSoundEffects (*Humming Rumbles & Metallic Creaking*, 46.9s) | Free Roblox Creator Store | Пространственный эмбиент подземной лаборатории (`DepthFacility_Complex`) |
 | `CampfireGuitar` | `rbxassetid://1837112506` | APMOfficial (*Nature and Nurture*, 30s, stripped-back folk guitar) | Free Roblox Creator Store (APM) | Пространственная гитара у костра в Лагере бродяг (`DrifterGuitar`) |
 
+### Музыка (`Zone/Client/MusicController`)
+
+Все треки из Roblox Creator Store, бесплатные, использование внутри Roblox.
+
+| Asset ID | Автор и название | Где звучит |
+|---|---|---|
+| `rbxassetid://1839442125` | APMOfficial, *Dark Truth* | главное меню |
+| `rbxassetid://80867441655554` | APMOfficial, *This Is It - Drone* | вступление |
+| `rbxassetid://9042042428` | APMOfficial, *Oceanic (b)* | день |
+| `rbxassetid://1838828659` | APMOfficial, *Delano* | день |
+| `rbxassetid://1843820494` | APMOfficial, *Moving Drone 80* | день |
+| `rbxassetid://9114228148` | ProSoundEffects, *Eerie Tone Metallic Swirling Tone Tubular 2* | ночь |
+| `rbxassetid://1843732610` | APMOfficial, *Heavy Drone 45* | ночь |
+| `rbxassetid://1843958781` | APMOfficial, *Low Drone 39* | ночь |
+| `rbxassetid://9112795583` | ProSoundEffects, *Hollow Rumble 3* | подземелье |
+| `rbxassetid://1836968810` | APMOfficial, *Gone Underground* | подземелье |
+| `rbxassetid://1843867314` | APMOfficial, *Tension Repeat Drones 29* | бой |
+| `rbxassetid://1843866957` | APMOfficial, *Tension Repeat Drones 23* | бой |
+| `rbxassetid://102730546164558` | APMOfficial, *Cinematic Tension 16 J* | выброс |
+
 *(Клиентские UI/оружейные звуки Codex зафиксированы отдельно в `docs/status/codex.md`: `9119717523`, `140069224599018`, `17541330396`.)*
 
 ---

@@ -1,10 +1,10 @@
 --!strict
 -- The Zone: теги CollectionService.
--- Схема мировых тегов и атрибутов принадлежит Antigravity (CONTRACTS.md, раздел 2).
+-- Схема мировых тегов и атрибутов принадлежит Неону (CONTRACTS.md, раздел 2).
 -- Сервер (Claude) только читает их. Теги с пометкой [server] ставит сервер — их читают клиент и мир.
 
 local Tags = {
-	-- Мировые маркеры (ставит Antigravity) ---------------------------------------
+	-- Мировые маркеры (ставит Неон) ---------------------------------------
 	PlayerSpawn = "Zone_PlayerSpawn", -- SpawnId, RegionId, IsDefault, FacingYaw
 	SafeZone = "Zone_SafeZone", -- ZoneId, DisplayName, HealPerSec, RadClearPerSec, DisableCombat, BlowoutShelter
 	BlowoutShelter = "Zone_BlowoutShelter", -- ShelterId, DisplayName
@@ -20,7 +20,7 @@ local Tags = {
 	ArtifactSpawn = "Zone_ArtifactSpawn", -- SpawnId, AnomalyType, Tier, RespawnSeconds
 	Portal = "Zone_Portal", -- PortalId, TargetPortalId, DisplayName, InteractionText, RequiresKeyId
 
-	-- Дополнения сервера (запрошены у Antigravity, CONTRACTS.md §5.7) ------------
+	-- Дополнения сервера (запрошены у Неона, CONTRACTS.md §5.7) ------------
 	QuestGiver = "Zone_QuestGiver", -- GiverId, DisplayName
 	EventPoint = "Zone_EventPoint", -- EventPointId (точки сброса припасов и появления стай)
 

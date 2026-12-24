@@ -1,6 +1,6 @@
 --!strict
 -- The Zone: база предметов. Все названия оригинальные.
--- Владелец: Claude (backend). Иконки/модели (icon/model) заполняют Codex/Antigravity через PR в этот файл
+-- Владелец: Claude (backend). Иконки/модели (icon/model) добавляет Claude, модели даёт Неон
 -- или через ReplicatedStorage.Zone.Assets.Items.<id> (см. CONTRACTS.md).
 
 local Types = require(script.Parent.Types)

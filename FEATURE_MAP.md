@@ -15,5 +15,5 @@
 | Выброс, события | — | `WorldEventService` | `Shared/Config` |
 | Сохранение | `Core/Profile`, `Core/Lease` | `DataService`, `PlayerService` | — |
 | Проходимость карты | `Core/Reachability` | `ReachabilityService` | — |
-| Интерфейс, камера, оружие в руках | `Zone/Client/*` (Codex) | — | — |
-| Карта, погода, свет | `Workspace.ZoneWorld`, `ZoneWorldAPI` (Antigravity) | `Lib/WorldBridge` | — |
+| Интерфейс, камера, оружие в руках | `Zone/Client/*` | — | — |
+| Карта, погода, свет | `Workspace.ZoneWorld`, `ZoneWorldAPI` (Неон) | `Lib/WorldBridge` | — |

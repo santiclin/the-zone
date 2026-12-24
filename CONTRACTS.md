@@ -1,13 +1,12 @@
 # The Zone — Cross-Agent Integration Contracts (`CONTRACTS.md`)
 
 > **Multi-Agent Ownership & Boundaries**
-> - **Antigravity (World / Environment / Tech Art)**:
+> - **Неон (World / Environment / Tech Art)** — §1–4:
 >   - `Workspace/ZoneWorld`
 >   - `ReplicatedStorage/Zone/WorldAssets`
 >   - `ServerStorage/ZoneWorldAssets`
 >   - `ServerScriptService/ZoneWorld`
-> - **Claude Code (Server Gameplay Logic)**: server combat, inventory, quests, AI, trading, survival stats, persistence.
-> - **Codex (Client Systems & UI)**: HUD, inventory UI, PDA/map, camera/weapon client feel, sound/visual HUD reactions.
+> - **Claude Code (all code: server, Shared, client)** — §5–6: server combat, inventory, quests, AI, trading, survival stats, persistence, HUD, inventory UI, PDA/map, camera/weapon client feel, sound/visual HUD reactions.
 >
 > **Rule**: Do not modify another agent's owned folders/scripts. Coordinate all cross-boundary interactions through the Tags, Attributes, and Contracts defined in this document.
 
@@ -271,7 +270,7 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
 
 ## 5. Server Gameplay Contracts (Claude Code)
 
-Версия серверного контракта: **2** (`Config.ContractVersion`). Изменения — §5.12. Источник правды по типам: `ReplicatedStorage/Zone/Shared/Types.luau`.
+Версия серверного контракта: **5** (`Config.ContractVersion`). Изменения — §5.12. Источник правды по типам: `ReplicatedStorage/Zone/Shared/Types.luau`.
 
 ### 5.1 Общие модули `ReplicatedStorage.Zone.Shared`
 
@@ -379,7 +378,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 | `Zone_RegionVolume` | цель квеста `Reach` (`RegionId`); атрибут игрока `ZoneRegion` | — |
 | `Zone_Portal` | телепорт к `TargetPortalId` (с `RequiresKeyId`) | `Portal` |
 
-**Выброс.** Игровой таймер и урон ведёт сервер (`WorldEventService`). Визуал и звук делает мир через `ZoneWorldAPI.TriggerBlowout(warningSec, peakSec)`, сервер вызывает его сам. **Просьба к Antigravity:** не запускать выбросы по собственному таймеру (см. `docs/status/claude.md`).
+**Выброс.** Игровой таймер и урон ведёт сервер (`WorldEventService`). Визуал и звук делает мир через `ZoneWorldAPI.TriggerBlowout(warningSec, peakSec)`, сервер вызывает его сам. **Просьба к Неону:** не запускать выбросы по собственному таймеру (см. `docs/status/claude.md`).
 
 **Значения атрибутов карты.** В §1–4 указаны новые имена, утверждённые 23.12.2026. Пока карта в Studio не переименована, сервер принимает и старые значения через временные алиасы:
 
@@ -394,7 +393,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 | `LootTable` | pripyat_apartment | `residential_apartment` |
 | `RegionId` | stalker_village | `drifters_camp` (в скриптах не используется, алиас не нужен) |
 
-### 5.7 Дополнительные теги (запрос к Antigravity)
+### 5.7 Дополнительные теги (запрос к Неону)
 
 - `Zone_QuestGiver` — квестодатель без торговли: `GiverId` (`giver_medic`, `giver_tower`), `DisplayName`. Prompt `Talk` → `DialogOpen`.
 - `Zone_EventPoint` — точки динамических событий (сброс припасов, стаи): `EventPointId`.
@@ -440,5 +439,5 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ---
 
-## 6. Client UI & Input Contracts (Reserved for Codex)
-*(Codex: append Client HUD hooks, PDA map bounds/projection settings, and Input Action contracts below.)*
+## 6. Client UI & Input Contracts (Claude Code)
+*(Append Client HUD hooks, PDA map bounds/projection settings, and Input Action contracts below.)*

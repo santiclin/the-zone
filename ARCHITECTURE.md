@@ -9,8 +9,8 @@ ReplicatedStorage.Zone.Shared   контракты: Types, Config, Items, Factio
 ServerStorage.ZoneServer.Core   чистая логика без Roblox API (тестируется в Lune)
 ServerStorage.ZoneServer.Data   данные: Npcs, LootTables, Anomalies, Traders, Quests
 ServerScriptService.ZoneServer  Main.server.luau → Lib/* → Services/* (Roblox API, сеть, мир)
-ReplicatedStorage.Zone.Client   клиент Codex (HUD, панели, камера, оружие)
-Workspace.ZoneWorld + ZoneWorld* мир Antigravity: карта, маркеры Zone_*, атмосфера, ZoneWorldAPI
+ReplicatedStorage.Zone.Client   клиент (HUD, панели, камера, оружие)
+Workspace.ZoneWorld + ZoneWorld* мир Неона: карта, маркеры Zone_*, атмосфера, ZoneWorldAPI
 ```
 
 Правило зависимостей: `Services → Core/Data → Shared`. `Core` не знает про `Services` и Roblox-сервисы; `Data` описывает контент; `Shared` не зависит ни от чего, кроме `Types`.

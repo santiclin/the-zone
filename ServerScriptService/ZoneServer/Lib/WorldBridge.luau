@@ -1,5 +1,5 @@
 --!strict
--- Мост к миру Antigravity (ServerScriptService.ZoneWorld.ZoneWorldAPI, CONTRACTS §3).
+-- Мост к миру Неона (ServerScriptService.ZoneWorld.ZoneWorldAPI, CONTRACTS §3).
 -- Все вызовы необязательны: если API нет, сервер работает сам.
 
 local ServerScriptService = game:GetService("ServerScriptService")

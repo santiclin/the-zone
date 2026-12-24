@@ -108,7 +108,7 @@ export type ItemDef = {
 	basePrice: number,
 	maxStack: number,
 	hasCondition: boolean,
-	icon: string?, -- rbxassetid, заполняет Antigravity/Codex
+	icon: string?, -- rbxassetid
 	model: string?, -- имя модели в ReplicatedStorage.Zone.Assets.Items
 	weapon: WeaponStats?,
 	ammo: AmmoStats?,

@@ -1,6 +1,6 @@
 --!strict
 -- Только Studio: отладочный полигон (если на карте нет маркеров) и чат-команды.
--- Полигон строится в Workspace.ZoneDev далеко от мира Antigravity и использует те же теги, что и карта.
+-- Полигон строится в Workspace.ZoneDev далеко от мира Неона и использует те же теги, что и карта.
 
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")

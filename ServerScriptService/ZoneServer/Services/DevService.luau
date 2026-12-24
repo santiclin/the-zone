@@ -354,7 +354,13 @@ local function command(player: Player, text: string)
 			PlayerService.notify(player, "Info", if ok then "Сохранено" else "Сохранение не удалось")
 		end)
 	elseif cmd == "/quest" then
-		-- закрыть всё, что требуется для задания, чтобы его можно было взять
+		-- /quest reset — начать сюжет заново; /quest id — закрыть всё, что требуется для задания
+		if args[2] == "reset" then
+			table.clear(s.profile.quests.active)
+			table.clear(s.profile.quests.completed)
+			s.profile.ending = nil
+			player:SetAttribute("ZoneEnding", "")
+		end
 		local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 		local completed = s.profile.quests.completed
 		local function open(id: string)
@@ -372,7 +378,7 @@ local function command(player: Player, text: string)
 	elseif cmd == "/alife" then
 		print("[Zone] отряды:\n" .. require(Services.ALifeService).describe())
 	elseif cmd == "/help" then
-		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /pack, /drop, /kill, /rep faction n, /save, /alife, /quest id", 10)
+		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /pack, /drop, /kill, /rep faction n, /save, /alife, /quest id|reset", 10)
 	end
 end
 

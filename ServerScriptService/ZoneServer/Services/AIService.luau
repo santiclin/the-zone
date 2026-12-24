@@ -338,7 +338,8 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	model:SetAttribute("ZoneMaxHealth", a.health)
 	model:SetAttribute("ZoneState", "Idle")
 
-	local ground = if o.fromSky then Markers.ground(position, { folder }) else Markers.floor(position, { folder })
+	local bodyHeight = root.Size.Y / 2 + humanoid.HipHeight + root.Size.Y
+	local ground = Markers.freeGround(position, o.fromSky == true, math.max(root.Size.X, root.Size.Z), bodyHeight, { folder })
 	model:PivotTo(
 		CFrame.new(ground + Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight + 0.5, 0))
 			* CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0)

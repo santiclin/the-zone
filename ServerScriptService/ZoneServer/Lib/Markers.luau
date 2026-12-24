@@ -214,4 +214,52 @@ function Markers.ground(position: Vector3, exclude: { any }?): Vector3
 	return position
 end
 
+-- Есть ли на этом полу место для тела: стены и мебель не пересекают его выше щиколотки.
+function Markers.isClear(ground: Vector3, width: number, height: number, exclude: { any }?): boolean
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = (exclude or {}) :: any
+	params.RespectCanCollide = true
+	local size = Vector3.new(width, height - 1, width)
+	for _, part in Workspace:GetPartBoundsInBox(CFrame.new(ground + Vector3.new(0, 1 + size.Y / 2, 0)), size, params) do
+		if part ~= Workspace.Terrain then
+			return false
+		end
+	end
+	return true
+end
+
+-- Поверхность оказалась крышей: под ней пустое помещение.
+function Markers.isRoof(surface: Vector3, exclude: { any }?): boolean
+	local under = surface - Vector3.new(0, 2, 0)
+	local floor = Markers.below(under, exclude)
+	return floor ~= nil and under.Y - floor.Y > 4
+end
+
+-- Свободное место для появления у точки: сама точка, затем круги вокруг неё.
+-- Без проверки NPC возникал внутри стены, и физика выталкивала его на крышу.
+function Markers.freeGround(position: Vector3, fromSky: boolean, width: number, height: number, exclude: { any }?): Vector3
+	local function surface(at: Vector3): Vector3
+		return if fromSky then Markers.ground(at, exclude) else Markers.floor(at, exclude)
+	end
+	local first = surface(position)
+	local function fits(ground: Vector3): boolean
+		return Markers.isClear(ground, width, height, exclude) and not (fromSky and Markers.isRoof(ground, exclude))
+	end
+	if fits(first) then
+		return first
+	end
+	for _, radius in { 3, 6, 10 } do
+		for i = 0, 7 do
+			local angle = i * math.pi / 4
+			local ground = surface(position + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius))
+			-- другой этаж или дно обрыва не подходят
+			if (fromSky or math.abs(ground.Y - first.Y) < 5) and fits(ground) then
+				return ground
+			end
+		end
+	end
+	return first
+end
+
 return Markers

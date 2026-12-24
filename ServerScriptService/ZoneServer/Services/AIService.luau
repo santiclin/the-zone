@@ -16,6 +16,7 @@ local Factions = require(Shared.Factions)
 local Combat = require(ServerStorage.ZoneServer.Core.Combat)
 local Route = require(ServerStorage.ZoneServer.Core.Route)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
+local NpcNames = require(ServerStorage.ZoneServer.Data.NpcNames)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -56,6 +57,7 @@ export type SpawnOptions = {
 
 export type Npc = {
 	id: string,
+	name: string, -- у людей своё имя, у мутантов название вида
 	archetype: Archetype,
 	faction: string,
 	model: Model,
@@ -306,6 +308,28 @@ local function setState(npc: Npc, state: NpcState)
 	end
 end
 
+-- Имена живых и ещё лежащих на карте людей. Модель удалена — имя снова свободно.
+local usedNames: { [string]: Model } = {}
+
+local function nameFor(a: Archetype, faction: string, model: Model): string
+	if a.kind ~= "Human" then
+		return a.name
+	end
+	for name, owner in usedNames do
+		if owner.Parent == nil then
+			usedNames[name] = nil
+		end
+	end
+	local name = NpcNames.pick(faction, usedNames, function(n)
+		return rng:NextInteger(1, n)
+	end)
+	if name == nil then
+		return a.name
+	end
+	usedNames[name] = model
+	return name
+end
+
 function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): Npc?
 	if AIService.count() >= A.MaxActiveNpcs then
 		return nil
@@ -323,7 +347,8 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	local faction = o.faction or a.faction
 	local factionDef = Factions.get(faction)
 
-	model.Name = a.name
+	local name = nameFor(a, faction, model)
+	model.Name = name
 	humanoid.MaxHealth = a.health
 	humanoid.Health = a.health
 	humanoid.WalkSpeed = a.walkSpeed
@@ -333,7 +358,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	model:SetAttribute("NpcId", id)
 	model:SetAttribute("Archetype", a.id)
 	model:SetAttribute("Faction", faction)
-	model:SetAttribute("DisplayName", a.name .. (if factionDef and a.kind == "Human" then " (" .. factionDef.name .. ")" else ""))
+	model:SetAttribute("DisplayName", name .. (if factionDef and a.kind == "Human" then " (" .. factionDef.name .. ")" else ""))
 	model:SetAttribute("ZoneHealth", a.health)
 	model:SetAttribute("ZoneMaxHealth", a.health)
 	model:SetAttribute("ZoneState", "Idle")
@@ -361,6 +386,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 
 	local npc: Npc = {
 		id = id,
+		name = name,
 		archetype = a,
 		faction = faction,
 		model = model,
@@ -484,7 +510,7 @@ local function die(npc: Npc, killer: Player?)
 		LootService.createStash(nil, drops, money, {
 			kind = "Corpse",
 			adornee = npc.root,
-			label = npc.archetype.name,
+			label = npc.name,
 			lifetime = A.CorpseLifetime,
 		})
 	end
@@ -875,7 +901,7 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 			local d = ((s.root :: BasePart).Position - npc.root.Position).Magnitude
 			if d <= atk.range + 2 + math.max(npc.root.Size.X, npc.root.Size.Z) / 2 then
 				VitalsService.damage(s.player, atk.damage, atk.damageType, {
-					source = a.name,
+					source = npc.name,
 					sourcePosition = npc.root.Position,
 				})
 			end
@@ -911,7 +937,7 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 		end
 		if total > 0 then
 			VitalsService.damage(s.player, total, atk.damageType, {
-				source = a.name,
+				source = npc.name,
 				sourcePosition = origin,
 				penetration = 0.1,
 			})

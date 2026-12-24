@@ -138,7 +138,7 @@ local givers: { [string]: GiverDef } = {
 	},
 	giver_tavern = {
 		id = "giver_tavern",
-		name = "Хозяин привала",
+		name = "Матвей Котелок",
 		faction = "Drifters",
 		greeting = "Садись, грейся.",
 	},

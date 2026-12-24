@@ -1,0 +1,88 @@
+--!strict
+-- Music by situation: two decks cross-fade, and in calm moments there is silence between tracks.
+export type Mood="title"|"intro"|"calm"|"night"|"under"|"danger"|"storm"|"none"
+type Track={id:string,volume:number}
+type Deck={player:AudioPlayer,level:number,target:number,rate:number,volume:number}
+-- Sources and licences: ASSETS.md. Volumes even out the measured loudness of the tracks.
+local lists:{[string]:{Track}}={
+	title={{id="1839442125",volume=.44}},
+	intro={{id="80867441655554",volume=.9}},
+	calm={{id="9042042428",volume=.42},{id="1838828659",volume=.18},{id="1843820494",volume=.2}},
+	night={{id="9114228148",volume=.8},{id="1843732610",volume=.09},{id="1843958781",volume=.18}},
+	under={{id="9112795583",volume=.5},{id="1836968810",volume=.22}},
+	danger={{id="1843867314",volume=.67},{id="1843866957",volume=.42}},
+	storm={{id="102730546164558",volume=3}},
+}
+-- Pause before the first track of a mood and between tracks, seconds.
+local waits:{[string]:{number}}={calm={8,70,150},night={8,60,120},under={2,25,60}}
+local function new()
+	local output=Instance.new("AudioDeviceOutput")
+	output.Name="ZoneMusic"
+	output.Player=game:GetService("Players").LocalPlayer
+	output.Parent=game:GetService("SoundService")
+	local rng=Random.new()
+	local mood:Mood="none"
+	local active=1
+	local startAt=math.huge
+	local last=""
+	local decks:{Deck}={}
+	for i=1,2 do
+		local player=Instance.new("AudioPlayer")
+		player.Name="Deck"..i
+		player.Volume=0
+		player.Parent=output
+		local wire=Instance.new("Wire")
+		wire.SourceInstance=player
+		wire.TargetInstance=output
+		wire.Parent=player
+		decks[i]={player=player,level=0,target=0,rate=1,volume=0}
+		player.Ended:Connect(function()
+			if i~=active or decks[i].target==0 then return end
+			local wait=waits[mood]
+			decks[i].level=0
+			startAt=os.clock()+(if wait then rng:NextNumber(wait[2],wait[3]) else 0)
+		end)
+	end
+	local function start()
+		startAt=math.huge
+		local list=lists[mood]
+		if not list then return end
+		local track=list[rng:NextInteger(1,#list)]
+		if #list>1 and track.id==last then track=list[table.find(list,track) :: number%#list+1] end
+		last=track.id
+		decks[active].target=0
+		active=3-active
+		local deck=decks[active]
+		deck.player:Stop()
+		deck.player.Asset="rbxassetid://"..track.id
+		deck.player.TimePosition=0
+		deck.volume=track.volume
+		deck.level=0
+		deck.target=1
+		deck.rate=if mood=="danger" or mood=="storm" then .8 else .35
+		deck.player:Play()
+	end
+	local function set(nextMood:Mood)
+		if nextMood==mood then return end
+		mood=nextMood
+		for _,deck in decks do
+			deck.target=0
+			deck.rate=if mood=="danger" or mood=="storm" then .8 else .3
+		end
+		local wait=waits[mood]
+		startAt=if lists[mood] then os.clock()+(if wait then wait[1] else 0) else math.huge
+	end
+	local function update(dt:number,enabled:boolean)
+		if enabled and os.clock()>=startAt then start() end
+		for _,deck in decks do
+			local target=if enabled then deck.target else 0
+			local step=deck.rate*dt
+			deck.level+=math.clamp(target-deck.level,-step,step)
+			local volume=deck.volume*deck.level*deck.level
+			if deck.player.Volume~=volume then deck.player.Volume=volume end
+			if deck.target==0 and deck.level==0 and deck.player.IsPlaying then deck.player:Stop() end
+		end
+	end
+	return {set=set,update=update,mood=function():Mood return mood end}
+end
+return {new=new,lists=lists}

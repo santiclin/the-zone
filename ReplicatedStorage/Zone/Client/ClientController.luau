@@ -11,6 +11,9 @@ local Feedback=require(script.Parent.FeedbackController)
 local Interact=require(script.Parent.InteractionController)
 local Hud=require(script.Parent.HudController)
 local Panel=require(script.Parent.PanelController)
+local Cinema=require(script.Parent.CinemaController)
+local Music=require(script.Parent.MusicController)
+local Collection=game:GetService("CollectionService")
 local function start(screen:ScreenGui)
 	screen.ResetOnSpawn=false
 	screen.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
@@ -25,6 +28,8 @@ local function start(screen:ScreenGui)
 	-- Preview is opt-in. A slow server must never open the demo inventory.
 	local s=Data.new(Run:IsStudio() and script:GetAttribute("Preview")==true)
 	local hud=Hud.new(root,s)
+	local cinema=Cinema.new(root)
+	local music=Music.new()
 	local gun=Weapon.new()
 	local feedback=Feedback.new()
 	local interaction=Interact.new()
@@ -55,7 +60,17 @@ local function start(screen:ScreenGui)
 	unlock.Modal=true
 	unlock.Visible=true
 	unlock.Parent=screen
+	local open:(string)->()=function() end
+	-- Pages opened from the title keep its camera flight behind them.
+	local nested:{[string]:boolean}={Settings=true,Save=true,Controls=true,NewGame=true}
 	local panels=Panel.new(root,s,click,function(page:string)
+		if page=="Main" then cinema.title()
+		elseif page=="Intro" then
+			cinema.intro(function()
+				s.send("IntroDone")
+				open("")
+			end)
+		elseif not nested[page] then cinema.stop() end
 		menu=page~=""
 		unlock.Visible=menu
 		if not menu then entered=true end
@@ -66,11 +81,31 @@ local function start(screen:ScreenGui)
 		if menu then UIS.MouseBehavior=Enum.MouseBehavior.Default end
 		game:GetService("ProximityPromptService").Enabled=not menu
 	end)
+	open=panels.show
 	panels.show(if s.preview then "Main" else "Loading")
 	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)
 	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Health,false)
 	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
+	-- Roblox does not hide a character that spawned while the title or the opening scene held the
+	-- camera, so in first person the own body is hidden here.
+	local body:{BasePart}={}
+	local hidden=false
+	local function hideBody(hide:boolean)
+		if not hide and not hidden then return end
+		hidden=hide
+		local value=if hide then 1 else 0
+		for _,part in body do
+			if part.LocalTransparencyModifier~=value then part.LocalTransparencyModifier=value end
+		end
+	end
+	local function track(model:Model)
+		table.clear(body)
+		local function add(child:Instance) if child:IsA("BasePart") then table.insert(body,child) end end
+		for _,child in model:GetDescendants() do add(child) end
+		model.DescendantAdded:Connect(function(child) if player.Character==model then add(child) end end)
+	end
 	local function character(model:Model)
+		track(model)
 		local h=model:WaitForChild("Humanoid",12)
 		if not h or not h:IsA("Humanoid") or player.Character~=model then return end
 		humanoid=h
@@ -88,8 +123,10 @@ local function start(screen:ScreenGui)
 		gun.reload(duration)
 		if duration>0 and s.options.sound then feedback.reload() end
 	end
+	local dangerUntil=0
 	local effects={
 		hurt=function(amount:number,source:Vector3?)
+			if amount>=3 then dangerUntil=math.max(dangerUntil,os.clock()+14) end
 			hud.hurt(source)
 			if s.options.fx and not menu then feedback.hit(amount) end
 		end,
@@ -134,8 +171,9 @@ local function start(screen:ScreenGui)
 	end
 	local function press(name:string)
 		if UIS:GetFocusedTextBox() or Gui.MenuIsOpen then return end
+		if name=="Skip" then cinema.skip(); return end
 		if name=="Pause" or name=="Bag" or name=="PDA" then
-			if panels.current()=="Main" or panels.current()=="Death" or panels.current()=="Loading" then return end
+			if panels.current()=="Main" or panels.current()=="Intro" or panels.current()=="Death" or panels.current()=="Loading" then return end
 			if menu then panels.close() else panels.show(name) end
 			click()
 			return
@@ -184,7 +222,7 @@ local function start(screen:ScreenGui)
 	local keys:{[string]:{Enum.KeyCode}}={Bag={K.B,K.ButtonY},PDA={K.M,K.DPadUp},Pause={K.P,K.ButtonSelect},
 		Use={K.F,K.DPadDown},Run={K.LeftShift,K.ButtonL3},Crouch={K.C,K.ButtonB},Left={K.Q,K.ButtonL1},Right={K.E,K.ButtonR1},
 		Aim={K.MouseRightButton,K.ButtonL2},Fire={K.MouseLeftButton,K.ButtonR2},Reload={K.R,K.ButtonX},
-		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3},Bolt={K.T},Grenade={K.G}}
+		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3},Bolt={K.T},Grenade={K.G},Skip={K.Space,K.ButtonA}}
 	local W=require(script.Parent.Widgets)
 	local pad=W.frame(hud.root,"Touch",UDim2.new(),UDim2.fromScale(1,1),W.ink)
 	pad.BackgroundTransparency=1
@@ -250,6 +288,31 @@ local function start(screen:ScreenGui)
 			if humanoid then humanoid.Jump=false end
 		end
 	end)
+	local nextScan=0
+	local function mood():Music.Mood
+		local scene=cinema.mode()
+		local page=panels.current()
+		if scene=="intro" then return "intro" end
+		if scene=="title" or page=="Loading" then return "title" end
+		if page=="Death" or page=="Ending" then return "none" end
+		if s.eventPhase=="Warning" or s.eventPhase=="Active" then return "storm" end
+		local cam=workspace.CurrentCamera
+		local now=os.clock()
+		if cam and now>=nextScan then
+			nextScan=now+1
+			for _,npc in Collection:GetTagged("Zone_Npc") do
+				local state=npc:GetAttribute("ZoneState")
+				if (state=="Attack" or state=="Chase") and npc:IsA("Model") and (npc:GetPivot().Position-cam.CFrame.Position).Magnitude<90 then
+					dangerUntil=math.max(dangerUntil,now+7)
+					break
+				end
+			end
+		end
+		if now<dangerUntil then return "danger" end
+		if cam and cam.CFrame.Position.Y<-30 then return "under" end
+		local hour=game:GetService("Lighting").ClockTime
+		return if hour<6 or hour>=20 then "night" else "calm"
+	end
 	local clock=0
 	local lastHealth=-1
 	local lastDose=-1
@@ -259,6 +322,8 @@ local function start(screen:ScreenGui)
 		local cam=workspace.CurrentCamera
 		local h=humanoid
 		if not cam then return end
+		local scene=cinema.update(dt,cam)
+		music.update(dt,s.options.sound and s.options.music)
 		local active=not menu and h~=nil and h.Health>0
 		local reduced=Gui.ReducedMotionEnabled or not s.options.bob
 		local moving=active and h~=nil and h.MoveDirection.Magnitude>.05
@@ -290,8 +355,8 @@ local function start(screen:ScreenGui)
 		phase+=dt*(if pace then 13 elseif crouch then 6 else 9)
 		local sway=math.sin(phase)*travel*.035*(1-aim)
 		local bob=math.sin(phase*2)*travel*.033*(1-aim)
-		local desired=if active then s.fov-aim*24+(if pace and not reduced then 6 else 0) else 70
-		cam.FieldOfView+=(desired-cam.FieldOfView)*blend
+		local desired=if scene then scene elseif active then s.fov-aim*24+(if pace and not reduced then 6 else 0) else 70
+		if scene then cam.FieldOfView=scene else cam.FieldOfView+=(desired-cam.FieldOfView)*blend end
 		if active and cam.CameraType==Enum.CameraType.Custom then
 			source=cam
 			base=cam.CFrame
@@ -303,6 +368,7 @@ local function start(screen:ScreenGui)
 			cam.CFrame=(base+delta)*CFrame.Angles(0,0,if reduced then 0 else -.15*lean)
 			applied=cam.CFrame
 		end
+		hideBody(active)
 		if active and held.Fire and s.automatic then fire() end
 		hud.track(cam,dt)
 		gun.update(cam,dt,active and s.equipped~=nil,aim,sway,bob,reduced,s.weapon,s.fitted)
@@ -322,6 +388,7 @@ local function start(screen:ScreenGui)
 			lastHealth,lastDose,lastSound,lastFx=hp,dose,sound,fx
 		end
 		panels.tick()
+		music.set(mood())
 		if not active then return end
 		local found=tonumber(player:GetAttribute("ZoneArtifactSignal")) or 0
 		hud.signal(found)

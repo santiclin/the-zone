@@ -57,7 +57,8 @@ local function new()
 		if prompt then return if prompt.Style==Enum.ProximityPromptStyle.Custom then "[F]  "..prompt.ActionText else "" end
 		local title=obj:GetAttribute("InteractionText") or obj:GetAttribute("DisplayName")
 		if not title and (obj:HasTag("Zone_Stash") or obj:HasTag("Zone_ArtifactPickup") or obj:HasTag("Zone_Campfire") or obj:HasTag("Zone_Portal")) then return "" end
-		return "[F]  "..tostring(title or obj.Name)
+		-- Too far for the prompt: the name only, the key would do nothing yet.
+		return tostring(title or obj.Name)
 	end
 	return {begin=begin,release=release,ignore=ignore,target=target,label=label,params=params}
 end

@@ -1,17 +1,20 @@
 --!strict
 local W=require(script.Parent.Widgets)
+local Title=require(script.Parent.TitleScreen)
 local Data=require(script.Parent.MockData)
 local UIS=game:GetService("UserInputService")
 local U=UDim2.new
 type State=Data.State
 type Drag={index:number,start:Vector2,input:InputObject,ghost:TextLabel?}
 local player=game:GetService("Players").LocalPlayer
-local titles:{[string]:string}={Loading="THE ZONE",Save="Сохранения",Main="THE ZONE",Pause="Пауза",Bag="Рюкзак",Trade="Обмен",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Тихий сигнал",Death="Сигнал потерян"}
+local titles:{[string]:string}={Loading="THE ZONE",Save="Сохранения",Pause="Пауза",Controls="Управление",NewGame="Новая игра",Bag="Рюкзак",Trade="Обмен",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Тихий сигнал",Death="Сигнал потерян"}
 local endingNames:{[string]:string}={tuned="Настройка",silence="Тишина",open_air="Открытый эфир"}
 local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 	local cover=W.frame(root,"Overlay",U(),U(1,0,1,0),W.ink)
-	cover.BackgroundTransparency=.24
+	cover.BackgroundTransparency=1
+	local veil=W.frame(cover,"Veil",U(0,-100,0,-100),U(1,200,1,200),W.ink) -- covers the top bar too
 	cover.Active=true
+	local menu=Title.new(cover,click)
 	local panel=W.frame(cover,"FieldKit",U(.5,0,.5,0),U(1,-20,1,-20),W.sheet)
 	panel.ClipsDescendants=true
 	panel.AnchorPoint=Vector2.new(.5,.5)
@@ -55,7 +58,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		if page=="Death" or page=="Main" or page=="Loading" then return end
 		if confirm then confirm=nil; draw(); return end
 		if selected then selected=nil; draw(); return end
-		show(if page=="Settings" or page=="Save" then back elseif page=="Trade" and s.preview then "Talk" else "")
+		show(if page=="Settings" or page=="Save" or page=="Controls" or page=="NewGame" then back elseif page=="Trade" and s.preview then "Talk" else "")
 	end
 	local exit=W.button(panel,"Назад",U(1,-81,0,8),U(0,69,0,44),close)
 	-- Modal не ставим: курсор освобождает одна кнопка CursorUnlock в ClientController, пока открыто меню.
@@ -70,6 +73,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		pending=false
 		blockedUntil=os.clock()+.4
 		if origin~=page then return end
+		if action=="newgame" and message=="Новая игра начата" then show("Intro"); return end
 		s.message=message
 		draw()
 	end
@@ -118,9 +122,35 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 			{text="Снаряжение",done=player.Character~=nil and player.Character:FindFirstChild("Humanoid")~=nil},
 		}
 	end
+	local function open(name:string) back=page; show(name) end
+	local function drawTitle()
+		local ready=s.preview or s.online
+		local fresh=player:GetAttribute("ZoneNewGame")==true
+		local entries:{Title.Entry}={}
+		if not ready then table.insert(entries,{text="Подключение…",fn=function() end,off=true})
+		elseif fresh then table.insert(entries,{text="Новая игра",fn=function() show("Intro") end})
+		else
+			table.insert(entries,{text="Продолжить",fn=function() show("") end})
+			if s.online then
+				table.insert(entries,{text="Новая игра",fn=function() open("NewGame") end})
+				table.insert(entries,{text="Сохранение",fn=function() open("Save") end})
+			end
+		end
+		table.insert(entries,{text="Настройки",fn=function() open("Settings") end})
+		table.insert(entries,{text="Управление",fn=function() open("Controls") end})
+		menu.draw(entries,if s.message~="" then s.message elseif s.preview then "Тестовый режим" else "Наушники помогут услышать Зону")
+	end
 	draw=function()
-		if page=="" then return end
+		if page=="" or page=="Intro" then return end
 		cancel()
+		panel.Visible=page~="Main"
+		menu.view.Visible=page=="Main"
+		if page=="Main" then
+			veil.BackgroundTransparency=1
+			previous=page
+			drawTitle()
+			return
+		end
 		local saved=scroll.CanvasPosition
 		local prior=W.gui.SelectedObject
 		local focus=if prior and prior.Parent==scroll then prior.Name else nil
@@ -148,46 +178,22 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 			y+=height+6
 		end
 		title.Text=titles[page]
-		title.TextSize=if page=="Main" then 30 elseif width<350 then 19 else 24
-		exit.Visible=page~="Main" and page~="Death" and page~="Loading"
-		cover.BackgroundTransparency=if page=="Loading" then 0 else .24
+		title.TextSize=if width<350 then 19 else 24
+		exit.Visible=page~="Death" and page~="Loading"
+		veil.BackgroundTransparency=if page=="Loading" then 0 else .24
 		footer.Text=if s.message~="" then s.message elseif s.preview then "СЕКТОР  07    /    ТЕСТОВЫЙ КАНАЛ" else "ПОЛЕВАЯ СЕТЬ    /    ЗОНА"
-		if page=="Main" or page=="Pause" then
-			if page=="Main" then
-				local banner=W.frame(scroll,"Horizon",U(0,0,0,y),U(1,-8,0,82),W.ink)
-				banner.ClipsDescendants=true
-				local gradient=Instance.new("UIGradient")
-				banner.BackgroundColor3=Color3.new(1,1,1)
-				gradient.Color=ColorSequence.new(Color3.fromRGB(57,68,61),Color3.fromRGB(164,136,92))
-				gradient.Rotation=90
-				gradient.Parent=banner
-				local function stroke(x:number,dy:number,w:number,h:number,angle:number)
-					local linePart=W.frame(banner,"Silhouette",U(1,x,0,dy),U(0,w,0,h),W.ink)
-					linePart.Rotation=angle
-				end
-				for i=0,2 do
-					local x=-70-86*i
-					local dy=12+i*16
-					stroke(x-12,dy,3,85,12)
-					stroke(x+5,dy,3,85,-12)
-					stroke(x-21,dy+8,40,3,0)
-					stroke(x-25,dy+17,48,3,0)
-					for k=1,3 do stroke(x-9,dy+12*k+8,17,2,if k%2==1 then 35 else -35) end
-					for j=0,1 do stroke(x-110,dy+18+9*j,90,1,-10) end
-				end
-				W.frame(banner,"Earth",U(0,0,1,-9),U(1,0,0,9),W.ink)
-				if width>430 then
-					W.label(banner,"СЕКТОР   /   07",U(0,14,0,5),U(0,160,0,32),17,W.paper)
-				end
-				y+=90
-			else line("Управление отключено. Мир продолжает жить.",true) end
+		if page=="Pause" then
+			line("Управление отключено. Мир продолжает жить.",true)
 			local ready=s.preview or s.online
-			add(if not ready then "Подключение…" elseif page=="Main" then "Войти в Зону" else "Продолжить",function()
+			add(if not ready then "Подключение…" else "Продолжить",function()
 				if s.preview or s.online then show("") end
 			end,true)
-			add("Настройки",function() back=page; show("Settings") end)
-			if s.online then add("Сохранения",function() back=page; show("Save") end) end
+			add("Настройки",function() open("Settings") end)
+			if s.online then add("Сохранения",function() open("Save") end) end
 			if s.preview then add("Связаться с проводником",function() s.npc="Проводник  /  Седой"; show("Talk") end) end
+			add("Управление",function() open("Controls") end)
+			add("Выйти в главное меню",function() show("Main") end)
+		elseif page=="Controls" then
 			line("Shift  бег    •    C  присесть    •    Q / E  наклоны    •    F  действие")
 			line("B  рюкзак    •    M  КПК    •    P  пауза    •    ПКМ  прицел    •    R  магазин")
 			line("T  бросить болт    •    G  граната    •    1 / 2 / 3  оружие")
@@ -203,13 +209,11 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 			line("Деньги   /   "..s.cash.." ₽")
 			line("Последняя запись   /   "..(if type(saved)=="number" then (if workspace:GetServerTimeNow()-saved<60 then "только что" else math.floor((workspace:GetServerTimeNow()-saved)/60).." мин назад") else "в этом сеансе ещё не было"))
 			add("Сохранить сейчас",function() request("save",0) end,true)
-			if confirm=="newgame" then
-				line("Рюкзак, деньги, задания и репутация будут стёрты. Вернуть их нельзя.",true)
-				add("Стереть и начать заново",function() request("newgame",0) end,true)
-				add("Отмена",close)
-			else
-				add("Начать заново",function() confirm="newgame"; draw() end)
-			end
+			add("Начать заново",function() show("NewGame") end)
+		elseif page=="NewGame" then
+			line("Рюкзак, деньги, задания и репутация будут стёрты. Вернуть их нельзя.",true)
+			add("Стереть и начать заново",function() request("newgame",0) end,true)
+			add("Отмена",close)
 		elseif page=="Ending" then
 			line("ИТОГ ЭКСПЕДИЦИИ",true)
 			line(endingNames[s.ending or ""] or "История завершена",true)
@@ -220,7 +224,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 			line("Связь с отрядом прервана.",true)
 			line("Ожидание возрождения…")
 		elseif page=="Settings" then
-			for _,pair in {{"bob","Покачивание"},{"sound","Звук"},{"fx","Эффекты состояний"}} do
+			for _,pair in {{"bob","Покачивание"},{"sound","Звук"},{"music","Музыка"},{"fx","Эффекты состояний"}} do
 				local id=pair[1]
 				add(pair[2].."     /     "..(if s.options[id] then "Вкл" else "Выкл"),function() s.options[id]=not s.options[id]; draw() end)
 			end
@@ -390,12 +394,14 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		confirm=nil
 		page=nextPage
 		s.message=""
-		cover.Visible=page~=""
-		if page=="" then W.gui.SelectedObject=nil end
+		cover.Visible=page~="" and page~="Intro"
+		if not cover.Visible then W.gui.SelectedObject=nil end
 		onChange(page)
 		draw()
 	end
-	scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
+	scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if page~="Main" then draw() end end)
+	menu.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if page=="Main" then draw() end end)
+	player:GetAttributeChangedSignal("ZoneNewGame"):Connect(function() if page=="Main" then draw() end end)
 	local function tick()
 		if page=="Loading" then
 			local state,ready="",true

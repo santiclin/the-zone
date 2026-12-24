@@ -20,7 +20,7 @@ local function item(name:string, price:number, kind:string, note:string):Item
 end
 local function new(preview:boolean):State
 	local s:State={speaker="",choices={},weapon="",fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
-		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
+		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
 		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",journal={},rep={},preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
 		cash=0, stats={},accepted=false,known=false}
 	if not s.preview then s.npc=""; s.greeting="" end

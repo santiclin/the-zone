@@ -13,6 +13,8 @@ local Hud=require(script.Parent.HudController)
 local Panel=require(script.Parent.PanelController)
 local Cinema=require(script.Parent.CinemaController)
 local Music=require(script.Parent.MusicController)
+local Actors=require(script.Parent.ActorAnimator)
+local Grass=require(script.Parent.GrassController)
 local Collection=game:GetService("CollectionService")
 local function start(screen:ScreenGui)
 	screen.ResetOnSpawn=false
@@ -25,6 +27,11 @@ local function start(screen:ScreenGui)
 	root.BackgroundTransparency=1
 	root.Parent=screen
 	local zone=script.Parent.Parent
+	Actors.start()
+	task.spawn(function()
+		local assets=zone:WaitForChild("WorldAssets",30)
+		if assets then Grass.start(assets) end
+	end)
 	-- Preview is opt-in. A slow server must never open the demo inventory.
 	local s=Data.new(Run:IsStudio() and script:GetAttribute("Preview")==true)
 	local hud=Hud.new(root,s)

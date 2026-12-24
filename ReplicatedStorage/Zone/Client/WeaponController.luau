@@ -1,10 +1,11 @@
 --!strict
 -- Оружие в руках от первого лица: сборка по ViewModels, отдача, перезарядка, вспышка.
+local RunService = game:GetService("RunService")
 local Models = require(script.Parent.ViewModels)
 
 type Mods = { [string]: string }
 type Look = { color: Color3, material: Enum.Material, transparency: number? }
-type Built = { part: Part, group: string, offset: CFrame }
+type Built = { part: BasePart, group: string, offset: CFrame }
 type Rig = {
 	spec: Models.Spec,
 	parts: { BasePart },
@@ -14,6 +15,7 @@ type Rig = {
 	muzzleGroup: string,
 	sight: number,
 	quiet: boolean,
+	scope: BasePart?,
 }
 
 local LOOKS: { [string]: Look } = {
@@ -30,6 +32,23 @@ local LOOKS: { [string]: Look } = {
 }
 local ALONG = CFrame.Angles(0, math.pi / 2, 0) -- цилиндр Roblox лежит вдоль X
 local DRAW = 0.35
+
+-- Готовые сетки оружия и рук. CFrame каждой детали записан относительно начала координат оружия.
+local function meshes(name: string): { BasePart }
+	local zone = script.Parent and script.Parent.Parent
+	local assets = zone and zone:FindFirstChild("WorldAssets")
+	local weapons = assets and assets:FindFirstChild("ViewWeapons")
+	local folder = weapons and weapons:FindFirstChild(name)
+	local list: { BasePart } = {}
+	if folder then
+		for _, child in folder:GetChildren() do
+			if child:IsA("BasePart") then
+				table.insert(list, child)
+			end
+		end
+	end
+	return list
+end
 
 -- 0 → 1 → 0 на отрезке [from, to].
 local function pulse(t: number, from: number, to: number): number
@@ -74,13 +93,31 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 		part.Size = size
 		part.Parent = parent
 		table.insert(rig.parts, part)
-		table.insert(rig.built, { part = part, group = group, offset = offset })
+		table.insert(rig.built, { part = part :: BasePart, group = group, offset = offset })
 	end
 	local function place(piece: Models.Piece, origin: Vector3)
 		local offset = CFrame.new(origin + piece.p) * CFrame.Angles(math.rad(piece.tilt or 0), 0, 0)
 		add(piece.m, piece.s, if piece.tube then offset * ALONG else offset, piece.g, piece.tube)
 	end
+	local function mesh(source: BasePart, offset: CFrame, group: string): BasePart
+		local part = source:Clone()
+		part.Name = group
+		part.Parent = parent
+		table.insert(rig.parts, part)
+		table.insert(rig.built, { part = part, group = group, offset = offset })
+		return part
+	end
+	local arms = meshes("Hands")
 	local function hand(at: Vector3, elbow: Vector3, group: string)
+		if #arms > 0 then
+			local suffix = if group == "right" then "R" else "L"
+			for _, piece in arms do
+				if piece.Name:sub(-1) == suffix then
+					mesh(piece, CFrame.new(at) * piece.CFrame, group)
+				end
+			end
+			return
+		end
 		add("glove", Vector3.new(0.19, 0.2, 0.24), CFrame.new(at), group)
 		local arm = CFrame.lookAt(at, elbow)
 		add("sleeve", Vector3.new(0.22, 0.22, 0.95), arm * CFrame.new(0, 0, -0.58), group)
@@ -88,8 +125,18 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 	end
 
 	local drum = mods.Magazine ~= nil and Models.fittings[mods.Magazine] ~= nil and spec.mag ~= nil
+	local ready = meshes(id)
+	for _, piece in ready do
+		local optic = piece.Name == "scope"
+		if not (drum and piece.Name == "mag") and not (optic and mods.Sight) then
+			local part = mesh(piece, piece.CFrame, if optic then "body" else piece.Name)
+			if optic then
+				rig.scope = part
+			end
+		end
+	end
 	for _, piece in spec.parts do
-		if not (drum and piece.g == "mag") then
+		if #ready == 0 and not (drum and piece.g == "mag") then
 			place(piece, Vector3.zero)
 		end
 	end
@@ -124,7 +171,42 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 	return rig
 end
 
+-- Движок собирает материал детали, когда она впервые попадает в кадр, и до этого ствол белый.
+-- Поэтому копии всех стволов всегда стоят в кадре: мелкие и почти прозрачные.
+local function warm()
+	local zone = script.Parent and script.Parent.Parent
+	local assets = zone and zone:WaitForChild("WorldAssets", 30)
+	local weapons = assets and assets:WaitForChild("ViewWeapons", 30)
+	local camera = workspace.CurrentCamera
+	if not (weapons and camera) then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "ZoneWarmWeapons"
+	local parts: { BasePart } = {}
+	for _, source in weapons:GetDescendants() do
+		if source:IsA("MeshPart") and source:FindFirstChildOfClass("SurfaceAppearance") then
+			local part = source:Clone()
+			part.Size = part.Size * (0.12 / math.max(part.Size.X, part.Size.Y, part.Size.Z))
+			part.Transparency = 0.98
+			part.CastShadow = false
+			part.Parent = folder
+			table.insert(parts, part)
+		end
+	end
+	folder.Parent = camera
+	local frames: { CFrame } = table.create(#parts)
+	RunService.RenderStepped:Connect(function()
+		local at = camera.CFrame
+		for i = 1, #parts do
+			frames[i] = at * CFrame.new((i - #parts / 2) * 0.14, -0.9, -2)
+		end
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end)
+end
+
 local function new()
+	task.spawn(warm)
 	local model = Instance.new("Model")
 	model.Name = "ZoneViewModel"
 	local flash = Instance.new("Part")
@@ -134,14 +216,37 @@ local function new()
 	flash.CanTouch = false
 	flash.CanQuery = false
 	flash.CastShadow = false
-	flash.Shape = Enum.PartType.Ball
-	flash.Material = Enum.Material.Neon
-	flash.Color = Color3.fromRGB(255, 214, 140)
-	flash.Size = Vector3.one * 0.26
+	flash.Size = Vector3.one * 0.05
 	flash.Transparency = 1
 	flash.Parent = model
+	local burst = Instance.new("ParticleEmitter")
+	burst.Texture = "rbxasset://textures/particles/explosion01_core_main.dds"
+	burst.Color = ColorSequence.new(Color3.fromRGB(255, 226, 168), Color3.fromRGB(255, 138, 52))
+	burst.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(1, 0.5) })
+	burst.Transparency = NumberSequence.new(0.1, 1)
+	burst.Lifetime = NumberRange.new(0.04, 0.07)
+	burst.Rotation = NumberRange.new(0, 360)
+	burst.Speed = NumberRange.new(4, 9)
+	burst.SpreadAngle = Vector2.new(12, 12)
+	burst.EmissionDirection = Enum.NormalId.Front
+	burst.LightEmission = 1
+	burst.LockedToPart = true
+	burst.Enabled = false
+	burst.Parent = flash
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(150, 148, 142))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1.1) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.78), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Lifetime = NumberRange.new(0.5, 0.9)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.Speed = NumberRange.new(1.5, 3)
+	smoke.Acceleration = Vector3.new(0, 1.4, 0)
+	smoke.EmissionDirection = Enum.NormalId.Front
+	smoke.Enabled = false
+	smoke.Parent = flash
 	local light = Instance.new("PointLight")
-	light.Color = flash.Color
+	light.Color = Color3.fromRGB(255, 200, 120)
 	light.Range = 14
 	light.Brightness = 3
 	light.Enabled = false
@@ -244,10 +349,12 @@ local function new()
 		end
 		workspace:BulkMoveTo(current.parts, current.frames, Enum.BulkMoveMode.FireCFrameChanged)
 		local lit = flare > 0
-		flash.Transparency = if lit then 0.2 else 1
 		light.Enabled = lit
-		if lit then
-			flash.CFrame = groups[current.muzzleGroup] * CFrame.new(current.muzzle)
+		flash.CFrame = groups[current.muzzleGroup] * CFrame.new(current.muzzle)
+		-- прицеливание через оптику: сама трубка не должна закрывать цель
+		local scope = current.scope
+		if scope then
+			scope.LocalTransparencyModifier = math.clamp((aim - 0.55) * 4, 0, 1)
 		end
 	end
 
@@ -269,6 +376,8 @@ local function new()
 			end
 			if bright and not current.quiet and not current.spec.melee then
 				flare = 0.045
+				burst:Emit(5)
+				smoke:Emit(2)
 			end
 			return current.spec.pitch, current.quiet
 		end,

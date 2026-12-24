@@ -66,7 +66,7 @@ local function start(screen:ScreenGui)
 		if menu then UIS.MouseBehavior=Enum.MouseBehavior.Default end
 		game:GetService("ProximityPromptService").Enabled=not menu
 	end)
-	panels.show("Main")
+	panels.show(if s.preview then "Main" else "Loading")
 	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)
 	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Health,false)
 	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
@@ -134,7 +134,7 @@ local function start(screen:ScreenGui)
 	local function press(name:string)
 		if UIS:GetFocusedTextBox() or Gui.MenuIsOpen then return end
 		if name=="Pause" or name=="Bag" or name=="PDA" then
-			if panels.current()=="Main" or panels.current()=="Death" then return end
+			if panels.current()=="Main" or panels.current()=="Death" or panels.current()=="Loading" then return end
 			if menu then panels.close() else panels.show(name) end
 			click()
 			return

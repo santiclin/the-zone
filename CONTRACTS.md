@@ -371,6 +371,8 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `MoveItem` | `uid, slot: number` | — (если слот занят, предметы меняются местами) |
 | `DropItem` | `uid, count?` | — (на земле появляется `Zone_Stash`) |
 | `SplitStack` | `uid, count` | `{ uid = newUid }` |
+| `SaveGame` | — | — (не чаще раза в 10 с) |
+| `NewGame` | — | — (стирает прогресс, персонаж появляется в лагере) |
 | `DialogChoose` | `npcId, index` | `{text, choices: {DialogChoice}}`; `index` из `choices`, 0 — к началу разговора |
 | `Buy` | `traderId, itemId, count` | — |
 | `Sell` | `traderId, uid, count` | `{ money = earned }` |
@@ -455,7 +457,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
-- **v6 (2026-12-24)**: диалоговые деревья. `DialogChoose(npcId, index)` → `ActionResult` (`TOO_FAR`, `NOT_FOUND`); в `TraderView` и `DialogView` добавлено `choices: {DialogChoice}`, в `TraderView` — `greeting`. Шесть заданий для объектов `steal_institute_docs`, `find_pioneer_flashdrive`, `shutdown_beta_emitter`, `disable_gamma_array`, `interact_reactor_core`, `confront_control_core`.
+- **v6 (2026-12-24)**: диалоговые деревья. `DialogChoose(npcId, index)` → `ActionResult` (`TOO_FAR`, `NOT_FOUND`); в `TraderView` и `DialogView` добавлено `choices: {DialogChoice}`, в `TraderView` — `greeting`. Шесть заданий для объектов `steal_institute_docs`, `find_pioneer_flashdrive`, `shutdown_beta_emitter`, `disable_gamma_array`, `interact_reactor_core`, `confront_control_core`. Меню сохранений: `SaveGame()`, `NewGame()`, атрибуты игрока `ZoneSavedAt` (серверное время) и `ZonePlayTime` (секунды).
 - **v5 (2026-12-23)**: модификации оружия. `AttachMod(weaponUid, modUid)`, `DetachMod(weaponUid, slot)` → `ActionResult` (`NOT_COMPATIBLE`, `MOD_SLOT_BUSY`, `NO_SPACE`, `BUSY`, `NOT_FOUND`). `ItemInstance.mods: {[ModSlot]: itemId}?`, `ItemDef.mod` (`slot`, `fits`, множители). Слоты `Muzzle`, `Sight`, `Magazine`. `Sell` оружия с модификациями отвечает `HAS_MODS`. Размер магазина на клиенте считать с прибавкой `mod.magazine`.
 - **v4 (2026-12-23)**: `ThrowItem(itemId, direction)` — бросок болта или гранаты из рюкзака (предмет с `ItemDef.throwable`), направление — единичный вектор взгляда, пауза 0.8 с; полёт и урон считает сервер. `Explosion(position, radius)` — вспышка и звук. Атрибут игрока `ZoneArtifactSignal` 0..1 (шаг 0.05) — сигнал детектора `tool_detector`, 0 без прибора. Предметы `tool_bolt`, `grenade_burr`, `tool_detector`. Разряженная болтом аномалия любого типа не наносит урон до перевзвода.
 - **v3 (2026-12-23)**: `QuestDef.excludes` и `QuestDef.ending`; `QuestSnapshot.ending: string?` и атрибут игрока `ZoneEnding` (`tuned`/`silence`/`open_air` или `""`); `ZoneState` NPC получил значение `Cover`; `ShotFired` приходит и от боя NPC между собой (до 300 studs от игрока); предмет `art_lodestar`; `DisableCombat` действует и на бой NPC с NPC. `ProfileData.ending`, `ProfileData.alife`, `ProfileVersion = 2`. Новых remotes нет.

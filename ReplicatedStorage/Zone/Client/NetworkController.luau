@@ -81,13 +81,14 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	local function ending(id:string?)
 		if not id or id=="" or id==s.ending then return end
 		s.ending=id
-		if s.online and current()~="Death" and current()~="Main" then show("Ending") end
+		if s.online and current()~="Death" and current()~="Main" and current()~="Loading" then show("Ending") end
 	end
 	player:GetAttributeChangedSignal("ZoneEnding"):Connect(function()
 		ending(player:GetAttribute("ZoneEnding"))
 	end)
 	local questTitles:{[string]:string}={}
 	local function quests(v:T.QuestSnapshot)
+		if not v.ending then s.ending=nil; s.endingText=nil end
 		ending(v.ending or player:GetAttribute("ZoneEnding"))
 		s.journal={}
 		s.sideQuests={}
@@ -161,7 +162,9 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	local F=Net.Functions
 	local function perform(action:string,i:number,j:number?):T.ActionResult
 		local it=s.bag[i]
-		if action=="abandon" and s.sideQuests[i] then
+		if action=="save" then return invoke(F.SaveGame)
+		elseif action=="newgame" then return invoke(F.NewGame)
+		elseif action=="abandon" and s.sideQuests[i] then
 			return invoke(F.AbandonQuest,s.sideQuests[i].id)
 		elseif action=="repair" and it and it.uid and it.repair then
 			return invoke(F.Repair,s.trader,it.uid)

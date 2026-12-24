@@ -315,7 +315,30 @@ function PlayerService.save(s: Session, release: boolean): boolean
 	end
 	s.profile.playTime += os.clock() - s.joinedAt
 	s.joinedAt = os.clock()
-	return DataService.save(s.player.UserId, snapshotProfile(s), release)
+	local ok = DataService.save(s.player.UserId, snapshotProfile(s), release)
+	if ok then
+		s.player:SetAttribute("ZoneSavedAt", Workspace:GetServerTimeNow())
+		s.player:SetAttribute("ZonePlayTime", math.floor(s.profile.playTime))
+	end
+	return ok
+end
+
+-- Начать с чистого профиля в той же сессии. Аренда сохранения остаётся за ней.
+function PlayerService.resetProfile(s: Session)
+	s.profile = Profile.new(os.time())
+	s.joinedAt = os.clock()
+	s.reloadToken += 1
+	s.reloading = false
+	s.jammed = {}
+	s.busyUntil = 0
+	s.interaction = nil
+	s.sprintRequested = false
+	s.sprinting = false
+	s.crouching = false
+	s.lastDamageBy = nil
+	for key in builders do
+		s.dirty[key] = true
+	end
 end
 
 local function newSession(player: Player): Session
@@ -396,6 +419,7 @@ local function onPlayerAdded(player: Player)
 	s.leaseToken = DataService.token(player.UserId)
 	s.loaded = true
 	s.joinedAt = os.clock()
+	player:SetAttribute("ZonePlayTime", math.floor(s.profile.playTime))
 	player:SetAttribute("ZoneLoaded", true)
 	player:SetAttribute("ZoneDead", false)
 	player.CharacterAdded:Connect(function(char)

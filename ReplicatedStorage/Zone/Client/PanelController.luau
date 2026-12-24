@@ -5,7 +5,8 @@ local UIS=game:GetService("UserInputService")
 local U=UDim2.new
 type State=Data.State
 type Drag={index:number,start:Vector2,input:InputObject,ghost:TextLabel?}
-local titles:{[string]:string}={Main="THE ZONE",Pause="Пауза",Bag="Рюкзак",Trade="Обмен",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Тихий сигнал",Death="Сигнал потерян"}
+local player=game:GetService("Players").LocalPlayer
+local titles:{[string]:string}={Loading="THE ZONE",Save="Сохранения",Main="THE ZONE",Pause="Пауза",Bag="Рюкзак",Trade="Обмен",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Тихий сигнал",Death="Сигнал потерян"}
 local endingNames:{[string]:string}={tuned="Настройка",silence="Тишина",open_air="Открытый эфир"}
 local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 	local cover=W.frame(root,"Overlay",U(),U(1,0,1,0),W.ink)
@@ -51,10 +52,10 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		scroll.ScrollingEnabled=true
 	end
 	local function close()
-		if page=="Death" or page=="Main" then return end
+		if page=="Death" or page=="Main" or page=="Loading" then return end
 		if confirm then confirm=nil; draw(); return end
 		if selected then selected=nil; draw(); return end
-		show(if page=="Settings" then back elseif page=="Trade" and s.preview then "Talk" else "")
+		show(if page=="Settings" or page=="Save" then back elseif page=="Trade" and s.preview then "Talk" else "")
 	end
 	local exit=W.button(panel,"Назад",U(1,-81,0,8),U(0,69,0,44),close)
 	-- Modal не ставим: курсор освобождает одна кнопка CursorUnlock в ClientController, пока открыто меню.
@@ -107,6 +108,16 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		end
 	end)
 	UIS.WindowFocusReleased:Connect(cancel)
+	local opened=os.clock()
+	local shown=""
+	-- Этапы входа: показываем то, что действительно ещё не готово.
+	local function steps():{{text:string,done:boolean}}
+		return {
+			{text="Местность",done=game:IsLoaded()},
+			{text="Связь с сервером и сохранение",done=s.online},
+			{text="Снаряжение",done=player.Character~=nil and player.Character:FindFirstChild("Humanoid")~=nil},
+		}
+	end
 	draw=function()
 		if page=="" then return end
 		cancel()
@@ -138,7 +149,8 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		end
 		title.Text=titles[page]
 		title.TextSize=if page=="Main" then 30 elseif width<350 then 19 else 24
-		exit.Visible=page~="Main" and page~="Death"
+		exit.Visible=page~="Main" and page~="Death" and page~="Loading"
+		cover.BackgroundTransparency=if page=="Loading" then 0 else .24
 		footer.Text=if s.message~="" then s.message elseif s.preview then "СЕКТОР  07    /    ТЕСТОВЫЙ КАНАЛ" else "ПОЛЕВАЯ СЕТЬ    /    ЗОНА"
 		if page=="Main" or page=="Pause" then
 			if page=="Main" then
@@ -174,10 +186,30 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 				if s.preview or s.online then show("") end
 			end,true)
 			add("Настройки",function() back=page; show("Settings") end)
+			if s.online then add("Сохранения",function() back=page; show("Save") end) end
 			if s.preview then add("Связаться с проводником",function() s.npc="Проводник  /  Седой"; show("Talk") end) end
 			line("Shift  бег    •    C  присесть    •    Q / E  наклоны    •    F  действие")
 			line("B  рюкзак    •    M  КПК    •    P  пауза    •    ПКМ  прицел    •    R  магазин")
 			line("T  бросить болт    •    G  граната    •    1 / 2 / 3  оружие")
+		elseif page=="Loading" then
+			line("Вход в закрытую зону",true)
+			for _,step in steps() do line((if step.done then "+   " else "…   ")..step.text,step.done) end
+			if os.clock()-opened>20 then line("Сервер отвечает дольше обычного. Подключение продолжается.") end
+		elseif page=="Save" then
+			local played=player:GetAttribute("ZonePlayTime")
+			local saved=player:GetAttribute("ZoneSavedAt")
+			line("Игра хранит одно сохранение. Оно обновляется само каждые две минуты и при выходе.")
+			if type(played)=="number" then line("В Зоне проведено   /   "..math.floor(played/3600).." ч "..math.floor(played/60)%60 .." мин") end
+			line("Деньги   /   "..s.cash.." ₽")
+			line("Последняя запись   /   "..(if type(saved)=="number" then (if workspace:GetServerTimeNow()-saved<60 then "только что" else math.floor((workspace:GetServerTimeNow()-saved)/60).." мин назад") else "в этом сеансе ещё не было"))
+			add("Сохранить сейчас",function() request("save",0) end,true)
+			if confirm=="newgame" then
+				line("Рюкзак, деньги, задания и репутация будут стёрты. Вернуть их нельзя.",true)
+				add("Стереть и начать заново",function() request("newgame",0) end,true)
+				add("Отмена",close)
+			else
+				add("Начать заново",function() confirm="newgame"; draw() end)
+			end
 		elseif page=="Ending" then
 			line("ИТОГ ЭКСПЕДИЦИИ",true)
 			line(endingNames[s.ending or ""] or "История завершена",true)
@@ -365,6 +397,12 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 	end
 	scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
 	local function tick()
+		if page=="Loading" then
+			local state,ready="",true
+			for _,step in steps() do state..=tostring(step.done); ready=ready and step.done end
+			state..=tostring(os.clock()-opened>20)
+			if ready and os.clock()-opened>1.5 then show("Main") elseif state~=shown then shown=state; draw() end
+		end
 		if page=="Death" and s.respawnAt>0 then
 			local left=math.max(0,math.ceil(s.respawnAt-workspace:GetServerTimeNow()))
 			footer.Text=if left>0 then "Возрождение через "..left.." с" else "Восстановление связи…"

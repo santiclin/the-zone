@@ -201,6 +201,7 @@ Config.Data = {
 	AutosaveInterval = 120,
 	SessionLockTimeout = 360, -- три автосейва: столько живёт аренда упавшего сервера
 	MaxLoadAttempts = 5,
+	ManualCooldown = 10, -- пауза между ручными сохранениями
 }
 
 Config.Rarity = {

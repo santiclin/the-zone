@@ -213,13 +213,59 @@ local function usePortal(player: Player, portal: Instance)
 	PlayerService.notify(player, "Warning", "Проход завален")
 end
 
+-- ============================================================ меню сохранений
+
+local menuCooldown: { [Player]: number } = {}
+
+local function menuReady(player: Player): boolean
+	local now = os.clock()
+	if now < (menuCooldown[player] or 0) then
+		return false
+	end
+	menuCooldown[player] = now + Config.Data.ManualCooldown
+	return true
+end
+
+local function saveGame(player: Player)
+	local s = PlayerService.ready(player)
+	if s == nil then
+		return Net.fail("NOT_READY", "Загрузка профиля…")
+	end
+	if not menuReady(player) then
+		return Net.fail("RATE_LIMITED", "Подождите несколько секунд")
+	end
+	if not PlayerService.save(s, false) then
+		return Net.fail("SAVE_FAILED", "Сохранить не удалось. Попробуйте позже")
+	end
+	return Net.ok(nil, "Сохранено")
+end
+
+local function newGame(player: Player)
+	local s = PlayerService.alive(player)
+	if s == nil then
+		return Net.fail("DEAD", "Недоступно")
+	end
+	if not menuReady(player) then
+		return Net.fail("RATE_LIMITED", "Подождите несколько секунд")
+	end
+	PlayerService.resetProfile(s)
+	restCooldown[player] = nil
+	player:SetAttribute("ZoneEnding", "")
+	PlayerService.spawnCharacter(s, RespawnService.spawnPoint(s))
+	PlayerService.save(s, false)
+	return Net.ok(nil, "Новая игра начата")
+end
+
 function RespawnService.init()
+	Net.onInvoke("SaveGame", saveGame)
+	Net.onInvoke("NewGame", newGame)
 	VitalsService.Died:Connect(onDied)
 	PlayerService.Loaded:Connect(function(s)
 		PlayerService.spawnCharacter(s, RespawnService.spawnPoint(s))
 	end)
 	PlayerService.Removing:Connect(function(s)
 		restCooldown[s.player] = nil
+		menuCooldown[s.player] = nil
 	end)
 
 	Markers.each(Tags.Campfire, function(inst)

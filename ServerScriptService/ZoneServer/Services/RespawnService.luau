@@ -256,7 +256,17 @@ local function newGame(player: Player)
 	return Net.ok(nil, "Новая игра начата")
 end
 
+-- Клиент показал или пропустил вступление: меню дальше предлагает «Продолжить».
+local function introDone(player: Player)
+	local s = PlayerService.ready(player)
+	if s then
+		s.profile.introSeen = true
+		player:SetAttribute("ZoneNewGame", false)
+	end
+end
+
 function RespawnService.init()
+	Net.onEvent("IntroDone", 1, 2, introDone)
 	Net.onInvoke("SaveGame", saveGame)
 	Net.onInvoke("NewGame", newGame)
 	VitalsService.Died:Connect(onDied)

@@ -55,6 +55,7 @@ function Profile.new(now: number): ProfileData
 		quests = QuestLogic.newLog(),
 		reputation = ReputationCore.new(),
 		respawnPoint = nil,
+		introSeen = false,
 		playTime = 0,
 		deaths = 0,
 		kills = {},
@@ -119,6 +120,7 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		quests = QuestLogic.sanitize(raw.quests, getQuest),
 		reputation = ReputationCore.sanitize(raw.reputation),
 		respawnPoint = if type(raw.respawnPoint) == "string" then raw.respawnPoint else nil,
+		introSeen = raw.introSeen ~= false, -- в прежних сохранениях поля нет: игра уже начата
 		playTime = if type(raw.playTime) == "number" then math.max(0, raw.playTime) else 0,
 		deaths = if type(raw.deaths) == "number" then math.max(0, math.floor(raw.deaths)) else 0,
 		kills = kills,

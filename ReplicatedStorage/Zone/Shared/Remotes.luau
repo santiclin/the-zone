@@ -41,6 +41,7 @@ Remotes.ClientEvents = {
 	SetSprint = "SetSprint", -- (sprinting: boolean)
 	SetCrouch = "SetCrouch", -- (crouching: boolean) стойку и скорость задаёт сервер
 	ThrowItem = "ThrowItem", -- (itemId: string, direction: Vector3) болт или граната из рюкзака
+	IntroDone = "IntroDone", -- () вступление показано или пропущено
 	CloseInteraction = "CloseInteraction", -- () игрок закрыл окно торговли/диалога
 }
 

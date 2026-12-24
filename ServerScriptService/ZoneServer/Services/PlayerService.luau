@@ -287,6 +287,17 @@ function PlayerService.spawnCharacter(s: Session, cf: CFrame)
 	if not ok and player.Parent then
 		(player :: any):LoadCharacter()
 	end
+	-- Roblox сам ставит персонажа на SpawnLocation, иногда уже после CharacterAdded.
+	-- Персонаж ещё закреплён (freezeBriefly), поэтому сместить его мог только движок.
+	local target = cf + Vector3.new(0, 3, 0)
+	local deadline = os.clock() + 1
+	repeat
+		local char = player.Character
+		if char and (char:GetPivot().Position - target.Position).Magnitude > 2 then
+			char:PivotTo(target)
+		end
+		task.wait(0.1)
+	until os.clock() > deadline or not player:IsDescendantOf(game)
 end
 
 -- ============================================================ загрузка и сохранение
@@ -326,6 +337,7 @@ end
 -- Начать с чистого профиля в той же сессии. Аренда сохранения остаётся за ней.
 function PlayerService.resetProfile(s: Session)
 	s.profile = Profile.new(os.time())
+	s.player:SetAttribute("ZoneNewGame", true)
 	s.joinedAt = os.clock()
 	s.reloadToken += 1
 	s.reloading = false
@@ -420,6 +432,7 @@ local function onPlayerAdded(player: Player)
 	s.loaded = true
 	s.joinedAt = os.clock()
 	player:SetAttribute("ZonePlayTime", math.floor(s.profile.playTime))
+	player:SetAttribute("ZoneNewGame", not s.profile.introSeen)
 	player:SetAttribute("ZoneLoaded", true)
 	player:SetAttribute("ZoneDead", false)
 	player.CharacterAdded:Connect(function(char)

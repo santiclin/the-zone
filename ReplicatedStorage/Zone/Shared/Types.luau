@@ -216,6 +216,7 @@ export type ProfileData = {
 	quests: QuestLog,
 	reputation: { [string]: number },
 	respawnPoint: string?,
+	introSeen: boolean, -- вступление показано, игра начата
 	playTime: number,
 	deaths: number,
 	kills: { [string]: number },

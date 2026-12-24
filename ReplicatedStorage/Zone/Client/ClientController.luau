@@ -94,6 +94,7 @@ local function start(screen:ScreenGui)
 			if s.options.fx and not menu then feedback.hit(amount) end
 		end,
 		shot=feedback.shot,
+		boom=feedback.boom,
 		push=function(impulse:Vector3)
 			local h=humanoid
 			local body=h and h.RootPart
@@ -162,6 +163,15 @@ local function start(screen:ScreenGui)
 					task.delay(3,function() if s.message==info then s.message="" end end)
 				end
 			end
+		elseif name=="Bolt" or name=="Grenade" then
+			local item=if name=="Bolt" then s.bolt else s.grenade
+			if item and workspace.CurrentCamera then
+				s.send("ThrowItem",item,workspace.CurrentCamera.CFrame.LookVector)
+			elseif s.online then
+				local none=if name=="Bolt" then "Болтов нет" else "Гранат нет"
+				s.message=none
+				task.delay(2,function() if s.message==none then s.message="" end end)
+			end
 		elseif name=="Primary" or name=="Secondary" or name=="Melee" then s.send("SwitchWeapon",name)
 		end
 	end
@@ -173,7 +183,7 @@ local function start(screen:ScreenGui)
 	local keys:{[string]:{Enum.KeyCode}}={Bag={K.B,K.ButtonY},PDA={K.M,K.DPadUp},Pause={K.P,K.ButtonSelect},
 		Use={K.F,K.DPadDown},Run={K.LeftShift,K.ButtonL3},Crouch={K.C,K.ButtonB},Left={K.Q,K.ButtonL1},Right={K.E,K.ButtonR1},
 		Aim={K.MouseRightButton,K.ButtonL2},Fire={K.MouseLeftButton,K.ButtonR2},Reload={K.R,K.ButtonX},
-		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3}}
+		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3},Bolt={K.T},Grenade={K.G}}
 	local W=require(script.Parent.Widgets)
 	local pad=W.frame(hud.root,"Touch",UDim2.new(),UDim2.fromScale(1,1),W.ink)
 	pad.BackgroundTransparency=1
@@ -184,7 +194,7 @@ local function start(screen:ScreenGui)
 	adapt()
 	local touch:{[string]:{string}}={Pause={"II","1"},PDA={"КПК","2"},Bag={"Вещи","3"},
 		Crouch={"Сесть","4"},Run={"Бег","5"},Use={"Дейст.","6"},Reload={"Маг.","7"},Aim={"Цель","8"},Fire={"Огонь","9"},
-		Left={"↶","10"},Right={"↷","11"},Primary={"1","12"},Secondary={"2","13"},Melee={"3","14"}}
+		Left={"↶","10"},Right={"↷","11"},Primary={"1","12"},Secondary={"2","13"},Melee={"3","14"},Bolt={"Болт","15"},Grenade={"Гран.","16"}}
 	for name,codes in keys do
 		local action=Instance.new("InputAction")
 		action.Name=name
@@ -312,7 +322,10 @@ local function start(screen:ScreenGui)
 		end
 		panels.tick()
 		if not active then return end
-		local msg=if gun.busy() then "ПЕРЕЗАРЯДКА" elseif s.message~="" then s.message elseif crouch then "ПРИСЕД" elseif pace then "БЕГ" else s.ammo
+		local found=tonumber(player:GetAttribute("ZoneArtifactSignal")) or 0
+		hud.signal(found)
+		feedback.signal(found)
+		local msg=if gun.busy() then "ПЕРЕЗАРЯДКА" elseif s.message~="" then s.message elseif crouch then "ПРИСЕД" elseif pace then "БЕГ" else s.ammo..(if s.bolts>0 then "     Болты  "..s.bolts else "")..(if s.grenades>0 then "     Гранаты  "..s.grenades else "")
 		local assets=zone:FindFirstChild("WorldAssets")
 		local world=assets and assets:FindFirstChild("WorldState")
 		if world and (world:GetAttribute("IsBlowoutLethal") or world:GetAttribute("BlowoutPhase")=="Warning") then

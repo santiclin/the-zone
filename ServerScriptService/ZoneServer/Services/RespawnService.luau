@@ -79,20 +79,20 @@ end
 -- ============================================================ смерть
 
 local CAUSE_TEXT: { [string]: string } = {
-	Bullet = "застрелен",
-	Claw = "растерзан",
-	Melee = "забит",
-	Fire = "сгорел",
-	Electric = "убит током",
-	Chemical = "разъеден кислотой",
-	Radiation = "погиб от облучения",
-	Gravity = "раздавлен аномалией",
-	Psi = "сошёл с ума",
-	Fall = "разбился",
-	Starvation = "умер от голода",
-	Dehydration = "умер от жажды",
-	Bleeding = "истёк кровью",
-	Emission = "погиб в выбросе",
+	Bullet = "ранение",
+	Claw = "раны от когтей",
+	Melee = "удар",
+	Fire = "ожоги",
+	Electric = "удар током",
+	Chemical = "кислота",
+	Radiation = "облучение",
+	Gravity = "гравитационная аномалия",
+	Psi = "пси-воздействие",
+	Fall = "падение",
+	Starvation = "голод",
+	Dehydration = "жажда",
+	Bleeding = "кровопотеря",
+	Emission = "выброс",
 }
 
 local function onDied(s: Session, cause: string, killer: string?, position: Vector3)
@@ -135,7 +135,7 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 		stashPosition = stashPos,
 	}
 	Net.send(s.player, "Death", info)
-	local text = "Вы " .. (CAUSE_TEXT[cause] or "погибли") .. (if killer then " (" .. killer .. ")" else "")
+	local text = "Причина смерти: " .. (CAUSE_TEXT[cause] or "неизвестна") .. (if killer then " (" .. killer .. ")" else "")
 	PlayerService.notify(s.player, "Danger", text, D.RespawnDelay)
 
 	task.delay(D.RespawnDelay, function()

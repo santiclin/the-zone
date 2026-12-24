@@ -22,6 +22,11 @@ local function new()
 	local voiceIndex=1
 	local audible=false
 	local lastReport=0
+	local blast=voice("128799811976358",.6)
+	blast.PlaybackSpeed=.45
+	local chirp=voice("9119717523",.3)
+	chirp.PlaybackSpeed=2.2
+	local nextChirp=0
 	local geiger=voice("17541330396",.17)
 	geiger.Looping=true
 	local tint=Instance.new("ColorCorrectionEffect")
@@ -97,6 +102,33 @@ local function new()
 			end
 		end
 	end
+	local function boom(position:Vector3,radius:number)
+		local cam=workspace.CurrentCamera
+		if not cam then return end
+		local distance=(position-cam.CFrame.Position).Magnitude
+		if distance>700 then return end
+		if audible then
+			blast.Volume=.8/(1+distance/70)
+			blast.TimePosition=0
+			blast:Play()
+		end
+		local core=glow(Vector3.one*2,CFrame.new(position),.35)
+		core.Shape=Enum.PartType.Ball
+		Tween:Create(core,TweenInfo.new(.3,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.one*radius*.7}):Play()
+		local light=Instance.new("PointLight")
+		light.Color=core.Color
+		light.Range=math.min(60,radius*2)
+		light.Brightness=8
+		light.Parent=core
+		Tween:Create(light,TweenInfo.new(.35),{Brightness=0}):Play()
+	end
+	-- The detector chirps faster as the artifact gets closer.
+	local function signal(level:number)
+		if level<=0 or not audible or os.clock()<nextChirp then return end
+		nextChirp=os.clock()+1.4-1.25*math.min(level,1)
+		chirp.TimePosition=0
+		chirp:Play()
+	end
 	local function update(hp:number,rad:number,enabled:boolean,audio:boolean)
 		audible=audio
 		local hurt=if enabled then math.clamp((40-hp)/40,0,1) else 0
@@ -110,7 +142,7 @@ local function new()
 		end
 		if not audio then reload:Stop() end
 	end
-	return {update=update,hit=hit,shot=shot,click=function() click.TimePosition=0; click:Play() end,
+	return {update=update,hit=hit,shot=shot,boom=boom,signal=signal,click=function() click.TimePosition=0; click:Play() end,
 		reload=function() reload.TimePosition=0; reload:Play() end}
 end
 return {new=new}

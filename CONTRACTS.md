@@ -440,4 +440,16 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 ---
 
 ## 6. Client UI & Input Contracts (Claude Code)
-*(Append Client HUD hooks, PDA map bounds/projection settings, and Input Action contracts below.)*
+
+| Действие | Клавиатура | Геймпад |
+|---|---|---|
+| Рюкзак / КПК / Пауза | B / M / P | Y / D-Pad ↑ / Select |
+| Действие / присед / бег | F / C / Shift | D-Pad ↓ / B / L3 |
+| Наклоны | Q, E | L1, R1 |
+| Огонь / прицел / перезарядка | ЛКМ / ПКМ / R | R2 / L2 / X |
+| Оружие | 1, 2, 3 | D-Pad ←, →, R3 |
+| Болт / граната | T / G | нет свободных кнопок |
+
+- `ThrowItem` получает `Camera.CFrame.LookVector`; подъём дуги добавляет сервер.
+- Полоса «Сверчок» показывает `ZoneArtifactSignal`, писк учащается с 1.4 до 0.15 с.
+- Демо включается только атрибутом `Preview` у `ClientController` в Studio.

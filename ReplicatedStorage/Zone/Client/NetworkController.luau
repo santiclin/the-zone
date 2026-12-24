@@ -5,7 +5,7 @@ local Net=require(Shared.Remotes)
 local Items=require(Shared.Items)
 local Config=require(Shared.Config)
 local Data=require(script.Parent.MockData)
-export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3})->(),push:(Vector3)->()}
+export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3})->(),push:(Vector3)->(),boom:(Vector3,number)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -30,6 +30,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.cash=v.money
 		s.equipped=nil
 		s.ammo=""
+		s.bolt,s.bolts,s.grenade,s.grenades=nil,0,nil,0
 		for _,entry in v.items do
 			local def=Items.get(entry.id)
 			if not def then continue end
@@ -37,7 +38,15 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			for slot,uid in v.equipment do if uid==entry.uid then worn=slot end end
 			s.bag[entry.slot]={count=entry.count,repair=repairs[entry.uid],id=entry.id,uid=entry.uid,price=def.basePrice,sell=prices[entry.uid],kind=def.category,
 				name=def.name..(if entry.count>1 then " ×"..entry.count else ""),note=def.description,
-				slot=Items.equipSlotKind(def),worn=worn}
+				slot=Items.equipSlotKind(def),worn=worn,usable=def.consumable~=nil or Items.equipSlotKind(def)~=nil}
+			local throwable=def.throwable
+			if throwable and throwable.kind=="Bolt" then
+				s.bolt=entry.id
+				s.bolts+=entry.count
+			elseif throwable then
+				s.grenade=s.grenade or entry.id
+				if s.grenade==entry.id then s.grenades+=entry.count end
+			end
 			if worn and worn==v.activeWeapon and def.weapon then
 				s.equipped=entry.slot
 				s.rpm=def.weapon.rpm
@@ -45,6 +54,26 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 				s.automatic=def.weapon.automatic
 				s.ammo=def.name.."   "..tostring(entry.loaded or "—")
 			end
+		end
+		-- What can be put on or taken off each gun, so the panel needs no item database.
+		for _,entry in v.items do
+			local def=Items.get(entry.id)
+			local it=s.bag[entry.slot]
+			if not def or not it or not def.weapon or def.weapon.kind~="Firearm" then continue end
+			local mods:{Data.ModAction}={}
+			local fitted:{[string]:string}=entry.mods or {}
+			for slot,id in fitted do
+				local mod=Items.get(id)
+				table.insert(mods,{label="Снять   /   "..(if mod then mod.name else id),slot=slot})
+			end
+			for _,other in v.items do
+				local mod=Items.get(other.id)
+				if mod and mod.mod and not fitted[mod.mod.slot] and table.find(mod.mod.fits,entry.id) then
+					table.insert(mods,{label="Установить   /   "..mod.name,from=other.slot})
+				end
+			end
+			table.sort(mods,function(a,b) return a.label<b.label end)
+			it.mods=mods
 		end
 		if current()=="Bag" or current()=="Trade" then refresh() end
 	end
@@ -57,11 +86,13 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	player:GetAttributeChangedSignal("ZoneEnding"):Connect(function()
 		ending(player:GetAttribute("ZoneEnding"))
 	end)
+	local questTitles:{[string]:string}={}
 	local function quests(v:T.QuestSnapshot)
 		ending(v.ending or player:GetAttribute("ZoneEnding"))
 		s.journal={}
 		s.sideQuests={}
 		for _,q in v.active do
+			questTitles[q.id]=q.title
 			if not q.story then table.insert(s.sideQuests,{id=q.id,title=q.title}) end
 			table.insert(s.journal,q.title.."   /   "..q.description)
 			for _,obj in q.objectives do table.insert(s.journal,obj.text.."   "..obj.current.." / "..obj.required) end
@@ -76,7 +107,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	end
 	local function offers(list:{T.QuestView},turns:{string})
 		s.offers={}
-		for _,id in turns do table.insert(s.offers,{id=id,label="Сдать   /   "..id,turn=true}) end
+		for _,id in turns do table.insert(s.offers,{id=id,label="Сдать   /   "..(questTitles[id] or id),turn=true}) end
 		for _,q in list do table.insert(s.offers,{id=q.id,label="Принять   /   "..q.title,turn=false}) end
 	end
 	local function trader(v:T.TraderView)
@@ -130,6 +161,11 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			return invoke(F.Repair,s.trader,it.uid)
 		elseif action=="drop" and it and it.uid then
 			return invoke(F.DropItem,it.uid,1)
+		elseif (action=="attach" or action=="detach") and it and it.uid and it.mods and j then
+			local change=it.mods[j]
+			local part=if change and change.from then s.bag[change.from] else nil
+			if part and part.uid then return invoke(F.AttachMod,it.uid,part.uid)
+			elseif change and change.slot then return invoke(F.DetachMod,it.uid,change.slot) end
 		elseif action=="split" and it and it.uid and j and j>0 and j<(it.count or 1) then
 			return invoke(F.SplitStack,it.uid,j)
 		elseif action=="quest" and s.offers[i] then
@@ -176,6 +212,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.ShotFired).OnClientEvent:Connect(function(_shooter:Instance?,origin:Vector3,endpoints:{Vector3},_weapon:string)
 		effects.shot(origin,endpoints)
 	end)
+	Net.event(E.Explosion).OnClientEvent:Connect(effects.boom)
 	Net.event(E.AnomalyImpulse).OnClientEvent:Connect(effects.push)
 	Net.event(E.ItemUsed).OnClientEvent:Connect(function(id:string,duration:number)
 		s.useTime=duration

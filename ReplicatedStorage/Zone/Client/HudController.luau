@@ -19,6 +19,16 @@ local function new(root:Frame,s:Data.State)
 	end
 	local weight=W.label(block,"",U(0,10,0,108),U(1,-16,0,21),13,W.paper)
 	local injury=W.label(block,"",U(0,10,0,130),U(1,-16,0,22),13,W.brass)
+	local detector=W.frame(hud,"Detector",U(0,14,1,-206),U(0,216,0,27),W.ink)
+	detector.BackgroundTransparency=.11
+	detector.Visible=false
+	W.label(detector,"Сверчок",U(0,10,0,4),U(0,74,0,18),13,W.paper)
+	local scale=W.frame(detector,"Track",U(0,85,0,11),U(0,121,0,5),W.key)
+	local level=W.frame(scale,"Level",U(),U(),W.brass)
+	local function signal(value:number)
+		detector.Visible=value>0
+		if value>0 then level.Size=U(math.clamp(value,0,1),0,1,0) end
+	end
 	local progress=W.frame(hud,"UseProgress",U(.5,-90,.5,55),U(0,180,0,5),W.ink)
 	local fill=W.frame(progress,"Fill",U(),U(),W.sage)
 	progress.Visible=false
@@ -104,6 +114,6 @@ local function new(root:Frame,s:Data.State)
 		info.Text=status
 		dot.Visible=not ads
 	end
-	return {root=hud,update=update,hurt=hurt,track=track}
+	return {root=hud,update=update,signal=signal,hurt=hurt,track=track}
 end
 return {new=new}

@@ -177,6 +177,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 			if s.preview then add("Связаться с проводником",function() s.npc="Проводник  /  Седой"; show("Talk") end) end
 			line("Shift  бег    •    C  присесть    •    Q / E  наклоны    •    F  действие")
 			line("B  рюкзак    •    M  КПК    •    P  пауза    •    ПКМ  прицел    •    R  магазин")
+			line("T  бросить болт    •    G  граната    •    1 / 2 / 3  оружие")
 		elseif page=="Ending" then
 			line("ИТОГ ЭКСПЕДИЦИИ",true)
 			line(endingNames[s.ending or ""] or "История завершена",true)
@@ -201,7 +202,11 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 				local k=idx
 				line(item.name,true)
 				line(item.note)
-				add(if s.equipped==k or item.worn then "Убрать" elseif item.slot or item.kind=="Оружие" then "Экипировать" else "Использовать",function() request("use",k) end,true)
+				if item.usable~=false then add(if s.equipped==k or item.worn then "Убрать" elseif item.slot or item.kind=="Оружие" then "Экипировать" else "Использовать",function() request("use",k) end,true) end
+				local changes:{Data.ModAction}=item.mods or {}
+				for m,change in changes do
+					add(change.label,function() request(if change.from then "attach" else "detach",k,m) end)
+				end
 				if s.online and item.uid then
 					local count=item.count or 1
 					if count>1 then

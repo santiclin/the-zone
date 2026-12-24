@@ -89,6 +89,11 @@ export type Npc = {
 	routeIndex: number,
 	routeGoal: Vector3,
 	nextPathAt: number,
+	stallPos: Vector3, -- где NPC был при последней проверке движения
+	stallAt: number,
+	needPath: boolean, -- цель может быть на другом этаже: не верить прямой линии
+	shelters: { Vector3 }?, -- укрытия на время выброса, от ближнего к дальнему
+	shelterIndex: number,
 	pathing: boolean,
 	nearPlayer: boolean,
 	nextNearCheck: number,
@@ -388,6 +393,11 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		routeIndex = 1,
 		routeGoal = ground,
 		nextPathAt = 0,
+		stallPos = Vector3.zero,
+		stallAt = 0,
+		needPath = false,
+		shelters = nil,
+		shelterIndex = 1,
 		pathing = false,
 		nearPlayer = false,
 		nextNearCheck = 0,
@@ -666,6 +676,7 @@ local function moveTo(npc: Npc, position: Vector3, run: boolean)
 		npc.humanoid.WalkSpeed = speed
 	end
 	npc.dest = position
+	npc.needPath = false
 end
 
 local function stop(npc: Npc)
@@ -685,6 +696,7 @@ local function playerWithin(position: Vector3, radius: number): boolean
 end
 
 local pathJobs = 0
+local emission = false -- идёт предупреждение или сам выброс
 
 -- Построить обход к цели. Расчёт асинхронный: до ответа NPC продолжает идти по прямой.
 local function requestPath(npc: Npc, dest: Vector3, now: number)
@@ -697,7 +709,8 @@ local function requestPath(npc: Npc, dest: Vector3, now: number)
 	task.spawn(function()
 		local size = npc.root.Size
 		local path = PathfindingService:CreatePath({
-			AgentRadius = math.max(2, math.max(size.X, size.Z) / 2 + 0.5),
+			-- в укрытие ведут узкие двери: там запас от стен минимальный
+			AgentRadius = if npc.needPath then math.max(size.X, size.Z) / 2 + 0.1 else math.max(2, math.max(size.X, size.Z) / 2 + 0.5),
 			AgentHeight = 5,
 			AgentCanJump = true,
 		})
@@ -710,7 +723,12 @@ local function requestPath(npc: Npc, dest: Vector3, now: number)
 			return
 		end
 		if not ok or path.Status ~= Enum.PathStatus.Success then
-			npc.nextPathAt = os.clock() + A.PathRetry * 2
+			if emission and npc.needPath then
+				npc.shelterIndex += 1 -- сюда не дойти: пробуем следующее укрытие
+				npc.nextPathAt = os.clock()
+			else
+				npc.nextPathAt = os.clock() + A.PathRetry * 2
+			end
 			return
 		end
 		local points: { Route.Point } = {}
@@ -751,12 +769,22 @@ local function steer(npc: Npc, now: number)
 	end
 	local target = dest
 	local route = npc.route
+	-- упёрся в угол или столб: маршрут строится заново с этого места
+	if (pos - npc.stallPos).Magnitude > 1 then
+		npc.stallPos = pos
+		npc.stallAt = now
+	elseif route and now - npc.stallAt > A.RouteStall then
+		npc.stallAt = now
+		npc.route = nil
+		route = nil
+		npc.humanoid.Jump = true
+	end
 	if route and not Route.valid(npc.routeGoal.X, npc.routeGoal.Z, dest.X, dest.Z, 8) then
 		npc.route = nil
 		route = nil
 	end
 	if route then
-		local index = Route.advance(route, npc.routeIndex, pos.X, pos.Z, 3)
+		local index = Route.advance(route, npc.routeIndex, pos.X, pos.Z, if npc.needPath then 1.5 else 3)
 		if index then
 			npc.routeIndex = index
 			local point = route[index]
@@ -767,8 +795,11 @@ local function steer(npc: Npc, now: number)
 		else
 			npc.route = nil
 		end
-	elseif npc.nearPlayer and wallAhead(npc, dest) then
+	elseif npc.nearPlayer and (npc.needPath or wallAhead(npc, dest)) then
 		requestPath(npc, dest, now)
+		if npc.needPath then
+			return -- по прямой в укрытие не попасть: ждём маршрут
+		end
 	end
 	-- MoveTo сам прекращается через 8 с, поэтому цель иногда повторяется
 	local sent = npc.sent
@@ -1084,6 +1115,51 @@ local function patrol(npc: Npc, now: number)
 	setState(npc, "Patrol")
 end
 
+-- На время выброса люди бегут в укрытия. Вызывает WorldEventService при смене фазы.
+function AIService.setEmission(active: boolean)
+	if emission == active then
+		return
+	end
+	emission = active
+	for _, npc in npcs do
+		npc.shelters = nil
+		npc.shelterIndex = 1
+	end
+end
+
+-- true — тик потрачен на укрытие от выброса.
+local function hide(npc: Npc, now: number): boolean
+	if not emission or npc.archetype.kind ~= "Human" then
+		return false
+	end
+	local spots: { Vector3 } = npc.shelters or EnvironmentService.sheltersNear(npc.root.Position, A.ShelterRange)
+	npc.shelters = spots
+	local spot: Vector3? = spots[npc.shelterIndex]
+	if spot == nil then
+		return false
+	end
+	if not EnvironmentService.isSheltered(npc.root.Position) then
+		moveTo(npc, spot, true)
+		npc.needPath = true
+		setState(npc, "Flee")
+		return true
+	end
+	-- внутри: стоять на месте и отвечать только тем, кого видно
+	stop(npc)
+	local s = chooseTarget(npc, now)
+	local root = s and s.root
+	if s and root then
+		local dist = (root.Position - npc.root.Position).Magnitude
+		if dist <= npc.archetype.attack.range and canSee(npc, s, dist) then
+			setState(npc, "Attack")
+			attack(npc, s, dist, now)
+			return true
+		end
+	end
+	setState(npc, "Idle")
+	return true
+end
+
 local function think(npc: Npc, now: number)
 	local a = npc.archetype
 	if npc.expiresAt and now > npc.expiresAt and npc.target == nil and npc.foe == nil then
@@ -1110,6 +1186,10 @@ local function think(npc: Npc, now: number)
 			runFrom(npc, r.Position, now)
 			return
 		end
+	end
+
+	if hide(npc, now) then
+		return
 	end
 
 	-- раненый или мирный NPC бежит и от враждебного NPC

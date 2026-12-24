@@ -255,9 +255,14 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 				end)
 				if s.accepted then line("Ищи пропавший дозор у вышки к северу от насыпи.") end
 			end
+			for i,choice in s.choices do
+				add(choice.text,function() request("say",i) end)
+			end
+			if s.online and s.trader~="" then add("К обмену",function() show("Trade") end,true) end
 			add("Закончить разговор",function() show("") end)
 		elseif page=="Trade" then
 			line(s.npc.."    /    "..s.cash.." ₽",true)
+			if s.online and #s.choices>0 then add("Поговорить",function() show("Talk") end,true) end
 			for i,it in s.shop do add("Купить   •   "..it.name.."   /   "..it.price.." ₽",function() request("buy",i) end) end
 			for i,it in s.bag do
 				if it.repair then
@@ -346,7 +351,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 	end
 	show=function(nextPage:string)
 		if nextPage=="" and not s.preview and not s.online then nextPage="Main" end
-		if (page=="Talk" or page=="Trade") and nextPage~=page then s.send("CloseInteraction") end
+		if (page=="Talk" or page=="Trade") and nextPage~="Talk" and nextPage~="Trade" then s.send("CloseInteraction") end
 		selected=nil
 		cancel()
 		previous=""

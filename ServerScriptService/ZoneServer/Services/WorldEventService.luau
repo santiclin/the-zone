@@ -53,6 +53,7 @@ local function setPhase(phase: Types.WorldEventPhase, duration: number, message:
 	}
 	local zone = ReplicatedStorage.Zone
 	zone:SetAttribute("EmissionPhase", phase)
+	AIService.setEmission(phase == "Warning" or phase == "Active")
 	zone:SetAttribute("EmissionEndsAt", emission.endsAt)
 	Net.sendAll("WorldEvent", emission)
 end

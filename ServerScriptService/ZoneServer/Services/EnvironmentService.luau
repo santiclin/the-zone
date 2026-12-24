@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Tags = require(ReplicatedStorage.Zone.Shared.Tags)
+local Shelter = require(game:GetService("ServerStorage").ZoneServer.Core.Shelter)
 
 local Lib = script.Parent.Parent.Lib
 local Markers = require(Lib.Markers)
@@ -56,6 +57,34 @@ function EnvironmentService.isSheltered(position: Vector3): boolean
 	end
 	local z = EnvironmentService.safeZoneAt(position)
 	return z ~= nil and z.shelter
+end
+
+-- Точки внутри укрытий поблизости, от ближнего к дальнему.
+function EnvironmentService.sheltersNear(position: Vector3, range: number): { Vector3 }
+	local parts: { BasePart } = {}
+	local places: { Shelter.Place } = {}
+	local function add(part: BasePart)
+		if part.Parent then
+			table.insert(parts, part)
+			table.insert(places, { x = part.Position.X, y = part.Position.Y, z = part.Position.Z })
+		end
+	end
+	for part in shelters do
+		add(part)
+	end
+	for part, z in safeZones do
+		if z.shelter then
+			add(part)
+		end
+	end
+	local spots: { Vector3 } = {}
+	for _, index in Shelter.ranked(places, position.X, position.Y, position.Z, range, 25) do
+		-- разные NPC встают в разных местах, чтобы не толкаться в одной точке
+		local part = parts[index]
+		local offset = Vector3.new((math.random() - 0.5) * part.Size.X * 0.5, 0, (math.random() - 0.5) * part.Size.Z * 0.5)
+		table.insert(spots, Markers.floor((part.CFrame * CFrame.new(offset)).Position))
+	end
+	return spots
 end
 
 function EnvironmentService.radiationAt(position: Vector3): number

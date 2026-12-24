@@ -370,6 +370,92 @@ add({
 	rewards = { money = 600, reputation = { Researchers = 50 } },
 })
 
+-- ============================================================ «Четыре рубильника»: привал, НИИ «Колос» и узлы сигнала
+
+add({
+	id = "side_kolos_docs",
+	title = "Бумаги «Колоса»",
+	description = "Хозяин привала говорит, что по ночам в институте горит свет, хотя тока там нет. Сходите и заберите документы, пока их не вывезли.",
+	giver = "giver_tavern",
+	story = false,
+	requires = { "story_02_depot" },
+	objectives = {
+		{ kind = "Reach", target = "research_institute", count = 1, text = "Добраться до НИИ «Колос»" },
+		{ kind = "Interact", target = "steal_institute_docs", count = 1, text = "Забрать документы института" },
+	},
+	rewards = { money = 1400, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 50 } },
+})
+
+add({
+	id = "side_kolos_pioneer",
+	title = "Первый, кто спустился",
+	description = "В бумагах есть имя человека, который дошёл до коллектора под институтом раньше всех. Он оставил там тайник. Спуск — через люк во дворе НИИ.",
+	giver = "giver_tavern",
+	story = false,
+	requires = { "side_kolos_docs" },
+	objectives = {
+		{ kind = "Reach", target = "institute_collector", count = 1, text = "Спуститься в коллектор" },
+		{ kind = "Interact", target = "find_pioneer_flashdrive", count = 1, text = "Найти запись первопроходца" },
+	},
+	rewards = { money = 1800, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 60 } },
+})
+
+add({
+	id = "side_node_beta",
+	title = "Узел «Бета»",
+	description = "Запись описывает два узла, которые усиливают сигнал. Вельц хочет измерить, что изменится, если один отключить. Вход в «Бету» — на болотах.",
+	giver = "trader_lab",
+	story = false,
+	requires = { "side_kolos_pioneer" },
+	objectives = {
+		{ kind = "Reach", target = "vault_beta", count = 1, text = "Найти бункер «Бета»" },
+		{ kind = "Interact", target = "shutdown_beta_emitter", count = 1, text = "Отключить излучатель «Бета»" },
+	},
+	rewards = { money = 2600, items = { { id = "ammo_545", count = 90 } }, reputation = { Researchers = 80 } },
+})
+
+add({
+	id = "side_node_gamma",
+	title = "Узел «Гамма»",
+	description = "После «Беты» сигнал не ослаб, а сменил ритм, будто заметил. Второй узел стоит под Мёртвым лесом. Вельц просит не задерживаться внизу.",
+	giver = "trader_lab",
+	story = false,
+	requires = { "side_node_beta" },
+	objectives = {
+		{ kind = "Reach", target = "vault_gamma", count = 1, text = "Найти узел «Гамма»" },
+		{ kind = "Interact", target = "disable_gamma_array", count = 1, text = "Отключить антенный узел «Гамма»" },
+	},
+	rewards = { money = 3200, items = { { id = "med_kit_army", count = 2 } }, reputation = { Researchers = 100 } },
+})
+
+add({
+	id = "side_reactor_heart",
+	title = "Третий рубильник",
+	description = "В записи первопроходца узлов два, а рубильников четыре. Третий — внутри Тихого реактора, у самого сердца. Хозяин привала хочет знать, зачем.",
+	giver = "giver_tavern",
+	story = false,
+	requires = { "side_node_gamma" },
+	objectives = {
+		{ kind = "Reach", target = "silent_reactor_interior", count = 1, text = "Войти в Тихий реактор" },
+		{ kind = "Interact", target = "interact_reactor_core", count = 1, text = "Осмотреть сердце реактора" },
+	},
+	rewards = { money = 5000, items = { { id = "med_antirad", count = 4 } }, reputation = { Drifters = 120 } },
+})
+
+add({
+	id = "side_control_room",
+	title = "Кто сидит у пульта",
+	description = "За залом реактора есть дверь, а за ней — пульт, на котором кто-то до сих пор держит смену. Дойдите до пульта и посмотрите, чей это почерк.",
+	giver = "giver_tavern",
+	story = false,
+	requires = { "side_reactor_heart" },
+	objectives = {
+		{ kind = "Reach", target = "choir_control", count = 1, text = "Дойти до центра управления" },
+		{ kind = "Interact", target = "confront_control_core", count = 1, text = "Подключиться к пульту" },
+	},
+	rewards = { money = 7000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },
+})
+
 local Quests = {}
 
 function Quests.get(id: string): QuestDef?

@@ -16,9 +16,15 @@ return function(H)
 
 	local function fullWorld()
 		return {
-			npcs = set({ "trader_yakov", "trader_lab", "trader_garrison", "giver_medic", "giver_tower" }),
-			regions = set({ "railway_station", "dead_forest", "underground_lab", "central_zone" }),
+			npcs = set({ "trader_yakov", "trader_lab", "trader_garrison", "giver_medic", "giver_tower", "giver_tavern" }),
+			regions = set({ "research_institute", "institute_collector", "vault_beta", "vault_gamma", "silent_reactor_interior", "choir_control", "railway_station", "dead_forest", "underground_lab", "central_zone" }),
 			objectives = set({
+				"steal_institute_docs",
+				"find_pioneer_flashdrive",
+				"shutdown_beta_emitter",
+				"disable_gamma_array",
+				"interact_reactor_core",
+				"confront_control_core",
 				"tower_relay",
 				"activate_eco_beacon",
 				"find_decoder_parts",
@@ -52,6 +58,9 @@ return function(H)
 	local AFTER_SIGNAL = "story_05_signal,story_06_dispatch_log,story_07_forest_beacon,story_08_decoder,story_09_depth,"
 		.. "story_10_drifters,story_10_garrison,story_10_researchers,story_11_open_air,story_11_silence,story_11_tuned"
 
+	-- цепочка «Четыре рубильника»; ids по алфавиту, узлы выдаёт Вельц
+	local NODES = "side_node_beta,side_node_gamma,side_reactor_heart"
+
 	describe("Reachability", function()
 		it("all quests pass on a complete map", function()
 			expect(blocked(fullWorld())).toBe("")
@@ -62,13 +71,13 @@ return function(H)
 			w.objectives.tower_relay = nil
 			w.npcs.trader_lab = nil
 			w.npcs.trader_garrison = nil
-			expect(blocked(w)).toBe("side_lab_samples," .. AFTER_SIGNAL)
+			expect(blocked(w)).toBe("side_control_room,side_lab_samples," .. NODES .. "," .. AFTER_SIGNAL)
 		end)
 
 		it("a blocked quest blocks everything after it", function()
 			local w = fullWorld()
 			w.regions.railway_station = nil
-			expect(blocked(w)).toBe("story_02_depot,story_03_first_artifact,story_04_the_storm," .. AFTER_SIGNAL)
+			expect(blocked(w)).toBe("side_control_room,side_kolos_docs,side_kolos_pioneer," .. NODES .. ",story_02_depot,story_03_first_artifact,story_04_the_storm," .. AFTER_SIGNAL)
 		end)
 
 		it("emission quest needs a shelter", function()

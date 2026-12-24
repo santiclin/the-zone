@@ -136,6 +136,12 @@ local givers: { [string]: GiverDef } = {
 		faction = "Drifters",
 		greeting = "Вышка молчит третью неделю. Без связи мы тут как слепые.",
 	},
+	giver_tavern = {
+		id = "giver_tavern",
+		name = "Хозяин привала",
+		faction = "Drifters",
+		greeting = "Садись, грейся.",
+	},
 }
 
 -- Временные алиасы значений с карты (CONTRACTS §5.6).

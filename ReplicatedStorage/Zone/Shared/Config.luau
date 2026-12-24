@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.ContractVersion = 5
+Config.ContractVersion = 6
 
 Config.Survival = {
 	MaxHealth = 100,
@@ -97,6 +97,8 @@ Config.AI = {
 	PathLookAhead = 10, -- на сколько studs вперёд искать стену
 	PathRetry = 1.5, -- пауза между расчётами маршрута одного NPC
 	PathJobs = 4, -- одновременных расчётов на весь сервер
+	RouteStall = 1.5, -- не сдвинулся на маршруте: построить его заново
+	ShelterRange = 160, -- как далеко люди бегут в укрытие от выброса
 	StuckAfter = 5, -- погоня без продвижения дольше этого прекращается
 	IgnoreDuration = 10, -- сколько не выбирать недостижимую цель снова
 	CoverHealth = 0.6, -- ниже этой доли здоровья стрелок ищет укрытие

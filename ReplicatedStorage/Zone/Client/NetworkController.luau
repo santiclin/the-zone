@@ -114,6 +114,9 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		if current()=="Ending" or current()=="Death" then return end
 		s.npc=v.name
 		s.trader=v.traderId
+		s.speaker=v.traderId
+		s.greeting=v.greeting
+		s.choices=v.choices
 		s.shop={}
 		prices=v.sellPrices
 		repairs=v.repairPrices
@@ -128,14 +131,17 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			end
 		end
 		offers(v.questOffers,v.questTurnIns)
-		if current()=="Trade" then refresh() else show("Trade") end
+		if current()=="Trade" or (current()=="Talk" and s.trader~="") then refresh() else show("Trade") end
 	end
 	local function dialog(v:T.DialogView)
 		if current()=="Ending" or current()=="Death" then return end
 		s.npc=v.name
+		s.trader=""
+		s.speaker=v.giverId
 		s.greeting=v.greeting
+		s.choices=v.choices
 		offers(v.questOffers,v.questTurnIns)
-		show("Talk")
+		if current()=="Talk" then refresh() else show("Talk") end
 	end
 	local function invoke(name:string,...:any):T.ActionResult
 		local remote=Net.func(name)
@@ -168,6 +174,14 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			elseif change and change.slot then return invoke(F.DetachMod,it.uid,change.slot) end
 		elseif action=="split" and it and it.uid and j and j>0 and j<(it.count or 1) then
 			return invoke(F.SplitStack,it.uid,j)
+		elseif action=="say" and s.choices[i] then
+			local response=invoke(F.DialogChoose,s.speaker,s.choices[i].index)
+			if response.ok and response.data then
+				s.greeting=response.data.text
+				s.choices=response.data.choices
+				return {ok=true,message=""}
+			end
+			return response
 		elseif action=="quest" and s.offers[i] then
 			local q=s.offers[i]
 			return invoke(if q.turn then F.TurnInQuest else F.AcceptQuest,q.id)

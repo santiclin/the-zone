@@ -287,6 +287,9 @@ export type TraderStockEntry = {
 	condition: number?,
 }
 
+-- Реплика игрока в разговоре. index 0 — вернуться к началу.
+export type DialogChoice = { index: number, text: string }
+
 export type TraderView = {
 	traderId: string,
 	name: string,
@@ -296,6 +299,8 @@ export type TraderView = {
 	buysCategories: { ItemCategory },
 	sellPrices: { [string]: number }, -- uid -> цена, за которую торговец купит предмет игрока
 	repairPrices: { [string]: number }, -- uid -> цена ремонта (только если торговец чинит)
+	greeting: string, -- текущая реплика собеседника
+	choices: { DialogChoice },
 	questOffers: { QuestView },
 	questTurnIns: { string },
 }
@@ -305,6 +310,7 @@ export type DialogView = {
 	name: string,
 	faction: string,
 	greeting: string,
+	choices: { DialogChoice },
 	questOffers: { QuestView },
 	questTurnIns: { string },
 }

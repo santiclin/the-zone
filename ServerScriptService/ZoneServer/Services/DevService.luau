@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Zone.Shared
@@ -352,10 +353,26 @@ local function command(player: Player, text: string)
 			local ok = PlayerService.save(s, false)
 			PlayerService.notify(player, "Info", if ok then "Сохранено" else "Сохранение не удалось")
 		end)
+	elseif cmd == "/quest" then
+		-- закрыть всё, что требуется для задания, чтобы его можно было взять
+		local Quests = require(ServerStorage.ZoneServer.Data.Quests)
+		local completed = s.profile.quests.completed
+		local function open(id: string)
+			local def = Quests.get(id)
+			for _, need in (def and def.requires or {}) :: { string } do
+				if not completed[need] then
+					completed[need] = 1
+					s.profile.quests.active[need] = nil
+					open(need)
+				end
+			end
+		end
+		open(args[2] or "")
+		PlayerService.markDirty(s, "Quests")
 	elseif cmd == "/alife" then
 		print("[Zone] отряды:\n" .. require(Services.ALifeService).describe())
 	elseif cmd == "/help" then
-		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /pack, /drop, /kill, /rep faction n, /save, /alife", 10)
+		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /pack, /drop, /kill, /rep faction n, /save, /alife, /quest id", 10)
 	end
 end
 

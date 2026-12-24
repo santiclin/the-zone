@@ -14,6 +14,8 @@ local Factions = require(Shared.Factions)
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local Economy = require(ServerStorage.ZoneServer.Core.Economy)
 local Traders = require(ServerStorage.ZoneServer.Data.Traders)
+local Dialogs = require(ServerStorage.ZoneServer.Data.Dialogs)
+local Dialog = require(ServerStorage.ZoneServer.Core.Dialog)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -82,6 +84,16 @@ local function within(s: Session, position: Vector3): boolean
 	return root ~= nil and (root.Position - position).Magnitude <= Config.Economy.InteractDistance + 4
 end
 
+-- Реплика и варианты ответа для текущего места в разговоре.
+local function talk(s: Session, npcId: string, fallback: string): (string, { Types.DialogChoice })
+	local tree = Dialogs.get(npcId)
+	if tree == nil then
+		return fallback, {}
+	end
+	local node = if s.interaction and s.interaction.id == npcId then s.interaction.node else nil
+	return Dialog.view(tree, node or "root", s.profile.quests)
+end
+
 local function traderView(s: Session, t: Trader): Types.TraderView
 	local attitude: Economy.Attitude = attitudeOf(s, t.faction)
 	local stock: { Types.TraderStockEntry } = {}
@@ -117,6 +129,7 @@ local function traderView(s: Session, t: Trader): Types.TraderView
 		end
 	end
 	local offers, turnIns = QuestService.offersFor(s, t.id)
+	local text, choices = talk(s, t.id, t.greeting)
 	return {
 		traderId = t.id,
 		name = t.name,
@@ -126,6 +139,8 @@ local function traderView(s: Session, t: Trader): Types.TraderView
 		buysCategories = t.buysCategories :: any,
 		sellPrices = sellPrices,
 		repairPrices = repairPrices,
+		greeting = text,
+		choices = choices,
 		questOffers = offers,
 		questTurnIns = turnIns,
 	}
@@ -133,14 +148,35 @@ end
 
 local function dialogView(s: Session, g: Giver): Types.DialogView
 	local offers, turnIns = QuestService.offersFor(s, g.id)
+	local text, choices = talk(s, g.id, g.greeting)
 	return {
 		giverId = g.id,
 		name = g.name,
 		faction = g.faction,
-		greeting = g.greeting,
+		greeting = text,
+		choices = choices,
 		questOffers = offers,
 		questTurnIns = turnIns,
 	}
+end
+
+local function choose(player: Player, npcId: any, index: any)
+	if not Net.isString(npcId) or type(index) ~= "number" or index ~= math.floor(index) then
+		return Net.fail("INVALID_ARGS")
+	end
+	local s = PlayerService.alive(player)
+	local it = s and s.interaction
+	if s == nil or it == nil or it.id ~= npcId or not within(s, it.position) then
+		return Net.fail("TOO_FAR", "Подойдите ближе")
+	end
+	local tree = Dialogs.get(npcId)
+	local node = tree and Dialog.choose(tree, it.node or "root", index, s.profile.quests)
+	if tree == nil or node == nil then
+		return Net.fail("NOT_FOUND", "Разговор изменился")
+	end
+	it.node = node
+	local text, choices = Dialog.view(tree, node, s.profile.quests)
+	return Net.ok({ text = text, choices = choices })
 end
 
 -- Переслать актуальное окно (после сделки или изменения квестов).
@@ -412,6 +448,7 @@ function TraderService.open(player: Player, id: string): boolean
 end
 
 function TraderService.init()
+	Net.onInvoke("DialogChoose", choose)
 	Net.onInvoke("Buy", buy)
 	Net.onInvoke("Sell", sell)
 	Net.onInvoke("Repair", repair)

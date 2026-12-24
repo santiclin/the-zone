@@ -55,6 +55,7 @@ Remotes.Functions = {
 	SplitStack = "SplitStack", -- (uid: string, count: number)
 	AttachMod = "AttachMod", -- (weaponUid: string, modUid: string)
 	DetachMod = "DetachMod", -- (weaponUid: string, slot: ModSlot)
+	DialogChoose = "DialogChoose", -- (npcId: string, index: number) -> {text, choices: {DialogChoice}}
 	Buy = "Buy", -- (traderId: string, itemId: string, count: number)
 	Sell = "Sell", -- (traderId: string, uid: string, count: number)
 	Repair = "Repair", -- (traderId: string, uid: string)

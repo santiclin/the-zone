@@ -25,6 +25,7 @@ export type Interaction = {
 	kind: "Trader" | "Dialog",
 	id: string,
 	position: Vector3,
+	node: string?, -- где сейчас разговор (Data/Dialogs)
 }
 
 export type Session = {

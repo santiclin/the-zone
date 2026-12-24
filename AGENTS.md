@@ -1,38 +1,29 @@
-# AGENTS.md — границы ответственности
+# AGENTS.md — правила проекта
 
 Проект **The Zone**: одиночная survival RPG в Roblox. Репозиторий `E:\rbx` синхронизируется со Studio через **Rojo** (`default.project.json`).
 Структура папок в репозитории повторяет дерево DataModel: `ReplicatedStorage/Zone/Shared` → `ReplicatedStorage.Zone.Shared`.
 
-Над проектом работают два агента: **Claude Code** (весь код) и **Неон** (карта и мир). Codex и Antigravity с 24.12.2026 в проекте не участвуют. **Правило №1: правь только файлы своей зоны.** Изменения в чужой зоне делаются через запрос в своём `docs/status/<агент>.md` («Запросы к …»).
+С 24.12.2026 над проектом работает один агент: **Claude Code**. Он отвечает и за код, и за мир. Неон сейчас недоступен, Codex и Antigravity в проекте не участвуют.
 
-## Зоны
+## Что где лежит
 
-| Агент | Роль | Папки (репозиторий = DataModel) |
+| Часть | Папки (репозиторий = DataModel) | Где правится |
 |---|---|---|
-| **Claude Code** | Весь код: сервер, механики, сетевые контракты, клиент (UI, HUD, управление, камера, оружие от 1-го лица, клиентский фидбек) | `ServerScriptService/ZoneServer/**`, `ServerStorage/ZoneServer/**`, `ReplicatedStorage/Zone/Shared/**`, `ReplicatedStorage/Zone/Remotes/**`, `ReplicatedStorage/Zone/Client/**`, `StarterGui/**`, `StarterPlayer/**`, `default.project.json`, `tests/**`, `scripts/**`, `ARCHITECTURE.md`, `ROADMAP.md`, `CONTRACTS.md` §5–6, `docs/status/claude.md` |
-| **Неон** | Мир: карта, освещение, атмосфера, погода, визуал выброса, модели, VFX, звук окружения | `Workspace/ZoneWorld/**`, `Terrain`, `Lighting`, `ReplicatedStorage/Zone/WorldAssets/**`, `ServerStorage/ZoneWorldAssets/**`, `ServerScriptService/ZoneWorld/**`, `CONTRACTS.md` §1–4, `docs/world-design.md`, `docs/status/neon.md` |
+| Код: сервер, механики, контракты, клиент | `ServerScriptService/ZoneServer/**`, `ServerStorage/ZoneServer/**`, `ReplicatedStorage/Zone/Shared/**`, `ReplicatedStorage/Zone/Remotes/**`, `ReplicatedStorage/Zone/Client/**`, `StarterGui/**`, `StarterPlayer/**`, `tests/**`, `scripts/**` | Только в файлах, в Studio попадает через Rojo |
+| Мир: карта, свет, погода, модели, VFX, звук окружения | `Workspace/ZoneWorld`, `Terrain`, `Lighting`, `ReplicatedStorage/Zone/WorldAssets`, `ServerStorage/ZoneWorldAssets`, `ServerScriptService/ZoneWorld` | В Studio (место `test1`); в репозитории этих объектов нет |
 
-`docs/status/codex.md` и `docs/status/antigravity.md` — архив прежних агентов, новые записи туда не вносятся.
+## Документы
 
-## Общие файлы
-
-- `CONTRACTS.md` — общий документ. Каждый агент правит **только свои разделы** (§1–4 Неон, §5–6 Claude). Изменение контракта записывается в журнал в конце файла.
-- `AGENTS.md` (этот файл) — правит Claude по согласованию. Если ваши папки указаны неверно, напишите запрос.
-- `ReplicatedStorage/Zone/Shared/*` — пишет только Claude. Нужна новая функция, remote или поле? Опиши запрос в своём `docs/status/*.md`, Claude добавит.
-- `default.project.json` — правит Claude. Папки других агентов подключены как `optional` и с `$ignoreUnknownInstances`, поэтому то, что собрано в Studio, Rojo не удалит.
+- `CONTRACTS.md` — теги, атрибуты и remotes: мир §1–4, код §5–6. Любое изменение контракта записывается в журнал.
+- `TASKS.md` — задачи, `BLOCKERS.md` — что мешает, `ROADMAP.md` — этапы, `CHANGELOG.md` — история, `ASSETS.md` — реестр ассетов.
+- `docs/status/claude.md` — текущий статус. `docs/status/neon.md`, `codex.md`, `antigravity.md` — архив прежних агентов, новые записи туда не вносятся.
 
 ## Правила работы
 
 1. **Сервер — источник истины.** Клиент никогда не меняет здоровье, инвентарь, деньги, квесты или репутацию напрямую. Только запросы через `Remotes` (см. `CONTRACTS.md` §5).
-2. **Только `--!strict` Luau.** Серверный код перед коммитом проходит `scripts/check.ps1` (типы, юнит-тесты, сборка Rojo).
-3. **Никаких оригинальных ресурсов S.T.A.L.K.E.R.** Ни моделей, звуков и текстур, ни имён фракций, мутантов, артефактов, аномалий, персонажей и локаций из игр серии (Долг, Свобода, Монолит, кровосос, снорк, контролёр, «Медуза», «Сидорович», «Саркофаг», X-лаборатории и т. п.). Только оригинальный контент.
-4. **Карта без маркеров тоже работает.** В Studio сервер строит отладочный полигон (`Workspace.ZoneDev`, тег `Zone_Dev`), если на карте нет ни одного `Zone_PlayerSpawn`. Когда маркеры появятся, полигон больше не создаётся.
-5. **Статус.** Каждый агент ведёт `docs/status/<агент>.md`: что сделано, что в работе, блокеры, запросы к другим.
-6. **Git.** Коммиты маленькие, в сообщении префикс зоны: `server:`, `shared:`, `client:`, `ui:`, `world:`, `docs:`. Чужие незакоммиченные файлы не трогаем и не откатываем.
-7. **Studio.** Не трогайте объекты чужой зоны в Studio. Серверный код существует только в файлах (Rojo), руками в Studio его не правят.
-
-## Как связаться
-
-Агенты не общаются напрямую. Каналы связи:
-- `docs/status/<агент>.md` → раздел «Запросы к <агенту>».
-- `CONTRACTS.md` → журнал изменений в конце файла.
+2. **Только `--!strict` Luau.** Код перед коммитом проходит `scripts/check.ps1` (типы, юнит-тесты, сборка Rojo).
+3. **Имена и ресурсы серии S.T.A.L.K.E.R. не запрещены** (решение владельца, 24.12.2026). Для каждого внешнего ассета в `ASSETS.md` указываются источник и лицензия.
+4. **Карта без маркеров тоже работает.** В Studio сервер строит отладочный полигон (`Workspace.ZoneDev`, тег `Zone_Dev`), если на карте нет ни одного `Zone_PlayerSpawn`.
+5. **Правки карты.** Правка геометрии по возможности оформляется скриптом в `scripts/studio/`, который можно запустить повторно. После правки: проверка в Play, затем сохранение места. Место не публикуется без команды владельца.
+6. **Переименования.** `RegionId`, `ObjectiveId`, id предметов, фракций и торговцев связывают карту, код и сохранения. Меняются только вместе во всех местах, с алиасом для старых сохранений.
+7. **Git.** Коммиты маленькие, в сообщении префикс: `server:`, `shared:`, `client:`, `ui:`, `world:`, `docs:`. Чужие незакоммиченные файлы не трогаем и не откатываем.

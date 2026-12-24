@@ -17,6 +17,11 @@ local function new()
 	end
 	local click=voice("9119717523",.35)
 	local reload=voice("140069224599018",.4)
+	-- Creator Store: Murklit, Rifle Gunshot. Keep the pool bounded during bursts.
+	local reports={voice("128799811976358",.2),voice("128799811976358",.2)}
+	local voiceIndex=1
+	local audible=false
+	local lastReport=0
 	local geiger=voice("17541330396",.17)
 	geiger.Looping=true
 	local tint=Instance.new("ColorCorrectionEffect")
@@ -67,6 +72,14 @@ local function new()
 	local function shot(origin:Vector3,endpoints:{Vector3})
 		local cam=workspace.CurrentCamera
 		if not cam or (origin-cam.CFrame.Position).Magnitude>600 then return end
+		if audible and os.clock()-lastReport>.07 then
+			lastReport=os.clock()
+			local sound=reports[voiceIndex]
+			voiceIndex=3-voiceIndex
+			sound.Volume=.32/(1+(origin-cam.CFrame.Position).Magnitude/55)
+			sound.TimePosition=0
+			sound:Play()
+		end
 		local muzzle=glow(Vector3.one*.5,CFrame.new(origin),.08)
 		local light=Instance.new("PointLight")
 		light.Color=muzzle.Color
@@ -85,6 +98,7 @@ local function new()
 		end
 	end
 	local function update(hp:number,rad:number,enabled:boolean,audio:boolean)
+		audible=audio
 		local hurt=if enabled then math.clamp((40-hp)/40,0,1) else 0
 		local dose=if enabled then math.clamp((rad-25)/75,0,1) else 0
 		tint.Enabled=hurt+dose>0

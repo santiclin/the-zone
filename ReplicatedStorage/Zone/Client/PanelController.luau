@@ -5,7 +5,8 @@ local UIS=game:GetService("UserInputService")
 local U=UDim2.new
 type State=Data.State
 type Drag={index:number,start:Vector2,input:InputObject,ghost:TextLabel?}
-local titles:{[string]:string}={Main="THE ZONE",Pause="Пауза",Bag="Рюкзак",Trade="Обмен",PDA="КПК",Talk="Разговор",Settings="Настройки",Death="Сигнал потерян"}
+local titles:{[string]:string}={Main="THE ZONE",Pause="Пауза",Bag="Рюкзак",Trade="Обмен",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Тихий сигнал",Death="Сигнал потерян"}
+local endingNames:{[string]:string}={tuned="Настройка",silence="Тишина",open_air="Открытый эфир"}
 local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 	local cover=W.frame(root,"Overlay",U(),U(1,0,1,0),W.ink)
 	cover.BackgroundTransparency=.24
@@ -110,6 +111,9 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		if page=="" then return end
 		cancel()
 		local saved=scroll.CanvasPosition
+		local prior=W.gui.SelectedObject
+		local focus=if prior and prior.Parent==scroll then prior.Name else nil
+		local restored:TextButton?=nil
 		scroll:ClearAllChildren()
 		table.clear(slots)
 		local remember=previous==page and oldSelection==selected
@@ -122,6 +126,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 			local b=W.button(scroll,str,U((i-1)/n,0,0,y),U(1/n,-8,0,48),function()
 				if not drag or not drag.ghost then click(); fn() end
 			end,primary)
+			if remember and b.Name==focus then restored=b end
 			if not first then first=b end
 			if i==n then y+=56 end
 			return b
@@ -172,6 +177,12 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 			if s.preview then add("Связаться с проводником",function() s.npc="Проводник  /  Седой"; show("Talk") end) end
 			line("Shift  бег    •    C  присесть    •    Q / E  наклоны    •    F  действие")
 			line("B  рюкзак    •    M  КПК    •    P  пауза    •    ПКМ  прицел    •    R  магазин")
+		elseif page=="Ending" then
+			line("ИТОГ ЭКСПЕДИЦИИ",true)
+			line(endingNames[s.ending or ""] or "История завершена",true)
+			if s.endingText then line(s.endingText) end
+			line("Запись доступна в журнале КПК.")
+			add("Вернуться в Зону",function() show("") end,true)
 		elseif page=="Death" then
 			line("Связь с отрядом прервана.",true)
 			line("Ожидание возрождения…")
@@ -279,7 +290,22 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 				end
 				y+=348
 				line("■  Ваша позиция при открытии карты",true)
+				local function pin(pos:Vector3,icon:string,caption:string)
+					local mark=W.label(map,icon,project(pos.X,pos.Z),U(0,22,0,22),19,W.ink)
+					mark.AnchorPoint=Vector2.new(.5,.5)
+					mark.BackgroundColor3=W.paper
+					mark.BackgroundTransparency=.05
+					mark.TextXAlignment=Enum.TextXAlignment.Center
+					line(icon.."  "..caption)
+				end
+				if s.stash then pin(s.stash,"×","Место последней потери рюкзака") end
+				if s.eventPoint and s.eventEnds>workspace:GetServerTimeNow() then
+					pin(s.eventPoint,"!",if s.eventName=="SupplyDrop" then "Сброс припасов" else "Стая")
+				end
 			elseif tab==2 then
+				if s.ending then
+					add("Итог   /   "..(endingNames[s.ending] or "История завершена"),function() show("Ending") end,true)
+				end
 				if s.accepted then line("Пропавший дозор   /   Проверить вышку у насыпи.",true)
 				elseif #s.journal==0 then line("Активных заданий нет.") end
 				for _,entry in s.journal do line(entry) end
@@ -311,7 +337,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		previous=page
 		oldSelection=selected
 		panel.SelectionGroup=true
-		if UIS.PreferredInput==Enum.PreferredInput.Gamepad then W.gui.SelectedObject=first or exit end
+		if UIS.PreferredInput==Enum.PreferredInput.Gamepad then W.gui.SelectedObject=restored or first or (if exit.Visible then exit else nil) end
 	end
 	show=function(nextPage:string)
 		if nextPage=="" and not s.preview and not s.online then nextPage="Main" end
@@ -323,10 +349,17 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		page=nextPage
 		s.message=""
 		cover.Visible=page~=""
+		if page=="" then W.gui.SelectedObject=nil end
 		onChange(page)
 		draw()
 	end
 	scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
-	return {show=show,close=close,draw=draw,current=function() return page end}
+	local function tick()
+		if page=="Death" and s.respawnAt>0 then
+			local left=math.max(0,math.ceil(s.respawnAt-workspace:GetServerTimeNow()))
+			footer.Text=if left>0 then "Возрождение через "..left.." с" else "Восстановление связи…"
+		end
+	end
+	return {show=show,close=close,draw=draw,tick=tick,current=function() return page end}
 end
 return {new=new}

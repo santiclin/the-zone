@@ -24,7 +24,7 @@ local function start(screen:ScreenGui)
 	local zone=script.Parent.Parent
 	-- Preview is opt-in. A slow server must never open the demo inventory.
 	local s=Data.new(Run:IsStudio() and script:GetAttribute("Preview")==true)
-	local hud=Hud.new(root)
+	local hud=Hud.new(root,s)
 	local gun=Weapon.new()
 	local feedback=Feedback.new()
 	local interaction=Interact.new()
@@ -34,7 +34,9 @@ local function start(screen:ScreenGui)
 	local crouch=false
 	local held:{[string]:boolean}={}
 	local sprint=false
+	local jumpUntil=0
 	local function reset()
+		jumpUntil=0
 		table.clear(held)
 		interaction.release()
 		if sprint then s.send("SetSprint",false) end
@@ -136,7 +138,10 @@ local function start(screen:ScreenGui)
 			click()
 			return
 		end
-		if menu then return end
+		if menu then
+			if name=="Crouch" and UIS.PreferredInput==Enum.PreferredInput.Gamepad then panels.close() end
+			return
+		end
 		held[name]=true
 		if name=="Crouch" then
 			if s.preview then crouch=not crouch else s.send("SetCrouch",not s.crouched) end
@@ -168,7 +173,7 @@ local function start(screen:ScreenGui)
 	local keys:{[string]:{Enum.KeyCode}}={Bag={K.B,K.ButtonY},PDA={K.M,K.DPadUp},Pause={K.P,K.ButtonSelect},
 		Use={K.F,K.DPadDown},Run={K.LeftShift,K.ButtonL3},Crouch={K.C,K.ButtonB},Left={K.Q,K.ButtonL1},Right={K.E,K.ButtonR1},
 		Aim={K.MouseRightButton,K.ButtonL2},Fire={K.MouseLeftButton,K.ButtonR2},Reload={K.R,K.ButtonX},
-		Primary={K.One},Secondary={K.Two},Melee={K.Three}}
+		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3}}
 	local W=require(script.Parent.Widgets)
 	local pad=W.frame(hud.root,"Touch",UDim2.new(),UDim2.fromScale(1,1),W.ink)
 	pad.BackgroundTransparency=1
@@ -178,7 +183,8 @@ local function start(screen:ScreenGui)
 	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(adapt)
 	adapt()
 	local touch:{[string]:{string}}={Pause={"II","1"},PDA={"КПК","2"},Bag={"Вещи","3"},
-		Crouch={"Сесть","4"},Run={"Бег","5"},Use={"Взять","6"},Reload={"Маг.","7"},Aim={"Цель","8"},Fire={"Огонь","9"}}
+		Crouch={"Сесть","4"},Run={"Бег","5"},Use={"Дейст.","6"},Reload={"Маг.","7"},Aim={"Цель","8"},Fire={"Огонь","9"},
+		Left={"↶","10"},Right={"↷","11"},Primary={"1","12"},Secondary={"2","13"},Melee={"3","14"}}
 	for name,codes in keys do
 		local action=Instance.new("InputAction")
 		action.Name=name
@@ -191,7 +197,13 @@ local function start(screen:ScreenGui)
 		local spec=touch[name]
 		if spec then
 			local i=(tonumber(spec[2]) or 1)-1
-			local button=W.button(pad,spec[1],UDim2.new(1,-57*(i%3+1),0,4+56*math.floor(i/3)),UDim2.fromOffset(48,48),function() end)
+			local button=W.button(pad,spec[1],UDim2.new(),UDim2.fromOffset(48,48),function() end)
+			local function arrange()
+				local columns=if root.AbsoluteSize.X>=620 then 5 else 3
+				button.Position=UDim2.new(1,-57*(i%columns+1),0,4+56*math.floor(i/columns))
+			end
+			arrange()
+			root:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange)
 			button.BackgroundTransparency=.22
 			local binding=Instance.new("InputBinding")
 			binding.UIButton=button
@@ -204,6 +216,11 @@ local function start(screen:ScreenGui)
 		end)
 		action.Parent=context
 	end
+	UIS.JumpRequest:Connect(function()
+		if menu or Gui.MenuIsOpen or not s.online or not s.crouched or jumpUntil>0 then return end
+		jumpUntil=os.clock()+.8
+		s.send("SetCrouch",false)
+	end)
 	UIS.WindowFocusReleased:Connect(reset)
 	Gui.MenuOpened:Connect(reset)
 	local phase,lean,low,aim,travel=0,0,0,0,0
@@ -234,10 +251,20 @@ local function start(screen:ScreenGui)
 		local active=not menu and h~=nil and h.Health>0
 		local reduced=Gui.ReducedMotionEnabled or not s.options.bob
 		local moving=active and h~=nil and h.MoveDirection.Magnitude>.05
-		if active and held.Fire and s.automatic then fire() end
 		local ads=active and not s.melee and held.Aim and s.equipped~=nil and not gun.busy()
-		if s.online then crouch=s.crouched end
-		local running=moving and held.Run==true and not crouch and not ads and (s.stats["Силы"] or 100)>0
+		if s.online then
+			local stance=if h and h.Parent then h.Parent:GetAttribute("ZoneStance") else nil
+			crouch=if stance==nil then s.crouched else stance=="Crouch"
+			if jumpUntil>0 then
+				if not active or os.clock()>jumpUntil then
+					jumpUntil=0
+				elseif not crouch and h and h.JumpHeight>0 and h.FloorMaterial~=Enum.Material.Air then
+					jumpUntil=0
+					h.Jump=true
+				end
+			end
+		end
+		local running=moving and held.Run==true and (not crouch or s.online) and not ads and (s.stats["Силы"] or 100)>0
 		if running~=sprint then sprint=running; s.send("SetSprint",sprint) end
 		if h and s.preview then
 			local speed=if crouch then 6 elseif running then 20 else 12
@@ -265,6 +292,7 @@ local function start(screen:ScreenGui)
 			cam.CFrame=(base+delta)*CFrame.Angles(0,0,if reduced then 0 else -.15*lean)
 			applied=cam.CFrame
 		end
+		if active and held.Fire and s.automatic then fire() end
 		hud.track(cam,dt)
 		gun.update(cam,dt,active and not s.melee and s.equipped~=nil,aim,sway,bob,reduced)
 		clock+=dt
@@ -282,12 +310,18 @@ local function start(screen:ScreenGui)
 			feedback.update(hp,dose,fx,sound)
 			lastHealth,lastDose,lastSound,lastFx=hp,dose,sound,fx
 		end
+		panels.tick()
 		if not active then return end
 		local msg=if gun.busy() then "ПЕРЕЗАРЯДКА" elseif s.message~="" then s.message elseif crouch then "ПРИСЕД" elseif pace then "БЕГ" else s.ammo
 		local assets=zone:FindFirstChild("WorldAssets")
 		local world=assets and assets:FindFirstChild("WorldState")
 		if world and (world:GetAttribute("IsBlowoutLethal") or world:GetAttribute("BlowoutPhase")=="Warning") then
 			msg="ВЫБРОС   /   ИЩИТЕ УКРЫТИЕ"
+		end
+		local left=math.ceil(s.emissionEnds-workspace:GetServerTimeNow())
+		if left>0 and s.eventPhase~="Calm" then
+			local phase=if s.eventPhase=="Warning" then "До выброса" elseif s.eventPhase=="Active" then "Выброс" else "После выброса"
+			msg=phase.."   /   "..left.." с"
 		end
 		hud.update(s.stats,interaction.label(interaction.target(cam)),msg,aim>.5)
 	end)

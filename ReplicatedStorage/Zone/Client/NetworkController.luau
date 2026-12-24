@@ -14,6 +14,10 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.stats["Еда"]=100*v.food/Config.Survival.MaxFood
 		s.stats["Вода"]=100*v.water/Config.Survival.MaxWater
 		s.stats["Радиация"]=100*v.radiation/math.max(1,v.maxRadiation)
+		s.dose=v.radiation
+		s.maxDose=v.maxRadiation
+		s.bleeding=v.bleeding
+		s.weight,s.maxWeight,s.hardWeight=v.weight,v.maxWeight,v.hardWeight
 		s.liveSprint=v.sprinting
 		s.crouched=v.crouching
 		if v.dead and current()~="Death" then show("Death") end
@@ -44,7 +48,17 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		end
 		if current()=="Bag" or current()=="Trade" then refresh() end
 	end
+	local player=game:GetService("Players").LocalPlayer
+	local function ending(id:string?)
+		if not id or id=="" or id==s.ending then return end
+		s.ending=id
+		if s.online and current()~="Death" and current()~="Main" then show("Ending") end
+	end
+	player:GetAttributeChangedSignal("ZoneEnding"):Connect(function()
+		ending(player:GetAttribute("ZoneEnding"))
+	end)
 	local function quests(v:T.QuestSnapshot)
+		ending(v.ending or player:GetAttribute("ZoneEnding"))
 		s.journal={}
 		s.sideQuests={}
 		for _,q in v.active do
@@ -66,6 +80,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		for _,q in list do table.insert(s.offers,{id=q.id,label="Принять   /   "..q.title,turn=false}) end
 	end
 	local function trader(v:T.TraderView)
+		if current()=="Ending" or current()=="Death" then return end
 		s.npc=v.name
 		s.trader=v.traderId
 		s.shop={}
@@ -85,6 +100,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		if current()=="Trade" then refresh() else show("Trade") end
 	end
 	local function dialog(v:T.DialogView)
+		if current()=="Ending" or current()=="Death" then return end
 		s.npc=v.name
 		s.greeting=v.greeting
 		offers(v.questOffers,v.questTurnIns)
@@ -139,7 +155,16 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			if current()~="" then refresh() end
 		end)
 	end
+	local function world(v:T.WorldEventSnapshot)
+		if v.kind=="Emission" then
+			s.eventPhase,s.emissionEnds=v.phase,v.endsAt
+		else
+			s.eventName,s.eventEnds,s.eventPoint=v.kind,v.endsAt,v.position
+		end
+		if current()=="PDA" then refresh() end
+	end
 	Net.event(E.WorldEvent).OnClientEvent:Connect(function(v:T.WorldEventSnapshot)
+		world(v)
 		if v.message then notify(v.message,5) end
 	end)
 	Net.event(E.HitConfirm).OnClientEvent:Connect(function(_id:number,hits:{T.HitInfo})
@@ -153,6 +178,9 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	end)
 	Net.event(E.AnomalyImpulse).OnClientEvent:Connect(effects.push)
 	Net.event(E.ItemUsed).OnClientEvent:Connect(function(id:string,duration:number)
+		s.useTime=duration
+		s.useEnds=os.clock()+duration
+		if current()=="Bag" then show("") end
 		local def=Items.get(id)
 		if def then notify(def.name,duration) end
 	end)
@@ -165,10 +193,24 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.InteractionClosed).OnClientEvent:Connect(function()
 		if current()=="Talk" or current()=="Trade" then show("") end
 	end)
-	Net.event(E.Death).OnClientEvent:Connect(function() show("Death") end)
-	Net.event(E.Respawned).OnClientEvent:Connect(function() if current()=="Death" then show("") end end)
+	Net.event(E.Death).OnClientEvent:Connect(function(info:T.DeathInfo)
+		s.respawnAt=info.respawnAt
+		s.stash=info.stashPosition
+		s.useEnds=0
+		show("Death")
+	end)
+	Net.event(E.Respawned).OnClientEvent:Connect(function()
+		s.respawnAt=0
+		if current()=="Death" then show("") end
+	end)
 	Net.event(E.ReloadState).OnClientEvent:Connect(function(active:boolean,duration:number) reload(if active then duration else 0) end)
 	Net.event(E.Notify).OnClientEvent:Connect(function(n:T.Notification)
+		if n.kind=="Quest" and n.text:find("Концовка «",1,true)==1 then
+			s.endingText=n.text:gsub("^Концовка «.-»%.%s*","")
+			ending(player:GetAttribute("ZoneEnding"))
+			if current()=="Ending" then refresh() end
+			return
+		end
 		notify(n.text,n.duration or 4)
 	end)
 	local attempt=0
@@ -178,6 +220,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		if result.ok then
 			local full:T.FullSync=result.data :: T.FullSync
 			if full.contractVersion~=Config.ContractVersion then s.message="Версия клиента устарела"; refresh(); return end
+			world(full.worldEvent)
 			state(full.state)
 			inventory(full.inventory)
 			quests(full.quests)

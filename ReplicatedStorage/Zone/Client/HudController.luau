@@ -1,10 +1,11 @@
 --!strict
 local W=require(script.Parent.Widgets)
 local U=UDim2.new
-local function new(root:Frame)
+local Data=require(script.Parent.MockData)
+local function new(root:Frame,s:Data.State)
 	local hud=W.frame(root,"HUD",U(),U(1,0,1,0),W.ink)
 	hud.BackgroundTransparency=1
-	local block=W.frame(hud,"Vitals",U(0,14,1,-127),U(0,216,0,113),W.ink)
+	local block=W.frame(hud,"Vitals",U(0,14,1,-174),U(0,216,0,160),W.ink)
 	block.BackgroundTransparency=.11
 	local rows:{[string]:{bar:Frame,num:TextLabel}}={}
 	for i,title in {"Здоровье","Силы","Еда","Вода","Радиация"} do
@@ -16,6 +17,11 @@ local function new(root:Frame)
 		num.TextXAlignment=Enum.TextXAlignment.Right
 		rows[title]={bar=bar,num=num}
 	end
+	local weight=W.label(block,"",U(0,10,0,108),U(1,-16,0,21),13,W.paper)
+	local injury=W.label(block,"",U(0,10,0,130),U(1,-16,0,22),13,W.brass)
+	local progress=W.frame(hud,"UseProgress",U(.5,-90,.5,55),U(0,180,0,5),W.ink)
+	local fill=W.frame(progress,"Fill",U(),U(),W.sage)
+	progress.Visible=false
 	local text=W.label(hud,"",U(.5,-135,.5,20),U(0,270,0,29),15,W.paper)
 	text.TextXAlignment=Enum.TextXAlignment.Center
 	text.BackgroundColor3=W.ink
@@ -77,16 +83,24 @@ local function new(root:Frame)
 	local function update(stats:{[string]:number},prompt:string,status:string,ads:boolean)
 		for name,row in rows do
 			local n=stats[name]
-			local value=if n then tostring(math.round(n)) else "—"
+			local value=if name=="Радиация" and s.online then tostring(math.round(s.dose)) elseif n then tostring(math.round(n)) else "—"
 			if row.num.Text~=value then
 				row.num.Text=value
 				row.bar.Size=U(math.clamp((n or 0)/100,0,1),0,1,0)
-				row.num.TextColor3=if n and (if name=="Радиация" then n>30 else n<25) then W.brass else W.paper
 			end
+			row.num.TextColor3=if n and (if name=="Радиация" then s.dose>150 else n<25) then W.brass else W.paper
 		end
+		local over=s.maxWeight>0 and s.weight>s.maxWeight
+		weight.Text=if s.online then string.format("Вес  %.1f / %.0f  •  предел %.0f кг",s.weight,s.maxWeight,s.hardWeight) else ""
+		weight.TextColor3=if over then W.brass else W.paper
+		injury.Text=if s.bleeding>0 then string.format("Кровотечение  %.1f/10",s.bleeding) elseif over then "Перегруз  •  бег недоступен" else "Доза  "..math.round(s.dose).." / "..math.round(s.maxDose)
+		local left=s.useEnds-os.clock()
+		progress.Visible=left>0 and s.useTime>0
+		if progress.Visible then fill.Size=U(math.clamp(1-left/s.useTime,0,1),0,1,0) end
 		text.Visible=prompt~=""
 		text.BackgroundTransparency=.12
 		text.Text=prompt
+		info.Size=U(1,if game:GetService("UserInputService").PreferredInput==Enum.PreferredInput.Touch then (if root.AbsoluteSize.X>=620 then -310 else -192) else -28,0,46)
 		info.Text=status
 		dot.Visible=not ads
 	end

@@ -138,16 +138,16 @@ Searchable crates, wooden boxes, metal lockers, medboxes, and hidden drifter sta
   - `RequiredKeyId: string` (`""` if unlocked)
 
 ### 2.7 `Zone_Trader`
-Interactive trader NPCs.
-- **Instance Type**: `Model` (with `PrimaryPart` / `HumanoidRootPart`)
+Interactive trader NPCs (`trader_yakov` in `DriftersCamp`, `trader_lab` "Доктор Вельц" in `Swamps`, `trader_garrison` "Прапорщик Сомов" in `MilitaryBase`).
+- **Instance Type**: `Model` (with `PrimaryPart` = `HumanoidRootPart`, all parts `Anchored = true`)
 - **Attributes**:
-  - `TraderId: string` (e.g. `"trader_yakov"`)
-  - `DisplayName: string` (e.g. `"Старик Яков"`)
+  - `TraderId: string` (`"trader_yakov" | "trader_lab" | "trader_garrison"`)
+  - `DisplayName: string` (e.g. `"Старик Яков"`, `"Доктор Вельц"`, `"Прапорщик Сомов"`)
   - `Faction: string` (`"Drifters" | "Researchers" | "Bulwark" | "Scavengers" | "Garrison"`)
   - `RegionId: string`
-  - `InventoryPool: string` (e.g. `"village_starter"`)
-  - `BuyMultiplier: number` (e.g. `1.0`)
-  - `SellMultiplier: number` (e.g. `0.55`)
+  - `InventoryPool: string` (`"village_starter" | "research_lab" | "military_supply"`)
+  - `BuyMultiplier: number` (e.g. `1.0 .. 1.15`)
+  - `SellMultiplier: number` (e.g. `0.40 .. 0.60`)
   - `CanRepair: boolean`
 
 ### 2.8 `Zone_NpcSpawn`
@@ -217,21 +217,37 @@ Potential artifact spawn point linked to an anomaly cluster.
   - `RespawnSeconds: number`
 
 ### 2.14 `Zone_Portal`
-Vertical hatch/stairway transitions (used primarily for Underground Lab entry/exit).
+Vertical hatch/stairway transitions (used primarily for Underground Lab entry/exit; `RequiresKeyId = ""` so lab remains accessible).
 - **Instance Type**: `Model` or `BasePart`
 - **Attributes**:
-  - `PortalId: string`
+  - `PortalId: string` (`"portal_factory_lab_entry"` <-> `"portal_lab_factory_exit"`)
   - `TargetPortalId: string`
   - `RegionId: string`
   - `DisplayName: string`
   - `InteractionText: string`
-  - `RequiresKeyId: string`
+  - `RequiresKeyId: string` (`""` when unlocked)
+
+### 2.15 `Zone_QuestGiver`
+Non-trading quest-giver NPCs (`giver_medic` "Фельдшер Док", `giver_tower` "Смотритель Башни" in `DriftersCamp`).
+- **Instance Type**: `Model` (with `PrimaryPart` = `HumanoidRootPart`, `Anchored = true`)
+- **Attributes**:
+  - `GiverId: string` (`"giver_medic" | "giver_tower"`)
+  - `DisplayName: string`
+  - `RegionId: string`
+  - `Faction: string`
+
+### 2.16 `Zone_EventPoint`
+Dynamic world event anchors (supply drops, roaming mutant packs) placed across all outdoor regions.
+- **Instance Type**: `Part` (anchored, invisible marker)
+- **Attributes**:
+  - `EventPointId: string` (e.g. `"ep_village_north"`, `"ep_residential_avenue"`, etc.)
+  - `RegionId: string`
 
 ---
 
 ## 3. Replicated WorldState Contract (`ReplicatedStorage/Zone/WorldAssets/WorldState`)
 
-`ZoneWorldAtmosphere.server.luau` updates attributes on `ReplicatedStorage.Zone.WorldAssets.WorldState` so both Claude Code (server) and Codex (client HUD/SFX) can read live environmental state without tight coupling:
+`ZoneWorldAtmosphere` updates attributes on `ReplicatedStorage.Zone.WorldAssets.WorldState` so both Claude Code (server) and Codex (client HUD/SFX) can read live environmental state without tight coupling. **Blowout timing is driven exclusively by the server (`WorldEventService` calling `ZoneWorldAPI.TriggerBlowout(warningSec, peakSec)`); the world script has no autonomous blowout timer.**
 
 | Attribute | Type | Values / Description |
 |---|---|---|
@@ -241,7 +257,7 @@ Vertical hatch/stairway transitions (used primarily for Underground Lab entry/ex
 | `WeatherIntensity` | `number` | `0.0 .. 1.0` |
 | `BlowoutPhase` | `string` | `"None" | "Warning" | "BuildUp" | "Peak" | "Subsiding"` |
 | `BlowoutTimeRemaining` | `number` | Seconds left in current phase (`0` when `"None"`) |
-| `IsBlowoutLethal` | `boolean` | `true` during `"Peak"` — Claude Code applies blowout damage to anyone outside `Zone_BlowoutShelter`! |
+| `IsBlowoutLethal` | `boolean` | `true` during `"Peak"` — visual/audio peak phase synchronized with server Blowout |
 | `AmbientWindStrength` | `number` | `0.0 .. 1.0` |
 
 ### Server-to-World API (`ServerScriptService/ZoneWorld/ZoneWorldAPI`)
@@ -258,13 +274,20 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
 - **Weapons** (`ReplicatedStorage/Zone/WorldAssets/Weapons`):
   - `PM_Makarov`, `DoubleBarrel_Shotgun`, `AK74U_Rifle`, `VSS_Vintorez`, `Bolt_Throw`
 - **Artifacts** (`ReplicatedStorage/Zone/WorldAssets/Artifacts`):
-  - `art_shellstone` (Gravity, Tier 1), `art_stormheart` (Arc, Tier 2), `art_cinder` (Thermal, Tier 2), `art_veinroot` (Acid, Tier 1), `art_moonglass` (Psi/Gravity, Tier 3), `art_lodestar` (Central Zone, Tier 5)
+  - `art_shellstone` («Скорлупник», Gravity, Tier 1), `art_veinroot` («Жилокорень», Acid, Tier 1), `art_stormheart` («Сердце грозы», Arc, Tier 2), `art_cinder` («Огарок», Thermal, Tier 2), `art_moonglass` («Лунное стекло», Psi/Gravity, Tier 3), `art_lodestar` («Путеводный камень», Central Zone, Tier 5)
 - **Equipment** (`ReplicatedStorage/Zone/WorldAssets/Equipment`):
-  - `Equip_Medkit`, `Equip_Bandage`, `Equip_AntiRad`, `Equip_GeigerDetector`, `Equip_GasMask`, `Equip_Backpack`, `Equip_CannedFood`
+  - `Equip_Medkit`, `Equip_Bandage`, `Equip_AntiRad`, `Equip_GeigerDetector` («Дозиметр ДП-5»), `Equip_GasMask`, `Equip_Backpack`, `Equip_CannedFood` («Консервы»)
+- **Anomalies** (`ReplicatedStorage/Zone/WorldAssets/Anomalies`):
+  - `Anomaly_Arc`, `Anomaly_Thermal`, `Anomaly_Gravity`, `Anomaly_Shockwave`, `Anomaly_Acid`, `Anomaly_Psi`
 - **Mutants** (`ServerStorage/ZoneWorldAssets/MutantModels`):
-  - `Gnawer`, `Howler`, `Bloater`, `Tusker`, `Crawler`, `Shade`
-- **NPCs** (`ServerStorage/ZoneWorldAssets/NPCModels`):
-  - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`
+  - `Gnawer`, `Howler`, `Bloater`, `Tusker`, `Crawler`, `Shade`, `Puppeteer`, `Wisp`, `Behemoth`
+- **NPCs** (`ServerStorage/ZoneWorldAssets/NPCModels`, ~6.4 studs realistic proportions):
+  - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`
+
+### 4.1 Журнал изменений мирового контракта (§1–4)
+- **2026-12-24 (v4)**: зачищены все оставшиеся заимствованные имена (0 совпадений по 4 зонам, переименованы 8 новых регионов в оригинальные `ResearchInstitute`, `InstituteCollector`, `CrossroadsHub`, `IndustrialCorridor`, `VaultBeta`, `VaultGamma`, `SilentReactorInterior`, `ChoirControl`, а также `Rifle_Pulse62`, `Wisp`, `Behemoth`); пересобраны все 6 моделей NPC с реалистичным взрослым ростом `6.40 studs` (добавлен `Researcher_Medic`); в Play подтверждены все 19/19 `Zone_QuestObject`, порталы Завод ↔ «Глубина», укрытия, точная синхронизация Выброса (`4.07 с` при `warningSec = 4`) и аномалии.
+- **2026-12-23 (v3)**: мир расширен до **18 регионов** (добавлены новые наземные и подземные локации с 12 открытыми порталами `RequiresKeyId=""`, 13 моделями оружия, 9 моделями мутантов, dark ambient и реверберацией `SewerPipe`).
+- **2026-12-23 (v2)**: карта `test1` полностью переведена на оригинальные имена (убраны заимствованные имена S.T.A.L.K.E.R., удалены 6 старых дубликатов `MutantModels`); добавлены `TowerRelay` (`ObjectiveId="tower_relay"`), `Trader_Lab` (`trader_lab`, `Swamps`) и `Trader_Garrison` (`trader_garrison`, `MilitaryBase`); задокументированы §2.15 `Zone_QuestGiver` и §2.16 `Zone_EventPoint`; подтверждено `RequiresKeyId=""` на люке завода и пройдена проверка `ReachabilityService` («все задания и торговцы доступны»).
 
 ---
 

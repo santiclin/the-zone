@@ -1,14 +1,16 @@
 # The Zone — Cross-Agent Integration Contracts (`CONTRACTS.md`)
 
 > **Multi-Agent Ownership & Boundaries**
-> - **Неон (World / Environment / Tech Art)** — §1–4:
+> С 24.12.2026 обе части ведёт Claude Code (`AGENTS.md`). Разделы ниже показывают, где мир, а где код.
+>
+> - **World / Environment / Tech Art** — §1–4:
 >   - `Workspace/ZoneWorld`
 >   - `ReplicatedStorage/Zone/WorldAssets`
 >   - `ServerStorage/ZoneWorldAssets`
 >   - `ServerScriptService/ZoneWorld`
 > - **Claude Code (all code: server, Shared, client)** — §5–6: server combat, inventory, quests, AI, trading, survival stats, persistence, HUD, inventory UI, PDA/map, camera/weapon client feel, sound/visual HUD reactions.
 >
-> **Rule**: Do not modify another agent's owned folders/scripts. Coordinate all cross-boundary interactions through the Tags, Attributes, and Contracts defined in this document.
+> **Rule**: the world and the code interact only through the Tags, Attributes, and Contracts defined in this document.
 
 ---
 

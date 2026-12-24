@@ -2,6 +2,7 @@
 -- AI мутантов и NPC: появление по маркерам, патруль, обнаружение, преследование, атака, бегство.
 
 local ServerStorage = game:GetService("ServerStorage")
+local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -13,6 +14,7 @@ local Config = require(Shared.Config)
 local Factions = require(Shared.Factions)
 
 local Combat = require(ServerStorage.ZoneServer.Core.Combat)
+local Route = require(ServerStorage.ZoneServer.Core.Route)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 
 local Lib = script.Parent.Parent.Lib
@@ -80,6 +82,16 @@ export type Npc = {
 	home: Vector3,
 	radius: number,
 	goal: Vector3?,
+	dest: Vector3?, -- куда NPC идёт сейчас
+	sent: Vector3?, -- последняя точка, отданная Humanoid
+	sentAt: number,
+	route: { Route.Point }?, -- обход препятствия
+	routeIndex: number,
+	routeGoal: Vector3,
+	nextPathAt: number,
+	pathing: boolean,
+	nearPlayer: boolean,
+	nextNearCheck: number,
 	nextMoveAt: number,
 	lastAttack: number,
 	fleeUntil: number,
@@ -369,6 +381,16 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		home = ground,
 		radius = o.radius or 20,
 		goal = nil,
+		dest = nil,
+		sent = nil,
+		sentAt = 0,
+		route = nil,
+		routeIndex = 1,
+		routeGoal = ground,
+		nextPathAt = 0,
+		pathing = false,
+		nearPlayer = false,
+		nextNearCheck = 0,
 		nextMoveAt = os.clock() + rng:NextNumber(0, 2),
 		lastAttack = 0,
 		fleeUntil = 0,
@@ -643,11 +665,118 @@ local function moveTo(npc: Npc, position: Vector3, run: boolean)
 	if npc.humanoid.WalkSpeed ~= speed then
 		npc.humanoid.WalkSpeed = speed
 	end
-	npc.humanoid:MoveTo(position)
+	npc.dest = position
 end
 
 local function stop(npc: Npc)
+	npc.dest = nil
+	npc.route = nil
+	npc.sent = nil
 	npc.humanoid:MoveTo(npc.root.Position)
+end
+
+local function playerWithin(position: Vector3, radius: number): boolean
+	for _, s in PlayerService.all() do
+		if s.root and (s.root.Position - position).Magnitude < radius then
+			return true
+		end
+	end
+	return false
+end
+
+local pathJobs = 0
+
+-- Построить обход к цели. Расчёт асинхронный: до ответа NPC продолжает идти по прямой.
+local function requestPath(npc: Npc, dest: Vector3, now: number)
+	if npc.pathing or now < npc.nextPathAt or pathJobs >= A.PathJobs then
+		return
+	end
+	npc.pathing = true
+	npc.nextPathAt = now + A.PathRetry
+	pathJobs += 1
+	task.spawn(function()
+		local size = npc.root.Size
+		local path = PathfindingService:CreatePath({
+			AgentRadius = math.max(2, math.max(size.X, size.Z) / 2 + 0.5),
+			AgentHeight = 5,
+			AgentCanJump = true,
+		})
+		local ok = pcall(function()
+			path:ComputeAsync(npc.root.Position, dest)
+		end)
+		pathJobs -= 1
+		npc.pathing = false
+		if not npc.alive or npc.dest == nil then
+			return
+		end
+		if not ok or path.Status ~= Enum.PathStatus.Success then
+			npc.nextPathAt = os.clock() + A.PathRetry * 2
+			return
+		end
+		local points: { Route.Point } = {}
+		for _, w in path:GetWaypoints() do
+			table.insert(points, { x = w.Position.X, z = w.Position.Z, jump = w.Action == Enum.PathWaypointAction.Jump })
+		end
+		npc.route = points
+		npc.routeIndex = 1
+		npc.routeGoal = dest
+	end)
+end
+
+-- Стена на пути: луч на высоте пояса. Пологий склон стеной не считается.
+local function wallAhead(npc: Npc, dest: Vector3): boolean
+	local from = npc.root.Position
+	local flat = Vector3.new(dest.X - from.X, 0, dest.Z - from.Z)
+	if flat.Magnitude < 2 then
+		return false
+	end
+	local hit = Markers.raycast(from, flat.Unit * math.min(flat.Magnitude, A.PathLookAhead), { folder })
+	if hit == nil or hit.Normal.Y > 0.5 then
+		return false
+	end
+	local model = hit.Instance:FindFirstAncestorOfClass("Model")
+	return model == nil or model:FindFirstChildOfClass("Humanoid") == nil
+end
+
+-- Каждый тик вести NPC к dest: напрямую или по точкам обхода.
+local function steer(npc: Npc, now: number)
+	local dest = npc.dest
+	if dest == nil then
+		return
+	end
+	local pos = npc.root.Position
+	if now >= npc.nextNearCheck then
+		npc.nextNearCheck = now + 1
+		npc.nearPlayer = playerWithin(pos, A.PathRange)
+	end
+	local target = dest
+	local route = npc.route
+	if route and not Route.valid(npc.routeGoal.X, npc.routeGoal.Z, dest.X, dest.Z, 8) then
+		npc.route = nil
+		route = nil
+	end
+	if route then
+		local index = Route.advance(route, npc.routeIndex, pos.X, pos.Z, 3)
+		if index then
+			npc.routeIndex = index
+			local point = route[index]
+			target = Vector3.new(point.x, pos.Y, point.z)
+			if point.jump and (target - pos).Magnitude < 5 then
+				npc.humanoid.Jump = true
+			end
+		else
+			npc.route = nil
+		end
+	elseif npc.nearPlayer and wallAhead(npc, dest) then
+		requestPath(npc, dest, now)
+	end
+	-- MoveTo сам прекращается через 8 с, поэтому цель иногда повторяется
+	local sent = npc.sent
+	if sent == nil or (sent - target).Magnitude > 0.5 or now - npc.sentAt > 4 then
+		npc.sent = target
+		npc.sentAt = now
+		npc.humanoid:MoveTo(target)
+	end
 end
 
 -- Бежать к цели. false — NPC топчется на месте, цель недостижима.
@@ -759,15 +888,6 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 end
 
 -- ============================================================ бой NPC между собой
-
-local function playerWithin(position: Vector3, radius: number): boolean
-	for _, s in PlayerService.all() do
-		if s.root and (s.root.Position - position).Magnitude < radius then
-			return true
-		end
-	end
-	return false
-end
 
 local function clearLine(from: Npc, to: Npc): boolean
 	local eye = from.root.Position + Vector3.new(0, from.root.Size.Y * 0.4, 0)
@@ -1241,6 +1361,9 @@ function AIService.start()
 			for _, npc in npcs do
 				if npc.alive and npc.model.Parent then
 					local ok, err = (pcall :: any)(think, npc, now)
+					if ok and npc.alive then
+						ok, err = (pcall :: any)(steer, npc, now)
+					end
 					if not ok then
 						warn("[Zone] AI think error: " .. tostring(err))
 					end

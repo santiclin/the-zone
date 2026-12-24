@@ -49,6 +49,8 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			end
 			if worn and worn==v.activeWeapon and def.weapon then
 				s.equipped=entry.slot
+				s.weapon=entry.id
+				s.fitted=entry.mods or {}
 				s.rpm=def.weapon.rpm
 				s.melee=def.weapon.kind=="Melee"
 				s.automatic=def.weapon.automatic

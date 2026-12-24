@@ -20,6 +20,17 @@ local function new()
 	-- Creator Store: Murklit, Rifle Gunshot. Keep the pool bounded during bursts.
 	local reports={voice("128799811976358",.2),voice("128799811976358",.2)}
 	local voiceIndex=1
+	-- Свои выстрелы: отдельные голоса, чтобы чужая стрельба их не обрывала.
+	local own={voice("128799811976358",.3),voice("128799811976358",.3)}
+	local ownIndex=1
+	local function report(pitch:number,quiet:boolean)
+		local sound=own[ownIndex]
+		ownIndex=3-ownIndex
+		sound.Volume=if quiet then .07 else .3
+		sound.PlaybackSpeed=if quiet then pitch*1.5 else pitch
+		sound.TimePosition=0
+		sound:Play()
+	end
 	local audible=false
 	local lastReport=0
 	local blast=voice("128799811976358",.6)
@@ -142,7 +153,7 @@ local function new()
 		end
 		if not audio then reload:Stop() end
 	end
-	return {update=update,hit=hit,shot=shot,boom=boom,signal=signal,click=function() click.TimePosition=0; click:Play() end,
+	return {update=update,hit=hit,shot=shot,report=report,boom=boom,signal=signal,click=function() click.TimePosition=0; click:Play() end,
 		reload=function() reload.TimePosition=0; reload:Play() end}
 end
 return {new=new}

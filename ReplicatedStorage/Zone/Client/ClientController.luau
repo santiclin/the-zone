@@ -124,11 +124,12 @@ local function start(screen:ScreenGui)
 		if not cam or not s.equipped or gun.busy() or os.clock()-lastShot<60/math.max(s.rpm,1) then return end
 		lastShot=os.clock()
 		shot+=1
+		local pitch,quiet=gun.fire(s.options.fx)
 		if s.melee then
 			s.send("MeleeAttack",cam.CFrame.LookVector)
 			return
 		end
-		gun.fire()
+		if s.options.sound then feedback.report(pitch,quiet) end
 		s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector)
 	end
 	local function press(name:string)
@@ -304,7 +305,7 @@ local function start(screen:ScreenGui)
 		end
 		if active and held.Fire and s.automatic then fire() end
 		hud.track(cam,dt)
-		gun.update(cam,dt,active and not s.melee and s.equipped~=nil,aim,sway,bob,reduced)
+		gun.update(cam,dt,active and s.equipped~=nil,aim,sway,bob,reduced,s.weapon,s.fitted)
 		clock+=dt
 		if clock<.1 then return end
 		if h and not s.online then s.stats["Здоровье"]=100*h.Health/math.max(1,h.MaxHealth) end

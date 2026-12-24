@@ -1,60 +1,277 @@
 --!strict
+-- Оружие в руках от первого лица: сборка по ViewModels, отдача, перезарядка, вспышка.
+local Models = require(script.Parent.ViewModels)
+
+type Mods = { [string]: string }
+type Look = { color: Color3, material: Enum.Material, transparency: number? }
+type Built = { part: Part, group: string, offset: CFrame }
+type Rig = {
+	spec: Models.Spec,
+	parts: { BasePart },
+	built: { Built },
+	frames: { CFrame },
+	muzzle: Vector3,
+	muzzleGroup: string,
+	sight: number,
+	quiet: boolean,
+}
+
+local LOOKS: { [string]: Look } = {
+	steel = { color = Color3.fromRGB(66, 70, 68), material = Enum.Material.Metal },
+	dark = { color = Color3.fromRGB(32, 34, 33), material = Enum.Material.SmoothPlastic },
+	blade = { color = Color3.fromRGB(142, 146, 144), material = Enum.Material.Metal },
+	wood = { color = Color3.fromRGB(74, 50, 34), material = Enum.Material.Wood },
+	brass = { color = Color3.fromRGB(150, 52, 40), material = Enum.Material.SmoothPlastic },
+	cloth = { color = Color3.fromRGB(72, 70, 54), material = Enum.Material.Fabric },
+	sleeve = { color = Color3.fromRGB(70, 74, 54), material = Enum.Material.Fabric },
+	glove = { color = Color3.fromRGB(44, 40, 35), material = Enum.Material.Fabric },
+	glass = { color = Color3.fromRGB(130, 170, 160), material = Enum.Material.Glass, transparency = 0.82 },
+	mark = { color = Color3.fromRGB(255, 70, 50), material = Enum.Material.Neon },
+}
+local ALONG = CFrame.Angles(0, math.pi / 2, 0) -- цилиндр Roblox лежит вдоль X
+local DRAW = 0.35
+
+-- 0 → 1 → 0 на отрезке [from, to].
+local function pulse(t: number, from: number, to: number): number
+	return math.sin(math.pi * math.clamp((t - from) / (to - from), 0, 1))
+end
+-- Плавно вверх, удержание, плавно вниз.
+local function hold(t: number, from: number, to: number, edge: number): number
+	local x = math.clamp(math.min((t - from) / edge, (to - t) / edge), 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function build(id: string, mods: Mods, parent: Instance): Rig?
+	local spec = Models.specs[id]
+	if not spec then
+		return nil
+	end
+	local rig: Rig = {
+		spec = spec,
+		parts = {},
+		built = {},
+		frames = {},
+		muzzle = spec.muzzle,
+		muzzleGroup = if spec.hinge then "barrel" else "body",
+		sight = spec.sight,
+		quiet = false,
+	}
+	local function add(look: string, size: Vector3, offset: CFrame, group: string, cylinder: boolean?)
+		local style = LOOKS[look]
+		local part = Instance.new("Part")
+		part.Name = group
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		part.Color = style.color
+		part.Material = style.material
+		part.Transparency = style.transparency or 0
+		if cylinder then
+			part.Shape = Enum.PartType.Cylinder
+		end
+		part.Size = size
+		part.Parent = parent
+		table.insert(rig.parts, part)
+		table.insert(rig.built, { part = part, group = group, offset = offset })
+	end
+	local function place(piece: Models.Piece, origin: Vector3)
+		local offset = CFrame.new(origin + piece.p) * CFrame.Angles(math.rad(piece.tilt or 0), 0, 0)
+		add(piece.m, piece.s, if piece.tube then offset * ALONG else offset, piece.g, piece.tube)
+	end
+	local function hand(at: Vector3, elbow: Vector3, group: string)
+		add("glove", Vector3.new(0.19, 0.2, 0.24), CFrame.new(at), group)
+		local arm = CFrame.lookAt(at, elbow)
+		add("sleeve", Vector3.new(0.22, 0.22, 0.95), arm * CFrame.new(0, 0, -0.58), group)
+		add("glove", Vector3.new(0.235, 0.235, 0.1), arm * CFrame.new(0, 0, -0.14), group)
+	end
+
+	local drum = mods.Magazine ~= nil and Models.fittings[mods.Magazine] ~= nil and spec.mag ~= nil
+	for _, piece in spec.parts do
+		if not (drum and piece.g == "mag") then
+			place(piece, Vector3.zero)
+		end
+	end
+	for _, modId in mods do
+		local fitting = Models.fittings[modId]
+		if not fitting then
+			continue
+		end
+		local origin = if fitting.slot == "Muzzle"
+			then spec.muzzle
+			elseif fitting.slot == "Sight" then spec.rail
+			else spec.mag
+		if not origin then
+			continue
+		end
+		for _, piece in fitting.parts do
+			place(piece, origin)
+		end
+		if fitting.length then
+			rig.muzzle -= Vector3.zAxis * fitting.length
+		end
+		if fitting.aim then
+			rig.sight = origin.Y + fitting.aim
+		end
+		rig.quiet = rig.quiet or fitting.quiet == true
+	end
+	hand(spec.right, spec.right + Vector3.new(0.42, -0.55, 1), "right")
+	if spec.left then
+		hand(spec.left, spec.left + Vector3.new(-0.6, -0.75, 0.9), "left")
+	end
+	rig.frames = table.create(#rig.parts, CFrame.identity)
+	return rig
+end
+
 local function new()
-	local model=Instance.new("Model")
-	model.Name="ZoneCarbine"
-	local function piece(name:string,size:Vector3,pos:Vector3,color:Color3):Part
-		local p=Instance.new("Part")
-		p.Name=name
-		p.Anchored=true
-		p.CanCollide=false
-		p.CanTouch=false
-		p.CanQuery=false
-		p.CastShadow=false
-		p.Material=Enum.Material.SmoothPlastic
-		p.Size=size
-		p.Position=pos
-		p.Color=color
-		p.Parent=model
-		return p
-	end
-	local vec=Vector3.new
-	local steel=Color3.fromRGB(55,59,55)
-	local dark=Color3.fromRGB(29,31,29)
-	local wood=Color3.fromRGB(106,70,44)
-	local body=piece("Receiver",vec(.23,.26,1.05),Vector3.zero,steel)
-	model.PrimaryPart=body
-	piece("Cover",vec(.19,.07,.87),vec(0,.15,0),dark)
-	piece("Handguard",vec(.24,.23,.7),vec(0,0,-.87),wood)
-	piece("Barrel",vec(.1,.1,.78),vec(0,.02,-1.58),dark)
-	piece("Sight",vec(.035,.22,.05),vec(0,.15,-1.77),steel)
-	for _,side in {-1,1} do
-		piece("Post",vec(.04,.06,.07),vec(side*.063,.21,-.35),dark)
-	end
-	for i=1,5 do piece("Rib",vec(.245,.24,.02),vec(0,0,-.56-i*.1),dark) end
-	local mag=piece("Magazine",vec(.18,.55,.3),vec(0,-.35,-.24),dark)
-	local bolt=piece("Bolt",vec(.13,.06,.09),vec(.16,.04,-.23),steel)
-	local kick=0
-	local elapsed=2
-	local duration=1.65
-	local function update(camera:Camera,dt:number,active:boolean,aim:number,sway:number,bob:number,reduced:boolean)
-		elapsed+=dt
-		if not active then
-			if model.Parent then model.Parent=nil end
-			kick=0
+	local model = Instance.new("Model")
+	model.Name = "ZoneViewModel"
+	local flash = Instance.new("Part")
+	flash.Name = "Flash"
+	flash.Anchored = true
+	flash.CanCollide = false
+	flash.CanTouch = false
+	flash.CanQuery = false
+	flash.CastShadow = false
+	flash.Shape = Enum.PartType.Ball
+	flash.Material = Enum.Material.Neon
+	flash.Color = Color3.fromRGB(255, 214, 140)
+	flash.Size = Vector3.one * 0.26
+	flash.Transparency = 1
+	flash.Parent = model
+	local light = Instance.new("PointLight")
+	light.Color = flash.Color
+	light.Range = 14
+	light.Brightness = 3
+	light.Enabled = false
+	light.Parent = flash
+
+	local rig: Rig? = nil
+	local key = ""
+	local kick = 0
+	local elapsed = 2
+	local duration = 1.65
+	local drawn = 0
+	local flare = 0
+
+	local function equip(id: string, mods: Mods)
+		local names = {}
+		for slot, mod in mods do
+			table.insert(names, slot .. "=" .. mod)
+		end
+		table.sort(names)
+		local wanted = id .. "|" .. table.concat(names, ",")
+		if wanted == key then
 			return
 		end
-		if model.Parent~=camera then model.Parent=camera end
-		kick=math.max(0,kick-dt*7)
-		local t=math.clamp(elapsed/duration,0,1)
-		local tilt=math.sin(t*math.pi)
-		local hip=CFrame.new(.46+sway,-.49+bob,-.97)*CFrame.Angles(.03,.085,0)
-		local frame=camera.CFrame*hip:Lerp(CFrame.new(0,-.253,-.84),aim)
-			*CFrame.new(0,-.12*tilt,.15*kick)*CFrame.Angles(if reduced then 0 else .13*kick,.25*tilt,.83*tilt)
-		model:PivotTo(frame)
-		mag.CFrame=frame*CFrame.new(0,-.35-.8*math.sin(math.pi*math.clamp((t-.1)/.62,0,1)),-.24)
-		bolt.CFrame=frame*CFrame.new(.16,.04,-.23+.27*math.sin(math.pi*math.clamp((t-.73)/.23,0,1)))
+		-- Насадку меняют в рюкзаке: заново доставать оружие нужно только при смене самого оружия.
+		if key:match("^[^|]*") ~= id then
+			drawn = 0
+		end
+		key = wanted
+		if rig then
+			for _, part in rig.parts do
+				part:Destroy()
+			end
+		end
+		rig = build(id, mods, model)
 	end
-	return {update=update,busy=function() return elapsed<duration end,
-		reload=function(seconds:number) duration=math.max(.01,seconds); elapsed=if seconds>0 then 0 else duration end,fire=function() kick=1 end}
+
+	local function update(
+		camera: Camera,
+		dt: number,
+		active: boolean,
+		aim: number,
+		sway: number,
+		bob: number,
+		reduced: boolean,
+		id: string,
+		mods: Mods
+	)
+		elapsed += dt
+		if active then
+			equip(id, mods)
+		end
+		local current = rig
+		if not active or not current then
+			model.Parent = nil
+			kick, flare, drawn = 0, 0, 0
+			return
+		end
+		if model.Parent ~= camera then
+			model.Parent = camera
+		end
+		local spec = current.spec
+		kick = math.max(0, kick - dt * (if spec.melee then 2.6 else 7))
+		drawn = math.min(1, drawn + dt / DRAW)
+		flare = math.max(0, flare - dt)
+		local t = math.clamp(elapsed / duration, 0, 1)
+		local tilt = pulse(t, 0, 1)
+		local lower = (1 - drawn) ^ 2
+		local shake = if reduced then 0 else kick * spec.kick
+
+		local hip = CFrame.new(0.46 + sway, -0.49 + bob, -0.97 - spec.reach) * CFrame.Angles(0.03, 0.085, 0)
+		local frame = camera.CFrame * hip:Lerp(CFrame.new(0, -current.sight, -0.84 - spec.reach * 0.6), aim)
+		if spec.melee then
+			local swing = pulse(1 - kick, 0, 1)
+			frame *= CFrame.new(-0.42 * swing, 0.1 * swing - 0.6 * lower, -0.5 * swing)
+				* CFrame.Angles(0.35 - 0.5 * swing, 0.25 + 0.75 * swing, 0.35 * swing)
+		else
+			frame *= CFrame.new(0, -0.12 * tilt - 0.7 * lower, 0.15 * shake)
+				* CFrame.Angles(0.1 * shake - 0.6 * lower, 0.25 * tilt, (if spec.hinge then 0.25 else 0.83) * tilt)
+		end
+
+		local barrel = frame
+		if spec.hinge then
+			barrel = frame
+				* CFrame.new(spec.hinge)
+				* CFrame.Angles(-0.62 * hold(t, 0.06, 0.94, 0.16), 0, 0)
+				* CFrame.new(-spec.hinge)
+		end
+		local out = hold(t, 0.12, 0.74, 0.2)
+		local rack = math.max(pulse(t, 0.76, 0.98), if reduced or spec.melee then 0 else kick)
+		local groups: { [string]: CFrame } = {
+			body = frame,
+			right = frame,
+			barrel = barrel,
+			mag = barrel * CFrame.new(spec.magMove * out),
+			bolt = frame * CFrame.new(0, 0, spec.boltMove * rack),
+			left = barrel * CFrame.new(spec.magMove * out * 0.7),
+		}
+		for i, item in current.built do
+			current.frames[i] = groups[item.group] * item.offset
+		end
+		workspace:BulkMoveTo(current.parts, current.frames, Enum.BulkMoveMode.FireCFrameChanged)
+		local lit = flare > 0
+		flash.Transparency = if lit then 0.2 else 1
+		light.Enabled = lit
+		if lit then
+			flash.CFrame = groups[current.muzzleGroup] * CFrame.new(current.muzzle)
+		end
+	end
+
+	return {
+		update = update,
+		busy = function(): boolean
+			return elapsed < duration
+		end,
+		reload = function(seconds: number)
+			duration = math.max(0.01, seconds)
+			elapsed = if seconds > 0 then 0 else duration
+		end,
+		-- Возвращает высоту звука и признак глушителя.
+		fire = function(bright: boolean): (number, boolean)
+			kick = 1
+			local current = rig
+			if not current then
+				return 1, false
+			end
+			if bright and not current.quiet and not current.spec.melee then
+				flare = 0.045
+			end
+			return current.spec.pitch, current.quiet
+		end,
+	}
 end
-return {new=new}
+return { new = new }

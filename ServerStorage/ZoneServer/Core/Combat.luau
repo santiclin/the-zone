@@ -56,6 +56,15 @@ function Combat.aimFactor(held: number, rank: number): number
 	return if rank >= A.FocusLimit then k * A.FocusPenalty else k
 end
 
+-- Остаётся ли NPC на месте и ведёт огонь. held — уже стоит на позиции: тогда запас по дальности
+-- больше и короткая потеря цели из виду не в счёт, иначе он дёргался бы на границе.
+function Combat.holdsPosition(held: boolean, dist: number, near: number, far: number, unseen: number): boolean
+	if held then
+		return dist <= far and unseen <= Config.AI.HoldTime
+	end
+	return dist <= near and unseen <= 0
+end
+
 -- Снижение урона защитой. penetration снижает эффективность пулевой защиты.
 function Combat.mitigate(damage: number, damageType: string, protection: Types.Protection?, penetration: number?): number
 	if protection == nil then

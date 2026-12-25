@@ -114,6 +114,15 @@ export type Npc = {
 	aimTick: number,
 	burst: number, -- сколько выстрелов осталось в очереди
 	fleeUntil: number,
+	waitGoal: Vector3?, -- дойти до цели нельзя: ждёт, глядя на эту точку
+	turner: AlignOrientation, -- поворачивает тело к watch
+	watch: Vector3?, -- куда смотреть, стоя или отступая боком; nil — по ходу движения
+	clearAt: number, -- когда цель последний раз была на линии огня
+	hurtAt: number,
+	dodgeUntil: number,
+	nextDodgeAt: number,
+	reach: number, -- доля дальности, с которой стреляет: у каждого своя, чтобы не сбиваться в кучу
+	onFoe: boolean, -- сейчас занят враждебным NPC, а не игроком
 	staggerUntil: number, -- ранен: пошатнулся, не стреляет и не бежит
 	nextStagger: number,
 	wound: Wound?, -- последнее попадание, для падения тела
@@ -414,6 +423,18 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		root:SetNetworkOwner(nil)
 	end)
 
+	local pivot = Instance.new("Attachment")
+	pivot.Name = "ZoneTurn"
+	pivot.Parent = root
+	local turner = Instance.new("AlignOrientation")
+	turner.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	turner.Attachment0 = pivot
+	turner.MaxTorque = 1e6
+	turner.Responsiveness = 40
+	turner.MaxAngularVelocity = A.TurnSpeed
+	turner.Enabled = false
+	turner.Parent = root
+
 	local stealthParts: { BasePart } = {}
 	if a.stealth then
 		for _, d in model:GetDescendants() do
@@ -474,6 +495,15 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		aimTick = 0,
 		burst = 0,
 		fleeUntil = 0,
+		waitGoal = nil,
+		turner = turner,
+		watch = nil,
+		clearAt = 0,
+		hurtAt = 0,
+		dodgeUntil = 0,
+		nextDodgeAt = 0,
+		reach = rng:NextNumber(0.6, 0.88),
+		onFoe = false,
 		staggerUntil = 0,
 		nextStagger = 0,
 		wound = nil,
@@ -541,6 +571,7 @@ local function die(npc: Npc, killer: Player?)
 		return
 	end
 	npc.alive = false
+	npc.turner:Destroy() -- иначе тело не ляжет
 	npcs[npc.id] = nil
 	setState(npc, "Dead")
 	npc.model:SetAttribute("ZoneHealth", 0)
@@ -600,6 +631,9 @@ function AIService.damage(npc: Npc, amount: number, damageType: string, attacker
 	npc.health = math.max(0, npc.health - dmg)
 	npc.humanoid.Health = math.max(npc.health, 0.01)
 	npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
+	if attacker or attackerNpc then
+		npc.hurtAt = os.clock()
+	end
 	if attackerNpc then
 		local from = (npc.root.Position - attackerNpc.root.Position) * Vector3.new(1, 0, 1)
 		local dir = if from.Magnitude > 0.1 then from.Unit else npc.root.CFrame.LookVector
@@ -608,7 +642,9 @@ function AIService.damage(npc: Npc, amount: number, damageType: string, attacker
 			showWound(npc, npc.wound :: Wound, npc.health <= 0)
 		end
 	end
-	if attackerNpc and attackerNpc.alive and (npc.ignored[attackerNpc] or 0) <= os.clock() then
+	-- под огнём двоих не метаться между ними: новый враг, только если прежнего не видно
+	local free = npc.foe == nil or not (npc.foe :: Npc).alive or os.clock() - npc.foeLastSeen > A.HurtMemory
+	if attackerNpc and attackerNpc.alive and free and (npc.ignored[attackerNpc] or 0) <= os.clock() then
 		npc.foe = attackerNpc
 		npc.foeLastSeen = os.clock()
 	end
@@ -851,13 +887,17 @@ local function moveTo(npc: Npc, position: Vector3, run: boolean)
 	npc.needPath = false
 end
 
+-- Команда даётся один раз: повторный MoveTo «на месте» каждый тик заставлял NPC топтаться и вертеться.
 local function stop(npc: Npc)
+	if npc.dest == nil and npc.sent == nil then
+		return
+	end
 	npc.dest = nil
 	npc.route = nil
 	npc.sent = nil
 	npc.humanoid:MoveTo(npc.root.Position)
+	npc.humanoid:Move(Vector3.zero)
 end
-
 
 local pathJobs = 0
 local emission = false -- идёт предупреждение или сам выброс
@@ -1009,12 +1049,84 @@ local function giveUp(npc: Npc, target: any, position: Vector3, now: number)
 	runFrom(npc, position, now)
 end
 
+-- Смотреть на точку. Поворачивает плавно applyWatch, шаги при этом не разворачивают тело.
 local function face(npc: Npc, position: Vector3)
-	local p = npc.root.Position
-	local flat = Vector3.new(position.X, p.Y, position.Z)
-	if (flat - p).Magnitude > 0.5 then
-		npc.root.CFrame = CFrame.lookAt(p, flat)
+	npc.watch = position
+end
+
+local function facing(npc: Npc, position: Vector3): boolean
+	local to = (position - npc.root.Position) * Vector3.new(1, 0, 1)
+	local look = npc.root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if to.Magnitude < 1 or look.Magnitude < 0.01 then
+		return true
 	end
+	return look.Unit:Dot(to.Unit) >= math.cos(math.rad(A.FaceAngle))
+end
+
+-- Повернуть тело к watch или вернуть поворот самому Humanoid. Менять root.CFrame нельзя:
+-- пока тело поворачивают так, Humanoid не может сделать ни шага.
+local function applyWatch(npc: Npc)
+	local at = npc.watch
+	local free = at == nil
+	if npc.humanoid.AutoRotate ~= free then
+		npc.humanoid.AutoRotate = free
+	end
+	if at then
+		local p = npc.root.Position
+		local flat = Vector3.new(at.X, p.Y, at.Z)
+		if (flat - p).Magnitude > 0.5 then
+			npc.turner.CFrame = CFrame.lookAt(Vector3.zero, flat - p)
+		end
+	end
+	if npc.turner.Enabled == free then
+		npc.turner.Enabled = not free
+	end
+end
+
+-- Шаг в сторону упёрся бы в другого NPC: стрелки часто стоят рядом.
+local function crowded(npc: Npc, step: Vector3): boolean
+	local from = npc.root.Position
+	for _, other in npcs do
+		if other ~= npc and other.alive then
+			local at = other.root.Position
+			if (at - from - step).Magnitude < 3 or (at - from - step / 2).Magnitude < 3 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Стоять под огнём нельзя: после попадания шаг в сторону, лицом к стрелку. Иначе стоять.
+local function holdOrDodge(npc: Npc, threat: Vector3, now: number)
+	face(npc, threat)
+	if now < npc.dodgeUntil then
+		return
+	end
+	if now - npc.hurtAt < A.HurtMemory and now >= npc.nextDodgeAt and npc.archetype.kind == "Human" then
+		npc.nextDodgeAt = now + A.DodgeCooldown
+		local from = npc.root.Position
+		local to = (threat - from) * Vector3.new(1, 0, 1)
+		if to.Magnitude > 1 then
+			local side = to.Unit:Cross(Vector3.yAxis) * (if rng:NextNumber() < 0.5 then -A.DodgeStep else A.DodgeStep)
+			for _, step in { side, -side } do
+				local floor = Markers.below(from + step, { folder })
+				local level = npc.root.Size.Y / 2 + npc.standHip
+				if
+					floor
+					and math.abs(from.Y - level - floor.Y) < 3
+					and not crowded(npc, step)
+					and Markers.raycast(from, step * 1.2, { folder }) == nil
+				then
+					npc.dodgeUntil = now + A.DodgeTime
+					npc.route = nil
+					moveTo(npc, from + step, true)
+					return
+				end
+			end
+		end
+	end
+	stop(npc)
 end
 
 local function swing(npc: Npc)
@@ -1061,11 +1173,11 @@ end
 local function attack(npc: Npc, s: Session, dist: number, now: number)
 	local a = npc.archetype
 	local atk = a.attack
-	if not trigger(npc, now) then
-		return
-	end
 	local target = s.root :: BasePart
 	face(npc, target.Position)
+	if not facing(npc, target.Position) or not trigger(npc, now) then
+		return
+	end
 	swing(npc)
 	if atk.kind == "Melee" then
 		local function strike()
@@ -1161,9 +1273,11 @@ local function scanFoe(npc: Npc, now: number): Npc?
 			npc.ignored[target] = nil -- не держать ссылки на удалённых NPC
 		end
 	end
+	local nearer = math.huge -- сменить видимого врага можно только на того, кто заметно ближе
 	if current then
 		if clearLine(npc, current) then
 			npc.foeLastSeen = now
+			nearer = (current.root.Position - npc.root.Position).Magnitude * 0.6
 		elseif now - npc.foeLastSeen > A.LoseTargetAfter then
 			npc.foe = nil -- давно за стеной: бросить погоню
 		end
@@ -1172,7 +1286,7 @@ local function scanFoe(npc: Npc, now: number): Npc?
 	for _, other in npcs do
 		if other ~= npc and other.alive and Factions.relation(npc.faction, other.faction) < 0 then
 			local d = (other.root.Position - npc.root.Position).Magnitude
-			if d < npc.archetype.detectRange and not isIgnored(npc, other, now) and not truce(npc, other) then
+			if d < math.min(npc.archetype.detectRange, nearer) and not isIgnored(npc, other, now) and not truce(npc, other) then
 				table.insert(candidates, { npc = other, dist = d })
 			end
 		end
@@ -1196,10 +1310,10 @@ end
 
 local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
 	local atk = npc.archetype.attack
-	if not trigger(npc, now) then
+	face(npc, foe.root.Position)
+	if not facing(npc, foe.root.Position) or not trigger(npc, now) then
 		return
 	end
-	face(npc, foe.root.Position)
 	swing(npc)
 	if atk.kind == "Melee" then
 		task.delay(atk.windup or 0, function()
@@ -1239,17 +1353,32 @@ local function fightFoe(npc: Npc, foe: Npc, now: number)
 	local atk = npc.archetype.attack
 	local pos = foe.root.Position
 	local dist = (pos - npc.root.Position).Magnitude
-	local reach = if atk.kind == "Melee"
-		then atk.range + (npc.root.Size.Z + foe.root.Size.Z) / 2
-		else atk.range * 0.85
-	if dist > reach or not clearLine(npc, foe) then
+	local melee = atk.kind == "Melee"
+	local reach = atk.range + (npc.root.Size.Z + foe.root.Size.Z) / 2
+	local clear = clearLine(npc, foe)
+	if clear then
+		npc.clearAt = now
+	end
+	local held = npc.state == "Attack" and npc.onFoe
+	npc.onFoe = true
+	if
+		not Combat.holdsPosition(
+			held,
+			dist,
+			if melee then reach else atk.range * npc.reach,
+			if melee then reach + 1 else atk.range,
+			if clear then 0 else now - npc.clearAt
+		)
+	then
 		if not chase(npc, foe, pos, now) then
 			giveUp(npc, foe, pos, now)
 		end
 	else
-		stop(npc)
+		holdOrDodge(npc, pos, now)
 		setState(npc, "Attack")
-		attackFoe(npc, foe, dist, now)
+		if clear then
+			attackFoe(npc, foe, dist, now)
+		end
 	end
 end
 
@@ -1279,6 +1408,11 @@ end
 -- Раненый стрелок уходит за укрытие. true — тик потрачен на укрытие.
 local function takeCover(npc: Npc, threat: Vector3, now: number): boolean
 	if now < npc.coverUntil then
+		local dest = npc.dest
+		if dest == nil or ((dest - npc.root.Position) * Vector3.new(1, 0, 1)).Magnitude < 1.5 then
+			stop(npc)
+			face(npc, threat)
+		end
 		setState(npc, "Cover")
 		return true
 	end
@@ -1287,6 +1421,7 @@ local function takeCover(npc: Npc, threat: Vector3, now: number): boolean
 		or npc.archetype.attack.kind ~= "Ranged"
 		or npc.health / npc.maxHealth > A.CoverHealth
 		or now < npc.nextCoverAt
+		or now - npc.hurtAt > A.HurtMemory
 	then
 		return false
 	end
@@ -1472,8 +1607,8 @@ local function think(npc: Npc, now: number)
 		despawn(npc)
 		return
 	end
-	-- провалился под карту
-	if npc.root.Position.Y < Workspace.FallenPartsDestroyHeight + 20 then
+	-- провалился под карту или выброшен физикой далеко за её край
+	if npc.root.Position.Y < Workspace.FallenPartsDestroyHeight + 20 or npc.root.Position.Y > npc.home.Y + 600 then
 		despawn(npc)
 		return
 	end
@@ -1482,6 +1617,7 @@ local function think(npc: Npc, now: number)
 		stop(npc)
 		return
 	end
+	npc.watch = nil
 
 	-- бегство
 	if npc.fleeUntil > now then
@@ -1512,17 +1648,19 @@ local function think(npc: Npc, now: number)
 	end
 
 	local s, perceived = chooseTarget(npc, now)
+	local wasOnFoe = npc.onFoe
 	-- игрок важнее, если враждебный NPC не стоит заметно ближе
 	if foe and not a.passive then
 		local foeDist = (foe.root.Position - npc.root.Position).Magnitude
 		local playerDist = if s and s.root then (s.root.Position - npc.root.Position).Magnitude else math.huge
-		if foeDist < playerDist * 0.6 then
+		if foeDist < playerDist * (if npc.onFoe then 0.9 else 0.6) then
 			if not takeCover(npc, foe.root.Position, now) then
 				fightFoe(npc, foe, now)
 			end
 			return
 		end
 	end
+	npc.onFoe = false
 	if s == nil then
 		local t = npc.target
 		if t and npc.lastKnown and now - npc.lastSeen < A.LoseTargetAfter and not isIgnored(npc, t, now) then
@@ -1557,9 +1695,10 @@ local function think(npc: Npc, now: number)
 		return
 	end
 
+	local held = npc.state == "Attack" and not wasOnFoe
 	if atk.kind == "Melee" then
 		local reach = atk.range + math.max(npc.root.Size.X, npc.root.Size.Z) / 2
-		if dist > reach or not clearToPlayer(npc, s) then
+		if dist > (if held then reach + 1 else reach) or not clearToPlayer(npc, s) then
 			if not chase(npc, s.player, goal, now) then
 				giveUp(npc, s.player, root.Position, now)
 			end
@@ -1570,23 +1709,32 @@ local function think(npc: Npc, now: number)
 		end
 	else
 		local visible = canSee(npc, s, dist)
-		if dist > atk.range * 0.85 or not visible then
+		if visible then
+			npc.clearAt = now
+		end
+		if not Combat.holdsPosition(held, dist, atk.range * npc.reach, atk.range, if visible then 0 else now - npc.clearAt) then
+			local waited = npc.waitGoal
+			if waited and (goal - waited).Magnitude > 6 then
+				npc.waitGoal = nil
+				npc.chaseTarget = nil -- цель перешла: попробовать дойти снова
+			end
 			if not chase(npc, s.player, goal, now) then
-				giveUp(npc, s.player, root.Position, now)
+				if dist <= atk.range and now - npc.hurtAt > A.HurtMemory then
+					-- ближе не подойти, но и не стреляют: ждать, глядя туда, где видел игрока
+					stop(npc)
+					npc.waitGoal = npc.waitGoal or goal
+					face(npc, goal)
+					setState(npc, "Alert")
+				else
+					giveUp(npc, s.player, root.Position, now)
+				end
 			end
 		else
-			-- держать дистанцию и немного смещаться
-			if dist < atk.range * 0.25 then
-				local away = (npc.root.Position - root.Position).Unit
-				moveTo(npc, npc.root.Position + away * 8, false)
-			elseif rng:NextNumber() < 0.15 then
-				local side = npc.root.CFrame.RightVector * (if rng:NextNumber() < 0.5 then -6 else 6)
-				moveTo(npc, npc.root.Position + side, false)
-			else
-				stop(npc)
-			end
+			holdOrDodge(npc, if visible then root.Position else goal, now)
 			setState(npc, "Attack")
-			attack(npc, s, dist, now)
+			if visible then
+				attack(npc, s, dist, now)
+			end
 		end
 	end
 end
@@ -1810,6 +1958,9 @@ function AIService.start()
 			for _, npc in npcs do
 				if npc.alive and npc.model.Parent then
 					local ok, err = (pcall :: any)(think, npc, now)
+					if npc.alive then
+						applyWatch(npc)
+					end
 					if ok and npc.alive then
 						ok, err = (pcall :: any)(steer, npc, now)
 					end

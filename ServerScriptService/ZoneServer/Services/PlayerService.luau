@@ -193,6 +193,8 @@ function PlayerService.refreshCharacterAttributes(s: Session)
 		char:SetAttribute("ZoneInShelter", s.inShelter)
 		char:SetAttribute("ZoneInSafeZone", s.inSafeZone)
 		char:SetAttribute("ZoneReloading", s.reloading)
+		local gun = InventoryCore.activeWeapon(s.profile.inventory)
+		char:SetAttribute("ZoneJammed", gun ~= nil and s.jammed[gun.uid] == true)
 	end
 end
 

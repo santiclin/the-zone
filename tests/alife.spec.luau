@@ -46,6 +46,37 @@ return function(H)
 			end
 		end)
 
+		it("the rail embankment is crossed only under the bridge", function()
+			-- южнее насыпи: лагерь, болота, свалка и станция
+			local south = { drifters_camp = true, swamps = true, vehicle_graveyard = true, railway_station = true }
+			for id, r in Regions.all() do
+				for _, l in r.links do
+					if south[id] and not south[l] then
+						expect(id).toBe("railway_station")
+						local world = new()
+						only(world, { "drifters_a" })
+						local sq = world.squads.drifters_a
+						sq.region, sq.to = id, l
+						for _, back in { false, true } do
+							if back then
+								sq.region, sq.to = l, id
+							end
+							local crossed = false
+							for i = 0, 1000 do
+								sq.progress = i / 1000
+								local x, _, z = ALife.position(world, sq)
+								if math.abs(z + 340) < 30 and math.abs(x) < 200 then
+									crossed = true
+									expect(math.abs(x) < 15).toBe(true)
+								end
+							end
+							expect(crossed).toBe(true)
+						end
+					end
+				end
+			end
+		end)
+
 		it("squads reference real archetypes, factions and reachable homes", function()
 			local world = new()
 			for _, def in Squads do

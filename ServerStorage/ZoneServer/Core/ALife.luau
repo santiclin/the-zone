@@ -200,8 +200,17 @@ local function provision(world: World, sq: Squad, dt: number, events: { Event })
 	end
 end
 
+local function leg(p: { number }, q: { number }): number
+	return math.sqrt((p[1] - q[1]) ^ 2 + (p[3] - q[3]) ^ 2)
+end
+
+-- Длина пути между соседями: в обход насыпи, а не по прямой.
 local function distance(a: RegionDef, b: RegionDef): number
-	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+	local path, sum = Regions.path(a, b), 0
+	for i = 2, #path do
+		sum += leg(path[i - 1], path[i])
+	end
+	return sum
 end
 
 -- Точка отряда на карте (x, y, z); y — приблизительная, землю находит сервис.
@@ -211,8 +220,18 @@ function ALife.position(world: World, sq: Squad): (number, number, number)
 	if b == nil then
 		return a.x, a.y, a.z
 	end
-	local t = sq.progress
-	return a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t
+	local path = Regions.path(a, b)
+	local left = sq.progress * distance(a, b)
+	for i = 2, #path do
+		local p, q = path[i - 1], path[i]
+		local len = leg(p, q)
+		if left <= len then
+			local t = left / math.max(len, 1e-6)
+			return p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, p[3] + (q[3] - p[3]) * t
+		end
+		left -= len
+	end
+	return b.x, b.y, b.z
 end
 
 local function isDanger(cond: Conditions): boolean

@@ -4,7 +4,7 @@ export type ModAction = {label:string, from:number?, slot:string?}
 export type Item = {usable:boolean?,mods:{ModAction}?,name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string,
 	title:string?,condition:number?,weight:number?,rarity:string?,facts:{Fact}?}
 export type Fact={label:string,value:string,good:boolean?}
-export type Quest={id:string,title:string,text:string,story:boolean,ready:boolean,giver:string,reward:string,steps:{{text:string,current:number,required:number,done:boolean}}}
+export type Quest={id:string,title:string,text:string,story:boolean,ready:boolean,giver:string,reward:string,steps:{{text:string,current:number,required:number,done:boolean,hint:string?,spots:{Vector3}?}}}
 export type Faction={id:string,name:string,note:string,value:number,attitude:string,color:Color3}
 export type State = {
 	speaker:string, choices:{{index:number,text:string}},

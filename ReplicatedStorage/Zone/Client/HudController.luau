@@ -109,11 +109,15 @@ local function new(root:Frame,s:Data.State)
 	end
 
 	-- Текущее задание ------------------------------------------------------------
-	local task_,taskScale=group("Objective",V(290,70),V(1,0))
+	local task_,taskScale=group("Objective",V(290,150),V(1,0))
 	local mark=W.glyph(task_,"quest",O(268,4),20,W.brass)
 	local goal=W.label(task_,"",O(0,0),O(260,24),17,W.brass,W.head)
 	local step=W.label(task_,"",O(0,24),O(260,44),15,W.paper,W.body)
-	for _,l in {goal,step} do
+	local way=W.label(task_,"",O(0,46),O(260,20),14,W.sage,W.body) -- куда идти: расстояние и сторона света
+	local tip=W.label(task_,"",O(0,66),O(260,76),14,W.paper,W.body)
+	tip.TextYAlignment=Enum.TextYAlignment.Top
+	tip.TextWrapped=true
+	for _,l in {goal,step,way,tip} do
 		l.TextXAlignment=Enum.TextXAlignment.Right
 		l.TextStrokeTransparency=.35
 	end
@@ -257,6 +261,28 @@ local function new(root:Frame,s:Data.State)
 	-- Метки на мини-карте: событие, потерянный рюкзак, собеседники рядом ----------
 	local Collection=game:GetService("CollectionService")
 	local pool:{ImageLabel}={}
+	-- Ближайшее место, где выполняется текущая цель.
+	local sides={"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}
+	local function target():(Vector3?,number,string)
+		local quest=s.quests[1]
+		local char=player.Character
+		if not quest or quest.ready or not char then return nil,0,"" end
+		local from=char:GetPivot().Position
+		if from.Y<-30 then return nil,0,"" end
+		for _,q in quest.steps do
+			if q.done then continue end
+			local best:Vector3?,near=nil,math.huge
+			local spots:{Vector3}=q.spots or {}
+			for _,spot in spots do
+				local d=V(spot.X-from.X,spot.Z-from.Z).Magnitude
+				if d<near then best,near=spot,d end
+			end
+			if not best then return nil,0,"" end
+			local angle=math.deg(math.atan2(best.X-from.X,-(best.Z-from.Z)))
+			return best,near,sides[math.floor((angle+22.5)%360/45)+1]
+		end
+		return nil,0,""
+	end
 	local function radarPins()
 		local cam=workspace.CurrentCamera
 		if not cam or blind then return end
@@ -289,6 +315,8 @@ local function new(root:Frame,s:Data.State)
 		for _,shelter in Collection:GetTagged("Zone_BlowoutShelter") do
 			if (s.eventPhase=="Warning" or s.eventPhase=="Active") and shelter:IsA("PVInstance") and shelter:IsDescendantOf(workspace) then put(shelter:GetPivot().Position,"shelter",W.sage,false) end
 		end
+		local goalAt=target()
+		if goalAt then put(goalAt,"quest",W.brass,true) end
 		if s.stash then put(s.stash,"stash",W.paper,true) end
 		if s.eventPoint and s.eventEnds>workspace:GetServerTimeNow() then put(s.eventPoint,if s.eventName=="SupplyDrop" then "stash" else "skull",W.red,true) end
 		for i=used+1,#pool do pool[i].Visible=false end
@@ -391,11 +419,11 @@ local function new(root:Frame,s:Data.State)
 		alarm.Visible=emission~=""
 		alarmText.Text=emission
 		local quest=s.quests[1]
-		goal.Text,step.Text="",""
+		goal.Text,step.Text,tip.Text="","",""
 		if quest then
 			goal.Text=quest.title
 			for _,q in quest.steps do
-				if not q.done then step.Text=q.text..(if q.required>1 then "  "..q.current.."/"..q.required else ""); break end
+				if not q.done then step.Text=q.text..(if q.required>1 then "  "..q.current.."/"..q.required else ""); tip.Text=q.hint or ""; break end
 			end
 			if quest.ready or step.Text=="" then step.Text="Вернуться: "..quest.giver end
 		end
@@ -424,6 +452,11 @@ local function new(root:Frame,s:Data.State)
 		ticks+=1
 		if ticks%5==0 then
 			radarPins()
+			local _,far,side=target()
+			way.Text=if side=="" then "" elseif far<45 then "Это где-то рядом" else string.format("Ближайшее место: %d м, %s",math.round(far/10)*10,side)
+			local high=if step.TextBounds.Y>20 then 40 else 20
+			way.Position=O(0,24+high)
+			tip.Position=O(0,24+high+(if way.Text=="" then 0 else 20))
 			local region=Art.regions[tostring(player:GetAttribute("ZoneRegion") or "")]
 			place.Text=if region then region.name else "Окраина"
 			local clock=game:GetService("Lighting").ClockTime

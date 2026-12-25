@@ -68,13 +68,28 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		b.Parent=pins
 		b.Activated:Connect(function() c.click(); look(p) end)
 	end
-	type Pin={text:string,glyph:string,color:Color3,at:Vector2}
+	type Pin={text:string,glyph:string,color:Color3,at:Vector2,extra:boolean?}
 	local list:{Pin}={}
 	if at then table.insert(list,{text="Вы здесь",glyph="arrow",color=rgb(255,206,96),at=at}) end
 	if s.stash then table.insert(list,{text="Потерянный рюкзак",glyph="stash",color=W.paper,at=Art.project(s.stash.X,s.stash.Z)}) end
 	if s.eventPoint and s.eventEnds>workspace:GetServerTimeNow() then
 		local drop=s.eventName=="SupplyDrop"
 		table.insert(list,{text=if drop then "Сброс припасов" else "Стая мутантов",glyph=if drop then "stash" else "skull",color=W.red,at=Art.project(s.eventPoint.X,s.eventPoint.Z)})
+	end
+	-- где выполняются взятые задания: ближайшие три места
+	if at then
+		for _,q in s.quests do
+			for _,step in q.steps do
+				if step.done or not step.spots then continue end
+				local spots=table.clone(step.spots :: {Vector3})
+				local function far(p:Vector3):number return (Art.project(p.X,p.Z)-(at :: Vector2)).Magnitude end
+				table.sort(spots,function(a,b) return far(a)<far(b) end)
+				for i=1,math.min(3,#spots) do
+					table.insert(list,{text=step.text,glyph="quest",color=if q.story then W.brass else W.sage,at=Art.project(spots[i].X,spots[i].Z),extra=i>1})
+				end
+				break
+			end
+		end
 	end
 	for i,pin in list do
 		local back=W.frame(pins,"Pin",U(pin.at.X,0,pin.at.Y,0),O(26,26),rgb(14,16,12))
@@ -115,13 +130,16 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 	local region=Art.regions[tostring(player:GetAttribute("ZoneRegion") or "")]
 	local rowsY=ly+44
 	local rows=c.scroll(area,"Pins",O(lx,rowsY),O(lw,if c.tall then h-rowsY else h-44-(if c.compact then 0 else 92)))
-	for i,pin in list do
-		local b=W.button(rows,pin.text,O(0,(i-1)*42),O(lw-8,38),function() c.click(); look(pin.at) end,false,pin.glyph)
+	local row=0
+	for _,pin in list do
+		if pin.extra then continue end -- в списке только ближайшее место, на карте все
+		row+=1
+		local b=W.button(rows,pin.text,O(0,(row-1)*42),O(lw-8,38),function() c.click(); look(pin.at) end,false,pin.glyph)
 		local g=b:FindFirstChild("Glyph")
 		if g and g:IsA("ImageLabel") then g.ImageColor3=pin.color end
 	end
-	c.fit(rows,#list*42)
-	if not at then W.label(rows,"Под землёй сигнала нет.",O(2,#list*42),O(lw-10,40),14,W.dim) end
+	c.fit(rows,row*42)
+	if not at then W.label(rows,"Под землёй сигнала нет.",O(2,row*42),O(lw-10,40),14,W.dim) end
 	if not c.compact then
 		W.label(area,"МЕСТО",O(lx,h-86),O(lw,16),12,W.dim,W.mono)
 		W.label(area,if region then region.name else "Окраина",O(lx,h-70),O(lw,24),17,W.paper,W.head)
@@ -193,6 +211,11 @@ local function drawJournal(area:Frame,c:Types.Ctx,w:number,h:number)
 		local high=W.tall(str,15,room-26)
 		W.label(page,str,O(24,y),O(room-26,high),15,if done then W.dim else W.paper).TextYAlignment=Enum.TextYAlignment.Top
 		gap(high+5)
+		if step.hint and not done then
+			local tall=W.tall(step.hint,14,room-26)
+			W.label(page,step.hint,O(24,where()),O(room-26,tall),14,W.sage).TextYAlignment=Enum.TextYAlignment.Top
+			gap(tall+7)
+		end
 	end
 	if open.ready then add("Всё сделано. Вернитесь: "..open.giver,15,W.sage) end
 	if open.reward~="" then
@@ -222,6 +245,8 @@ local articles={
 	{"Артефакты","chemical","Артефакты рождаются рядом с аномалиями. С детектором в рюкзаке внизу мини-карты появляется уровень сигнала: чем он выше, тем ближе находка. Чтобы свойства работали, артефакт нужно надеть в контейнер костюма. Многие из них излучают."},
 	{"Раны","blood","Пули и когти вызывают кровотечение, и здоровье уходит, пока его не остановить. Бинт лучше всего закрывает рану, аптечка возвращает здоровье. Применение занимает время, поэтому сначала спрячьтесь."},
 	{"Голод и жажда","food","Значок еды или воды желтеет, когда пора подкрепиться, и краснеет, когда организм уже сдаёт. Держите при себе хотя бы одну банку и флягу."},
+	{"Добыча","money","С убитых можно снять вещи: подойдите к телу и удерживайте кнопку «Обыскать». С мутантов берут шкуры и клыки, с людей — патроны, еду и оружие. У крысы шкура есть всегда. Тела исчезают через три минуты."},
+	{"Подмога","people","Бандиты на блокпосту и в автопарке ждут вас, а не чужие отряды: пока они на своём месте, бродяги с ними не связываются. Тяжело одному — раньте бандита и отступайте в лагерь. Он побежит следом, а там его встретит охрана. Такое убийство засчитается вам."},
 	{"Вес","weight","До 50 кг вы идёте свободно, дальше шаг становится тяжёлым, а потом вы едва плетётесь. Лишнее продайте. Некоторые костюмы и артефакты прибавляют запас веса."},
 	{"Оружие","wrench","Оружие и броня изнашиваются. Полоска под ячейкой показывает состояние. Починить вещь может торговец. Глушитель, прицел и магазин ставятся прямо из рюкзака: выберите оружие и нажмите нужную кнопку."},
 	{"Смерть","skull","После гибели рюкзак и часть денег остаются там, где вы упали. Надетое остаётся при вас. Место отмечено на карте, но рюкзак лежит только двадцать минут."},

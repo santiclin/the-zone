@@ -192,6 +192,16 @@ return function(H)
 			expect(drops[1].count).toBe(10)
 			expect(money).toBe(10)
 		end)
+		it("a carried weapon is worn and partly loaded", function()
+			local rng = H.rng(3)
+			for _ = 1, 50 do
+				local d = Loot.carried(rng, "pistol_vektor", 8, "ammo_9x18")
+				expect(d.count).toBe(1)
+				expect(d.condition >= 0.4 and d.condition <= 0.7).toBeTruthy()
+				expect(d.loaded >= 0 and d.loaded <= 8 and d.loaded == math.floor(d.loaded)).toBeTruthy()
+				expect(d.loadedAmmo).toBe("ammo_9x18")
+			end
+		end)
 		it("condition ranges respected", function()
 			local tbl = { rolls = { 20, 20 }, entries = { { id = "rifle_kvr", min = 1, max = 1, weight = 1, condition = { 0.4, 0.6 } } } }
 			local drops = Loot.roll(tbl, H.rng(7))

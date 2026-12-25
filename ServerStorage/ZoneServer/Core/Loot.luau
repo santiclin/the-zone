@@ -19,7 +19,14 @@ export type LootTable = {
 	emptyChance: number?, -- шанс, что контейнер пуст
 }
 
-export type LootDrop = { id: string, count: number, condition: number?, mods: { [string]: string }? }
+export type LootDrop = {
+	id: string,
+	count: number,
+	condition: number?,
+	mods: { [string]: string }?,
+	loaded: number?, -- патронов в магазине
+	loadedAmmo: string?,
+}
 
 local function randInt(rng: () -> number, lo: number, hi: number): number
 	if hi <= lo then
@@ -38,6 +45,18 @@ local function makeDrop(rng: () -> number, e: LootEntry): LootDrop
 		drop.condition = math.floor(randRange(rng, e.condition[1], e.condition[2]) * 100) / 100
 	end
 	return drop
+end
+
+-- Оружие, которое было в руках убитого: потёртое, с неполным магазином.
+local WORN = { 0.4, 0.7 }
+function Loot.carried(rng: () -> number, id: string, magazine: number, ammo: string?): LootDrop
+	return {
+		id = id,
+		count = 1,
+		condition = math.floor(randRange(rng, WORN[1], WORN[2]) * 100) / 100,
+		loaded = if ammo then randInt(rng, 0, magazine) else nil,
+		loadedAmmo = ammo,
+	}
 end
 
 function Loot.pick(rng: () -> number, entries: { LootEntry }): LootEntry?

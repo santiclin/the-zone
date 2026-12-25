@@ -36,6 +36,12 @@ export type StashOptions = {
 	lifetime: number?,
 	label: string?,
 	adornee: Instance?, -- повесить prompt на существующий объект (труп) вместо ящика
+	weapon: CarriedWeapon?, -- оружие убитого: достаётся при обыске тела или поднимается отдельно
+}
+
+export type CarriedWeapon = {
+	drop: LootDrop,
+	model: Model?, -- выпавшее из рук оружие, исчезает, когда его забрали
 }
 
 type Stash = {
@@ -45,6 +51,8 @@ type Stash = {
 	holder: Instance,
 	prompt: ProximityPrompt?,
 	ownsHolder: boolean,
+	weapon: CarriedWeapon?,
+	weaponPrompt: ProximityPrompt?,
 }
 
 type Container = {
@@ -72,14 +80,22 @@ function LootService.transfer(s: Session, drops: { LootDrop }, money: number): (
 	local remaining: { LootDrop } = {}
 	local blocked = false
 	for _, d in drops do
-		local ok, err, added = InventoryService.give(s, d.id, d.count, { condition = d.condition, mods = d.mods, partial = true })
+		local ok, err, added = InventoryService.give(s, d.id, d.count, {
+			condition = d.condition,
+			mods = d.mods,
+			loaded = d.loaded,
+			loadedAmmo = d.loadedAmmo,
+			partial = true,
+		})
 		if ok and added > 0 then
 			table.insert(got, itemName(d.id) .. (if added > 1 then " ×" .. added else ""))
 		end
 		local left = d.count - (if ok then added else 0)
 		if left > 0 then
 			blocked = blocked or err == "OVERWEIGHT" or err == "NO_SPACE" or (ok and added < d.count)
-			table.insert(remaining, { id = d.id, count = left, condition = d.condition, mods = d.mods })
+			local rest = table.clone(d)
+			rest.count = left
+			table.insert(remaining, rest)
 		end
 	end
 	if money > 0 then
@@ -102,8 +118,19 @@ end
 
 -- ============================================================ тайники
 
+-- Оружие, которое убитый держал в руках. nil: драться ему было нечем.
+function LootService.carried(weaponId: string?, model: Model?): CarriedWeapon?
+	local def = Items.get(weaponId or "")
+	local stats = def and def.weapon
+	if def == nil or stats == nil then
+		return nil
+	end
+	local ammo = if stats.ammoTypes then stats.ammoTypes[1] else nil
+	return { drop = LootCore.carried(roll, def.id, stats.magazine or 0, ammo), model = model }
+end
+
 function LootService.createStash(position: Vector3?, drops: { LootDrop }, money: number, opts: StashOptions): Instance?
-	if #drops == 0 and money <= 0 then
+	if #drops == 0 and money <= 0 and opts.weapon == nil then
 		return nil
 	end
 	local holder: Instance
@@ -151,6 +178,8 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 		holder = holder,
 		prompt = nil,
 		ownsHolder = ownsHolder,
+		weapon = opts.weapon,
+		weaponPrompt = nil,
 	}
 	local prompt = Markers.prompt(holder, {
 		kind = "Search",
@@ -161,7 +190,14 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 	})
 	stash.prompt = prompt
 
+	local function dropWeaponPrompt()
+		if stash.weaponPrompt then
+			stash.weaponPrompt:Destroy()
+			stash.weaponPrompt = nil
+		end
+	end
 	local function close()
+		dropWeaponPrompt()
 		if stash.prompt then
 			stash.prompt:Destroy()
 			stash.prompt = nil
@@ -170,6 +206,23 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 		if stash.ownsHolder then
 			holder:Destroy()
 		end
+	end
+
+	-- Забрать оружие убитого. Возвращает (текст полученного, не влезло ли).
+	local function takeWeapon(s: Session): (string, boolean)
+		local weapon = stash.weapon
+		if weapon == nil then
+			return "", false
+		end
+		local remaining, text, blocked = LootService.transfer(s, { weapon.drop }, 0)
+		if #remaining == 0 then
+			stash.weapon = nil
+			dropWeaponPrompt()
+			if weapon.model then
+				weapon.model:Destroy()
+			end
+		end
+		return text, blocked
 	end
 
 	if prompt then
@@ -182,14 +235,40 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 				PlayerService.notify(player, "Warning", "Это не ваш тайник")
 				return
 			end
+			local gun, noRoom = takeWeapon(s)
 			local remaining, text, blocked = LootService.transfer(s, stash.drops, stash.money)
 			stash.drops = remaining
 			stash.money = 0
-			describeResult(s, text, blocked)
-			if #remaining == 0 then
+			describeResult(s, if gun ~= "" and text ~= "" then gun .. ", " .. text else gun .. text, blocked or noRoom)
+			if #remaining == 0 and stash.weapon == nil then
 				close()
 			end
 		end)
+	end
+	local carried = stash.weapon
+	local handle = carried and carried.model and carried.model:FindFirstChild("Handle")
+	if carried and handle then
+		local pick = Markers.prompt(handle, {
+			kind = "Search",
+			action = "Подобрать",
+			object = itemName(carried.drop.id),
+			holdDuration = 0.3,
+			distance = 7,
+		})
+		stash.weaponPrompt = pick
+		if pick then
+			pick.Triggered:Connect(function(player)
+				local s = PlayerService.alive(player)
+				if s == nil or stash.weapon == nil then
+					return
+				end
+				local text, blocked = takeWeapon(s)
+				describeResult(s, text, blocked)
+				if stash.weapon == nil and #stash.drops == 0 and stash.money <= 0 then
+					close()
+				end
+			end)
+		end
 	end
 	if opts.lifetime then
 		task.delay(opts.lifetime, function()

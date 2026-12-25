@@ -614,9 +614,15 @@ local function die(npc: Npc, killer: Player?)
 	if npc.spawner then
 		onSpawnerDeath(npc.spawner)
 	end
-	if npc.archetype.lootTable then
-		local drops, money = LootService.roll(npc.archetype.lootTable)
+	local held = npc.model:FindFirstChild("Weapon")
+	local weapon = LootService.carried(npc.archetype.attack.weaponId, if held and held:IsA("Model") then held else nil)
+	if npc.archetype.lootTable or weapon then
+		local drops, money = {}, 0
+		if npc.archetype.lootTable then
+			drops, money = LootService.roll(npc.archetype.lootTable)
+		end
 		LootService.createStash(nil, drops, money, {
+			weapon = weapon,
 			kind = "Corpse",
 			adornee = npc.root,
 			label = npc.name,

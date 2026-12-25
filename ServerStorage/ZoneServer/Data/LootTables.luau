@@ -222,6 +222,7 @@ tables.corpse_behemoth = {
 	entries = { e("loot_hide", 2, 3, 5), e("loot_tusk", 1, 2, 3), e("art_shellstone", 1, 1, 1) },
 }
 
+-- Оружия здесь нет: с тела всегда можно забрать то, что было в руках (LootService.carried).
 tables.corpse_drifter = {
 	rolls = { 1, 2 },
 	money = { 10, 80 },
@@ -246,8 +247,6 @@ tables.corpse_scavenger = {
 		e("ammo_9x18", 6, 18, 8),
 		e("ammo_12g", 3, 8, 5),
 		e("drink_spirit", 1, 1, 4),
-		e("pistol_vektor", 1, 1, 2, { 0.2, 0.6 }),
-		e("shotgun_hound", 1, 1, 1, { 0.2, 0.5 }),
 		e("loot_scrap", 1, 2, 3),
 	},
 }
@@ -258,7 +257,6 @@ tables.corpse_military = {
 	entries = {
 		e("ammo_545", 15, 30, 10),
 		e("med_kit_army", 1, 1, 3),
-		e("rifle_kvr", 1, 1, 2, { 0.3, 0.7 }),
 		e("helmet_combat", 1, 1, 1, { 0.3, 0.7 }),
 	},
 }

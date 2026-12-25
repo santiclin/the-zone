@@ -28,6 +28,8 @@ export type AddOptions = {
 	force: boolean?, -- игнорировать ограничение веса (награды квестов)
 	partial: boolean?, -- добавить сколько влезет
 	mods: { [string]: string }?, -- модификации поднятого оружия
+	loaded: number?, -- патронов в магазине поднятого оружия
+	loadedAmmo: string?,
 }
 
 local Inventory = {}
@@ -269,6 +271,11 @@ function Inventory.add(inv: Inventory, id: string, count: number, opts: AddOptio
 		if def.weapon and def.weapon.kind == "Firearm" then
 			item.loaded = 0
 			item.mods = WeaponMods.sanitize(options.mods, id)
+			local ammo = options.loadedAmmo
+			if options.loaded and ammo and table.find(def.weapon.ammoTypes or {}, ammo) then
+				item.loaded = math.clamp(math.floor(options.loaded), 0, def.weapon.magazine or 0)
+				item.loadedAmmo = ammo
+			end
 		end
 		inv.items[uid] = item
 		used[slot] = uid

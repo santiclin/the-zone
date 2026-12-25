@@ -56,6 +56,9 @@ local function collect(): Reachability.WorldInfo
 			world.kills[a.id] = true
 			world.kills["faction:" .. (faction or a.faction)] = true
 			loot(a.lootTable)
+			if a.attack.weaponId then
+				item(a.attack.weaponId) -- оружие забирают с тела
+			end
 		end
 	end
 	local function artifacts(typeName: string?, tier: number)

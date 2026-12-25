@@ -206,12 +206,12 @@ local function start(screen:ScreenGui)
 		if not cam or not s.equipped or gun.busy() or os.clock()-lastShot<60/math.max(s.rpm,1) then return end
 		lastShot=os.clock()
 		shot+=1
-		local pitch,quiet=gun.fire(s.options.fx)
+		local pitch,muffled=gun.fire(s.options.fx)
 		if s.melee then
 			s.send("MeleeAttack",cam.CFrame.LookVector)
 			return
 		end
-		if s.options.sound then feedback.report(pitch,quiet) end
+		if s.options.sound then feedback.report(pitch,muffled) end
 		s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector,aimed(cam),ads)
 	end
 	local function press(name:string)

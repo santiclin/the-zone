@@ -8,6 +8,7 @@ local Clips = require(script.Parent.ViewClips)
 type Mods = { [string]: string }
 type Look = { color: Color3, material: Enum.Material, transparency: number? }
 type Built = { part: BasePart, group: string, offset: CFrame }
+type Lens = { plate: BasePart, mark: ImageLabel, offset: CFrame }
 type Rig = {
 	spec: Models.Spec,
 	parts: { BasePart },
@@ -18,7 +19,14 @@ type Rig = {
 	sight: number,
 	quiet: boolean,
 	scope: BasePart?,
+	eye: number?,
+	magGrip: Models.Grip?,
+	lens: Lens?,
 }
+
+local LENS = Vector2.new(0.192, 0.166)
+local RETICLE = "116544283826256"
+local PIXELS = 1600 -- точек на stud у стекла прицела
 
 local LOOKS: { [string]: Look } = {
 	steel = { color = Color3.fromRGB(66, 70, 68), material = Enum.Material.Metal },
@@ -65,6 +73,35 @@ local function meshes(name: string): { BasePart }
 		end
 	end
 	return list
+end
+
+-- Марка коллиматора: картинка на невидимой пластине у стекла, края обрезает сама пластина.
+local function reticle(parent: Instance, offset: CFrame): Lens
+	local plate = Instance.new("Part")
+	plate.Name = "Reticle"
+	plate.Anchored = true
+	plate.CanCollide = false
+	plate.CanTouch = false
+	plate.CanQuery = false
+	plate.CastShadow = false
+	plate.Transparency = 1
+	plate.Size = Vector3.new(LENS.X, LENS.Y, 0.002)
+	plate.Parent = parent
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = PIXELS
+	gui.LightInfluence = 0
+	gui.Brightness = 3
+	gui.ClipsDescendants = true
+	gui.Parent = plate
+	local mark = Instance.new("ImageLabel")
+	mark.BackgroundTransparency = 1
+	mark.AnchorPoint = Vector2.one / 2
+	mark.Image = "rbxassetid://" .. RETICLE
+	mark.ImageColor3 = Color3.fromRGB(255, 52, 34)
+	mark.Parent = gui
+	return { plate = plate, mark = mark, offset = offset }
 end
 
 local function build(id: string, mods: Mods, parent: Instance): Rig?
@@ -135,6 +172,10 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 			place(piece, Vector3.zero)
 		end
 	end
+	local shapes: { [string]: BasePart } = {}
+	for _, shape in meshes("Fittings") do
+		shapes[shape.Name] = shape
+	end
 	for _, modId in mods do
 		local fitting = Models.fittings[modId]
 		if not fitting then
@@ -147,11 +188,29 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 		if not origin then
 			continue
 		end
-		for _, piece in fitting.parts do
-			place(piece, origin)
+		local own = fitting.on and fitting.on[id]
+		local shape = shapes[if own then own.mesh else fitting.mesh]
+		if shape then
+			mesh(shape, CFrame.new(origin) * shape.CFrame, fitting.group)
+		else
+			for _, piece in fitting.parts do
+				place(piece, origin)
+			end
 		end
-		if fitting.length then
-			rig.muzzle -= Vector3.zAxis * fitting.length
+		local glass = fitting.lens and shapes[fitting.lens]
+		if glass then
+			local offset = CFrame.new(origin) * glass.CFrame
+			mesh(glass, offset, fitting.group)
+			rig.lens = reticle(parent, CFrame.new(offset.Position)) -- сетка из GLB развёрнута, пластина нет
+		end
+		local length = if own then own.length else fitting.length
+		if length then
+			rig.muzzle -= Vector3.zAxis * length
+		end
+		rig.eye = fitting.eye or rig.eye
+		local hold = fitting.hold
+		if hold then
+			rig.magGrip = { p = origin + hold.p, f = hold.f, n = hold.n, c = hold.c }
 		end
 		if fitting.aim then
 			rig.sight = origin.Y + fitting.aim
@@ -186,6 +245,13 @@ local function warm()
 		end
 	end
 	folder.Parent = camera
+	-- марка прицела должна быть готова к первому прицеливанию
+	local mark = Instance.new("ImageLabel")
+	mark.Image = "rbxassetid://" .. RETICLE
+	task.spawn(function()
+		game:GetService("ContentProvider"):PreloadAsync({ mark })
+		mark:Destroy()
+	end)
 	local frames: { CFrame } = table.create(#parts)
 	RunService.RenderStepped:Connect(function()
 		local at = camera.CFrame
@@ -425,6 +491,9 @@ local function new(cue: ((string) -> ())?)
 		local hold = spec.hold
 		local hip = CFrame.new(hold.p) * CFrame.fromOrientation(math.rad(hold.pitch), math.rad(hold.yaw), math.rad(hold.roll))
 		local sights = CFrame.new(0, -current.sight, -0.8 - spec.reach * 0.6) * CFrame.Angles(math.rad(spec.lift or 0), 0, 0)
+		if current.eye then
+			sights = CFrame.new(0, -current.sight, -current.eye)
+		end
 		local dash = spec.dash
 		local frame = look
 			* CFrame.fromOrientation(lagY * free, lagX * free, lagX * 0.5 * free)
@@ -478,6 +547,17 @@ local function new(cue: ((string) -> ())?)
 		end
 		workspace:BulkMoveTo(current.parts, current.frames, Enum.BulkMoveMode.FireCFrameChanged)
 
+		local lens = current.lens
+		if lens then
+			-- Марка стоит «в бесконечности»: на стекле она там, где его пересекает луч из глаза вдоль ствола.
+			local plate = frame * lens.offset
+			local eye = plate:PointToObjectSpace(camera.CFrame.Position)
+			local span = math.max(eye.Z, 0.1) * 0.085 * PIXELS
+			lens.plate.CFrame = plate
+			lens.mark.Position = UDim2.fromOffset((LENS.X / 2 + eye.X) * PIXELS, (LENS.Y / 2 - eye.Y) * PIXELS)
+			lens.mark.Size = UDim2.fromOffset(span, span)
+		end
+
 		local hands = spec.hands
 		if right then
 			local grip = hands.right
@@ -499,7 +579,7 @@ local function new(cue: ((string) -> ())?)
 				elseif name == "fling" then
 					return look * CFrame.new(-0.2, 0.02, -1.35) * CFrame.fromOrientation(-0.35, -0.15, 0.5), OPEN
 				end
-				local grip = if name == "mag" then hands.mag elseif name == "bolt" then hands.bolt elseif name == "grip" then hands.grip else nil
+				local grip = if name == "mag" then current.magGrip or hands.mag elseif name == "bolt" then hands.bolt elseif name == "grip" then hands.grip else nil
 				if not grip then
 					return pouch, (hands.mag or hands.right).c
 				end
@@ -562,18 +642,18 @@ local function new(cue: ((string) -> ())?)
 			busyUntil = os.clock() + 0.6
 			return 0.85 * Clips.TOSS_RELEASE
 		end,
-		-- Возвращает высоту звука и признак глушителя.
-		fire = function(bright: boolean): (number, boolean)
+		-- Возвращает высоту звука и, если стоит глушитель, имя приглушённого звука.
+		fire = function(bright: boolean): (number, string?)
 			local current = rig
 			sinceShot = 0
 			if not current then
-				return 1, false
+				return 1, nil
 			end
 			local spec = current.spec
 			if spec.melee then
 				slash = slash % #Clips.slashes + 1
 				start(Clips.slashes[slash], 0.52)
-				return spec.pitch, true
+				return spec.pitch, nil
 			end
 			if clip == Clips.inspect then
 				clip = nil
@@ -587,8 +667,10 @@ local function new(cue: ((string) -> ())?)
 				flare = 0.045
 				burst:Emit(5)
 				smoke:Emit(2)
+			elseif bright then
+				smoke:Emit(1)
 			end
-			return spec.pitch, current.quiet
+			return spec.pitch, if current.quiet then spec.muffled else nil
 		end,
 		-- Для проверки в Studio: замереть на доле t набора.
 		freeze = function(next: Clips.Clip?, at: number)

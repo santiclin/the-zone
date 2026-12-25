@@ -1,6 +1,7 @@
 --!strict
 local Clips=require(script.Parent.Clips)
 local Handling=require(script.Parent.HandlingSounds)
+local Shots=require(script.Parent.ShotSounds)
 local function new()
 	local output=Instance.new("AudioDeviceOutput")
 	output.Name="ZoneOutput"
@@ -38,11 +39,25 @@ local function new()
 	-- Свои выстрелы: отдельные голоса, чтобы чужая стрельба их не обрывала.
 	local own={voice("128799811976358",.3),voice("128799811976358",.3)}
 	local ownIndex=1
-	local function report(pitch:number,quiet:boolean)
+	-- Глушитель: свой хлопок и лязг затвора у каждого ствола, три варианта по кругу.
+	local soft={voice(Clips.SHOTS,.45),voice(Clips.SHOTS,.45),voice(Clips.SHOTS,.45)}
+	local softIndex=1
+	local function report(pitch:number,muffled:string?)
+		local set=muffled and Shots[muffled]
+		if set then
+			local sound=soft[softIndex]
+			local region=set[(softIndex-1)%#set+1]
+			softIndex=softIndex%#soft+1
+			sound:Stop()
+			sound.PlaybackRegion=region
+			sound.PlaybackSpeed=.97+math.random()*.06
+			sound.TimePosition=region.Min
+			sound:Play()
+			return
+		end
 		local sound=own[ownIndex]
 		ownIndex=3-ownIndex
-		sound.Volume=if quiet then .07 else .3
-		sound.PlaybackSpeed=if quiet then pitch*1.5 else pitch
+		sound.PlaybackSpeed=pitch
 		sound.TimePosition=0
 		sound:Play()
 	end

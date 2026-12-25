@@ -77,22 +77,23 @@ SOUNDS = {
     "swing": mix(0.32, (0, scrape(0.3, 350, 1900, 0.8)), (0.02, cloth(0.25, 0.25))),
 }
 
-parts, at, rows = [], 0.0, []
-pad = np.zeros(int(0.15 * R))
-for name, x in SOUNDS.items():
-    x = x / np.abs(x).max() * (0.5 if name in ("draw", "swing", "shellsOut") else 0.85)
-    fade = int(0.03 * R)
-    x[-fade:] *= np.linspace(1, 0, fade)
-    parts += [x, pad]
-    rows.append(f"\t{name} = NumberRange.new({at:.3f}, {at + len(x) / R:.3f}),")
-    at += (len(x) + len(pad)) / R
+if __name__ == "__main__":
+    parts, at, rows = [], 0.0, []
+    pad = np.zeros(int(0.15 * R))
+    for name, x in SOUNDS.items():
+        x = x / np.abs(x).max() * (0.5 if name in ("draw", "swing", "shellsOut") else 0.85)
+        fade = int(0.03 * R)
+        x[-fade:] *= np.linspace(1, 0, fade)
+        parts += [x, pad]
+        rows.append(f"\t{name} = NumberRange.new({at:.3f}, {at + len(x) / R:.3f}),")
+        at += (len(x) + len(pad)) / R
 
-os.makedirs(os.path.join(ROOT, "art", "audio"), exist_ok=True)
-with tempfile.TemporaryDirectory() as tmp:
-    wav = os.path.join(tmp, "x.wav")
-    sf.write(wav, np.concatenate(parts), R)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", "6", os.path.join(ROOT, "art", "audio", "handling.ogg")], check=True)
-head = ["--!strict", "-- Создано scripts/audio/handling.py: куски файла handling.ogg в секундах.", "local clips: { [string]: NumberRange } = {"]
-with open(os.path.join(ROOT, "ReplicatedStorage/Zone/Client/HandlingSounds.luau"), "w", encoding="utf-8", newline="\n") as f:
-    f.write("\n".join(head + rows + ["}", "return clips", ""]))
-print(f"{at:.1f} с")
+    os.makedirs(os.path.join(ROOT, "art", "audio"), exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = os.path.join(tmp, "x.wav")
+        sf.write(wav, np.concatenate(parts), R)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", "6", os.path.join(ROOT, "art", "audio", "handling.ogg")], check=True)
+    head = ["--!strict", "-- Создано scripts/audio/handling.py: куски файла handling.ogg в секундах.", "local clips: { [string]: NumberRange } = {"]
+    with open(os.path.join(ROOT, "ReplicatedStorage/Zone/Client/HandlingSounds.luau"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(head + rows + ["}", "return clips", ""]))
+    print(f"{at:.1f} с")

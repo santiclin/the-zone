@@ -26,6 +26,7 @@ export type Spec = {
 	kick: number, -- сила отдачи на экране
 	reach: number, -- насколько дальше от камеры держать оружие
 	pitch: number, -- скорость воспроизведения звука выстрела
+	muffled: string?, -- звук с глушителем из ShotSounds
 	melee: boolean?,
 }
 
@@ -91,6 +92,7 @@ specs.pistol_vektor = {
 	},
 	magTop = v(0, -0.1, 0.24),
 	locks = true,
+	muffled = "pistol",
 	kick = 1.15,
 	reach = 0.5,
 	pitch = 1.25,
@@ -115,8 +117,8 @@ specs.smg_kestrel = {
 	},
 	sight = 0.275,
 	muzzle = v(0, 0.045, -0.8),
-	rail = v(0, 0.155, 0.05),
-	mag = v(0, -0.28, -0.12),
+	rail = v(0, 0.172, -0.18),
+	mag = v(0, -0.3, -0.23),
 	boltMove = 0.2,
 	hold = { p = v(0.55, -0.42, -1.6), pitch = 5, yaw = 6, roll = 0 },
 	dash = { p = v(-0.12, -0.2, 0.12), pitch = -16, yaw = 40, roll = 14 },
@@ -127,6 +129,7 @@ specs.smg_kestrel = {
 		bolt = { p = v(-0.02, 0.25, -0.1), f = v(0.93, -0.12, -0.3), n = v(0.12, -1, 0), c = { 44, 49, 33, 44, 49, 33, 36, 40, 27, 28, 34, 24, 4, 12, 30, 0, 0 } },
 	},
 	magTop = v(0, -0.15, -0.2),
+	muffled = "smg",
 	kick = 0.55,
 	reach = 0.3,
 	pitch = 1.12,
@@ -189,8 +192,8 @@ specs.rifle_kvr = {
 	},
 	sight = 0.26,
 	muzzle = v(0, -0.09, -1.98),
-	rail = v(0, 0.185, 0.05),
-	mag = v(0, -0.32, -0.26),
+	rail = v(0, 0.168, -0.05),
+	mag = v(0, -0.24, -0.52),
 	boltMove = 0.24,
 	hold = { p = v(0.6, -0.42, -1.25), pitch = 6, yaw = 6, roll = 0 },
 	dash = { p = v(-0.12, -0.2, 0.12), pitch = -16, yaw = 40, roll = 14 },
@@ -201,6 +204,7 @@ specs.rifle_kvr = {
 		bolt = { p = v(-0.02, 0.17, -0.56), f = v(0.93, -0.12, -0.3), n = v(0.12, -1, 0), c = { 44, 49, 33, 42, 46, 31, 38, 46, 31, 32, 40, 28, 4, 12, 30, 0, 0 } },
 	},
 	magTop = v(0, -0.22, -0.66),
+	muffled = "rifle",
 	kick = 0.8,
 	reach = 0.35,
 	pitch = 1,
@@ -225,7 +229,7 @@ specs.dmr_lance = {
 	},
 	sight = 0.28,
 	muzzle = v(0, -0.06, -2.7),
-	rail = v(0, 0.185, 0.05),
+	rail = v(0, 0.145, -0.28),
 	boltMove = 0.26,
 	hold = { p = v(0.6, -0.42, -1.25), pitch = 6, yaw = 6, roll = 0 },
 	dash = { p = v(-0.12, -0.2, 0.12), pitch = -16, yaw = 40, roll = 14 },
@@ -242,27 +246,49 @@ specs.dmr_lance = {
 }
 
 -- Модификации. Точка отсчёта: muzzle, rail или mag оружия. aim — высота оптической оси над rail.
-export type Fitting = { slot: string, parts: { Piece }, aim: number?, length: number?, quiet: boolean? }
+-- Обычный вид — сетка mesh из ViewWeapons.Fittings (scripts/blender/attachments.py); parts нужны, если сеток нет.
+export type Fitting = {
+	slot: string,
+	parts: { Piece },
+	mesh: string,
+	group: Group,
+	on: { [string]: { mesh: string, length: number } }?, -- свой вид для отдельных стволов
+	aim: number?,
+	eye: number?, -- расстояние от глаза до начала координат оружия при прицеливании
+	lens: string?, -- стекло с маркой прицела
+	length: number?,
+	quiet: boolean?,
+	hold: Grip?, -- хват магазина, относительно точки крепления
+}
+local SHORT = { mesh = "DamperShort", length = 0.55 }
 local fittings: { [string]: Fitting } = {
 	mod_damper = {
 		slot = "Muzzle",
+		mesh = "DamperRifle",
+		group = "body",
+		on = { pistol_vektor = SHORT, smg_kestrel = SHORT },
 		parts = {
-			tube("body", "dark", 0.17, 0.62, v(0, 0, -0.29)),
-			tube("body", "cloth", 0.18, 0.34, v(0, 0, -0.27)),
+			tube("body", "dark", 0.17, 0.7, v(0, 0, -0.38)),
+			tube("body", "steel", 0.13, 0.1, v(0, 0, -0.02)),
 		},
-		length = 0.6,
+		length = 0.75,
 		quiet = true,
 	},
 	mod_choke = {
 		slot = "Muzzle",
+		mesh = "Choke",
+		group = "barrel",
 		parts = {
 			tube("barrel", "steel", 0.17, 0.2, v(-0.078, 0, -0.08)),
 			tube("barrel", "steel", 0.17, 0.2, v(0.078, 0, -0.08)),
 		},
-		length = 0.18,
+		length = 0.215,
 	},
 	mod_sight = {
 		slot = "Sight",
+		mesh = "Sight",
+		group = "body",
+		lens = "SightLens",
 		parts = {
 			box("body", "dark", v(0.13, 0.05, 0.3), v(0, 0.02, 0)),
 			box("body", "dark", v(0.022, 0.2, 0.08), v(-0.1, 0.14, -0.05)),
@@ -272,10 +298,14 @@ local fittings: { [string]: Fitting } = {
 			box("body", "mark", v(0.005, 0.028, 0.005), v(0, 0.13, -0.06)),
 			box("body", "mark", v(0.04, 0.005, 0.005), v(0, 0.145, -0.06)),
 		},
-		aim = 0.145,
+		aim = 0.2,
+		eye = 0.85,
 	},
 	mod_drum = {
 		slot = "Magazine",
+		mesh = "Drum",
+		group = "mag",
+		hold = { p = v(-0.06, -0.62, 0.02), f = v(0.75, -0.35, -0.55), n = v(0.45, 0.88, 0), c = { 24, 28, 18, 26, 30, 20, 26, 30, 20, 24, 28, 18, 4, 10, 14, 0, 0 } },
 		parts = {
 			box("mag", "dark", v(0.13, 0.26, 0.2), Vector3.zero),
 			tube("mag", "steel", 0.46, 0.2, v(0, -0.26, 0)),

@@ -29,7 +29,24 @@ type Actor = {
 type Joint = { constraint: AnimationConstraint?, motor: Motor6D?, body: number, head: number } -- наклон в радианах
 type Flinch = { at: number, direction: Vector3, headshot: boolean, twist: number }
 -- оружие у корпуса: положение меняется от «наготове» к «прицел», кисти следуют за ним
-type Hold = { mount: Motor6D, torso: BasePart, ready: CFrame, aim: CFrame, blend: number, laid: number, fired: number, moving: boolean, arms: { IKControl } }
+-- ready и aim заданы от правого плеча. В покое оружие ходит вместе с корпусом, при стрельбе смотрит туда же, куда персонаж.
+type Hold = {
+	mount: Motor6D,
+	torso: BasePart,
+	shoulder: Attachment,
+	ready: CFrame,
+	aim: CFrame,
+	single: boolean, -- пистолет: в покое в одной руке
+	blend: number,
+	laid: number,
+	fired: number,
+	moving: boolean,
+	right: IKControl?,
+	left: IKControl?,
+	stance: { IKControl }, -- разворот корпуса и головы в стрелковой стойке
+	elbow: Attachment, -- куда смотрит правый локоть
+	made: { Instance },
+}
 -- role: "Leg" качается при ходьбе, "Bite" при атаке, "Tail" всегда
 type Leg = { bone: Bone, axis: Vector3, side: number, joint: number, role: string }
 
@@ -41,6 +58,12 @@ local SETS: { [string]: Set } = {
 	Armed = {
 		idle = { id = 118112333608412 },
 		walk = { id = 114530401147918, pace = 8 },
+		run = { id = 507767714, pace = 17 },
+	},
+	-- пистолет в опущенной руке: спокойная стойка, руки вдоль тела
+	Sidearm = {
+		idle = { id = 507766388 },
+		walk = { id = 507777826, pace = 9 },
 		run = { id = 507767714, pace = 17 },
 	},
 	-- мирные люди: торговцы, врач, бармен
@@ -130,7 +153,70 @@ local function reach(humanoid: Humanoid, model: Model, side: string, target: Att
 	return ik
 end
 
-local function hold(humanoid: Humanoid, model: Model): Hold?
+-- Куда смотрят локти, в осях корпуса.
+local ELBOW_RIGHT = Vector3.new(1.6, -2.4, 0.5)
+local ELBOW_HANGING = Vector3.new(0.9, -0.4, 3) -- рука опущена: локоть назад
+local ELBOW_LEFT = Vector3.new(-1, -3, -0.4)
+-- Стрелковая стойка: левое плечо вперёд, голова смотрит на цель и чуть наклонена к прикладу.
+local BLADE = CFrame.Angles(0, math.rad(-28), 0)
+local CHEEK = CFrame.Angles(math.rad(-4), 0, math.rad(-7))
+
+-- Всё ли тело вооружённого человека уже пришло на клиент. Без кисти или плеча рука осталась бы висеть мимо оружия.
+local NEEDED: { [string]: { string } } = {
+	UpperTorso = { "RightShoulderRigAttachment" },
+	Head = {},
+	LeftUpperArm = { "LeftShoulderRigAttachment", "LeftElbowRigAttachment" },
+	LeftLowerArm = { "LeftWristRigAttachment" },
+	LeftHand = { "LeftGripAttachment" },
+	RightUpperArm = { "RightShoulderRigAttachment", "RightElbowRigAttachment" },
+	RightLowerArm = { "RightWristRigAttachment" },
+	RightHand = { "RightGripAttachment" },
+}
+local function complete(model: Model): boolean
+	if model:GetAttribute("ZoneWeapon") == nil then
+		return true
+	end
+	for part, names in NEEDED do
+		local limb = model:FindFirstChild(part)
+		if not limb then
+			return false
+		end
+		for _, name in names do
+			if not limb:FindFirstChild(name, true) then
+				return false
+			end
+		end
+	end
+	local weapon = model:FindFirstChild("Weapon")
+	local handle = weapon and weapon:FindFirstChild("Handle")
+	local mount = handle and handle:FindFirstChild("WeaponMount")
+	return handle ~= nil
+		and handle:FindFirstChild("Right") ~= nil
+		and handle:FindFirstChild("Left") ~= nil
+		and mount ~= nil
+		and mount:IsA("Motor6D")
+		and mount.Part0 ~= nil
+end
+
+-- Насколько руки короче тех, под которые подобраны положения оружия.
+local ARM = 1.8
+local function shortfall(model: Model): number
+	local function at(part: string, name: string): Vector3?
+		local limb = model:FindFirstChild(part)
+		local spot = limb and limb:FindFirstChild(name, true)
+		return if spot and spot:IsA("Attachment") then spot.WorldPosition else nil
+	end
+	local shoulder = at("LeftUpperArm", "LeftShoulderRigAttachment")
+	local elbow = at("LeftUpperArm", "LeftElbowRigAttachment")
+	local wrist = at("LeftLowerArm", "LeftWristRigAttachment")
+	local grip = at("LeftHand", "LeftGripAttachment")
+	if not (shoulder and elbow and wrist and grip) then
+		return 0
+	end
+	return math.clamp(ARM - (elbow - shoulder).Magnitude - (wrist - elbow).Magnitude - (grip - wrist).Magnitude, 0, 0.3)
+end
+
+local function hold(humanoid: Humanoid, model: Model, root: BasePart): Hold?
 	local weapon = model:FindFirstChild("Weapon")
 	local handle = weapon and weapon:FindFirstChild("Handle")
 	local mount = handle and handle:FindFirstChild("WeaponMount")
@@ -143,12 +229,55 @@ local function hold(humanoid: Humanoid, model: Model): Hold?
 	if typeof(ready) ~= "CFrame" or typeof(aim) ~= "CFrame" then
 		return nil
 	end
-	local arms: { IKControl } = {}
-	for side, target in { Right = right, Left = left } :: { [string]: Attachment } do
-		local ik = reach(humanoid, model, side, target)
-		if ik then
-			table.insert(arms, ik)
+	local torso = mount.Part0
+	local shoulder = torso and torso:FindFirstChild("RightShoulderRigAttachment", true)
+	if not (torso and shoulder and shoulder:IsA("Attachment")) then
+		return nil
+	end
+	local single = handle:GetAttribute("Single") == true
+	local made: { Instance } = {}
+	local function spot(name: string, parent: BasePart, at: CFrame): Attachment
+		local attachment = Instance.new("Attachment")
+		attachment.Name = name
+		attachment.CFrame = at
+		attachment.Parent = parent
+		table.insert(made, attachment)
+		return attachment
+	end
+	local elbow = spot("RightElbowAim", torso, CFrame.new(if single then ELBOW_HANGING else ELBOW_RIGHT))
+	local rightArm, leftArm = reach(humanoid, model, "Right", right), reach(humanoid, model, "Left", left)
+	if rightArm then
+		rightArm.Pole = elbow
+		table.insert(made, rightArm)
+	end
+	if leftArm then
+		leftArm.Pole = spot("LeftElbowAim", torso, CFrame.new(ELBOW_LEFT))
+		leftArm.Weight = if single then 0 else 1
+		table.insert(made, leftArm)
+	end
+	local stance: { IKControl } = {}
+	local function turn(part: string, name: string, at: CFrame, priority: number)
+		local body = model:FindFirstChild(part)
+		if not body then
+			return
 		end
+		local ik = Instance.new("IKControl")
+		ik.Name = name
+		ik.Type = Enum.IKControlType.Rotation
+		ik.ChainRoot = body
+		ik.EndEffector = body
+		ik.Target = spot(name, root, at)
+		ik.SmoothTime = 0.05
+		ik.Priority = priority
+		ik.Weight = 0
+		ik.Enabled = false
+		ik.Parent = humanoid
+		table.insert(stance, ik)
+		table.insert(made, ik)
+	end
+	if not single then
+		turn("UpperTorso", "StanceBody", BLADE, 1)
+		turn("Head", "StanceHead", CHEEK, 2)
 	end
 	-- Пределы плеча и кисти рассчитаны на падающее тело и не дают дотянуться до оружия.
 	-- Снимаются только у клиента: падение считает сервер, у него пределы на месте.
@@ -157,11 +286,25 @@ local function hold(humanoid: Humanoid, model: Model): Hold?
 			d.LimitsEnabled = false
 		end
 	end
-	local torso = mount.Part0
-	if not torso then
-		return nil
-	end
-	return { mount = mount, torso = torso, ready = ready, aim = aim, blend = 0, laid = 0, fired = 0, moving = false, arms = arms }
+	-- сервер хранит положения от центра корпуса, здесь они нужны от плеча
+	local from = torso.CFrame:PointToObjectSpace(shoulder.WorldPosition) - Vector3.new(0, 0, shortfall(model))
+	return {
+		mount = mount,
+		torso = torso,
+		shoulder = shoulder,
+		ready = ready - from,
+		aim = aim - from,
+		single = single,
+		blend = 0,
+		laid = 0,
+		fired = 0,
+		moving = true, -- первый кадр ставит оружие с поправкой на длину рук
+		right = rightArm,
+		left = leftArm,
+		stance = stance,
+		elbow = elbow,
+		made = made,
+	}
 end
 
 -- Рывок от пули: резкий толчок и плавный возврат. 0..1
@@ -269,6 +412,10 @@ local function start()
 			end
 			if root and humanoid then
 				task.wait(0.15) -- остальные детали того же тела
+				local deadline = os.clock() + 20
+				while not complete(instance) and known(instance) and os.clock() < deadline do
+					task.wait(0.2)
+				end
 			end
 			waiting[instance] = nil
 			if not (root and humanoid and known(instance) and root.Parent == instance) or actors[instance] then
@@ -286,6 +433,10 @@ local function start()
 			local archetype = instance:GetAttribute("Archetype")
 			local spine = if bones then instance:FindFirstChild("RigRoot", true) else nil
 			local windup = instance:GetAttribute("ZoneWindup")
+			local held = hold(humanoid, instance, root)
+			if held and held.single and set == SETS.Armed then
+				set = SETS.Sidearm
+			end
 			local actor: Actor = {
 				model = instance,
 				root = root,
@@ -300,7 +451,7 @@ local function start()
 				spine = if bones and spine and spine:IsA("Bone") then { bone = spine, axis = bones[1].axis } else nil,
 				phase = math.random() * 6,
 				bones = bones,
-				hold = hold(humanoid, instance),
+				hold = held,
 				joints = if bones then {} else spots(instance),
 				flinch = nil,
 			}
@@ -323,8 +474,8 @@ local function start()
 				track:Stop(0.25)
 			end
 			if actor.hold then
-				for _, ik in actor.hold.arms do
-					ik:Destroy()
+				for _, piece in actor.hold.made do
+					piece:Destroy()
 				end
 			end
 			actors[instance :: Model] = nil
@@ -431,7 +582,7 @@ local function start()
 				local resting = state == "Rest"
 				local laid = math.clamp(held.laid + (if resting then dt else -dt) * 2, 0, 1)
 				local since = os.clock() - held.fired
-				if math.abs(held.blend - wanted) > 0.002 or laid > 0 or held.laid > 0 or since < 0.4 or speed > 1 or held.moving then
+				if math.abs(held.blend - wanted) > 0.002 or held.blend > 0.002 or laid > 0 or held.laid > 0 or since < 0.4 or speed > 1 or held.moving then
 					held.moving = speed > 1
 					held.blend += (wanted - held.blend) * (1 - math.exp(-9 * dt))
 					local at = held.ready:Lerp(held.aim, held.blend)
@@ -447,6 +598,8 @@ local function start()
 						at *= CFrame.new(math.sin(beat) * 0.05 * swing, -math.abs(math.cos(beat)) * 0.06 * swing, 0)
 							* CFrame.Angles(math.cos(beat * 2) * 0.03 * swing, math.sin(beat) * 0.06 * swing, 0)
 					end
+					local facing = held.torso.CFrame.Rotation:Lerp(actor.root.CFrame.Rotation, held.blend)
+					at = held.torso.CFrame:ToObjectSpace(CFrame.new(held.shoulder.WorldPosition) * facing * at)
 					if laid > 0 then
 						-- у костра оружие лежит на земле справа, руки свободны
 						local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -455,10 +608,18 @@ local function start()
 						at = at:Lerp(held.torso.CFrame:ToObjectSpace(ground), laid)
 					end
 					held.mount.C0 = at
-					if laid ~= held.laid then
-						for _, ik in held.arms do
-							ik.Weight = 1 - laid
-						end
+					if held.right then
+						held.right.Weight = 1 - laid
+					end
+					if held.left then
+						held.left.Weight = (1 - laid) * (if held.single then held.blend else 1)
+					end
+					if held.single then
+						held.elbow.Position = ELBOW_HANGING:Lerp(ELBOW_RIGHT, held.blend)
+					end
+					for _, ik in held.stance do
+						ik.Enabled = held.blend > 0.01
+						ik.Weight = held.blend
 					end
 					held.laid = laid
 				end

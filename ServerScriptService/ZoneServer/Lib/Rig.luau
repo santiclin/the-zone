@@ -10,6 +10,7 @@ type Hold = {
 	right: Vector3,
 	left: Vector3,
 	palm: boolean,
+	single: boolean?, -- в покое держат одной рукой, вторая помогает только при стрельбе
 	muzzle: Vector3,
 	aim: CFrame,
 	ready: CFrame,
@@ -17,23 +18,28 @@ type Hold = {
 local function pose(x: number, y: number, z: number, pitch: number, yaw: number, roll: number?): CFrame
 	return CFrame.new(x, y, z) * CFrame.fromOrientation(math.rad(pitch), math.rad(yaw), math.rad(roll or 0))
 end
-local LONG = pose(-0.34, 0.4, -1.02, 0, 3)
-local LOW = pose(-0.42, -0.62, -0.92, -24, 38, 8)
+-- Прицел: приклад у плеча, щека рядом с ним. reach — насколько оружие вынесено вперёд, зависит от длины приклада.
+local function shouldered(reach: number): CFrame
+	return pose(-0.2, 0.4, -reach, 0, 3)
+end
+-- Наготове: приклад под мышкой, ствол опущен влево.
+local LOW = pose(-0.44, -0.54, -0.8, -20, 46, 8)
 local HOLDS: { [string]: Hold } = {
 	pistol_vektor = {
 		right = Vector3.new(0, -0.29, 0.28),
 		left = Vector3.new(-0.08, -0.33, 0.18),
 		palm = false,
+		single = true,
 		muzzle = Vector3.new(0, 0.08, -0.45),
-		aim = pose(-0.5, 0.42, -1.55, 0, 2),
-		ready = pose(-0.55, -0.75, -1.05, -38, 8),
+		aim = pose(-0.42, 0.5, -1.5, 0, 0),
+		ready = pose(0.36, -1.55, -0.55, -68, 0),
 	},
 	smg_kestrel = {
 		right = Vector3.new(0, -0.34, 0.5),
 		left = Vector3.new(0, -0.18, -0.42),
 		palm = true,
 		muzzle = Vector3.new(0, 0.045, -0.8),
-		aim = LONG,
+		aim = shouldered(1.25),
 		ready = LOW,
 	},
 	shotgun_hound = {
@@ -41,23 +47,23 @@ local HOLDS: { [string]: Hold } = {
 		left = Vector3.new(0, -0.16, -0.62),
 		palm = true,
 		muzzle = Vector3.new(0, 0.05, -1.45),
-		aim = LONG,
-		ready = LOW,
+		aim = shouldered(1.35),
+		ready = pose(-0.58, -0.56, -0.95, -20, 46, 8),
 	},
 	rifle_kvr = {
 		right = Vector3.new(0, -0.42, 0.2),
-		left = Vector3.new(0, -0.24, -0.92),
+		left = Vector3.new(0, -0.24, -0.9),
 		palm = true,
 		muzzle = Vector3.new(0, -0.09, -1.98),
-		aim = LONG,
+		aim = shouldered(1.08),
 		ready = LOW,
 	},
 	dmr_lance = {
 		right = Vector3.new(0, -0.42, 0.22),
-		left = Vector3.new(0, -0.26, -1.0),
+		left = Vector3.new(0, -0.26, -0.93),
 		palm = true,
 		muzzle = Vector3.new(0, -0.06, -2.7),
-		aim = LONG,
+		aim = shouldered(1.14),
 		ready = LOW,
 	},
 }
@@ -101,6 +107,7 @@ function Rig.giveWeapon(model: Model, root: BasePart, weaponId: string?)
 	handle.CFrame = origin * spec.ready
 	handle:SetAttribute("Ready", mount(spec.ready))
 	handle:SetAttribute("Aim", mount(spec.aim))
+	handle:SetAttribute("Single", spec.single == true)
 	point(handle, "Muzzle", CFrame.new(spec.muzzle * SCALE))
 	point(handle, "Right", CFrame.new(spec.right * SCALE) * CFrame.Angles(math.rad(18), 0, 0))
 	point(
@@ -139,6 +146,7 @@ function Rig.giveWeapon(model: Model, root: BasePart, weaponId: string?)
 	motor.C0 = mount(spec.ready)
 	motor.Parent = handle
 	holder.Parent = model
+	model:SetAttribute("ZoneWeapon", weaponId) -- клиент ждёт, пока придут руки и оружие
 end
 
 local function handleOf(model: Model): BasePart?

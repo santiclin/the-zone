@@ -1,164 +1,104 @@
 --!strict
--- Анимация людей и мутантов. Только картинка: скорость и состояние приходят с сервера,
--- клиент сам проигрывает нужные движения тем, кто рядом.
+--!native
+-- Анимация людей и мутантов. Только картинка: скорость и состояние приходят с сервера, клиент сам считает позы тем,
+-- кто рядом. Шаг и бег смешиваются в одном цикле, длина шага подгоняется под скорость, ноги идут по ходу движения,
+-- корпус смотрит туда, куда повёрнут персонаж. Позы: Motion (снятые движения), тело: Body, звери: BeastGait.
 local Collection = game:GetService("CollectionService")
 local Run = game:GetService("RunService")
+local Motion = require(script.Parent.Motion)
+local Body = require(script.Parent.Body)
+local BeastGait = require(script.Parent.BeastGait)
+local Ragdoll = require(script.Parent.Ragdoll)
 
-type Clip = { id: number, pace: number? } -- pace: скорость (studs/с), под которую снят шаг
-type Set = { idle: Clip, walk: Clip, run: Clip }
--- Удар: клип играется от from до stop, в момент hit рука достаёт до цели. Скорость подбирается под замах сервера.
-type Blow = { id: number, from: number, hit: number, stop: number }
-type Actor = {
-	model: Model,
-	root: BasePart,
-	set: Set,
-	tracks: { [string]: AnimationTrack },
-	animator: Animator,
-	current: string,
-	blow: Blow?,
-	struck: number, -- os.clock() последнего замаха
-	windup: number,
-	watch: RBXScriptConnection?,
-	spine: { bone: Bone, axis: Vector3 }?, -- корпус зверя для броска
-	phase: number,
-	bones: { Leg }?,
-	hold: Hold?,
-	joints: { Joint }, -- корпус и голова человека: их дёргает попадание
-	flinch: Flinch?,
-}
-type Joint = { constraint: AnimationConstraint?, motor: Motor6D?, body: number, head: number } -- наклон в радианах
+type Set = { idle: string, walk: string, run: string, ready: string?, creep: string? } -- ready и creep: стойка и шаг со вскинутым оружием
+-- Удар: играется от from до stop, в момент hit рука достаёт до цели. Скорость подбирается под замах сервера.
+-- start и finish — какой кусок снятого клипа лежит в MotionData.
+type Blow = { clip: string, start: number, finish: number, from: number, hit: number, stop: number }
 type Flinch = { at: number, direction: Vector3, headshot: boolean, twist: number }
 -- оружие у корпуса: положение меняется от «наготове» к «прицел», кисти следуют за ним
 -- ready и aim заданы от правого плеча. В покое оружие ходит вместе с корпусом, при стрельбе смотрит туда же, куда персонаж.
 type Hold = {
 	mount: Motor6D,
-	torso: BasePart,
-	shoulder: Attachment,
+	shoulder: Vector3, -- правое плечо в осях корпуса
 	ready: CFrame,
 	aim: CFrame,
 	single: boolean, -- пистолет: в покое в одной руке
-	blend: number,
-	laid: number,
+	right: CFrame, -- места ладоней на оружии
+	left: CFrame,
 	fired: number,
-	moving: boolean,
-	right: IKControl?,
-	left: IKControl?,
-	stance: { IKControl }, -- разворот корпуса и головы в стрелковой стойке
-	elbow: Attachment, -- куда смотрит правый локоть
-	made: { Instance },
 }
--- role: "Leg" качается при ходьбе, "Bite" при атаке, "Tail" всегда
-type Leg = { bone: Bone, axis: Vector3, side: number, joint: number, role: string }
+type Actor = {
+	model: Model,
+	root: BasePart,
+	humanoid: Humanoid,
+	set: Set,
+	rig: Body.Rig?,
+	beast: BeastGait.Beast?,
+	seated: AnimationTrack?, -- сидит в кресле: обычный клип
+	pose: Motion.Pose,
+	hold: Hold?,
+	hands: Body.Hands?,
+	options: Body.Options,
+	blow: Blow?,
+	struck: number, -- os.clock() последнего замаха
+	windup: number,
+	watch: RBXScriptConnection?,
+	flinch: Flinch?,
+	-- движение
+	velocity: Vector3, -- сглаженная скорость в осях корня
+	push: Vector3, -- сглаженное ускорение
+	phase: number,
+	clock: number,
+	going: number, -- 0 стоит, 1 идёт
+	goingRate: number,
+	heading: number, -- направление движения относительно взгляда
+	hips: number, -- поворот таза при ходьбе боком
+	hipsRate: number,
+	backward: boolean,
+	yaw: number, -- видимый поворот тела: догоняет настоящий
+	yawRate: number,
+	floor: number, -- видимая высота пола в мире
+	alert: number, -- 0 оружие опущено, 1 у плеча
+	alertRate: number,
+	alertUntil: number,
+	resting: number,
+	restingRate: number,
+	look: Vector3, -- куда повёрнута голова: влево-вправо, вверх-вниз, насколько
+	probe: number, -- когда снова проверить землю под стопами
+	lift: { number },
+	liftGoal: { number },
+	slopeGoal: { CFrame },
+	debt: number, -- время, накопленное за пропущенные кадры
+}
 
 local RANGE = 260
-local STEP = 0.1
+local LOOK_RANGE = 15 -- ближе этого люди провожают игрока взглядом
 
 local SETS: { [string]: Set } = {
-	-- оружие в руках
-	Armed = {
-		idle = { id = 118112333608412 },
-		walk = { id = 114530401147918, pace = 8 },
-		run = { id = 507767714, pace = 17 },
-	},
-	-- пистолет в опущенной руке: спокойная стойка, руки вдоль тела
-	Sidearm = {
-		idle = { id = 507766388 },
-		walk = { id = 507777826, pace = 9 },
-		run = { id = 507767714, pace = 17 },
-	},
-	-- мирные люди: торговцы, врач, бармен
-	Calm = {
-		idle = { id = 507766388 },
-		walk = { id = 507777826, pace = 9 },
-		run = { id = 507767714, pace = 17 },
-	},
-	-- сидит на месте: стандартная посадка R15
-	Sit = {
-		idle = { id = 2506281703 },
-		walk = { id = 2506281703 },
-		run = { id = 2506281703 },
-	},
-	-- медленные человекоподобные мутанты
-	Shamble = {
-		idle = { id = 616158929 },
-		walk = { id = 616168032, pace = 7 },
-		run = { id = 616163682, pace = 14 },
-	},
-	-- быстрые хищники
-	Hunter = {
-		idle = { id = 1083195517 },
-		walk = { id = 1083178339, pace = 10 },
-		run = { id = 1083216690, pace = 22 },
-	},
+	Armed = { idle = "idle", walk = "armedWalk", run = "run", ready = "stance", creep = "combatWalk" },
+	Sidearm = { idle = "idle", walk = "calmWalk", run = "run", ready = "stance", creep = "combatWalk" },
+	Calm = { idle = "idle", walk = "calmWalk", run = "run" },
+	Shamble = { idle = "shambleIdle", walk = "shambleWalk", run = "shambleRun" },
+	Hunter = { idle = "hunterIdle", walk = "hunterWalk", run = "hunterRun" },
 }
+-- сидит в кресле: стандартная посадка R15
+local SEATED = "rbxassetid://2506281703"
 
+local CLAW: Blow = { clip = "blowClaw", start = 0, finish = 1.4, from = 0.3, hit = 0.6, stop = 1.2 }
 local BLOWS: { [string]: Blow } = {
-	mut_bloater = { id = 94904757804811, from = 0.75, hit = 1.38, stop = 1.9 },
-	mut_crawler = { id = 118203758907665, from = 0.3, hit = 0.6, stop = 1.2 },
-	mut_shade = { id = 118203758907665, from = 0.3, hit = 0.6, stop = 1.2 },
-	mut_behemoth = { id = 93614818801151, from = 1.0, hit = 1.98, stop = 2.5 },
-	mut_puppeteer = { id = 91430592950317, from = 1.2, hit = 1.5, stop = 1.9 },
+	mut_bloater = { clip = "blowBloater", start = 0.45, finish = 1.95, from = 0.75, hit = 1.38, stop = 1.9 },
+	mut_crawler = CLAW,
+	mut_shade = CLAW,
+	mut_behemoth = { clip = "blowBehemoth", start = 0.5, finish = 2.8, from = 1.0, hit = 1.98, stop = 2.5 },
+	mut_puppeteer = { clip = "blowPuppeteer", start = 0.5, finish = 1.95, from = 1.2, hit = 1.5, stop = 1.9 },
 }
--- посадка на землю у костра
-local REST: Clip = { id = 100924597298211 }
-
-local animations: { [number]: Animation } = {}
-local function animation(id: number): Animation
-	local found = animations[id]
-	if found then
-		return found
-	end
-	local made = Instance.new("Animation")
-	made.AnimationId = "rbxassetid://" .. id
-	animations[id] = made
-	return made
-end
-
-local function legs(model: Model): { Leg }?
-	local list: { Leg } = {}
-	for _, d in model:GetDescendants() do
-		if d:IsA("Bone") then
-			local side = d:GetAttribute("GaitPhase")
-			local axis = d:GetAttribute("GaitAxis")
-			if type(side) == "number" and typeof(axis) == "Vector3" then
-				table.insert(list, {
-					bone = d,
-					axis = axis,
-					side = side,
-					joint = tonumber(d:GetAttribute("GaitSwing")) or 0.5,
-					role = tostring(d:GetAttribute("GaitRole") or "Leg"),
-				})
-			end
-		end
-	end
-	return if #list > 0 then list else nil
-end
-
-local function reach(humanoid: Humanoid, model: Model, side: string, target: Attachment): IKControl?
-	local hand = model:FindFirstChild(side .. "Hand")
-	local arm = model:FindFirstChild(side .. "UpperArm")
-	local grip = hand and hand:FindFirstChild(side .. "GripAttachment", true)
-	if not (hand and arm and grip) then
-		return nil
-	end
-	local ik = Instance.new("IKControl")
-	ik.Name = side .. "HandHold"
-	ik.Type = Enum.IKControlType.Transform
-	ik.ChainRoot = arm
-	ik.EndEffector = grip
-	ik.Target = target
-	ik.SmoothTime = 0.05
-	ik.Priority = 5
-	ik.Parent = humanoid
-	return ik
-end
 
 -- Куда смотрят локти, в осях корпуса.
 local ELBOW_RIGHT = Vector3.new(1.6, -2.4, 0.5)
 local ELBOW_HANGING = Vector3.new(0.9, -0.4, 3) -- рука опущена: локоть назад
 local ELBOW_LEFT = Vector3.new(-1, -3, -0.4)
 -- Стрелковая стойка: левое плечо вперёд, голова смотрит на цель и чуть наклонена к прикладу.
-local BLADE = CFrame.Angles(0, math.rad(-28), 0)
+local BLADE = CFrame.Angles(math.rad(-6), math.rad(-28), 0)
 local CHEEK = CFrame.Angles(math.rad(-4), 0, math.rad(-7))
 
 -- Всё ли тело вооружённого человека уже пришло на клиент. Без кисти или плеча рука осталась бы висеть мимо оружия.
@@ -216,7 +156,17 @@ local function shortfall(model: Model): number
 	return math.clamp(ARM - (elbow - shoulder).Magnitude - (wrist - elbow).Magnitude - (grip - wrist).Magnitude, 0, 0.3)
 end
 
-local function hold(humanoid: Humanoid, model: Model, root: BasePart): Hold?
+-- Пределы плеча и кисти рассчитаны на падающее тело и не дают дотянуться до оружия.
+-- Снимаются у живого только на клиенте, Ragdoll возвращает их.
+local function loosen(model: Model, free: boolean)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BallSocketConstraint") then
+			d.LimitsEnabled = not free
+		end
+	end
+end
+
+local function hold(model: Model): Hold?
 	local weapon = model:FindFirstChild("Weapon")
 	local handle = weapon and weapon:FindFirstChild("Handle")
 	local mount = handle and handle:FindFirstChild("WeaponMount")
@@ -226,84 +176,23 @@ local function hold(humanoid: Humanoid, model: Model, root: BasePart): Hold?
 		return nil
 	end
 	local ready, aim = handle:GetAttribute("Ready"), handle:GetAttribute("Aim")
-	if typeof(ready) ~= "CFrame" or typeof(aim) ~= "CFrame" then
-		return nil
-	end
 	local torso = mount.Part0
 	local shoulder = torso and torso:FindFirstChild("RightShoulderRigAttachment", true)
-	if not (torso and shoulder and shoulder:IsA("Attachment")) then
+	if typeof(ready) ~= "CFrame" or typeof(aim) ~= "CFrame" or not (torso and shoulder and shoulder:IsA("Attachment")) then
 		return nil
 	end
-	local single = handle:GetAttribute("Single") == true
-	local made: { Instance } = {}
-	local function spot(name: string, parent: BasePart, at: CFrame): Attachment
-		local attachment = Instance.new("Attachment")
-		attachment.Name = name
-		attachment.CFrame = at
-		attachment.Parent = parent
-		table.insert(made, attachment)
-		return attachment
-	end
-	local elbow = spot("RightElbowAim", torso, CFrame.new(if single then ELBOW_HANGING else ELBOW_RIGHT))
-	local rightArm, leftArm = reach(humanoid, model, "Right", right), reach(humanoid, model, "Left", left)
-	if rightArm then
-		rightArm.Pole = elbow
-		table.insert(made, rightArm)
-	end
-	if leftArm then
-		leftArm.Pole = spot("LeftElbowAim", torso, CFrame.new(ELBOW_LEFT))
-		leftArm.Weight = if single then 0 else 1
-		table.insert(made, leftArm)
-	end
-	local stance: { IKControl } = {}
-	local function turn(part: string, name: string, at: CFrame, priority: number)
-		local body = model:FindFirstChild(part)
-		if not body then
-			return
-		end
-		local ik = Instance.new("IKControl")
-		ik.Name = name
-		ik.Type = Enum.IKControlType.Rotation
-		ik.ChainRoot = body
-		ik.EndEffector = body
-		ik.Target = spot(name, root, at)
-		ik.SmoothTime = 0.05
-		ik.Priority = priority
-		ik.Weight = 0
-		ik.Enabled = false
-		ik.Parent = humanoid
-		table.insert(stance, ik)
-		table.insert(made, ik)
-	end
-	if not single then
-		turn("UpperTorso", "StanceBody", BLADE, 1)
-		turn("Head", "StanceHead", CHEEK, 2)
-	end
-	-- Пределы плеча и кисти рассчитаны на падающее тело и не дают дотянуться до оружия.
-	-- Снимаются только у клиента: падение считает сервер, у него пределы на месте.
-	for _, d in model:GetDescendants() do
-		if d:IsA("BallSocketConstraint") and (d.Name:find("Shoulder") or d.Name:find("Wrist")) then
-			d.LimitsEnabled = false
-		end
-	end
+	local place = torso.CFrame:PointToObjectSpace(shoulder.WorldPosition)
 	-- сервер хранит положения от центра корпуса, здесь они нужны от плеча
-	local from = torso.CFrame:PointToObjectSpace(shoulder.WorldPosition) - Vector3.new(0, 0, shortfall(model))
+	local from = place - Vector3.new(0, 0, shortfall(model))
 	return {
 		mount = mount,
-		torso = torso,
-		shoulder = shoulder,
+		shoulder = place,
 		ready = ready - from,
 		aim = aim - from,
-		single = single,
-		blend = 0,
-		laid = 0,
+		single = handle:GetAttribute("Single") == true,
+		right = right.CFrame,
+		left = left.CFrame,
 		fired = 0,
-		moving = true, -- первый кадр ставит оружие с поправкой на длину рук
-		right = rightArm,
-		left = leftArm,
-		stance = stance,
-		elbow = elbow,
-		made = made,
 	}
 end
 
@@ -319,23 +208,6 @@ local function jolt(elapsed: number): number
 	return k * k * (3 - 2 * k)
 end
 
-local function spots(model: Model): { Joint }
-	local list: { Joint } = {}
-	local function add(part: string, name: string, body: number, head: number)
-		local holder = model:FindFirstChild(part)
-		local joint = holder and holder:FindFirstChild(name)
-		if joint and joint:IsA("AnimationConstraint") then
-			table.insert(list, { constraint = joint, body = body, head = head })
-		elseif joint and joint:IsA("Motor6D") then
-			table.insert(list, { motor = joint, body = body, head = head })
-		end
-	end
-	add("LowerTorso", "Root", 0.1, 0.05)
-	add("UpperTorso", "Waist", 0.5, 0.3)
-	add("Head", "Neck", 0.3, 0.85)
-	return list
-end
-
 -- Бросок зверя: −1 отвёл голову назад, +1 достал до цели.
 local function lunge(elapsed: number, windup: number): number
 	local back = math.max(windup, 0.12)
@@ -349,43 +221,274 @@ local function lunge(elapsed: number, windup: number): number
 	return 0
 end
 
+local function wrap(angle: number): number
+	return (angle + math.pi) % (2 * math.pi) - math.pi
+end
+
+local FLAT = Vector3.new(1, 0, 1)
+
+local STEP_POSE = Motion.pose() -- черновик шага, общий для всех
+local function blend(pose: Motion.Pose, other: Motion.Pose, weight: number)
+	pose.hip = pose.hip:Lerp(other.hip, weight)
+	for i = 1, 11 do
+		pose.rot[i] = pose.rot[i]:Lerp(other.rot[i], weight)
+	end
+	for i = 1, 2 do
+		pose.ankle[i] = pose.ankle[i]:Lerp(other.ankle[i], weight)
+		pose.knee[i] = pose.knee[i]:Lerp(other.knee[i], weight)
+	end
+end
+
 local function start()
 	local actors: { [Model]: Actor } = {}
 
-	local strike: (actor: Actor) -> ()
-	local function track(actor: Actor, key: string, clip: Clip): AnimationTrack?
-		local found = actor.tracks[key]
-		if found or clip.id == 0 then
-			return found
-		end
-		local made = actor.animator:LoadAnimation(animation(clip.id))
-		made.Looped = key ~= "blow"
-		made.Priority = if key == "blow" then Enum.AnimationPriority.Action else Enum.AnimationPriority.Movement
-		actor.tracks[key] = made
-		return made
-	end
+	-- ============================================================ человек
 
-	function strike(actor: Actor)
-		actor.struck = os.clock()
-		local blow = actor.blow
-		local camera = workspace.CurrentCamera
-		if not (blow and camera) or (actor.root.Position - camera.CFrame.Position).Magnitude > RANGE then
+	local ground = RaycastParams.new()
+	ground.FilterType = Enum.RaycastFilterType.Exclude
+	ground.RespectCanCollide = true
+
+	-- Неровность земли под стопами. Только вблизи: два луча на персонажа десять раз в секунду.
+	local function feel(actor: Actor, now: number, floor: number)
+		if now < actor.probe then
 			return
 		end
-		local swing = track(actor, "blow", { id = blow.id })
-		if not swing or swing.Length == 0 then
-			return -- клип ещё грузится
-		end
-		local speed = if actor.windup > 0 then (blow.hit - blow.from) / actor.windup else 1.4
-		local mine = actor.struck
-		swing:Play(0.08, 1, speed)
-		swing.TimePosition = blow.from
-		task.delay((blow.stop - blow.from) / speed, function()
-			if actor.struck == mine then
-				swing:Stop(0.25)
+		actor.probe = now + 0.09
+		local rig = actor.rig :: Body.Rig
+		for i = 1, 2 do
+			local a = actor.pose.ankle[i] * rig.leg
+			local spot = actor.root.CFrame * Vector3.new(a.X, 0, a.Z - 0.12)
+			local hit = workspace:Raycast(Vector3.new(spot.X, floor + 1.6, spot.Z), Vector3.new(0, -3, 0), ground)
+			if hit and hit.Normal.Y > 0.6 then
+				actor.liftGoal[i] = math.clamp(hit.Position.Y - floor, -0.8, 0.9)
+				local normal = actor.root.CFrame:VectorToObjectSpace(hit.Normal)
+				local axis = Vector3.yAxis:Cross(normal)
+				actor.slopeGoal[i] = if axis.Magnitude > 0.02 then CFrame.fromAxisAngle(axis.Unit, math.asin(math.min(axis.Magnitude, 0.6))) else CFrame.identity
+			else
+				actor.liftGoal[i], actor.slopeGoal[i] = 0, CFrame.identity
 			end
-		end)
+		end
 	end
+
+	local function person(actor: Actor, dt: number, now: number, distance: number, eye: Vector3)
+		local rig = actor.rig :: Body.Rig
+		local root, set, pose, o = actor.root, actor.set, actor.pose, actor.options
+		actor.clock += dt
+		local state = actor.model:GetAttribute("ZoneState")
+
+		-- скорость и ускорение без дрожания сети
+		local velocity = root.CFrame:VectorToObjectSpace(root.AssemblyLinearVelocity) * FLAT
+		if root.Anchored then
+			velocity = Vector3.zero
+		end
+		local before = actor.velocity
+		actor.velocity = before:Lerp(velocity, 1 - math.exp(-9 * dt))
+		actor.push = actor.push:Lerp((actor.velocity - before) / dt, 1 - math.exp(-6 * dt))
+		local speed = actor.velocity.Magnitude
+
+		-- видимый поворот плавно догоняет настоящий, но не отстаёт больше чем на полоборота корпуса
+		local yaw = select(2, root.CFrame:ToOrientation())
+		local wanted = actor.yaw + wrap(yaw - actor.yaw)
+		actor.yaw, actor.yawRate = Motion.damp(actor.yaw, actor.yawRate, wanted, 0.16, dt)
+		local lag = math.clamp(actor.yaw - wanted, -1.1, 1.1)
+		actor.yaw = wanted + lag
+
+		-- пол: на ступенях и при посадке тело не прыгает
+		local floor = root.Position.Y - root.Size.Y / 2 - rig.humanoid.HipHeight
+		if math.abs(actor.floor - floor) > 2.5 then
+			actor.floor = floor
+		end
+		actor.floor += (floor - actor.floor) * (1 - math.exp(-11 * dt))
+
+		-- оружие вскидывают быстро, опускают нехотя
+		local fighting = state == "Attack" or state == "Cover" or (state == "Chase" and speed < 12)
+		if fighting then
+			actor.alertUntil = now + 1.4
+		end
+		local raise = if actor.hold and (fighting or (now < actor.alertUntil and speed < 12)) then 1 else 0
+		actor.alert, actor.alertRate = Motion.damp(actor.alert, actor.alertRate, raise, if raise == 1 then 0.2 else 0.45, dt)
+		local alert = math.clamp(actor.alert, 0, 1)
+		actor.resting, actor.restingRate = Motion.damp(actor.resting, actor.restingRate, if state == "Rest" then 1 else 0, 0.55, dt)
+		local resting = math.clamp(actor.resting, 0, 1)
+
+		-- шаг
+		local leg = rig.leg
+		local walk, run = Motion.clip(set.walk), Motion.clip(set.run)
+		local walkSpeed = walk.speed * leg
+		local creep = if set.creep then Motion.clip(set.creep) else nil
+		if creep then
+			walkSpeed += (creep.speed * leg - walkSpeed) * alert
+		end
+		local share, rate, stride = Motion.gait(speed, walkSpeed, run.speed * leg, walk.length, run.length)
+		-- боком и спиной шагают чаще и короче
+		local short = 1 - 0.35 * math.min(math.abs(actor.hips), 1) - (if actor.backward then 0.12 else 0)
+		rate /= short
+		stride *= short
+		-- поворот на месте: переступает, а не вертится как флюгер
+		local pivoting = math.clamp((math.abs(actor.yawRate) - 0.5) / 2, 0, 1) * (1 - math.clamp(speed / 3, 0, 1))
+		local go = math.max(Motion.smooth(speed, 0.35, 2.2), pivoting * 0.75) * (1 - resting)
+		actor.going, actor.goingRate = Motion.damp(actor.going, actor.goingRate, go, 0.18, dt)
+		local going = math.clamp(actor.going, 0, 1)
+		actor.phase = (actor.phase + dt * rate) % 1
+		if speed > 0.6 then
+			actor.heading = math.atan2(-actor.velocity.X, -actor.velocity.Z)
+		end
+		local turn, backward = Motion.hips(actor.heading, actor.backward)
+		actor.backward = backward
+		if speed < 0.6 then
+			turn = 0
+		end
+		-- на бегу вперёд таз не выворачивается
+		actor.hips, actor.hipsRate = Motion.damp(actor.hips, actor.hipsRate, turn, 0.2, dt)
+
+		local idleClip = Motion.clip(set.idle)
+		Motion.mix(pose, idleClip, actor.clock / idleClip.length, 1)
+		if set.ready and alert > 0 then
+			local ready = Motion.clip(set.ready)
+			Motion.mix(pose, ready, actor.clock / ready.length * 0.3, alert)
+		end
+		if going > 0.001 then
+			-- сначала собрать шаг целиком, потом подмешать к стойке: иначе стопы скользят
+			local step = STEP_POSE
+			Motion.mix(step, walk, actor.phase, 1)
+			if creep and alert > 0 then
+				Motion.mix(step, creep, actor.phase, alert)
+			end
+			if share > 0 then
+				Motion.mix(step, run, actor.phase, share)
+			end
+			-- ширина шага — от таза, длина — вдоль движения: опорная стопа не едет по земле
+			local spin = CFrame.Angles(0, actor.hips, 0)
+			local along = if speed > 0.3 then actor.velocity / speed else Vector3.zero
+			for i = 1, 2 do
+				local at = step.ankle[i]
+				local wide = spin * Vector3.new(at.X, 0, 0)
+				step.ankle[i] = wide + along * (-at.Z * stride) + Vector3.new(0, at.Y * (0.55 + 0.45 * math.min(stride, 1.2)), 0)
+			end
+			blend(pose, step, going)
+		end
+		if resting > 0.001 then
+			local rest = Motion.clip("rest")
+			Motion.mix(pose, rest, actor.clock / rest.length, resting)
+			-- в клипе сидящий откинут назад, а опереться ему не на что: спина подаётся к огню
+			pose.rot[1] = CFrame.Angles(-0.2 * resting, 0, 0) * pose.rot[1]
+			pose.rot[2] = CFrame.Angles(-0.68 * resting, 0, 0) * pose.rot[2]
+		end
+		-- дыхание и перенос веса: стоящие рядом не повторяют друг друга
+		local calm = (1 - going) * (1 - resting)
+		local breath = math.sin(actor.clock * 1.7)
+		pose.hip += Vector3.new(math.sin(actor.clock * 0.43) * 0.025, breath * 0.004 - 0.006, 0) * calm * (1 - alert * 0.7)
+		pose.rot[2] *= CFrame.Angles(breath * 0.012 + math.noise(actor.clock * 0.2, 5) * 0.03 * calm, math.noise(actor.clock * 0.16, 1) * 0.12 * calm * (1 - alert), 0)
+
+		-- удар мутанта
+		local blow = actor.blow
+		if blow then
+			local pace = if actor.windup > 0 then (blow.hit - blow.from) / actor.windup else 1.4
+			local t = blow.from + (now - actor.struck) * pace
+			if t < blow.stop then
+				local w = Motion.smooth(t, blow.from, blow.from + 0.12 * pace) * (1 - Motion.smooth(t, blow.stop - 0.3 * pace, blow.stop))
+				local clip = Motion.clip(blow.clip)
+				local feet = { pose.ankle[1], pose.ankle[2] }
+				Motion.mix(pose, clip, (t - blow.start) / (blow.finish - blow.start), w)
+				if going > 0.5 then -- бьёт на ходу: ноги продолжают шаг
+					pose.ankle[1], pose.ankle[2] = feet[1], feet[2]
+				end
+			end
+		end
+
+		-- наклон: при разгоне вперёд, при торможении назад, в повороте внутрь
+		local lean = math.clamp(-actor.push.Z * 0.0055, -0.13, 0.15)
+		local side = math.clamp(actor.push.X * 0.004, -0.1, 0.1)
+		local bank = math.clamp(actor.yawRate * speed * 0.009, -0.16, 0.16)
+		o.base = CFrame.Angles(0, lag, 0) * CFrame.Angles(-lean, 0, bank - side)
+		o.floor = actor.floor - root.Position.Y
+		-- корень на склоне не наклоняется, поэтому высоты пола достаточно
+
+		local near = distance < 75 and resting < 0.5
+		if near then
+			feel(actor, now, floor)
+		end
+		for i = 1, 2 do
+			local goal = if near then actor.liftGoal[i] else 0
+			actor.lift[i] += (goal - actor.lift[i]) * (1 - math.exp(-10 * dt))
+			o.lift[i] = actor.lift[i]
+			o.slope[i] = o.slope[i]:Lerp(if near then actor.slopeGoal[i] else CFrame.identity, 1 - math.exp(-8 * dt))
+		end
+
+		o.turn = actor.hips * going
+		o.chest, o.chestWeight = BLADE, if actor.hold and not actor.hold.single then alert else 0
+
+		-- голова: в бою смотрит на цель, в покое провожает игрока
+		local look = actor.look
+		local aimed = Vector3.zero
+		if distance < LOOK_RANGE and alert < 0.5 and not blow then
+			local at = root.CFrame:PointToObjectSpace(eye) - Vector3.new(0, 1.5, 0)
+			local sideways = math.atan2(-at.X, -at.Z)
+			if math.abs(sideways) < 1.45 then
+				aimed = Vector3.new(math.clamp(sideways, -1.05, 1.05), math.clamp(math.atan2(at.Y, (at * FLAT).Magnitude), -0.5, 0.5), 1)
+			end
+		end
+		look = look:Lerp(if aimed.Z > 0 then aimed else Vector3.new(look.X, look.Y, 0), 1 - math.exp(-4 * dt))
+		actor.look = look
+		if look.Z > 0.01 then
+			pose.rot[2] *= CFrame.Angles(0, look.X * 0.22 * look.Z, 0)
+		end
+		if alert > look.Z then
+			o.head, o.headWeight = CHEEK, alert
+		else
+			o.head, o.headWeight = CFrame.Angles(0, look.X, 0) * CFrame.Angles(look.Y, 0, 0), look.Z * 0.85
+		end
+
+		-- рывок от пули
+		o.pushBody, o.pushHead = 0, 0
+		local flinch = actor.flinch
+		if flinch then
+			local w = jolt(now - flinch.at)
+			if w <= 0 and now - flinch.at > FLINCH then
+				actor.flinch = nil
+			else
+				local away = root.CFrame:VectorToObjectSpace(flinch.direction)
+				o.push = CFrame.fromAxisAngle(Vector3.yAxis:Cross(away), 1) * CFrame.Angles(0, flinch.twist, 0)
+				o.pushBody = w * (if flinch.headshot then 0.25 else 0.45)
+				o.pushHead = w * (if flinch.headshot then 0.85 else 0.35)
+				pose.hip += away * 0.09 * w - Vector3.new(0, 0.05 * w, 0)
+			end
+		end
+
+		local pelvis, chest = Body.trunk(rig, pose, o)
+
+		local held, hands = actor.hold, actor.hands
+		if held and hands then
+			local at = held.ready:Lerp(held.aim, alert)
+			local since = now - held.fired
+			if since < 0.3 then
+				-- отдача: приклад толкает в плечо, ствол подбрасывает
+				local w = if since < 0.03 then since / 0.03 else (1 - (since - 0.03) / 0.27) ^ 2
+				at *= CFrame.new(0, 0.02 * w, 0.2 * w) * CFrame.Angles(0.11 * w, 0, 0)
+			end
+			-- на ходу оружие качается в такт шагам, стоя — вместе с дыханием
+			local swing = going * (0.6 + 0.8 * share) * (1 - alert * 0.7)
+			local beat = actor.phase * 2 * math.pi
+			at *= CFrame.new(math.sin(beat) * 0.05 * swing, -math.abs(math.cos(beat)) * 0.05 * swing + breath * 0.008, 0)
+				* CFrame.Angles(math.cos(beat * 2) * 0.03 * swing + breath * 0.006, math.sin(beat) * 0.06 * swing, 0)
+			local facing = chest.Rotation:Lerp(o.base.Rotation, alert)
+			local handle = CFrame.new(chest * held.shoulder) * facing * at
+			if resting > 0 then
+				-- у костра оружие лежит на земле справа, руки свободны
+				handle = handle:Lerp(CFrame.new(1.7, o.floor + 0.12, -0.3) * CFrame.Angles(0, 0.2, math.pi / 2), resting)
+			end
+			held.mount.C0 = chest:ToObjectSpace(handle)
+			hands.target[1], hands.target[2] = handle * held.left, handle * held.right
+			hands.weight[1] = (1 - resting) * (if held.single then alert else 1)
+			hands.weight[2] = 1 - resting
+			hands.pole[1] = chest * ELBOW_LEFT
+			hands.pole[2] = chest * (if held.single then ELBOW_HANGING:Lerp(ELBOW_RIGHT, alert) else ELBOW_RIGHT)
+		end
+		Body.arms(rig, pose, chest, hands)
+		return pelvis
+	end
+
+	-- ============================================================ учёт
 
 	local waiting: { [Instance]: boolean } = {}
 	local function body(instance: Model): (BasePart?, Humanoid?)
@@ -406,14 +509,29 @@ local function start()
 		task.spawn(function()
 			-- Тело далёкого персонажа приходит, только когда игрок подойдёт: ждать его сколько понадобится.
 			local root, humanoid = body(instance)
+			local gait = instance:GetAttribute("Gait")
+			local function ready(): boolean
+				return if gait == "Beast" or gait == "Sit" then true else complete(instance) and instance:FindFirstChild("LeftFoot") ~= nil and instance:FindFirstChild("RightFoot") ~= nil
+			end
 			while not (root and humanoid) and known(instance) do
 				task.wait(0.4)
 				root, humanoid = body(instance)
 			end
+			local rig: Body.Rig?, beast: BeastGait.Beast? = nil, nil
 			if root and humanoid then
 				task.wait(0.15) -- остальные детали того же тела
 				local deadline = os.clock() + 20
-				while not complete(instance) and known(instance) and os.clock() < deadline do
+				while known(instance) and os.clock() < deadline do
+					if ready() then
+						if gait == "Beast" then
+							beast = BeastGait.build(instance, root)
+						elseif gait ~= "Sit" then
+							rig = Body.build(instance, root, humanoid)
+						end
+						if rig or beast or gait == "Sit" then
+							break
+						end
+					end
 					task.wait(0.2)
 				end
 			end
@@ -421,62 +539,113 @@ local function start()
 			if not (root and humanoid and known(instance) and root.Parent == instance) or actors[instance] then
 				return
 			end
-			local name = instance:GetAttribute("Gait")
-			local set = SETS[if type(name) == "string" then name else "Calm"]
-			local existing = humanoid:FindFirstChildOfClass("Animator")
-			local bones = legs(instance)
-			if not bones and not set then
+			local seated: AnimationTrack? = nil
+			if gait == "Sit" then
+				local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+				animator.Parent = humanoid
+				local animation = Instance.new("Animation")
+				animation.AnimationId = SEATED
+				local track = animator:LoadAnimation(animation)
+				track.Looped = true
+				track:Play(0)
+				seated = track
+			elseif not (rig or beast) then
 				return
 			end
-			local animator = existing or Instance.new("Animator")
-			animator.Parent = humanoid
 			local archetype = instance:GetAttribute("Archetype")
-			local spine = if bones then instance:FindFirstChild("RigRoot", true) else nil
 			local windup = instance:GetAttribute("ZoneWindup")
-			local held = hold(humanoid, instance, root)
+			local held = if rig then hold(instance) else nil
+			local set = SETS[if type(gait) == "string" then gait else "Calm"] or SETS.Calm
+			if held and set == SETS.Calm then
+				set = SETS.Armed
+			end
 			if held and held.single and set == SETS.Armed then
 				set = SETS.Sidearm
+			elseif not held and set == SETS.Armed then
+				set = SETS.Calm
+			end
+			if rig then
+				loosen(instance, true)
 			end
 			local actor: Actor = {
 				model = instance,
 				root = root,
-				set = set or SETS.Calm,
-				tracks = {},
-				animator = animator,
-				current = "",
+				humanoid = humanoid,
+				set = set,
+				rig = rig,
+				beast = beast,
+				seated = seated,
+				pose = Motion.pose(),
+				hold = held,
+				hands = if held then { target = {}, pole = { Vector3.zero, Vector3.zero }, weight = { 0, 0 } } else nil,
+				options = {
+					floor = 0,
+					base = CFrame.identity,
+					chest = nil,
+					chestWeight = 0,
+					head = nil,
+					headWeight = 0,
+					push = CFrame.identity,
+					pushBody = 0,
+					pushHead = 0,
+					turn = 0,
+					lift = { 0, 0 },
+					slope = { CFrame.identity, CFrame.identity },
+					hands = nil,
+				},
 				blow = if type(archetype) == "string" then BLOWS[archetype] else nil,
-				struck = 0,
+				struck = -100,
 				windup = if type(windup) == "number" then windup else 0,
 				watch = nil,
-				spine = if bones and spine and spine:IsA("Bone") then { bone = spine, axis = bones[1].axis } else nil,
-				phase = math.random() * 6,
-				bones = bones,
-				hold = held,
-				joints = if bones then {} else spots(instance),
 				flinch = nil,
+				velocity = Vector3.zero,
+				push = Vector3.zero,
+				phase = math.random(),
+				clock = math.random() * 40,
+				going = 0,
+				goingRate = 0,
+				heading = 0,
+				hips = 0,
+				hipsRate = 0,
+				backward = false,
+				yaw = select(2, root.CFrame:ToOrientation()),
+				yawRate = 0,
+				floor = root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight,
+				alert = 0,
+				alertRate = 0,
+				alertUntil = 0,
+				resting = if instance:GetAttribute("ZoneState") == "Rest" then 1 else 0,
+				restingRate = 0,
+				look = Vector3.zero,
+				probe = 0,
+				lift = { 0, 0 },
+				liftGoal = { 0, 0 },
+				slopeGoal = { CFrame.identity, CFrame.identity },
+				debt = math.random() * 0.05,
 			}
 			actor.watch = instance:GetAttributeChangedSignal("ZoneStrike"):Connect(function()
-				strike(actor)
+				actor.struck = os.clock()
 			end)
 			actors[instance] = actor
-			if actor.blow then
-				track(actor, "blow", { id = actor.blow.id }) -- загрузить заранее, иначе первый удар не виден
-			end
 		end)
 	end
+	local parting: { [Instance]: Vector3 } = {} -- скорость, с которой персонаж двигался, когда его убрали
 	local function remove(instance: Instance)
 		local actor = actors[instance :: Model]
 		if actor then
+			local velocity = if actor.rig then actor.root.CFrame:VectorToWorldSpace(actor.velocity) else actor.root.AssemblyLinearVelocity
+			parting[instance] = velocity
+			task.delay(1, function()
+				parting[instance] = nil
+			end)
 			if actor.watch then
 				actor.watch:Disconnect()
 			end
-			for _, track in actor.tracks do
-				track:Stop(0.25)
+			if actor.seated then
+				actor.seated:Stop(0.25)
 			end
-			if actor.hold then
-				for _, piece in actor.hold.made do
-					piece:Destroy()
-				end
+			if actor.rig then
+				loosen(actor.model, false)
 			end
 			actors[instance :: Model] = nil
 		end
@@ -489,40 +658,54 @@ local function start()
 		end
 	end
 
-	local function pose(actor: Actor, speed: number)
-		local key = if speed < 1 then "idle" elseif speed < 13 then "walk" else "run"
-		if actor.model:GetAttribute("ZoneState") == "Rest" then
-			key = "rest"
+	-- Убитый: сначала остаётся в последней позе, потом падает.
+	Ragdoll.start()
+	local function dead(instance: Instance)
+		if not instance:IsA("Model") then
+			return
 		end
-		local clip: Clip = if key == "rest" then REST else (actor.set :: any)[key]
-		local fade = if key == "rest" or actor.current == "rest" then 0.6 else 0.25
-		local now = track(actor, key, clip)
-		if key ~= actor.current then
-			local before = actor.tracks[actor.current]
-			if before then
-				before:Stop(fade)
+		remove(instance)
+		local velocity = parting[instance]
+		if velocity then
+			Ragdoll.fall(instance, velocity, true)
+			return
+		end
+		task.spawn(function() -- тело пришло вместе с местностью
+			while instance.Parent and not (body(instance)) do
+				task.wait(0.5)
 			end
-			if now then
-				now:Play(fade)
+			task.wait(0.5)
+			if instance.Parent then
+				Ragdoll.fall(instance, Vector3.zero, false)
 			end
-			actor.current = key
-		end
-		if now and clip.pace then
-			now:AdjustSpeed(math.clamp(speed / clip.pace, 0.5, 1.8))
-		end
+		end)
+	end
+	Collection:GetInstanceAddedSignal("Zone_Corpse"):Connect(dead)
+	for _, instance in Collection:GetTagged("Zone_Corpse") do
+		dead(instance)
 	end
 
-	local clock = 0
-	Run.Heartbeat:Connect(function(dt)
+	-- Позы пишутся перед расчётом физики: в этот же кадр тело уже стоит как надо.
+	local listed = 0
+	Run.PreSimulation:Connect(function(dt)
 		local camera = workspace.CurrentCamera
 		if not camera then
 			return
 		end
-		local eye = camera.CFrame.Position
-		clock += dt
-		local tick = clock >= STEP
-		if tick then
-			clock = 0
+		local eye, ahead = camera.CFrame.Position, camera.CFrame.LookVector
+		local now = os.clock()
+		if now - listed > 2 then
+			listed = now
+			local skip: { Instance } = {}
+			local folder = workspace:FindFirstChild("ZoneNpcs")
+			local me = game:GetService("Players").LocalPlayer
+			if folder then
+				table.insert(skip, folder)
+			end
+			if me and me.Character then
+				table.insert(skip, me.Character)
+			end
+			ground.FilterDescendantsInstances = skip
 		end
 		for model, actor in actors do
 			if not model.Parent then
@@ -534,127 +717,34 @@ local function start()
 				add(model)
 				continue
 			end
-			local distance = (actor.root.Position - eye).Magnitude
-			if distance > RANGE then
+			local offset = actor.root.Position - eye
+			local distance = offset.Magnitude
+			if distance > RANGE or actor.seated then
 				continue
 			end
-			local v = actor.root.AssemblyLinearVelocity
-			local speed = Vector3.new(v.X, 0, v.Z).Magnitude
-			local bones = actor.bones
-			if bones then
-				-- четвероногие: шаг считается по пройденному пути
-				actor.phase += dt * (if speed < 1 then 1.4 else 3 + speed * 0.75)
-				local swing = math.clamp(speed / 12, 0, 1)
-				local pull = lunge(os.clock() - actor.struck, actor.windup)
-				local head = if pull < 0 then -0.35 * pull else -0.45 * pull
-				local spine = actor.spine
-				if spine then
-					local reach = if pull < 0 then 0.35 * pull else 0.9 * pull
-					spine.bone.Transform = CFrame.new(spine.axis:Cross(Vector3.yAxis) * reach)
-						* CFrame.fromAxisAngle(spine.axis, -0.12 * pull)
-					local flinch = actor.flinch
-					local w = if flinch then jolt(os.clock() - flinch.at) else 0
-					if flinch and w > 0 then
-						-- зверя сносит вбок, он проседает и мотает головой
-						local rest = spine.bone.WorldCFrame
-						local push = rest:VectorToObjectSpace(flinch.direction * 0.75 - Vector3.yAxis * 0.25)
-						local roll = rest:VectorToObjectSpace(Vector3.yAxis:Cross(flinch.direction))
-						spine.bone.Transform = CFrame.new(push * w) * CFrame.fromAxisAngle(roll, 0.5 * w) * spine.bone.Transform
-						head += w * (0.7 + 0.25 * math.sin(flinch.at * 40))
-						swing = math.max(swing, w * 0.8)
-						actor.phase += dt * 14 * w
-					end
-				end
-				for _, leg in bones do
-					local a = if leg.role == "Leg"
-						then math.sin(actor.phase + leg.side) * leg.joint * swing
-						elseif leg.role == "Bite" then head + math.sin(actor.phase) * 0.05
-						else math.sin(actor.phase * 0.7 + leg.side) * leg.joint
-					leg.bone.Transform = CFrame.fromAxisAngle(leg.axis, a)
-				end
-			elseif tick then
-				pose(actor, speed)
-			end
-			local held = actor.hold
-			if held then
-				local state = model:GetAttribute("ZoneState")
-				local wanted = if state == "Attack" or state == "Cover" or (state == "Chase" and speed < 13) then 1 else 0
-				local resting = state == "Rest"
-				local laid = math.clamp(held.laid + (if resting then dt else -dt) * 2, 0, 1)
-				local since = os.clock() - held.fired
-				if math.abs(held.blend - wanted) > 0.002 or held.blend > 0.002 or laid > 0 or held.laid > 0 or since < 0.4 or speed > 1 or held.moving then
-					held.moving = speed > 1
-					held.blend += (wanted - held.blend) * (1 - math.exp(-9 * dt))
-					local at = held.ready:Lerp(held.aim, held.blend)
-					if since < 0.3 then
-						-- отдача: приклад толкает в плечо, ствол подбрасывает
-						local w = if since < 0.03 then since / 0.03 else (1 - (since - 0.03) / 0.27) ^ 2
-						at *= CFrame.new(0, 0.02 * w, 0.2 * w) * CFrame.Angles(0.11 * w, 0, 0)
-					end
-					if speed > 1 then
-						-- на ходу оружие качается в такт шагам
-						local swing = math.clamp(speed / 16, 0, 1) * (1 - held.blend * 0.75)
-						local beat = os.clock() * (6 + speed * 0.35)
-						at *= CFrame.new(math.sin(beat) * 0.05 * swing, -math.abs(math.cos(beat)) * 0.06 * swing, 0)
-							* CFrame.Angles(math.cos(beat * 2) * 0.03 * swing, math.sin(beat) * 0.06 * swing, 0)
-					end
-					local facing = held.torso.CFrame.Rotation:Lerp(actor.root.CFrame.Rotation, held.blend)
-					at = held.torso.CFrame:ToObjectSpace(CFrame.new(held.shoulder.WorldPosition) * facing * at)
-					if laid > 0 then
-						-- у костра оружие лежит на земле справа, руки свободны
-						local humanoid = model:FindFirstChildOfClass("Humanoid")
-						local floor = -(actor.root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 1.6))
-						local ground = actor.root.CFrame * CFrame.new(1.7, floor + 0.12, -0.3) * CFrame.Angles(0, 0.2, math.pi / 2)
-						at = at:Lerp(held.torso.CFrame:ToObjectSpace(ground), laid)
-					end
-					held.mount.C0 = at
-					if held.right then
-						held.right.Weight = 1 - laid
-					end
-					if held.left then
-						held.left.Weight = (1 - laid) * (if held.single then held.blend else 1)
-					end
-					if held.single then
-						held.elbow.Position = ELBOW_HANGING:Lerp(ELBOW_RIGHT, held.blend)
-					end
-					for _, ik in held.stance do
-						ik.Enabled = held.blend > 0.01
-						ik.Weight = held.blend
-					end
-					held.laid = laid
-				end
-			end
-		end
-	end)
-
-	-- Animator записывает позу до PreSimulation, поэтому рывок добавляется здесь, поверх любой анимации.
-	Run.PreSimulation:Connect(function()
-		local now = os.clock()
-		for _, actor in actors do
-			local flinch = actor.flinch
-			if not flinch then
+			-- далёкие и те, кто за спиной, считаются реже
+			actor.debt += dt
+			local hidden = distance > 14 and offset:Dot(ahead) < distance * 0.25
+			local pause = if hidden then 0.12 elseif distance > 170 then 0.06 elseif distance > 95 then 0.03 else 0
+			if actor.debt < pause then
 				continue
 			end
-			local w = jolt(now - flinch.at)
-			if w <= 0 and now - flinch.at > FLINCH then
-				actor.flinch = nil
-				continue
-			end
-			local axis = Vector3.yAxis:Cross(flinch.direction)
-			for _, spot in actor.joints do
-				local constraint, motor = spot.constraint, spot.motor
-				local anchor = constraint and constraint.Attachment0
-				local base = motor and motor.Part0
-				local frame = if anchor then anchor.WorldCFrame elseif base and motor then base.CFrame * motor.C0 else nil
-				if frame then
-					local lean = CFrame.fromAxisAngle(frame:VectorToObjectSpace(axis), (if flinch.headshot then spot.head else spot.body) * w)
-					local turn = CFrame.fromAxisAngle(frame:VectorToObjectSpace(Vector3.yAxis), flinch.twist * spot.body * w)
-					if constraint then
-						constraint.Transform = lean * turn * constraint.Transform
-					elseif motor then
-						motor.Transform = lean * turn * motor.Transform
+			local step = math.min(actor.debt, 0.15)
+			actor.debt = 0
+			local beast = actor.beast
+			if beast then
+				local v = actor.root.AssemblyLinearVelocity * FLAT
+				local flinch, w, away = actor.flinch, 0, Vector3.zero
+				if flinch then
+					w = jolt(now - flinch.at)
+					away = actor.root.CFrame:VectorToObjectSpace(flinch.direction)
+					if now - flinch.at > FLINCH then
+						actor.flinch = nil
 					end
 				end
+				BeastGait.step(beast, step, v.Magnitude, lunge(now - actor.struck, actor.windup), w, away)
+			elseif actor.rig then
+				person(actor, step, now, distance, eye)
 			end
 		end
 	end)
@@ -662,7 +752,7 @@ local function start()
 	-- Пуля попала: дёрнуть тело туда, куда она летела. Попадание сбоку ещё и разворачивает корпус.
 	local function hit(model: Model, position: Vector3, direction: Vector3, headshot: boolean)
 		local actor = actors[model]
-		local flat = direction * Vector3.new(1, 0, 1)
+		local flat = direction * FLAT
 		if not actor or flat.Magnitude < 0.05 then
 			return
 		end

@@ -91,7 +91,7 @@ local function notifyProgress(s: Session, changed: { string })
 			PlayerService.notify(
 				s.player,
 				"Quest",
-				("«%s»: всё готово, вернитесь к %s"):format(def.title, Traders.displayName(def.giver))
+				("%s: всё готово, вас ждёт %s"):format(if def.title:find("«", 1, true) then def.title else "«" .. def.title .. "»", Traders.displayName(def.giver))
 			)
 		end
 	end
@@ -288,8 +288,16 @@ function QuestService.init()
 		return QuestLogic.wants(s.profile.quests, Quests.get, "Kill", { archetypeId, "faction:" .. faction })
 	end
 
+	-- на границе места название не повторяется с каждым шагом туда-обратно
+	local announced: { [Player]: { id: string, at: number } } = setmetatable({}, { __mode = "k" }) :: any
 	EnvironmentService.RegionEntered:Connect(function(s, regionId, displayName)
 		QuestService.record(s, "Reach", { regionId })
+		local last = announced[s.player]
+		if last and last.id == regionId and os.clock() - last.at < 60 then
+			last.at = os.clock()
+			return
+		end
+		announced[s.player] = { id = regionId, at = os.clock() }
 		PlayerService.notify(s.player, "Info", displayName, 3)
 	end)
 

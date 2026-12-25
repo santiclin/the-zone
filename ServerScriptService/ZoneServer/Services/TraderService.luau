@@ -393,7 +393,7 @@ local function registerTrader(inst: Instance)
 	local faction = Factions.resolve(Markers.str(inst, "Faction")) or (if def then def.faction else "Drifters")
 	local t: Trader = {
 		id = id,
-		-- имя из данных: им же подписаны задания («вернитесь к …»)
+		-- имя из данных: им же подписаны задания («вас ждёт …»)
 		name = if def then def.name else (Markers.str(inst, "DisplayName") or id),
 		faction = faction,
 		greeting = if def then def.greeting else "Чего надо?",

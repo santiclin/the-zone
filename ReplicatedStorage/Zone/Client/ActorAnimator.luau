@@ -5,7 +5,9 @@ local Collection = game:GetService("CollectionService")
 local Run = game:GetService("RunService")
 
 type Clip = { id: number, pace: number? } -- pace: скорость (studs/с), под которую снят шаг
-type Set = { idle: Clip, walk: Clip, run: Clip, act: Clip? } -- act: удар, у него pace задаёт темп
+type Set = { idle: Clip, walk: Clip, run: Clip }
+-- Удар: клип играется от from до stop, в момент hit рука достаёт до цели. Скорость подбирается под замах сервера.
+type Blow = { id: number, from: number, hit: number, stop: number }
 type Actor = {
 	model: Model,
 	root: BasePart,
@@ -13,13 +15,17 @@ type Actor = {
 	tracks: { [string]: AnimationTrack },
 	animator: Animator,
 	current: string,
-	acting: boolean,
+	blow: Blow?,
+	struck: number, -- os.clock() последнего замаха
+	windup: number,
+	watch: RBXScriptConnection?,
+	spine: { bone: Bone, axis: Vector3 }?, -- корпус зверя для броска
 	phase: number,
 	bones: { Leg }?,
 	hold: Hold?,
 }
 -- оружие у корпуса: положение меняется от «наготове» к «прицел», кисти следуют за ним
-type Hold = { mount: Motor6D, ready: CFrame, aim: CFrame, blend: number, arms: { IKControl } }
+type Hold = { mount: Motor6D, torso: BasePart, ready: CFrame, aim: CFrame, blend: number, laid: number, arms: { IKControl } }
 -- role: "Leg" качается при ходьбе, "Bite" при атаке, "Tail" всегда
 type Leg = { bone: Bone, axis: Vector3, side: number, joint: number, role: string }
 
@@ -50,16 +56,23 @@ local SETS: { [string]: Set } = {
 		idle = { id = 616158929 },
 		walk = { id = 616168032, pace = 7 },
 		run = { id = 616163682, pace = 14 },
-		act = { id = 522635514, pace = 0.55 },
 	},
 	-- быстрые хищники
 	Hunter = {
 		idle = { id = 1083195517 },
 		walk = { id = 1083178339, pace = 10 },
 		run = { id = 1083216690, pace = 22 },
-		act = { id = 522635514, pace = 0.85 },
 	},
 }
+
+local BLOWS: { [string]: Blow } = {
+	mut_bloater = { id = 94904757804811, from = 0.75, hit = 1.38, stop = 1.9 },
+	mut_crawler = { id = 118203758907665, from = 0.3, hit = 0.6, stop = 1.2 },
+	mut_shade = { id = 118203758907665, from = 0.3, hit = 0.6, stop = 1.2 },
+	mut_puppeteer = { id = 91430592950317, from = 1.2, hit = 1.5, stop = 1.9 },
+}
+-- посадка на землю у костра
+local REST: Clip = { id = 100924597298211 }
 
 local animations: { [number]: Animation } = {}
 local function animation(id: number): Animation
@@ -139,11 +152,63 @@ local function hold(humanoid: Humanoid, model: Model): Hold?
 			d.LimitsEnabled = false
 		end
 	end
-	return { mount = mount, ready = ready, aim = aim, blend = 0, arms = arms }
+	local torso = mount.Part0
+	if not torso then
+		return nil
+	end
+	return { mount = mount, torso = torso, ready = ready, aim = aim, blend = 0, laid = 0, arms = arms }
+end
+
+-- Бросок зверя: −1 отвёл голову назад, +1 достал до цели.
+local function lunge(elapsed: number, windup: number): number
+	local back = math.max(windup, 0.12)
+	if elapsed < back * 0.6 then
+		return -math.sin(elapsed / (back * 0.6) * math.pi / 2)
+	elseif elapsed < back then
+		return -1 + 2 * (elapsed - back * 0.6) / (back * 0.4)
+	elseif elapsed < back + 0.4 then
+		return 1 - (elapsed - back) / 0.4
+	end
+	return 0
 end
 
 local function start()
 	local actors: { [Model]: Actor } = {}
+
+	local strike: (actor: Actor) -> ()
+	local function track(actor: Actor, key: string, clip: Clip): AnimationTrack?
+		local found = actor.tracks[key]
+		if found or clip.id == 0 then
+			return found
+		end
+		local made = actor.animator:LoadAnimation(animation(clip.id))
+		made.Looped = key ~= "blow"
+		made.Priority = if key == "blow" then Enum.AnimationPriority.Action else Enum.AnimationPriority.Movement
+		actor.tracks[key] = made
+		return made
+	end
+
+	function strike(actor: Actor)
+		actor.struck = os.clock()
+		local blow = actor.blow
+		local camera = workspace.CurrentCamera
+		if not (blow and camera) or (actor.root.Position - camera.CFrame.Position).Magnitude > RANGE then
+			return
+		end
+		local swing = track(actor, "blow", { id = blow.id })
+		if not swing or swing.Length == 0 then
+			return -- клип ещё грузится
+		end
+		local speed = if actor.windup > 0 then (blow.hit - blow.from) / actor.windup else 1.4
+		local mine = actor.struck
+		swing:Play(0.08, 1, speed)
+		swing.TimePosition = blow.from
+		task.delay((blow.stop - blow.from) / speed, function()
+			if actor.struck == mine then
+				swing:Stop(0.25)
+			end
+		end)
+	end
 
 	local function add(instance: Instance)
 		if not instance:IsA("Model") or actors[instance] then
@@ -164,23 +229,40 @@ local function start()
 			end
 			local animator = existing or Instance.new("Animator")
 			animator.Parent = humanoid
-			actors[instance] = {
+			local archetype = instance:GetAttribute("Archetype")
+			local spine = if bones then instance:FindFirstChild("RigRoot", true) else nil
+			local windup = instance:GetAttribute("ZoneWindup")
+			local actor: Actor = {
 				model = instance,
 				root = root,
 				set = set or SETS.Calm,
 				tracks = {},
 				animator = animator,
 				current = "",
-				acting = false,
+				blow = if type(archetype) == "string" then BLOWS[archetype] else nil,
+				struck = 0,
+				windup = if type(windup) == "number" then windup else 0,
+				watch = nil,
+				spine = if bones and spine and spine:IsA("Bone") then { bone = spine, axis = bones[1].axis } else nil,
 				phase = math.random() * 6,
 				bones = bones,
 				hold = hold(humanoid, instance),
 			}
+			actor.watch = instance:GetAttributeChangedSignal("ZoneStrike"):Connect(function()
+				strike(actor)
+			end)
+			actors[instance] = actor
+			if actor.blow then
+				track(actor, "blow", { id = actor.blow.id }) -- загрузить заранее, иначе первый удар не виден
+			end
 		end)
 	end
 	local function remove(instance: Instance)
 		local actor = actors[instance :: Model]
 		if actor then
+			if actor.watch then
+				actor.watch:Disconnect()
+			end
 			for _, track in actor.tracks do
 				track:Stop(0.25)
 			end
@@ -200,47 +282,26 @@ local function start()
 		end
 	end
 
-	local function track(actor: Actor, key: string, clip: Clip): AnimationTrack?
-		local found = actor.tracks[key]
-		if found or clip.id == 0 then
-			return found
-		end
-		local made = actor.animator:LoadAnimation(animation(clip.id))
-		made.Looped = true
-		made.Priority = if key == "act" then Enum.AnimationPriority.Action else Enum.AnimationPriority.Movement
-		actor.tracks[key] = made
-		return made
-	end
-
 	local function pose(actor: Actor, speed: number)
 		local key = if speed < 1 then "idle" elseif speed < 13 then "walk" else "run"
-		local clip: Clip = (actor.set :: any)[key]
+		if actor.model:GetAttribute("ZoneState") == "Rest" then
+			key = "rest"
+		end
+		local clip: Clip = if key == "rest" then REST else (actor.set :: any)[key]
+		local fade = if key == "rest" or actor.current == "rest" then 0.6 else 0.25
 		local now = track(actor, key, clip)
 		if key ~= actor.current then
 			local before = actor.tracks[actor.current]
 			if before then
-				before:Stop(0.25)
+				before:Stop(fade)
 			end
 			if now then
-				now:Play(0.25)
+				now:Play(fade)
 			end
 			actor.current = key
 		end
 		if now and clip.pace then
 			now:AdjustSpeed(math.clamp(speed / clip.pace, 0.5, 1.8))
-		end
-		local act = actor.set.act
-		local acting = act ~= nil and actor.model:GetAttribute("ZoneState") == "Attack"
-		if act and acting ~= actor.acting then
-			actor.acting = acting
-			local overlay = track(actor, "act", act)
-			if overlay then
-				if acting then
-					overlay:Play(0.2, 1, act.pace or 1)
-				else
-					overlay:Stop(0.3)
-				end
-			end
 		end
 	end
 
@@ -258,7 +319,7 @@ local function start()
 		end
 		for model, actor in actors do
 			if not model.Parent then
-				actors[model] = nil
+				remove(model)
 				continue
 			end
 			local distance = (actor.root.Position - eye).Magnitude
@@ -272,11 +333,18 @@ local function start()
 				-- четвероногие: шаг считается по пройденному пути
 				actor.phase += dt * (if speed < 1 then 1.4 else 3 + speed * 0.75)
 				local swing = math.clamp(speed / 12, 0, 1)
-				local bite = if model:GetAttribute("ZoneState") == "Attack" then 1 else 0
+				local pull = lunge(os.clock() - actor.struck, actor.windup)
+				local head = if pull < 0 then -0.35 * pull else -0.45 * pull
+				local spine = actor.spine
+				if spine then
+					local reach = if pull < 0 then 0.35 * pull else 0.9 * pull
+					spine.bone.Transform = CFrame.new(spine.axis:Cross(Vector3.yAxis) * reach)
+						* CFrame.fromAxisAngle(spine.axis, -0.12 * pull)
+				end
 				for _, leg in bones do
 					local a = if leg.role == "Leg"
 						then math.sin(actor.phase + leg.side) * leg.joint * swing
-						elseif leg.role == "Bite" then math.sin(os.clock() * 11 + leg.side) * leg.joint * bite + math.sin(actor.phase) * 0.05
+						elseif leg.role == "Bite" then head + math.sin(actor.phase) * 0.05
 						else math.sin(actor.phase * 0.7 + leg.side) * leg.joint
 					leg.bone.Transform = CFrame.fromAxisAngle(leg.axis, a)
 				end
@@ -287,9 +355,25 @@ local function start()
 			if held then
 				local state = model:GetAttribute("ZoneState")
 				local wanted = if state == "Attack" or state == "Cover" or (state == "Chase" and speed < 13) then 1 else 0
-				if math.abs(held.blend - wanted) > 0.002 then
+				local resting = state == "Rest"
+				local laid = math.clamp(held.laid + (if resting then dt else -dt) * 2, 0, 1)
+				if math.abs(held.blend - wanted) > 0.002 or laid > 0 or held.laid > 0 then
 					held.blend += (wanted - held.blend) * (1 - math.exp(-9 * dt))
-					held.mount.C0 = held.ready:Lerp(held.aim, held.blend)
+					local at = held.ready:Lerp(held.aim, held.blend)
+					if laid > 0 then
+						-- у костра оружие лежит на земле справа, руки свободны
+						local humanoid = model:FindFirstChildOfClass("Humanoid")
+						local floor = -(actor.root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 1.6))
+						local ground = actor.root.CFrame * CFrame.new(1.7, floor + 0.12, -0.3) * CFrame.Angles(0, 0.2, math.pi / 2)
+						at = at:Lerp(held.torso.CFrame:ToObjectSpace(ground), laid)
+					end
+					held.mount.C0 = at
+					if laid ~= held.laid then
+						for _, ik in held.arms do
+							ik.Weight = 1 - laid
+						end
+					end
+					held.laid = laid
 				end
 			end
 		end

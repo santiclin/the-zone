@@ -8,8 +8,8 @@ local Art={
 	glass=id("120119336235658"),grunge=id("99448988985436"),glyphs=id("117625580053646"),pda=id("103631109334280"),
 	icons=id("98670509085036"),guns=id("110976986502857"),dolls=id("106422597704862"),faces=id("71037599559143"),
 	-- Снимок местности: общий вид и шесть чётких листов 2×3 (Roblox ужимает картинки крупнее 1024 px).
-	map=id("137579872915080"),
-	sheets={id("96567505887525"),id("94508147796644"),id("113081477397168"),id("78289540111770"),id("114953079149635"),id("94166494382586")},
+	map=id("87112181388470"),
+	sheets={id("89291565288633"),id("99974773174540"),id("120672494300889"),id("86401368553423"),id("132776925489837"),id("94954988617033")},
 }
 local function index(list:string):{[string]:number}
 	local out:{[string]:number}={}
@@ -52,7 +52,7 @@ function Art.face(image:ImageLabel,speaker:string)
 	set(image,Art.faces,faces[speaker] or 6,4,V(208,260))
 end
 -- Снимок местности: левый верхний угол в координатах мира, размер в stud.
-Art.ground={x=-630.6,z=-1540.1,width=1279.5,depth=1904.4}
+Art.ground={x=-800,z=-1800,width=1600,depth=2200}
 function Art.project(x:number,z:number):Vector2
 	local g=Art.ground
 	return V((x-g.x)/g.width,(z-g.z)/g.depth)
@@ -61,7 +61,8 @@ export type Region={name:string,x:number?,z:number?}
 Art.regions={
 	drifters_camp={name="Лагерь бродяг",x=0,z=-25},railway_station={name="Станция",x=0,z=-340},swamps={name="Болота",x=-395,z=-85},
 	vehicle_graveyard={name="Свалка техники",x=365,z=-265},abandoned_factory={name="Завод",x=440,z=-640},military_base={name="Военная база",x=-460,z=-560},
-	dead_forest={name="Мёртвый лес",x=-140,z=-760},residential_district={name="Жилой район",x=220,z=-1020},central_zone={name="Центр Зоны",x=0,z=-1380},
+	dead_forest={name="Мёртвый лес",x=-140,z=-760},residential_district={name="Припять",x=250,z=-1060},central_zone={name="ЧАЭС",x=0,z=-1380},
+	radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},
 	research_institute={name="НИИ «Колос»",x=-440,z=-320},industrial_corridor={name="Промзона",x=-140,z=-540},crossroads_hub={name="Привал «Перекрёсток»",x=140,z=-640},
 	underground_lab={name="Объект «Глубина»"},institute_collector={name="Подземный коллектор"},vault_beta={name="Бункер «Бета»"},vault_gamma={name="Узел «Гамма»"},
 	silent_reactor_interior={name="Тихий реактор"},choir_control={name="Пульт управления"},

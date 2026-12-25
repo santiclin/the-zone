@@ -193,7 +193,7 @@ Quest-interactive world props (documents, dead drifter PDAs, radio beacons, powe
 Macro region trigger volume for HUD location banners, minimap region detection, and ambient audio/lighting blending.
 - **Instance Type**: `Part` (volume)
 - **Attributes**:
-  - `RegionId: string` (`"drifters_camp" | "railway_station" | "swamps" | "vehicle_graveyard" | "abandoned_factory" | "military_base" | "dead_forest" | "residential_district" | "underground_lab" | "central_zone"`)
+  - `RegionId: string` (`"drifters_camp" | "railway_station" | "swamps" | "vehicle_graveyard" | "abandoned_factory" | "military_base" | "dead_forest" | "radar" | "zaton" | "residential_district" | "underground_lab" | "central_zone"`)
   - `DisplayName: string`
   - `DangerTier: number` (`0..5`)
   - `AmbientProfile: string` (`"village" | "industrial" | "swamp" | "forest" | "urban" | "underground" | "wasteland"`)
@@ -288,6 +288,7 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
 - **2026-12-25**: `MutantType = "Behemoth"`, маркер `MutantSpawn_IndBehemoth` (`scripts/studio/behemoth_den.luau`). В подземельях есть торцевые стены `<Комната>_Gap<n>`: их ставит и пересобирает `scripts/studio/underground_gaps.luau`, руками не править.
+- **2026-12-25, карта 1600×2200**: рельеф от (−800, −1800) до (800, 400), граница — невидимые стены за гребнем гряды (`ZoneWorld.Wilds.Border`). Новые регионы `radar` и `zaton` с метками всех видов, новые точки в `residential_district` и `central_zone`. `DisplayName` этих регионов: «Припять» и «ЧАЭС», id прежние. Скрипты: `scripts/studio/world_kit.luau` (общая часть, ставится впереди остальных), `terrain_expand`, `pripyat`, `npp`, `radar`, `zaton`, `wild_forest`.
 - **2026-12-25**: у `Zone_Anomaly` больше нет `IdleVFX`, `DischargeVFX`, `AnomalyLight`, `AmbientAudio`, `SpatialEmitter` и `Wire` (`scripts/studio/clean_anomalies.luau`). Вид и звук ведёт клиент (`Client/AnomalyController`) по `AnomalyType`, `Radius`, `IsActive` и `LastTriggeredAt`; скрипт мира аномалии не трогает.
 - **2026-12-25**: `ZoneWorldAtmosphere` ведёт часы, погоду, выброс и звук, но больше не пишет в `Lighting` (кроме `ClockTime`), `Atmosphere`, `Clouds` и цвет кадра и не создаёт капли. Картинку по `WorldState.WeatherState` и `ClockTime` собирает клиент: `LightController` и `RainController`. Атрибуты `WorldState` и `ZoneWorldAPI` не изменились. Перенос: `scripts/studio/light_handover.luau`. Яркость ламп в `Workspace` остаётся исходной, клиент умножает её у себя.
 - **2026-12-24**: `Zone_PlayerSpawn` `yakov_bunker_01` в бункере Якова, `IsDefault = true`; у `village_campfire_01` теперь `false`.
@@ -464,6 +465,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v7, сон точек спавна (2026-12-25)**: `Zone_NpcSpawn` и `Zone_MutantSpawn` заселяются, когда игрок ближе `Config.AI.WakeRange` (430), и пустеют дальше `SleepRange` (540). Число выживших помнится, убитые возвращаются по `RespawnSeconds` и во сне. Карта может держать больше 100 NPC в сумме: лимит действует только на тех, кто рядом. В графе регионов новые `radar` и `zaton`.
 - **v7, бегемот и отряды (2026-12-25)**: новое событие `Slam(position, radius)` — удар по земле, клиент рисует пыль и толчок; урон считает сервер. У архетипа NPC есть `attack.slam` (радиус) и `regen` (доля здоровья в секунду вне боя). `ProfileData.alife[*]` получил необязательные `supplies` и `finds`: без них отряд считается сытым и без находок. Архетип `mut_behemoth`, задание `side_behemoth_hunt`. `loot_hide` называется «Шкура мутанта», id прежний.
 - **v7, пустой магазин (2026-12-25)**: новый атрибут персонажа `ZoneJammed`. Клиент не показывает выстрел и не шлёт `FireWeapon`, если магазин пуст, оружие заклинило или сломано; сервер по-прежнему проверяет всё сам.
 - **v7, лагерь (2026-12-25)**: `DisableCombat` больше не запрещает игроку стрелять, бить и бросать гранаты. Он значит, что NPC в зоне не нападают первыми и не дерутся между собой. Раненый игроком NPC и его товарищи отвечают `Config.AI.GrudgeTime` секунд, смерть игрока это прекращает.

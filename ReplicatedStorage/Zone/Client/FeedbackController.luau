@@ -2,6 +2,9 @@
 local Clips=require(script.Parent.Clips)
 local Handling=require(script.Parent.HandlingSounds)
 local Shots=require(script.Parent.ShotSounds)
+local Battle=require(script.Parent.BattleSounds)
+local Gunfire=require(script.Parent.Gunfire)
+local Blast=require(script.Parent.Blast)
 local function new()
 	local output=Instance.new("AudioDeviceOutput")
 	output.Name="ZoneOutput"
@@ -33,11 +36,8 @@ local function new()
 		player.TimePosition=region.Min
 		player:Play()
 	end
-	-- Creator Store: Murklit, Rifle Gunshot. Keep the pool bounded during bursts.
-	local reports={voice("128799811976358",.2),voice("128799811976358",.2)}
-	local voiceIndex=1
 	-- Свои выстрелы: отдельные голоса, чтобы чужая стрельба их не обрывала.
-	local own={voice("128799811976358",.3),voice("128799811976358",.3)}
+	local own={voice(Clips.GUNSHOT,.3),voice(Clips.GUNSHOT,.3)}
 	local ownIndex=1
 	-- Глушитель: свой хлопок и лязг затвора у каждого ствола, три варианта по кругу.
 	local soft={voice(Clips.SHOTS,.45),voice(Clips.SHOTS,.45),voice(Clips.SHOTS,.45)}
@@ -62,8 +62,7 @@ local function new()
 		sound:Play()
 	end
 	local audible=false
-	local lastReport=0
-	local blast=voice("128799811976358",.6)
+	local blast=voice(Clips.GUNSHOT,.6)
 	blast.PlaybackSpeed=.45
 	local chirp=voice("9119717523",.3)
 	chirp.PlaybackSpeed=2.2
@@ -98,6 +97,8 @@ local function new()
 	local shots=Instance.new("Folder")
 	shots.Name="ZoneShots"
 	shots.Parent=workspace
+	local gunfire=Gunfire.new(shots)
+	local blasts=Blast.new(shots)
 	local function glow(size:Vector3,frame:CFrame,seconds:number):Part
 		local p=Instance.new("Part")
 		p.Anchored=true
@@ -115,17 +116,10 @@ local function new()
 		game:GetService("Debris"):AddItem(p,seconds)
 		return p
 	end
-	local function shot(origin:Vector3,endpoints:{Vector3})
+	local function shot(origin:Vector3,endpoints:{Vector3},weapon:string)
 		local cam=workspace.CurrentCamera
 		if not cam or (origin-cam.CFrame.Position).Magnitude>600 then return end
-		if audible and os.clock()-lastReport>.07 then
-			lastReport=os.clock()
-			local sound=reports[voiceIndex]
-			voiceIndex=3-voiceIndex
-			sound.Volume=.32/(1+(origin-cam.CFrame.Position).Magnitude/55)
-			sound.TimePosition=0
-			sound:Play()
-		end
+		if audible then gunfire.shot(origin,endpoints,weapon) end
 		local muzzle=glow(Vector3.one*.5,CFrame.new(origin),.08)
 		local light=Instance.new("PointLight")
 		light.Color=muzzle.Color
@@ -149,19 +143,14 @@ local function new()
 		local distance=(position-cam.CFrame.Position).Magnitude
 		if distance>700 then return end
 		if audible then
-			blast.Volume=.8/(1+distance/70)
-			blast.TimePosition=0
-			blast:Play()
+			local near=gunfire.boom(position)
+			if near>.01 then
+				blast.Volume=near
+				blast.TimePosition=0
+				blast:Play()
+			end
 		end
-		local core=glow(Vector3.one*2,CFrame.new(position),.35)
-		core.Shape=Enum.PartType.Ball
-		Tween:Create(core,TweenInfo.new(.3,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.one*radius*.7}):Play()
-		local light=Instance.new("PointLight")
-		light.Color=core.Color
-		light.Range=math.min(60,radius*2)
-		light.Brightness=8
-		light.Parent=core
-		Tween:Create(light,TweenInfo.new(.35),{Brightness=0}):Play()
+		blasts.burst(position,radius)
 	end
 	-- Кровь в месте попадания: брызги по ходу пули и тёмное облачко.
 	local wounds=Instance.new("Part")
@@ -201,6 +190,15 @@ local function new()
 		drops:Emit(if headshot then 20 else 12)
 		mist:Emit(if headshot then 5 else 3)
 	end
+	-- Радиоперехват: шипение и обрывок чужого разговора.
+	local set=voice(Clips.BATTLE,.22)
+	local function radio()
+		if not audible or set.IsPlaying then return end
+		local region=Battle.radio[math.random(#Battle.radio)]
+		set.PlaybackRegion=region
+		set.TimePosition=region.Min
+		set:Play()
+	end
 	-- The detector chirps faster as the artifact gets closer.
 	local function signal(level:number)
 		if level<=0 or not audible or os.clock()<nextChirp then return end
@@ -220,6 +218,6 @@ local function new()
 			if alarm then geiger:Play() else geiger:Stop() end
 		end
 	end
-	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,signal=signal,click=function() click.TimePosition=0; click:Play() end,handle=handle}
+	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,handle=handle}
 end
 return {new=new}

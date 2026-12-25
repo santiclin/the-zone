@@ -146,7 +146,8 @@ local function start(screen:ScreenGui)
 			hud.hurt(source)
 			if s.options.fx and not menu then feedback.hit(amount) end
 		end,
-		shot=function(origin:Vector3,endpoints:{Vector3}) actors.shot(origin); feedback.shot(origin,endpoints) end,
+		shot=function(origin:Vector3,endpoints:{Vector3},weapon:string) actors.shot(origin); feedback.shot(origin,endpoints,weapon) end,
+		radio=feedback.radio,
 		boom=feedback.boom,
 		wound=function(model:Model?,position:Vector3,direction:Vector3,headshot:boolean,killed:boolean)
 			if model then
@@ -444,6 +445,7 @@ local function start(screen:ScreenGui)
 				if result then delta=delta.Unit*math.max(0,result.Distance-.23) end
 			end
 			cam.CFrame=(base+delta)*CFrame.Angles(0,0,if reduced then 0 else -.15*lean)
+			if not reduced then cam.CFrame*=feedback.shake() end
 			applied=cam.CFrame
 		end
 		-- Под открытым меню камера остаётся в голове: без этого видны маски и шлемы аватара.

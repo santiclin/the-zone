@@ -5,6 +5,42 @@ return function(H)
 	local Clips = H.module("ReplicatedStorage.Zone.Client.ViewClips")
 	local describe, it, expect = H.describe, H.it, H.expect
 
+	describe("Sound clips", function()
+		it("suppressed and distant shots exist for every weapon that needs them", function()
+			local Shots = H.module("ReplicatedStorage.Zone.Client.ShotSounds")
+			local Battle = H.module("ReplicatedStorage.Zone.Client.BattleSounds")
+			local Gunfire = H.module("ReplicatedStorage.Zone.Client.Gunfire")
+			for id, def in Items.all() do
+				if def.weapon and def.weapon.kind ~= "Melee" then
+					expect(Gunfire.looks[id]).toBeTruthy()
+					expect(#Battle[Gunfire.looks[id].far] > 0).toBe(true)
+				end
+			end
+			for _, gun in Items.get("mod_damper").mod.fits do
+				expect(Shots[Models.specs[gun].muffled]).toBeTruthy()
+			end
+		end)
+
+		it("a shot turns from a crack into a late rumble with distance", function()
+			local Gunfire = H.module("ReplicatedStorage.Zone.Client.Gunfire")
+			local near, far, delay = Gunfire.levels(10)
+			expect(near > 0.4 and far == 0 and delay == 0).toBe(true)
+			near, far, delay = Gunfire.levels(320)
+			expect(near == 0 and far > 0.2 and delay > 0.2).toBe(true)
+			near, far = Gunfire.levels(Gunfire.RANGE)
+			expect(near + far).toBe(0)
+		end)
+
+		it("only a bullet that passes by whistles", function()
+			local Gunfire = H.module("ReplicatedStorage.Zone.Client.Gunfire")
+			local V = require("@lune/roblox").Vector3.new
+			expect(Gunfire.passing(V(0, 0, 0), V(100, 0, 0), V(60, 3, 0))).toBeTruthy()
+			expect(Gunfire.passing(V(0, 0, 0), V(100, 0, 0), V(60, 30, 0))).toBeFalsy()
+			expect(Gunfire.passing(V(0, 0, 0), V(60, 0, 0), V(60, 0.5, 0))).toBeFalsy() -- попала
+			expect(Gunfire.passing(V(50, 0, 0), V(100, 0, 0), V(60, 3, 0))).toBeFalsy() -- стреляют в упор
+		end)
+	end)
+
 	describe("View models", function()
 		it("every weapon in the game has its own model", function()
 			local seen = {}

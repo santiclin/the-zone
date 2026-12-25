@@ -16,6 +16,9 @@ local Clips = {
 	ANOMALIES = "105324719231065",
 	HANDLING = "119963829958109",
 	SHOTS = "128297792973478",
+	BATTLE = "107451732332481",
+	GUNSHOT = "128799811976358", -- Creator Store: Murklit, Rifle Gunshot
+	WHOLE = NumberRange.new(0, 60000), -- весь файл
 	-- имена файлов из VoiceLines
 	FILES = {
 		voice_talk_1 = "81566409238808",
@@ -67,17 +70,26 @@ local function wire(from: Instance, to: Instance)
 	w.Parent = from
 end
 
--- Голос из точки мира: слышен до range, тише с расстоянием.
-function Clips.on(part: Instance, range: number): Voice
+local function placed(part: Instance, curve: { [number]: number }): Voice
 	local player = Instance.new("AudioPlayer")
 	player.Name = "ZoneClip"
 	local emitter = Instance.new("AudioEmitter")
-	emitter:SetDistanceAttenuation({ [0] = 1, [range * 0.12] = 0.85, [range * 0.4] = 0.3, [range] = 0 })
+	emitter:SetDistanceAttenuation(curve)
 	emitter.Parent = player
 	wire(player, emitter)
 	player.Parent = part
 	emitter.Parent = part
 	return make(player)
+end
+
+-- Голос из точки мира: слышен до range, тише с расстоянием.
+function Clips.on(part: Instance, range: number): Voice
+	return placed(part, { [0] = 1, [range * 0.12] = 0.85, [range * 0.4] = 0.3, [range] = 0 })
+end
+
+-- Голос из точки мира без затухания: громкость считает тот, кто играет.
+function Clips.even(part: Instance): Voice
+	return placed(part, { [0] = 1, [2000] = 1 })
 end
 
 -- Голос прямо в уши: собеседник в окне разговора.

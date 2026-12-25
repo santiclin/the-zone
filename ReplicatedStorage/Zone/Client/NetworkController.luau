@@ -7,7 +7,7 @@ local Config=require(Shared.Config)
 local Factions=require(Shared.Factions)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3})->(),push:(Vector3)->(),boom:(Vector3,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->()}
+export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -262,8 +262,8 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.DamageTaken).OnClientEvent:Connect(function(amount:number,_kind:T.DamageType,source:Vector3?)
 		if amount>0 then effects.hurt(amount,source) end
 	end)
-	Net.event(E.ShotFired).OnClientEvent:Connect(function(_shooter:Instance?,origin:Vector3,endpoints:{Vector3},_weapon:string)
-		effects.shot(origin,endpoints)
+	Net.event(E.ShotFired).OnClientEvent:Connect(function(_shooter:Instance?,origin:Vector3,endpoints:{Vector3},weapon:string)
+		effects.shot(origin,endpoints,weapon)
 	end)
 	Net.event(E.Explosion).OnClientEvent:Connect(effects.boom)
 	Net.event(E.NpcHit).OnClientEvent:Connect(effects.wound)
@@ -302,6 +302,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			if current()=="Ending" then refresh() end
 			return
 		end
+		if n.kind=="Radio" then effects.radio() end
 		notify(n.text,n.duration or 4)
 	end)
 	local attempt=0

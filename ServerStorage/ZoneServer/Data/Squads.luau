@@ -12,9 +12,10 @@ export type SquadDef = {
 	respawn: number, -- секунд до замены погибшего отряда
 }
 
+-- Бродяги начинают в лагере: со станции они сами расстреливали блокпост у моста, и игроку ничего не оставалось.
 local defs: { SquadDef } = {
 	{ id = "drifters_a", archetype = "rookie_drifter", faction = "Drifters", size = 3, home = "drifters_camp", maxTier = 2, respawn = 900 },
-	{ id = "drifters_b", archetype = "veteran_drifter", faction = "Drifters", size = 3, home = "railway_station", maxTier = 4, respawn = 1200 },
+	{ id = "drifters_b", archetype = "veteran_drifter", faction = "Drifters", size = 3, home = "drifters_camp", maxTier = 4, respawn = 1200 },
 	{ id = "scavengers_a", archetype = "bandit_scout", faction = "Scavengers", size = 4, home = "vehicle_graveyard", maxTier = 2, respawn = 900 },
 	{ id = "scavengers_b", archetype = "bandit_raider", faction = "Scavengers", size = 3, home = "abandoned_factory", maxTier = 3, respawn = 1200 },
 	{ id = "garrison_a", archetype = "military_patrol", faction = "Garrison", size = 4, home = "military_base", maxTier = 3, respawn = 1500 },

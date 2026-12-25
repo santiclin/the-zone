@@ -20,11 +20,11 @@ end
 add({
 	id = "story_01_first_steps",
 	title = "Первые шаги",
-	description = "Пидорович говорит, что грызуны совсем обнаглели и подходят к самому лагерю. Проредите стаю — и он поверит, что из вас выйдет толк.",
+	description = "Пидорович говорит, что грызуны совсем обнаглели и подходят к самому лагерю. Ближайшие стаи — в поле к западу от лагеря и у дороги на север. Проредите их — и он поверит, что из вас выйдет толк.",
 	giver = "trader_yakov",
 	story = true,
 	objectives = {
-		{ kind = "Kill", target = "mut_gnawer", count = 3, text = "Убить грызунов" },
+		{ kind = "Kill", target = "mut_gnawer", count = 3, text = "Убить грызунов", hint = "Грызуны — это крысы размером с собаку. Стаи держатся в поле к западу от лагеря и у дороги на север, не доходя станции" },
 	},
 	rewards = {
 		money = 400,
@@ -42,7 +42,7 @@ add({
 	requires = { "story_01_first_steps" },
 	objectives = {
 		{ kind = "Reach", target = "railway_station", count = 1, text = "Добраться до депо" },
-		{ kind = "Kill", target = "faction:Scavengers", count = 3, text = "Убить падальщиков" },
+		{ kind = "Kill", target = "faction:Scavengers", count = 3, text = "Убить падальщиков", hint = "Блокпост под мостом к северу от станции или автопарк к востоку от лагеря. Тяжело одному — раньте их и бегите в лагерь: бродяги помогут" },
 	},
 	rewards = {
 		money = 900,
@@ -303,13 +303,13 @@ add({
 add({
 	id = "side_hides",
 	title = "Шкуры на выделку",
-	description = "Пидоровичу нужны шкуры мутантов. Платит честно, берёт всегда.",
+	description = "Пидоровичу нужны шкуры мутантов. Платит честно, берёт всегда. Проще всего с крысами: убейте грызуна, подойдите к туше и обыщите её — шкура будет внутри.",
 	giver = "trader_yakov",
 	story = false,
 	repeatable = true,
 	consumeCollected = true,
 	objectives = {
-		{ kind = "Collect", target = "loot_hide", count = 3, text = "Принести шкуры мутантов" },
+		{ kind = "Collect", target = "loot_hide", count = 3, text = "Принести шкуры мутантов", source = "mut_gnawer", hint = "Убейте крысу и обыщите тушу: с каждой одна шкура. Стаи — к западу от лагеря и у дороги на север" },
 	},
 	rewards = { money = 350, reputation = { Drifters = 15 } },
 })
@@ -323,7 +323,7 @@ add({
 	repeatable = true,
 	requires = { "story_01_first_steps" },
 	objectives = {
-		{ kind = "Kill", target = "faction:Scavengers", count = 5, text = "Убить падальщиков" },
+		{ kind = "Kill", target = "faction:Scavengers", count = 5, text = "Убить падальщиков", hint = "Автопарк к востоку от лагеря, блокпост под мостом, свалка" },
 	},
 	rewards = { money = 700, items = { { id = "ammo_9x18", count = 40 } }, reputation = { Drifters = 30 } },
 })
@@ -350,8 +350,8 @@ add({
 	story = false,
 	consumeCollected = true,
 	objectives = {
-		{ kind = "Kill", target = "mut_tusker", count = 1, text = "Убить секача" },
-		{ kind = "Collect", target = "loot_tusk", count = 1, text = "Принести клык" },
+		{ kind = "Kill", target = "mut_tusker", count = 1, text = "Убить секача", hint = "Ближайший бродит к северо-западу от лагеря" },
+		{ kind = "Collect", target = "loot_tusk", count = 1, text = "Принести клык", source = "mut_tusker", hint = "Обыщите тушу секача" },
 	},
 	rewards = { money = 900, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 60 } },
 })
@@ -365,7 +365,7 @@ add({
 	repeatable = true,
 	consumeCollected = true,
 	objectives = {
-		{ kind = "Collect", target = "loot_tusk", count = 2, text = "Принести клыки" },
+		{ kind = "Collect", target = "loot_tusk", count = 2, text = "Принести клыки", source = "mut_tusker", hint = "Клыки снимают с убитых секачей: обыщите тушу" },
 	},
 	rewards = { money = 600, reputation = { Researchers = 50 } },
 })

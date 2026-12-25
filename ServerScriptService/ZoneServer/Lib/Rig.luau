@@ -1,5 +1,5 @@
 --!strict
--- Работа с моделями персонажей: оружие в руке и падение тела.
+-- Работа с моделями персонажей: оружие в руке и тело убитого.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Rig = {}
@@ -68,7 +68,6 @@ local HOLDS: { [string]: Hold } = {
 	},
 }
 local SCALE = 0.92 -- в руках игрока оружие чуть крупнее настоящего
-local SETTLE = 4 -- секунд до того, как упавшее тело замирает
 
 local function point(handle: BasePart, name: string, at: CFrame)
 	local attachment = Instance.new("Attachment")
@@ -167,77 +166,22 @@ function Rig.muzzle(model: Model): Vector3?
 	return nil
 end
 
--- Отпустить суставы, чтобы тело упало само. push — куда летела пуля. false: у модели нет шарниров, падать нечему.
-function Rig.collapse(model: Model, humanoid: Humanoid, root: BasePart, push: Vector3?, headshot: boolean?): boolean
-	local sockets = 0
-	local joints: { AnimationConstraint } = {}
-	for _, d in model:GetDescendants() do
-		if d:IsA("BallSocketConstraint") or d:IsA("HingeConstraint") then
-			sockets += 1
-		elseif d:IsA("AnimationConstraint") and d.Name ~= "Root" then
-			table.insert(joints, d)
-		end
-	end
-	if sockets < 8 or #joints < 8 then
-		return false
-	end
+-- Убитый: модель замирает, а падение считает клиент (Client/Ragdoll). На сервере остаётся точка для обыска:
+-- через полсекунды, когда клиент уже подменил тело, она опускается к земле.
+function Rig.lay(model: Model, humanoid: Humanoid, root: BasePart, ground: Vector3)
 	humanoid.EvaluateStateMachine = false
 	humanoid.AutoRotate = false
-	local speed = root.AssemblyLinearVelocity
-	for _, joint in joints do
-		joint.Enabled = false
-	end
-	local handle = handleOf(model)
-	local mount = handle and handle:FindFirstChild("WeaponMount")
-	if mount then
-		mount:Destroy() -- оружие выпадает из рук
-	end
-	local limbs: { BasePart } = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
-			d.CanCollide = d == handle or (d ~= root and d.Parent == model)
-			d.Massless = not d.CanCollide
-			table.insert(limbs, d)
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
 		end
 	end
-	pcall(function()
-		root:SetNetworkOwner(nil)
-	end)
-	local away = if push then push else -root.CFrame.LookVector
-	root.AssemblyLinearVelocity = speed * 0.6 + away * (if push then 7 else 3)
-	-- верх тела уходит по направлению пули
-	root.AssemblyAngularVelocity = Vector3.yAxis:Cross(away) * (if push then 4 else 2.5)
-	local head = model:FindFirstChild("Head")
-	if push and headshot and head and head:IsA("BasePart") then
-		head:ApplyImpulse(push * head.AssemblyMass * 6)
-	end
-	task.delay(SETTLE, function()
-		for _, part in limbs do
-			if part.Parent then
-				part.Anchored = true
-				part.CanCollide = false
-			end
-		end
-	end)
-	return true
-end
-
--- Модель без шарниров (звери): подбросить от пули и завалить на бок.
-function Rig.topple(model: Model, root: BasePart, ground: Vector3, push: Vector3?)
 	root.Anchored = true
-	local from = root.CFrame
-	local flat = if push then push * Vector3.new(1, 0, 1) else Vector3.zero
-	local side = if flat:Dot(from.RightVector) >= 0 then -1 else 1
-	local rest = CFrame.new(ground + Vector3.new(0, math.min(root.Size.X, root.Size.Y) / 2, 0) + flat * 1.2) * from.Rotation
-	local TIME = 0.42
-	task.spawn(function()
-		local t = 0
-		while t < TIME and model.Parent do
-			t = math.min(TIME, t + task.wait())
-			local k = t / TIME
-			local fall = k * k -- заваливается с ускорением
-			local hop = math.sin(k * math.pi) * 0.5
-			model:PivotTo((from:Lerp(rest, k) + Vector3.new(0, hop, 0)) * CFrame.Angles(0, 0, math.rad(90) * side * fall))
+	task.delay(0.6, function()
+		if model.Parent then
+			model:PivotTo(model:GetPivot() + Vector3.new(0, ground.Y + 0.6 - root.Position.Y, 0))
 		end
 	end)
 end

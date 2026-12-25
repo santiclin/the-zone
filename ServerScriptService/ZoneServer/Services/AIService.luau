@@ -5,6 +5,8 @@ local ServerStorage = game:GetService("ServerStorage")
 local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
+local PhysicsService = game:GetService("PhysicsService")
+local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
@@ -49,6 +51,7 @@ type Spawner = {
 	pending: { Pending },
 	awake: boolean,
 	reserve: number, -- сколько живых ждёт, пока точка спит
+	post: string?, -- GuardPost: бойцы поста, "Gate" — держат проход на север
 }
 
 export type SpawnOptions = {
@@ -136,6 +139,10 @@ export type Npc = {
 	camping: boolean, -- отряд встал на ночёвку: от костра надолго не отходит
 	errand: Errand?,
 	standHip: number, -- HipHeight стоящего
+	pace: number, -- нужная скорость; WalkSpeed подходит к ней постепенно
+	nextSpread: number,
+	huntedBy: Player?, -- за кем гнался последним: приведённый к своим засчитывается этому игроку
+	huntUntil: number, -- гонится за игроком: мирный лагерь его не останавливает и не защищает
 	strikes: number, -- сколько раз замахнулся: по смене числа клиент показывает удар
 	aggro: { [Player]: number },
 	spawner: Spawner?,
@@ -275,6 +282,10 @@ end
 -- Модели из ZoneWorldAssets могут быть собраны как статичные (Anchored).
 -- Humanoid двигает только незакреплённую сборку: снимаем Anchored и
 -- приваривать к корню всё, что не соединено с ним суставами.
+-- NPC проходят друг сквозь друга: столкнувшись, двое сцеплялись намертво. Расходятся они сами, см. spread.
+local GROUP = "ZoneNpc"
+local BODIES = "ZoneBody" -- тела убитых у клиента
+
 local function prepareAsset(model: Model, root: BasePart)
 	local parts: { BasePart } = {}
 	for _, d in model:GetDescendants() do
@@ -329,19 +340,25 @@ local function prepareAsset(model: Model, root: BasePart)
 		end
 	end
 	root.CanCollide = true
+	root.CollisionGroup = GROUP
 	model.PrimaryPart = root
 end
 
 -- Сидящий ниже стоящего: клип посадки (Client/ActorAnimator) опускает подошвы на эту долю роста корня над полом.
 local SEATED = 0.67
 
+-- Сесть или встать плавно: резкая смена высоты подбрасывала тело.
+local function settle(npc: Npc, height: number)
+	TweenService:Create(npc.humanoid, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { HipHeight = height }):Play()
+end
+
 local function setState(npc: Npc, state: NpcState)
 	if npc.state ~= state then
 		if state == "Rest" then
 			local half = npc.root.Size.Y / 2
-			npc.humanoid.HipHeight = (npc.standHip + half) * SEATED - half
+			settle(npc, (npc.standHip + half) * SEATED - half)
 		elseif npc.state == "Rest" then
-			npc.humanoid.HipHeight = npc.standHip
+			settle(npc, npc.standHip)
 		end
 		if state ~= "Rest" and state ~= "Patrol" and state ~= "Idle" then
 			npc.seat = nil
@@ -534,6 +551,9 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		camping = false,
 		errand = nil,
 		standHip = humanoid.HipHeight,
+		pace = a.walkSpeed,
+		nextSpread = 0,
+		huntUntil = 0,
 		strikes = 0,
 		aggro = {},
 		spawner = o.spawner,
@@ -603,14 +623,15 @@ local function die(npc: Npc, killer: Player?)
 	npc.humanoid:MoveTo(npc.root.Position)
 	CollectionService:RemoveTag(npc.model, Tags.Npc)
 	local pos = npc.root.Position
-	-- тело падает само; модель без шарниров просто ложится на бок
-	task.defer(function()
-		local push = if npc.wound then npc.wound.direction else nil
-		if npc.model.Parent and not Rig.collapse(npc.model, npc.humanoid, npc.root, push, npc.wound ~= nil and npc.wound.headshot) then
-			local ground = (Markers.below(pos, { folder }) or pos)
-			Rig.topple(npc.model, npc.root, ground, push)
-		end
-	end)
+	-- тело роняет клиент: ему нужны направление и место попадания
+	local wound = npc.wound
+	if wound then
+		npc.model:SetAttribute("ZoneFall", wound.direction)
+		npc.model:SetAttribute("ZoneFallAt", wound.position)
+		npc.model:SetAttribute("ZoneFallHead", wound.headshot)
+	end
+	Rig.lay(npc.model, npc.humanoid, npc.root, Markers.below(pos, { folder }) or pos)
+	CollectionService:AddTag(npc.model, Tags.Corpse)
 	if npc.spawner then
 		onSpawnerDeath(npc.spawner)
 	end
@@ -635,7 +656,9 @@ local function die(npc: Npc, killer: Player?)
 		end
 	end)
 	removed(npc, true)
-	AIService.NpcKilled:Fire(killer, npc.archetype.id, npc.faction, pos)
+	-- бандита добили бродяги, но привёл его игрок: задание засчитывается
+	local credit = killer or (if os.clock() < npc.huntUntil then npc.huntedBy else nil)
+	AIService.NpcKilled:Fire(credit, npc.archetype.id, npc.faction, pos)
 end
 
 local function playerWithin(position: Vector3, radius: number): boolean
@@ -859,7 +882,7 @@ end
 
 -- DisableCombat: в лагере на игрока не нападают, пока он сам не ранил кого-нибудь.
 local function playerTruce(npc: Npc, player: Player, root: BasePart): boolean
-	if wronged(npc, player) then
+	if wronged(npc, player) or os.clock() < npc.huntUntil then
 		return false
 	end
 	return EnvironmentService.isCombatDisabled(root.Position) or EnvironmentService.isCombatDisabled(npc.root.Position)
@@ -893,9 +916,11 @@ local function chooseTarget(npc: Npc, now: number): (Session?, boolean)
 			continue
 		end
 		local dist = (root.Position - npc.root.Position).Magnitude
+		-- бойцов поста можно увести за собой: обиженные, они гонятся дальше и дольше
+		local tenacity = if npc.spawner and npc.spawner.post and wronged(npc, s.player) then A.PostTenacity else 1
 		local keep = npc.target == s.player
-			and dist <= npc.archetype.detectRange * 1.6
-			and now - npc.lastSeen < A.LoseTargetAfter
+			and dist <= npc.archetype.detectRange * 1.6 * tenacity
+			and now - npc.lastSeen < A.LoseTargetAfter * tenacity
 		local perceived = canSee(npc, s, dist) or heard(npc, s, dist, now)
 		if (keep or perceived) and dist < bestDist then
 			best = s
@@ -909,10 +934,7 @@ end
 -- ============================================================ действия
 
 local function moveTo(npc: Npc, position: Vector3, run: boolean)
-	local speed = if run then npc.archetype.runSpeed else npc.archetype.walkSpeed
-	if npc.humanoid.WalkSpeed ~= speed then
-		npc.humanoid.WalkSpeed = speed
-	end
+	npc.pace = if run then npc.archetype.runSpeed else npc.archetype.walkSpeed
 	npc.dest = position
 	npc.needPath = false
 end
@@ -990,6 +1012,49 @@ local function wallAhead(npc: Npc, dest: Vector3): boolean
 	return model == nil or model:FindFirstChildOfClass("Humanoid") == nil
 end
 
+-- Куда отойти от тех, кто стоит слишком близко. Длина: 0 — места хватает, 1 — тела совпали.
+local function pressure(npc: Npc): Vector3
+	local sum = Vector3.zero
+	local from = npc.root.Position
+	local mine = math.max(npc.root.Size.X, npc.root.Size.Z) / 2
+	for id, other in npcs do
+		if other ~= npc and other.alive then
+			local gap = from - other.root.Position
+			local need = mine + math.max(other.root.Size.X, other.root.Size.Z) / 2 + A.Spacing
+			local flat = Vector3.new(gap.X, 0, gap.Z)
+			if math.abs(gap.Y) < 5 and flat.Magnitude < need then
+				-- оба в одной точке: расходятся в разные стороны
+				local away = if flat.Magnitude > 0.2 then flat.Unit else Vector3.new(if npc.id < id then 1 else -1, 0, 0.3).Unit
+				sum += away * (1 - flat.Magnitude / need)
+			end
+		end
+	end
+	return if sum.Magnitude > 1 then sum.Unit else sum
+end
+
+-- Стоящий вплотную к другому делает шаг в сторону, не отворачиваясь от цели.
+local function spread(npc: Npc, now: number)
+	if now < npc.nextSpread or npc.dest ~= nil or npc.state == "Rest" or now < npc.staggerUntil then
+		return
+	end
+	npc.nextSpread = now + 0.3
+	local push = pressure(npc)
+	if push.Magnitude < 0.3 then
+		return
+	end
+	local from = npc.root.Position
+	local step = push.Unit * 3
+	if Markers.raycast(from, step * 1.3, { folder }) then
+		step = push.Unit:Cross(Vector3.yAxis) * 3 -- за спиной стена
+	end
+	npc.nextSpread = now + A.SpreadPause
+	npc.dodgeUntil = now + 0.7
+	npc.route = nil
+	npc.pace = npc.archetype.walkSpeed
+	npc.dest = from + step
+	npc.needPath = false
+end
+
 -- Каждый тик вести NPC к dest: напрямую или по точкам обхода.
 local function steer(npc: Npc, now: number)
 	local dest = npc.dest
@@ -1033,6 +1098,14 @@ local function steer(npc: Npc, now: number)
 		requestPath(npc, dest, now)
 		if npc.needPath then
 			return -- по прямой в укрытие не попасть: ждём маршрут
+		end
+	end
+	-- идущие рядом расходятся на ходу, а не толкаются плечами
+	local offset = target - pos
+	if route == nil and not npc.needPath and offset.Magnitude > 4 then
+		local push = pressure(npc)
+		if push.Magnitude > 0.05 then
+			target = pos + offset.Unit * math.min(offset.Magnitude, 12) + push * 7
 		end
 	end
 	-- MoveTo сам прекращается через 8 с, поэтому цель иногда повторяется
@@ -1279,8 +1352,21 @@ local function clearLine(from: Npc, to: Npc): boolean
 	return Markers.raycast(eye, to.root.Position - eye, { folder }) == nil
 end
 
--- DisableCombat действует и на бой NPC между собой.
+-- Боец поста на своём месте.
+local function posted(npc: Npc): boolean
+	local sp = npc.spawner
+	return sp ~= nil and sp.post ~= nil and (npc.root.Position - npc.home).Magnitude < A.PostRange
+end
+
+-- DisableCombat действует и на бой NPC между собой. Кто вбежал туда за игроком, защиты не получает.
 local function truce(a: Npc, b: Npc): boolean
+	if posted(a) or posted(b) then
+		return true
+	end
+	local now = os.clock()
+	if now < a.huntUntil or now < b.huntUntil then
+		return false
+	end
 	return EnvironmentService.isCombatDisabled(a.root.Position) or EnvironmentService.isCombatDisabled(b.root.Position)
 end
 
@@ -1522,6 +1608,29 @@ end
 
 -- Свободное место у горящего костра рядом с домом.
 local SEAT_RADIUS = 5
+local BACK = 1.75 -- от середины бревна до сидящего перед ним
+-- Углы и расстояния мест вокруг костра: сначала спиной к брёвнам, потом просто по кругу.
+local function seatRing(at: Vector3): { { angle: number, radius: number } }
+	local out = {}
+	for _, part in workspace:GetPartBoundsInRadius(at, 11) do
+		if string.find(part.Name, "^CampLog") or (part.Parent and part.Parent.Name == "Log") then
+			local offset = (part.Position - at) * Vector3.new(1, 0, 1)
+			if offset.Magnitude > SEAT_RADIUS then
+				local angle = math.atan2(offset.Z, offset.X)
+				local radius = math.max(offset.Magnitude - BACK, SEAT_RADIUS - 0.5)
+				local half = 1.5 / radius -- двое на бревно
+				table.insert(out, { angle = angle - half, radius = radius })
+				table.insert(out, { angle = angle + half, radius = radius })
+			end
+		end
+	end
+	rng:Shuffle(out)
+	local first = rng:NextInteger(0, 5)
+	for i = 0, 5 do
+		table.insert(out, { angle = (first + i) * math.pi / 3, radius = SEAT_RADIUS })
+	end
+	return out
+end
 local function findSeat(npc: Npc): Seat?
 	for _, fire in CollectionService:GetTagged(Tags.Campfire) do
 		local at = Markers.position(fire)
@@ -1529,14 +1638,13 @@ local function findSeat(npc: Npc): Seat?
 			continue
 		end
 		local hearth = Markers.floor(at + Vector3.new(0, 2, 0), { folder, fire })
-		local first = rng:NextInteger(0, 5)
-		for i = 0, 5 do
-			local angle = (first + i) * math.pi / 3
+		for _, seat in seatRing(at) do
+			local angle, radius = seat.angle, seat.radius
 			local spot = Markers.floor(
-				Vector3.new(at.X + math.cos(angle) * SEAT_RADIUS, hearth.Y + 2, at.Z + math.sin(angle) * SEAT_RADIUS),
+				Vector3.new(at.X + math.cos(angle) * radius, hearth.Y + 2, at.Z + math.sin(angle) * radius),
 				{ folder }
 			)
-			local free = math.abs(spot.Y - hearth.Y) < 1.2 and Markers.isClear(spot, 1.8, 4, { folder })
+			local free = math.abs(spot.Y - hearth.Y) < 1.2 and Markers.isClear(spot, if radius == SEAT_RADIUS then 1.8 else 1, 4, { folder })
 			for _, other in npcs do
 				local taken = other.seat
 				if taken and other ~= npc and (taken.at - spot).Magnitude < 2.5 then
@@ -1818,6 +1926,9 @@ local function think(npc: Npc, now: number)
 		if (npc.root.Position - npc.home).Magnitude > npc.radius * 2.5 then
 			npc.goal = npc.home
 			moveTo(npc, npc.home, false)
+			if a.kind == "Human" then
+				npc.pace = A.JogSpeed
+			end
 			setState(npc, "Patrol")
 			return
 		end
@@ -1827,6 +1938,8 @@ local function think(npc: Npc, now: number)
 
 	local root = s.root :: BasePart
 	npc.target = s.player
+	npc.huntUntil = now + A.HuntTime
+	npc.huntedBy = s.player
 	if perceived or npc.lastKnown == nil then
 		npc.lastSeen = now
 		npc.lastKnown = root.Position
@@ -1847,7 +1960,9 @@ local function think(npc: Npc, now: number)
 				giveUp(npc, s.player, root.Position, now)
 			end
 		else
-			stop(npc)
+			if now >= npc.dodgeUntil then
+				stop(npc)
+			end
 			setState(npc, "Attack")
 			attack(npc, s, dist, now)
 		end
@@ -1976,6 +2091,7 @@ local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHi
 		pending = {},
 		awake = false,
 		reserve = 0,
+		post = Markers.str(inst, "GuardPost"),
 	}
 	sp.reserve = sp.count
 	table.insert(spawners, sp)
@@ -2074,9 +2190,26 @@ local function updateSpawners(now: number)
 	end
 end
 
+-- Фракция, которая сейчас держит проход (точки с GuardPost = "Gate"). nil: пост перебит, проход открыт.
+function AIService.gateKeeper(): string?
+	for _, sp in spawners do
+		if sp.post == "Gate" and (if sp.awake then sp.alive else sp.reserve) > 0 then
+			return sp.faction
+		end
+	end
+	return nil
+end
+
 -- ============================================================ жизненный цикл
 
 function AIService.init()
+	for _, group in { GROUP, BODIES } do
+		if not PhysicsService:IsCollisionGroupRegistered(group) then
+			PhysicsService:RegisterCollisionGroup(group)
+		end
+	end
+	PhysicsService:CollisionGroupSetCollidable(GROUP, GROUP, false)
+	PhysicsService:CollisionGroupSetCollidable(GROUP, BODIES, false)
 	local f = Instance.new("Folder")
 	f.Name = "ZoneNpcs"
 	f.Parent = Workspace
@@ -2144,7 +2277,13 @@ function AIService.start()
 						applyWatch(npc)
 					end
 					if ok and npc.alive then
+						spread(npc, now)
 						ok, err = (pcall :: any)(steer, npc, now)
+						-- разгон: скорость меняется ступеньками не больше Acceleration
+						local speed, most = npc.humanoid.WalkSpeed, A.Acceleration * A.TickRate
+						if speed ~= npc.pace then
+							npc.humanoid.WalkSpeed = speed + math.clamp(npc.pace - speed, -most, most)
+						end
 					end
 					if not ok then
 						warn("[Zone] AI think error: " .. tostring(err))

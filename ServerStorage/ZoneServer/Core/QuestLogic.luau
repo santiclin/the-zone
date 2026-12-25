@@ -211,7 +211,7 @@ function QuestLogic.view(def: QuestDef, progress: QuestProgress?, countOf: Count
 		if not done then
 			ready = false
 		end
-		table.insert(objectives, { text = obj.text, current = cur, required = obj.count, done = done })
+		table.insert(objectives, { text = obj.text, current = cur, required = obj.count, done = done, hint = obj.hint })
 	end
 	return {
 		id = def.id,

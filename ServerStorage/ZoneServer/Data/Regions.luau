@@ -68,6 +68,11 @@ function Regions.path(a: RegionDef, b: RegionDef): { { number } }
 	return out
 end
 
+-- Дорога между соседями идёт под мостом, через блокпост.
+function Regions.throughGate(a: RegionDef, b: RegionDef): boolean
+	return (a.via ~= nil and a.via[b.id] ~= nil) or (b.via ~= nil and b.via[a.id] ~= nil)
+end
+
 function Regions.all(): { [string]: RegionDef }
 	return defs
 end

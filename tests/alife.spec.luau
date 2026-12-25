@@ -46,6 +46,26 @@ return function(H)
 			end
 		end)
 
+		it("enemies of the gate keepers stay on their side until the post falls", function()
+			-- бродяги не должны перебить блокпост до игрока
+			local crossed = { open = false, held = false }
+			for name in crossed do
+				local world = new(3)
+				only(world, { "drifters_b" })
+				local sq = world.squads.drifters_b
+				sq.region = "railway_station"
+				local cond = { hour = 12, emission = "Calm", gate = if name == "held" then "Scavengers" else nil }
+				for _ = 1, 4000 do
+					ALife.step(world, 5, cond)
+					if sq.to and Regions.throughGate(Regions.get(sq.region), Regions.get(sq.to)) then
+						crossed[name] = true
+					end
+				end
+			end
+			expect(crossed.open).toBe(true)
+			expect(crossed.held).toBe(false)
+		end)
+
 		it("the rail embankment is crossed only under the bridge", function()
 			-- южнее насыпи: лагерь, болота, свалка и станция
 			local south = { drifters_camp = true, swamps = true, vehicle_graveyard = true, railway_station = true }
@@ -225,7 +245,7 @@ return function(H)
 			local events = ALife.step(world, 20, DAY)
 			expect(events[1].kind).toBe("Returned")
 			expect(sq.size).toBe(3)
-			expect(sq.region).toBe("railway_station")
+			expect(sq.region).toBe("drifters_camp")
 		end)
 	end)
 

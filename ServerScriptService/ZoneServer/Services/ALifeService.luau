@@ -288,6 +288,7 @@ local function tick(w: ALife.World, dt: number)
 	local events = ALife.step(w, dt, {
 		hour = Lighting.ClockTime,
 		emission = WorldEventService.emissionPhase(),
+		gate = AIService.gateKeeper(),
 	})
 	local statuses: { [string]: Status } = {}
 	local distances: { [string]: number } = {}

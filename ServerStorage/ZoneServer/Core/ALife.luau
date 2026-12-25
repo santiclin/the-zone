@@ -44,6 +44,7 @@ export type Event = {
 export type Conditions = {
 	hour: number, -- 0..24
 	emission: string, -- WorldEventPhase
+	gate: string?, -- фракция, которая держит проход под мостом: враждебные ей отряды ждут на своей стороне
 }
 
 export type World = {
@@ -150,8 +151,17 @@ function ALife.canTrade(world: World, sq: Squad, regionId: string): boolean
 end
 
 -- Куда отряд пойдёт: с пустыми рюкзаками — к торговцу или домой, если они по соседству.
-local function choose(world: World, sq: Squad): string?
+local function choose(world: World, sq: Squad, gate: string?): string?
 	local options = ALife.destinations(world, sq)
+	if gate and Factions.relation(sq.def.faction, gate) < 0 then
+		local open: { string } = {}
+		for _, id in options do
+			if not Regions.throughGate(world.graph[sq.region], world.graph[id]) then
+				table.insert(open, id)
+			end
+		end
+		options = open
+	end
 	if not isMutant(sq) and sq.supplies < C.LowSupplies then
 		local refill: { string } = {}
 		for _, id in options do
@@ -296,7 +306,7 @@ local function advance(world: World, sq: Squad, dt: number, cond: Conditions, ev
 	if sq.timer > 0 or resting then
 		return
 	end
-	local goal = choose(world, sq)
+	local goal = choose(world, sq, cond.gate)
 	if goal == nil then
 		stay(world, sq, cond)
 		return

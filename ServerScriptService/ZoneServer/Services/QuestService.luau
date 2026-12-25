@@ -8,12 +8,14 @@ local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Tags = require(Shared.Tags)
 local Items = require(Shared.Items)
+local Factions = require(Shared.Factions)
 
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local QuestLogic = require(ServerStorage.ZoneServer.Core.QuestLogic)
 local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 local Traders = require(ServerStorage.ZoneServer.Data.Traders)
 local Endings = require(ServerStorage.ZoneServer.Data.Endings)
+local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -40,8 +42,52 @@ local function countFn(s: Session): QuestLogic.CountFn
 	end
 end
 
+-- Места на карте, где цель можно найти. Для разговоров и находок места нет: их надо искать по описанию.
+local places: { [string]: { Vector3 } } = {}
+local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
+	local target = if obj.kind == "Kill" or obj.kind == "Reach" then obj.target else obj.source
+	if target == nil then
+		return nil
+	end
+	local key = obj.kind .. ":" .. target
+	local known = places[key]
+	if known then
+		return known
+	end
+	local out: { Vector3 } = {}
+	local function check(inst: Instance, matches: boolean)
+		local at = if matches then Markers.position(inst) else nil
+		if at and at.Y > -30 then -- под землёй метка на карте только запутает
+			table.insert(out, at)
+		end
+	end
+	if obj.kind == "Reach" then
+		for _, inst in Markers.all(Tags.RegionVolume) do
+			check(inst, Markers.str(inst, "RegionId") == target)
+		end
+	else
+		for _, inst in Markers.all(Tags.MutantSpawn) do
+			local a = Npcs.resolveMutant(Markers.str(inst, "MutantType"))
+			check(inst, a ~= nil and (a.id == target or "faction:" .. a.faction == target))
+		end
+		for _, inst in Markers.all(Tags.NpcSpawn) do
+			local a = Npcs.resolve(Markers.str(inst, "NpcArchetype"))
+			local faction = Factions.resolve(Markers.str(inst, "Faction")) or (if a then a.faction else "")
+			check(inst, a ~= nil and (a.id == target or "faction:" .. faction == target))
+		end
+	end
+	places[key] = out
+	return out
+end
+
 function QuestService.view(s: Session, def: QuestDef): Types.QuestView
-	return QuestLogic.view(def, s.profile.quests.active[def.id], countFn(s), Traders.displayName(def.giver))
+	local view = QuestLogic.view(def, s.profile.quests.active[def.id], countFn(s), Traders.displayName(def.giver))
+	for i, objective in view.objectives do
+		if not objective.done then
+			objective.spots = spotsOf(def.objectives[i])
+		end
+	end
+	return view
 end
 
 local function snapshot(s: Session): Types.QuestSnapshot

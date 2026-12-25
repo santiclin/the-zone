@@ -20,6 +20,23 @@ local function new()
 		visible[prompt]=nil
 		if prompt==pressed then release() end
 	end)
+	-- Что сейчас удерживают: доля пройденного и сколько секунд осталось.
+	local holding:ProximityPrompt?=nil
+	service.PromptHidden:Connect(function(prompt) if holding==prompt then holding=nil end end)
+	local since,doneAt=0,0
+	service.PromptButtonHoldBegan:Connect(function(prompt) holding,since=prompt,os.clock() end)
+	service.PromptButtonHoldEnded:Connect(function(prompt) if holding==prompt then holding=nil end end)
+	service.PromptTriggered:Connect(function(prompt) if prompt.HoldDuration>.05 then holding,doneAt=nil,os.clock() end end)
+	local function hold():(number?,number)
+		local prompt=holding
+		if prompt and prompt.Parent and prompt.Enabled and prompt.HoldDuration>.05 then
+			local spent=os.clock()-since
+			return math.clamp(spent/prompt.HoldDuration,0,1),math.max(0,prompt.HoldDuration-spent)
+		end
+		-- миг полной полосы, чтобы было видно: получилось
+		if os.clock()-doneAt<.18 then return 1,0 end
+		return nil,0
+	end
 	local function nearby(obj:Instance):ProximityPrompt?
 		for prompt in visible do
 			if prompt.Enabled and prompt:IsDescendantOf(obj) then return prompt end
@@ -69,6 +86,6 @@ local function new()
 		-- Too far for the prompt: the name only, the key would do nothing yet.
 		return tostring(title or obj.Name)
 	end
-	return {begin=begin,release=release,ignore=ignore,target=target,label=label,params=params}
+	return {begin=begin,release=release,ignore=ignore,target=target,label=label,hold=hold,params=params}
 end
 return {new=new}

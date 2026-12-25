@@ -5,6 +5,7 @@ local UIS=game:GetService("UserInputService")
 local Gui=game:GetService("GuiService")
 local Starter=game:GetService("StarterGui")
 local player=Players.LocalPlayer
+local Rounds=require(script.Parent.Rounds)
 local Data=require(script.Parent.MockData)
 local Weapon=require(script.Parent.WeaponController)
 local Feedback=require(script.Parent.FeedbackController)
@@ -180,6 +181,7 @@ local function start(screen:ScreenGui)
 	end
 	local shot=0
 	local lastShot=0
+	local calmUntil=0 -- нажата перезарядка, сервер ещё не ответил
 	local ads=false
 	-- Часть врага под прицелом. Сервер её проверяет (AIService.aimed). Допуск невелик, но без него
 	-- в бегущую крысу почти не попасть.
@@ -202,10 +204,35 @@ local function start(screen:ScreenGui)
 		end
 		return part
 	end
+	local function say(info:string)
+		s.message=info
+		task.delay(3,function() if s.message==info then s.message="" end end)
+	end
+	-- Почему оружие сейчас не выстрелит. Сервер откажет и сам, но показывать выстрел нельзя.
+	local rounds=Rounds.new()
+	local function blocked():string?
+		if s.melee or not s.magazine then return nil end
+		if (s.gunCondition or 1)<=0 then return "Оружие сломано: нужен ремонт" end
+		local char=player.Character
+		if char and char:GetAttribute("ZoneJammed")==true then return "Оружие заклинило: перезарядите" end
+		if rounds.left(tostring(s.equipped)..s.weapon,s.loaded or 0,os.clock())>0 then return nil end
+		return if s.reserve>0 then "Магазин пуст: перезарядите" else "Патроны кончились"
+	end
+	local dry=false -- осечка уже прозвучала, пока спуск зажат
 	local function fire()
 		local cam=workspace.CurrentCamera
-		if not cam or not s.equipped or gun.busy() or os.clock()-lastShot<60/math.max(s.rpm,1) then return end
+		if not cam or not s.equipped or gun.busy() or os.clock()<calmUntil or os.clock()-lastShot<60/math.max(s.rpm,1) then return end
+		local why=blocked()
+		if why then
+			if not dry then
+				dry=true
+				if s.options.sound then feedback.dry() end
+				say(why)
+			end
+			return
+		end
 		lastShot=os.clock()
+		if not s.melee then rounds.spend(lastShot) end
 		shot+=1
 		local pitch,muffled=gun.fire(s.options.fx)
 		if s.melee then
@@ -231,9 +258,13 @@ local function start(screen:ScreenGui)
 		held[name]=true
 		if name=="Crouch" then
 			if s.preview then crouch=not crouch else s.send("SetCrouch",not s.crouched) end
-		elseif name=="Fire" then fire()
+		elseif name=="Fire" then dry=false; fire()
 		elseif name=="Reload" and s.equipped and not gun.busy() then
-			if s.preview then reload(1.65) else s.send("Reload") end
+			if s.preview then reload(1.65)
+			else
+				if s.reserve>0 and (s.loaded or 0)<(s.magazine or 0) then calmUntil=os.clock()+.35 end
+				s.send("Reload")
+			end
 		elseif name=="Use" and workspace.CurrentCamera then
 			local obj=interaction.target(workspace.CurrentCamera)
 			if interaction.begin(obj) then return end
@@ -458,6 +489,7 @@ local function start(screen:ScreenGui)
 			and (cam.CFrame.Position-head.Position).Magnitude<2))
 		if active and held.Fire and s.automatic then fire() end
 		hud.track(cam,dt)
+		hud.hold(interaction.hold())
 		gun.update(cam,dt,{
 			active=active and s.equipped~=nil,aim=aim,phase=phase,travel=travel,sprint=pace and moving,
 			crouch=crouch,reduced=reduced,ammo=if s.magazine then s.loaded or 0 else 1,

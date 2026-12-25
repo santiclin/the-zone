@@ -218,6 +218,6 @@ local function new()
 			if alarm then geiger:Play() else geiger:Stop() end
 		end
 	end
-	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,handle=handle}
+	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,dry=function() handle("dry") end,handle=handle}
 end
 return {new=new}

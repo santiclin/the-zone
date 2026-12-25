@@ -86,7 +86,10 @@ if __name__ == "__main__":
         x[-fade:] *= np.linspace(1, 0, fade)
         parts += [x, pad]
         rows.append(f"\t{name} = NumberRange.new({at:.3f}, {at + len(x) / R:.3f}),")
+        if name == "open":
+            dry = at  # осечка: первый щелчок этого же куска
         at += (len(x) + len(pad)) / R
+    rows.append(f"\tdry = NumberRange.new({dry:.3f}, {dry + 0.06:.3f}),")
 
     os.makedirs(os.path.join(ROOT, "art", "audio"), exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:

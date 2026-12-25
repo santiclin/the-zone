@@ -5,6 +5,32 @@ return function(H)
 	local Clips = H.module("ReplicatedStorage.Zone.Client.ViewClips")
 	local describe, it, expect = H.describe, H.it, H.expect
 
+	describe("Rounds", function()
+		it("an empty magazine never fires, even before the server answers", function()
+			local r = H.module("ReplicatedStorage.Zone.Client.Rounds").new()
+			local fired = 0
+			for i = 1, 10 do
+				if r.left("gun", 3, i * 0.05) > 0 then
+					fired += 1
+					r.spend(i * 0.05)
+				end
+			end
+			expect(fired).toBe(3)
+			expect(r.left("gun", 1, 0.6)).toBe(0) -- сервер учёл два выстрела, третий ещё в пути
+			expect(r.left("gun", 0, 0.7)).toBe(0)
+			expect(r.left("gun", 30, 0.8)).toBe(30) -- перезарядка
+		end)
+		it("lost shots and another gun do not eat ammo", function()
+			local r = H.module("ReplicatedStorage.Zone.Client.Rounds").new()
+			r.left("a", 5, 0)
+			r.spend(0)
+			expect(r.left("a", 5, 0.1)).toBe(4)
+			expect(r.left("b", 5, 0.2)).toBe(5)
+			r.spend(0.2)
+			expect(r.left("b", 5, 2)).toBe(5)
+		end)
+	end)
+
 	describe("Sound clips", function()
 		it("suppressed and distant shots exist for every weapon that needs them", function()
 			local Shots = H.module("ReplicatedStorage.Zone.Client.ShotSounds")

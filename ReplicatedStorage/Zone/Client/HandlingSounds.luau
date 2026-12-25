@@ -11,5 +11,6 @@ local clips: { [string]: NumberRange } = {
 	close = NumberRange.new(4.340, 4.790),
 	draw = NumberRange.new(4.940, 5.490),
 	swing = NumberRange.new(5.640, 5.960),
+	dry = NumberRange.new(2.290, 2.350),
 }
 return clips

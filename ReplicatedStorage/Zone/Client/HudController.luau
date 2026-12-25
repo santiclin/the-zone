@@ -182,6 +182,20 @@ local function new(root:Frame,s:Data.State)
 	W.frame(progress,"Back",U(),U(1,0,1,0),W.ink).BackgroundTransparency=.3
 	local fill=W.bar(progress,O(4,5),O(212,6),W.sage)
 	progress.Visible=false
+	-- Удержание кнопки: обыскать, сесть у костра, включить пульт.
+	local grip,gripScale=group("HoldProgress",V(300,30),V(.5,0))
+	W.frame(grip,"Back",U(),U(1,0,1,0),W.ink).BackgroundTransparency=.2
+	W.stroke(grip,W.brass,1)
+	local gripFill=W.bar(grip,O(8,8),O(220,14),W.brass)
+	local gripLeft=W.label(grip,"",O(236,0),O(58,30),16,W.paper,W.mono)
+	grip.Visible=false
+	local function hold(value:number?,left:number)
+		grip.Visible=value~=nil
+		if value then
+			gripFill(value)
+			gripLeft.Text=if value>=1 then "готово" else string.format("%.1f с",left)
+		end
+	end
 
 	-- Полосы вокруг прицела показывают, откуда пришёл урон ------------------------
 	type Mark={pivot:Frame,bar:Frame,life:number,source:Vector3?}
@@ -288,10 +302,10 @@ local function new(root:Frame,s:Data.State)
 		local narrow=size.X<620
 		local k=math.clamp(math.min(size.Y/720,size.X/1100),.62,1.5)
 		if touch and not narrow then k=math.clamp(size.Y/700,.62,1.1) end
-		for _,scale in {radarScale,detectorScale,gunScale,pouchScale,columnScale,taskScale,feedScale,alarmScale,hintScale,progressScale} do scale.Scale=k end
+		for _,scale in {radarScale,detectorScale,gunScale,pouchScale,columnScale,taskScale,feedScale,alarmScale,hintScale,progressScale,gripScale} do scale.Scale=k end
 		if touch then
 			-- На телефоне мелкие подписи нечитаемы: крупнее шрифт, меньше строк.
-			for _,scale in {hintScale,feedScale,alarmScale,progressScale} do scale.Scale=math.max(k,.85) end
+			for _,scale in {hintScale,feedScale,alarmScale,progressScale,gripScale} do scale.Scale=math.max(k,.85) end
 		end
 		place.TextSize=if touch then 20 else 14
 		place.Size=U(1,-16,0,if touch then 30 else 16)
@@ -336,6 +350,7 @@ local function new(root:Frame,s:Data.State)
 		cross.Position=O(center.X,center.Y)
 		hint.Position=O(center.X,center.Y+34*k)
 		progress.Position=O(center.X,center.Y+76*k)
+		grip.Position=O(center.X,center.Y+76*k)
 		for _,m in marks do m.pivot.Position=O(center.X,center.Y) end
 	end
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(align)
@@ -386,7 +401,7 @@ local function new(root:Frame,s:Data.State)
 		end
 		mark.Visible=quest~=nil
 		local left=s.useEnds-os.clock()
-		progress.Visible=left>0 and s.useTime>0
+		progress.Visible=left>0 and s.useTime>0 and not grip.Visible
 		if progress.Visible then fill(1-left/s.useTime) end
 		hint.Visible=prompt~=""
 		if hint.Visible then
@@ -415,6 +430,6 @@ local function new(root:Frame,s:Data.State)
 			hour.Text=string.format("%02d:%02d",math.floor(clock),math.floor(clock%1*60))
 		end
 	end
-	return {root=hud,update=update,signal=signal,hurt=hurt,track=track}
+	return {root=hud,update=update,signal=signal,hurt=hurt,track=track,hold=hold}
 end
 return {new=new}

@@ -27,6 +27,7 @@ for id,g in G do
 		for _,sa in c:GetChildren() do sa.Color=tint end
 		c.Parent=f
 	end end
+	if id=="pistol_vektor" then for _,p in f:GetChildren() do p.Size*=Vector3.new(.8,1,1) p.CFrame=p.CFrame.Rotation+p.CFrame.Position*Vector3.new(.8,1,1) end f:SetAttribute("Slim",.8) end -- рукоять уже, чтобы кисть её обхватывала
 	f.Parent=out table.insert(o,id.." "..#f:GetChildren())
 end
 -- двустволка: материалы Studio; сетки из GLB приходят развёрнутыми на 180°

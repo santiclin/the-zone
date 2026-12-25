@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.ContractVersion = 6
+Config.ContractVersion = 7
 
 Config.Survival = {
 	MaxHealth = 100,
@@ -105,6 +105,9 @@ Config.AI = {
 	PathRetry = 1.5, -- пауза между расчётами маршрута одного NPC
 	PathJobs = 4, -- одновременных расчётов на весь сервер
 	RouteStall = 1.5, -- не сдвинулся на маршруте: построить его заново
+	HazardMargin = 2.5, -- на столько studs дальше края NPC обходят аномалию
+	HazardRange = 60, -- аномалии ближе этого NPC принимает в расчёт
+	HazardDamage = 1.5, -- аномалия бьёт NPC сильнее, чем игрока: у него нет аптечек и брони
 	ShelterRange = 160, -- как далеко люди бегут в укрытие от выброса
 	StuckAfter = 5, -- погоня без продвижения дольше этого прекращается
 	IgnoreDuration = 10, -- сколько не выбирать недостижимую цель снова
@@ -214,6 +217,33 @@ Config.Throwing = {
 	BoltDisarmMin = 2.5, -- на сколько болт усмиряет постоянную аномалию
 }
 
+-- Ночь (Core/Night): часы начала и конца — в ALife.NightFrom и NightTo.
+Config.Night = {
+	MutantSight = 0.35, -- ночью мутант видит дальше на эту долю
+	MutantHearing = 0.25,
+	HumanBlindness = 0.4, -- а человек ближе
+	FireLight = 20, -- у горящего костра игрока видно как днём
+	-- Охота: ночью в поле на след игрока выходит стая
+	HuntFirst = 70, -- столько секунд под открытым небом до первой стаи
+	HuntEvery = 170,
+	HuntNear = 95, -- откуда приходит стая
+	HuntFar = 260,
+	HuntHowlers = 2,
+	HuntGnawers = 2,
+	HuntLifetime = 240,
+	HuntAfterQuest = "story_01_first_steps", -- новичка до этого задания не трогают
+	-- Сон у костра
+	WakeAt = 6.5,
+	SecondsPerHour = 60, -- столько секунд идёт игровой час
+	Appetite = 0.5, -- во сне голод и жажда вдвое медленнее
+	MinFoodWater = 5,
+	HealPerHour = 6,
+	RadiationPerHour = 12,
+	SleepBlackout = 5, -- столько секунд экран чёрный
+	SleepQuiet = 60, -- ближе врагов быть не должно
+	MinEmissionLeft = 90, -- проснувшись, игрок успевает собраться до выброса
+}
+
 Config.Emission = {
 	Enabled = true,
 	FirstDelay = 20 * 60,
@@ -224,6 +254,7 @@ Config.Emission = {
 	AftermathDuration = 20,
 	DamagePerSecond = 22,
 	ArtifactRespawnMultiplier = 2.0,
+	MutantLethalTime = 24, -- столько секунд выброса в среднем выдерживает мутант под открытым небом
 }
 
 Config.Events = {

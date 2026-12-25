@@ -271,7 +271,8 @@ export type QuestView = {
 	giver: string,
 	giverName: string,
 	ready: boolean,
-	objectives: { { text: string, current: number, required: number, done: boolean, hint: string?, spots: { Vector3 }? } }, -- spots: где это найти
+	objectives: { { text: string, current: number, required: number, done: boolean, hint: string?, spots: { Vector3 }? } }, -- spots: где это найти; Y ниже -30 — под землёй
+	back: Vector3?, -- где ждёт тот, кто дал задание (когда оно выполнено)
 	rewards: QuestReward,
 }
 

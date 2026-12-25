@@ -31,6 +31,7 @@ Remotes.ServerEvents = {
 	Death = "Death", -- (DeathInfo)
 	Respawned = "Respawned", -- ()
 	ReloadState = "ReloadState", -- (reloading: boolean, duration: number)
+	Sleep = "Sleep", -- (duration: number, hours: number) игрок уснул у костра: затемнение на duration секунд
 	ItemUsed = "ItemUsed", -- (itemId: string, duration: number) началось использование предмета (анимация)
 }
 
@@ -42,6 +43,7 @@ Remotes.ClientEvents = {
 	SwitchWeapon = "SwitchWeapon", -- (slot: WeaponSlot | nil)
 	SetSprint = "SetSprint", -- (sprinting: boolean)
 	SetCrouch = "SetCrouch", -- (crouching: boolean) стойку и скорость задаёт сервер
+	SetLamp = "SetLamp", -- (on: boolean) фонарь игрока
 	ThrowItem = "ThrowItem", -- (itemId: string, direction: Vector3) болт или граната из рюкзака
 	IntroDone = "IntroDone", -- () вступление показано или пропущено
 	CloseInteraction = "CloseInteraction", -- () игрок закрыл окно торговли/диалога

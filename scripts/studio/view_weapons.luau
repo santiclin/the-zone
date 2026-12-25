@@ -29,7 +29,7 @@ for id,g in G do
 	end end
 	f.Parent=out table.insert(o,id.." "..#f:GetChildren())
 end
--- двустволка и руки: материалы Studio; сетки из GLB приходят развёрнутыми на 180°
+-- двустволка: материалы Studio; сетки из GLB приходят развёрнутыми на 180°
 local C={Barrel_Steel=Vector3.new(0,.0305,-.82),Barrel_Wood=Vector3.new(0,-.051,-.565),Body_Rubber=Vector3.new(0,-.232,1.225),Body_Steel=Vector3.new(0,-.0543,.0775),Body_Wood=Vector3.new(0,-.1831,.73),Mag_Shells=Vector3.new(0,.05,-.07),
 HandL=Vector3.new(-.0769,-.0152,-.018),HandR=Vector3.new(.0154,.018,.0494),SleeveL=Vector3.new(-.5555,-.4604,.4925),SleeveR=Vector3.new(.33,-.3512,.7724)}
 local LOOK={Steel={Color3.fromRGB(92,94,96),"Metal"},Wood={Color3.fromRGB(112,72,48),"Wood"},Rubber={Color3.fromRGB(40,38,36),"Leather"},Shells={Color3.fromRGB(128,44,36),"Plastic"}}
@@ -39,9 +39,6 @@ f.Parent=out
 -- мелкая фактура перчаток и рукавов: руки рядом с камерой, обычный масштаб даёт «чешую»
 local MS=game:GetService("MaterialService")
 for name,v in {ZoneGlove={"ZoneLeather",1.1},ZoneSleeve={"ZoneFabric",1.1}} do local old=MS:FindFirstChild(name) if old then old:Destroy() end local base=MS:FindFirstChild(v[1]) if base then local c=base:Clone() c.Name=name c.StudsPerTile=v[2] c.Parent=MS end end
-local h=Instance.new("Folder") h.Name="Hands"
-for _,p in S.P_Hands:GetDescendants() do if p:IsA("MeshPart") then local c=p:Clone() clean(c) c.CFrame=CFrame.new(C[p.Name])*CFrame.Angles(0,math.pi,0) c.MaterialVariant=if p.Name:find("Hand") then "ZoneGlove" else "ZoneSleeve" if p.Name:find("Hand") then c.Color=Color3.fromRGB(66,56,46) c.Material=Enum.Material.Leather else c.Color=Color3.fromRGB(104,102,74) c.Material=Enum.Material.Fabric end c.Parent=h end end
-h.Parent=out
 -- трава для клиента
 local gr=WA:FindFirstChild("Grass") if gr then gr:Destroy() end
 gr=Instance.new("Folder") gr.Name="Grass" for _,n in {"Tuft1","Tuft2"} do local c=game.ServerStorage.ZoneWorldAssets.Vegetation[n].Leaf:Clone() c.Name=n c.Parent=gr end gr.Parent=WA

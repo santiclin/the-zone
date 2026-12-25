@@ -434,7 +434,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 ### 5.8 Атрибуты, которые ставит сервер (только чтение)
 
 - `Player`: `ZoneLoaded`, `ZoneDead`, `ZoneRegion` (RegionId).
-- Персонаж: `ZoneActiveWeapon` (itemId или ""), `ZoneSprinting`, `ZoneStance` (`Stand|Crouch`), `ZoneInShelter`, `ZoneInSafeZone`, `ZoneReloading`.
+- Персонаж: `ZoneActiveWeapon` (itemId или ""), `ZoneSprinting`, `ZoneStance` (`Stand|Crouch`), `ZoneInShelter`, `ZoneInSafeZone`, `ZoneReloading`, `ZoneJammed` (оружие в руках заклинило).
 - NPC-модель (тег `Zone_Npc`): `NpcId`, `Archetype`, `Faction`, `DisplayName`, `ZoneState` (`Idle|Patrol|Alert|Chase|Attack|Cover|Flee|Dead`), `ZoneHealth`, `ZoneMaxHealth`.
 - `ReplicatedStorage.Zone`: `EmissionPhase` (`Calm|Warning|Active|Aftermath`), `EmissionEndsAt` (ServerTimeNow).
 
@@ -463,6 +463,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v7, пустой магазин (2026-12-25)**: новый атрибут персонажа `ZoneJammed`. Клиент не показывает выстрел и не шлёт `FireWeapon`, если магазин пуст, оружие заклинило или сломано; сервер по-прежнему проверяет всё сам.
 - **v7, лагерь (2026-12-25)**: `DisableCombat` больше не запрещает игроку стрелять, бить и бросать гранаты. Он значит, что NPC в зоне не нападают первыми и не дерутся между собой. Раненый игроком NPC и его товарищи отвечают `Config.AI.GrudgeTime` секунд, смерть игрока это прекращает.
 - **v7, звук боя (2026-12-25)**: `Notification.kind` получил значение `Radio` (радиоперехват, клиент играет эфир). `ShotFired` о бое NPC между собой приходит до 600 studs от игрока, было 300; `weaponId` выбирает звук выстрела.
 - **v7 (2026-12-25)**: новое событие `NpcHit`; `FireWeapon` принимает `aimed` и `sights`; у архетипа NPC есть `Hits` (сколько попаданий в тело и в голову хватает для смерти). Удар игрока снимает не меньше `Health / Hits`.

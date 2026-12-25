@@ -48,6 +48,14 @@ function Combat.firearmDamage(
 	return dmg
 end
 
+-- Меткость NPC по игроку: held — сколько секунд он уже ведёт огонь, rank — сколько
+-- его товарищей начали стрелять раньше.
+function Combat.aimFactor(held: number, rank: number): number
+	local A = Config.AI
+	local k = A.AimStart + (1 - A.AimStart) * math.clamp(held / A.AimTime, 0, 1)
+	return if rank >= A.FocusLimit then k * A.FocusPenalty else k
+end
+
 -- Снижение урона защитой. penetration снижает эффективность пулевой защиты.
 function Combat.mitigate(damage: number, damageType: string, protection: Types.Protection?, penetration: number?): number
 	if protection == nil then

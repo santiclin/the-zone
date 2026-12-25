@@ -312,6 +312,28 @@ function Inventory.countOf(inv: Inventory, id: string): number
 	return n
 end
 
+-- Чего не хватает, чтобы не остаться после смерти с пустым оружием: патроны к пистолету
+-- (или к основному, если пистолета нет) до полного магазина и одного запасного.
+function Inventory.emergencyAmmo(inv: Inventory): (string?, number)
+	local item, def = Inventory.equippedItem(inv, "Secondary")
+	if def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
+		item, def = Inventory.equippedItem(inv, "Primary")
+	end
+	local weapon = if def then def.weapon else nil
+	if item == nil or weapon == nil or weapon.kind ~= "Firearm" or weapon.ammoTypes == nil then
+		return nil, 0
+	end
+	local have = item.loaded or 0
+	for _, id in weapon.ammoTypes do
+		have += Inventory.countOf(inv, id)
+	end
+	local lack = (weapon.magazine or 0) * 2 - have
+	if lack <= 0 then
+		return nil, 0
+	end
+	return weapon.ammoTypes[1], lack
+end
+
 function Inventory.countOfCategory(inv: Inventory, category: string): number
 	local n = 0
 	for _, item in inv.items do

@@ -18,6 +18,7 @@ local Lib = script.Parent.Parent.Lib
 local Markers = require(Lib.Markers)
 local PlayerService = require(script.Parent.PlayerService)
 local AIService = require(script.Parent.AIService)
+local FactionService = require(script.Parent.FactionService)
 local WorldEventService = require(script.Parent.WorldEventService)
 
 local ALifeService = {}
@@ -88,9 +89,23 @@ local function goOnline(w: ALife.World, sq: ALife.Squad)
 	if AIService.count() + sq.size > Config.AI.MaxActiveNpcs then
 		return
 	end
+	local center = squadPosition(w, sq)
+	for _, s in PlayerService.all() do
+		local root = s.root
+		if
+			root
+			and FactionService.isHostile(s, sq.def.faction)
+			and (root.Position - center).Magnitude < C.OfflineRadius
+			and (
+				os.clock() - s.lastShot < C.FightGrace
+				or AIService.hostilesNear(s, root.Position, C.FoesRadius) + sq.size > C.MaxFoes
+			)
+		then
+			return
+		end
+	end
 	local list: { AIService.Npc } = {}
 	members[sq.def.id] = list
-	local center = squadPosition(w, sq)
 	for _ = 1, sq.size do
 		spawnMember(sq, list, archetype, center)
 	end

@@ -21,6 +21,7 @@ local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
 local VitalsService = require(script.Parent.VitalsService)
 local LootService = require(script.Parent.LootService)
+local AIService = require(script.Parent.AIService)
 
 type Session = PlayerService.Session
 
@@ -52,12 +53,27 @@ local function findSpawn(id: string?): Instance?
 	return all[1]
 end
 
+-- Сохранённая точка, а если рядом с ней враги — ближайшая к ней спокойная: иначе мутанты
+-- у дальнего костра убивали игрока сразу при появлении, раз за разом.
 function RespawnService.spawnPoint(s: Session): CFrame
-	local inst = findSpawn(s.profile.respawnPoint)
-	if inst then
-		return spawnCFrame(inst)
+	local saved = findSpawn(s.profile.respawnPoint)
+	if saved == nil then
+		return FALLBACK
 	end
-	return FALLBACK
+	local origin = Markers.position(saved) or Vector3.zero
+	local best: Instance? = nil
+	local bestDist = math.huge
+	for _, inst in Markers.all(Tags.PlayerSpawn) do
+		local p = Markers.position(inst)
+		if p then
+			local d = (p - origin).Magnitude
+			if d < bestDist and AIService.hostilesNear(s, p, D.RespawnClearRadius) == 0 then
+				best = inst
+				bestDist = d
+			end
+		end
+	end
+	return spawnCFrame(best or findSpawn(nil) or saved)
 end
 
 local function nearestSpawn(position: Vector3): Instance?
@@ -146,6 +162,31 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 	end)
 end
 
+-- Рюкзак остался на месте смерти. С пустым пистолетом за ним не дойти, поэтому
+-- в лагере дают немного патронов и бинт — только если своих нет.
+local function lendKit(s: Session)
+	local inv = s.profile.inventory
+	local given: { string } = {}
+	local function lend(id: string, count: number)
+		local def = Items.get(id)
+		local ok, _, _, added = InventoryCore.add(inv, id, count, { force = true, partial = true })
+		if ok and added > 0 and def then
+			table.insert(given, def.name .. " ×" .. added)
+		end
+	end
+	local ammo, lack = InventoryCore.emergencyAmmo(inv)
+	if ammo then
+		lend(ammo, lack)
+	end
+	if InventoryCore.countOf(inv, "med_bandage") < D.EmergencyBandages then
+		lend("med_bandage", D.EmergencyBandages - InventoryCore.countOf(inv, "med_bandage"))
+	end
+	if #given > 0 then
+		InventoryService.changed(s)
+		PlayerService.notify(s.player, "Info", "Вас подобрали и дали на дорогу: " .. table.concat(given, ", "))
+	end
+end
+
 function RespawnService.respawn(s: Session)
 	local st = s.profile.stats
 	st.health = D.RespawnHealth
@@ -159,6 +200,7 @@ function RespawnService.respawn(s: Session)
 	s.player:SetAttribute("ZoneDead", false)
 	PlayerService.spawnCharacter(s, RespawnService.spawnPoint(s))
 	Net.send(s.player, "Respawned")
+	lendKit(s)
 	PlayerService.markDirty(s, "State")
 	PlayerService.markDirty(s, "Inventory")
 end

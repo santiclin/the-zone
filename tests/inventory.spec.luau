@@ -26,6 +26,27 @@ return function(H)
 			expect(stacks).toBe(3) -- 120 120 110
 		end)
 
+		it("emergencyAmmo tops up an empty sidearm to two magazines", function()
+			local inv = Inv.new(0)
+			local none, zero = Inv.emergencyAmmo(inv)
+			expect(none).toBe(nil)
+			expect(zero).toBe(0)
+			local _, _, uids = Inv.add(inv, "pistol_vektor", 1)
+			Inv.equip(inv, uids[1])
+			local pistol = Inv.equippedItem(inv, "Secondary")
+			pistol.loaded = 0
+			local id, lack = Inv.emergencyAmmo(inv)
+			expect(id).toBe("ammo_9x18")
+			expect(lack).toBe(16)
+			pistol.loaded = 3
+			Inv.add(inv, "ammo_9x18", 5)
+			local _, less = Inv.emergencyAmmo(inv)
+			expect(less).toBe(8)
+			Inv.add(inv, "ammo_9x18", 8)
+			local enough = Inv.emergencyAmmo(inv)
+			expect(enough).toBe(nil)
+		end)
+
 		it("rejects unknown items and bad counts", function()
 			local inv = Inv.new(0)
 			expect((Inv.add(inv, "nope", 1))).toBeFalsy()

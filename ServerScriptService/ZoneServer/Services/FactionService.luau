@@ -37,7 +37,7 @@ function FactionService.change(s: Session, faction: string, delta: number)
 		local name = if def then def.name else faction
 		local text = if after == "Hostile"
 			then name .. " теперь враждебны к вам"
-			elseif after == "Friendly" then name .. " теперь относятся к вам дружелюбно"
+			elseif after == "Friendly" then name .. ": теперь вам здесь рады"
 			else name .. " теперь нейтральны к вам"
 		PlayerService.notify(s.player, if after == "Hostile" then "Danger" else "Info", text)
 	end

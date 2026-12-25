@@ -162,6 +162,30 @@ function QuestLogic.record(
 	return changed
 end
 
+-- Есть ли незакрытая цель, которую сдвинуло бы такое событие. Ключи те же, что у record.
+function QuestLogic.wants(
+	log: QuestLog,
+	getDef: (string) -> QuestDef?,
+	kind: Types.QuestObjectiveKind,
+	keys: { string }
+): boolean
+	for id, progress in log.active do
+		local def = getDef(id)
+		if def then
+			for i, obj in def.objectives do
+				if
+					obj.kind == kind
+					and (progress.progress[i] or 0) < obj.count
+					and table.find(keys, obj.target) ~= nil
+				then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 function QuestLogic.finish(log: QuestLog, def: QuestDef)
 	log.active[def.id] = nil
 	log.completed[def.id] = (log.completed[def.id] or 0) + 1

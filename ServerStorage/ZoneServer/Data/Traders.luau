@@ -40,10 +40,10 @@ local pools: { [string]: Pool } = {
 			{ id = "drink_spirit", count = 8 },
 			{ id = "med_bandage", count = 15 },
 			{ id = "med_kit", count = 8 },
-			{ id = "med_antirad", count = 4 },
+			{ id = "med_antirad", count = 8 },
 			{ id = "ammo_9x18", count = 300 },
 			{ id = "ammo_12g", count = 120 },
-			{ id = "ammo_545", count = 90 },
+			{ id = "ammo_545", count = 180 }, -- автомат даёт пятое задание, дальше весь сюжет идёт с ним
 			{ id = "knife_field", count = 2, condition = 1 },
 			{ id = "pistol_vektor", count = 2, condition = 1 },
 			{ id = "shotgun_hound", count = 1, condition = 0.9 },
@@ -56,6 +56,26 @@ local pools: { [string]: Pool } = {
 			{ id = "grenade_burr", count = 3 },
 			{ id = "mod_choke", count = 1 },
 			{ id = "mod_damper", count = 1 },
+		},
+	},
+	-- Середина карты: пополнить запас перед лесом, жилым районом и реактором
+	tavern_supply = {
+		id = "tavern_supply",
+		buysCategories = { "Weapon", "Ammo", "Armor", "Helmet", "Consumable", "Artifact", "Misc" },
+		stock = {
+			{ id = "food_bread", count = 15 },
+			{ id = "food_canned", count = 15 },
+			{ id = "drink_water", count = 15 },
+			{ id = "drink_energy", count = 8 },
+			{ id = "drink_spirit", count = 15 },
+			{ id = "med_bandage", count = 15 },
+			{ id = "med_kit", count = 10 },
+			{ id = "med_antirad", count = 8 },
+			{ id = "ammo_9x18", count = 240 },
+			{ id = "ammo_12g", count = 80 },
+			{ id = "ammo_545", count = 240 },
+			{ id = "tool_bolt", count = 60 },
+			{ id = "grenade_burr", count = 4 },
 		},
 	},
 	military_supply = {
@@ -111,6 +131,17 @@ local traders: { [string]: TraderDef } = {
 		sellMultiplier = 0.4,
 		canRepair = true,
 	},
+	-- Раньше только давал задания, поэтому id остался прежним: он записан в сохранениях.
+	giver_tavern = {
+		id = "giver_tavern",
+		name = "Матвей Котелок",
+		faction = "Drifters",
+		pool = "tavern_supply",
+		greeting = "Садись, грейся. Патроны и бинты — под стойкой.",
+		buyMultiplier = 1.15,
+		sellMultiplier = 0.45,
+		canRepair = true,
+	},
 	trader_lab = {
 		id = "trader_lab",
 		name = "Доктор Вельц",
@@ -135,12 +166,6 @@ local givers: { [string]: GiverDef } = {
 		name = "Связист Гена",
 		faction = "Drifters",
 		greeting = "Вышка молчит третью неделю. Без связи мы тут как слепые.",
-	},
-	giver_tavern = {
-		id = "giver_tavern",
-		name = "Матвей Котелок",
-		faction = "Drifters",
-		greeting = "Садись, грейся.",
 	},
 }
 

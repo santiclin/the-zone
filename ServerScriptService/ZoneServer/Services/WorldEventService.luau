@@ -38,6 +38,9 @@ local emission: Types.WorldEventSnapshot = {
 }
 local forceEmission = false
 local survivors: { [Player]: boolean } = {}
+-- Погибшие во время этого выброса: у костра укрыться негде, и выброс убивал их снова
+-- при каждом появлении, вместе с остатками вещей. Второй раз он их не трогает.
+local spared: { [Player]: boolean } = {}
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -76,8 +79,11 @@ end
 
 local function damageUnsheltered()
 	for _, s in PlayerService.all() do
-		if s.loaded and not s.dead and s.root then
-			if s.inShelter then
+		if s.loaded and s.dead then
+			survivors[s.player] = nil
+			spared[s.player] = true
+		elseif s.loaded and s.root then
+			if s.inShelter or spared[s.player] then
 				continue
 			end
 			survivors[s.player] = nil
@@ -100,6 +106,7 @@ local function runEmission()
 	task.wait(E.WarningDuration)
 
 	survivors = {}
+	spared = {}
 	for _, s in PlayerService.all() do
 		if s.loaded and not s.dead then
 			survivors[s.player] = true
@@ -121,6 +128,7 @@ local function runEmission()
 		end
 	end
 	survivors = {}
+	spared = {}
 	AnomalyService.respawnArtifacts(E.ArtifactRespawnMultiplier)
 	task.wait(E.AftermathDuration)
 end

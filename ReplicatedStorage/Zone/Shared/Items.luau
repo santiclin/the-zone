@@ -312,6 +312,7 @@ add({
 			Chemical = 0.6,
 			Radiation = 0.7,
 			Gravity = 0.3,
+			Psi = 0.5,
 			Emission = 0.15,
 		},
 		conditionLossPerHit = 0.007,

@@ -284,6 +284,10 @@ function QuestService.init()
 		QuestService.record(s, "Kill", { archetypeId, "faction:" .. faction, "any" })
 	end)
 
+	AIService.wanted = function(s, archetypeId, faction)
+		return QuestLogic.wants(s.profile.quests, Quests.get, "Kill", { archetypeId, "faction:" .. faction })
+	end
+
 	EnvironmentService.RegionEntered:Connect(function(s, regionId, displayName)
 		QuestService.record(s, "Reach", { regionId })
 		PlayerService.notify(s.player, "Info", displayName, 3)

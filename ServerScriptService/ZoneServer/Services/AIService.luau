@@ -34,6 +34,9 @@ type Archetype = Npcs.Archetype
 
 export type NpcState = "Idle" | "Patrol" | "Alert" | "Chase" | "Attack" | "Cover" | "Flee" | "Rest" | "Dead"
 
+-- due — обычный срок возвращения, soon — если противник нужен игроку для задания
+type Pending = { due: number, soon: number }
+
 type Spawner = {
 	marker: Instance,
 	archetype: Archetype,
@@ -43,7 +46,7 @@ type Spawner = {
 	radius: number,
 	assetHint: string?,
 	alive: number,
-	pendingUntil: { number },
+	pending: { Pending },
 }
 
 export type SpawnOptions = {
@@ -104,6 +107,10 @@ export type Npc = {
 	nextNearCheck: number,
 	nextMoveAt: number,
 	lastAttack: number,
+	aimAt: Player?, -- в кого целится, с какого момента и когда стрелял последний раз
+	aimSince: number,
+	aimTick: number,
+	burst: number, -- сколько выстрелов осталось в очереди
 	fleeUntil: number,
 	seat: Seat?, -- место у костра, куда NPC идёт или где сидит
 	nextRestAt: number,
@@ -456,6 +463,10 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		nextNearCheck = 0,
 		nextMoveAt = os.clock() + rng:NextNumber(0, 2),
 		lastAttack = 0,
+		aimAt = nil,
+		aimSince = 0,
+		aimTick = 0,
+		burst = 0,
 		fleeUntil = 0,
 		seat = nil,
 		nextRestAt = os.clock() + rng:NextNumber(0, A.RestFirst),
@@ -475,9 +486,16 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	return npc
 end
 
+-- Не получилось сейчас: попробовать позже, а не терять место навсегда
+local function retryLater(sp: Spawner)
+	local at = os.clock() + 5
+	table.insert(sp.pending, { due = at, soon = at })
+end
+
 local function onSpawnerDeath(sp: Spawner)
 	sp.alive = math.max(0, sp.alive - 1)
-	table.insert(sp.pendingUntil, os.clock() + sp.respawn)
+	local now = os.clock()
+	table.insert(sp.pending, { due = now + sp.respawn, soon = now + math.min(sp.respawn, A.QuestRespawn) })
 end
 
 local function removed(npc: Npc, died: boolean)
@@ -623,6 +641,17 @@ local function isHostileTo(npc: Npc, s: Session): boolean
 		return true
 	end
 	return FactionService.isHostile(s, npc.faction)
+end
+
+-- Сколько живых противников этого игрока рядом с точкой (в том числе невидимых).
+function AIService.hostilesNear(s: Session, position: Vector3, radius: number): number
+	local n = 0
+	for _, npc in npcs do
+		if npc.alive and (npc.root.Position - position).Magnitude < radius and isHostileTo(npc, s) then
+			n += 1
+		end
+	end
+	return n
 end
 
 local function canSee(npc: Npc, s: Session, dist: number): boolean
@@ -915,11 +944,37 @@ local function swing(npc: Npc)
 	npc.model:SetAttribute("ZoneStrike", npc.strikes)
 end
 
+-- Начать или продолжить прицеливание. Возвращает множитель меткости.
+local function takeAim(npc: Npc, player: Player, now: number): number
+	if npc.aimAt ~= player or now - npc.aimTick > A.AimForget then
+		npc.aimAt = player
+		npc.aimSince = now
+	end
+	npc.aimTick = now
+	local rank = 0
+	for _, other in npcs do
+		if
+			other ~= npc
+			and other.alive
+			and other.aimAt == player
+			and now - other.aimTick < A.AimForget
+			and other.aimSince < npc.aimSince
+		then
+			rank += 1
+		end
+	end
+	return Combat.aimFactor(now - npc.aimSince, rank)
+end
+
 local function attack(npc: Npc, s: Session, dist: number, now: number)
 	local a = npc.archetype
 	local atk = a.attack
-	if now - npc.lastAttack < atk.cooldown then
+	local automatic = atk.kind ~= "Melee" and atk.cooldown < A.BurstCooldown
+	if now - npc.lastAttack < (if automatic and npc.burst <= 0 then A.BurstPause else atk.cooldown) then
 		return
+	end
+	if automatic then
+		npc.burst = (if npc.burst <= 0 then rng:NextInteger(A.BurstMin, A.BurstMax) else npc.burst) - 1
 	end
 	npc.lastAttack = now
 	local target = s.root :: BasePart
@@ -952,6 +1007,9 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 		local chance = accuracy * (1 - 0.5 * math.clamp(dist / atk.range, 0, 1))
 		if s.sprinting and s.moving then
 			chance *= 0.7
+		end
+		if atk.damageType == "Bullet" then
+			chance *= takeAim(npc, s.player, now)
 		end
 		local origin = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.35, 0)
 		local endpoints: { Vector3 } = {}
@@ -1455,10 +1513,49 @@ local function playerNear(position: Vector3, radius: number): boolean
 	return false
 end
 
+-- Точку видно хотя бы одному игроку
+local function inSight(position: Vector3): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	for _, p in Players:GetPlayers() do
+		local char = p.Character
+		local r = char and char:FindFirstChild("HumanoidRootPart")
+		if char and r and r:IsA("BasePart") then
+			params.FilterDescendantsInstances = { char, folder }
+			local eye = r.Position + Vector3.new(0, 2, 0)
+			if Workspace:Raycast(eye, position + Vector3.new(0, 4, 0) - eye, params) == nil then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Кто-то из игроков рядом выполняет задание на такого противника.
+-- Проверку заданий подставляет QuestService: он сам зависит от этого модуля.
+AIService.wanted = nil :: ((s: Session, archetypeId: string, faction: string) -> boolean)?
+
+local function wantedNear(sp: Spawner, position: Vector3): boolean
+	local check = AIService.wanted
+	if check == nil then
+		return false
+	end
+	for player, s in PlayerService.all() do
+		local char = player.Character
+		local r = char and char:FindFirstChild("HumanoidRootPart")
+		if r and r:IsA("BasePart") and (r.Position - position).Magnitude < A.QuestRange then
+			if check(s, sp.archetype.id, sp.faction) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function spawnFrom(sp: Spawner)
 	-- место для отрядов фоновой симуляции точки карты не занимают
 	if AIService.count() >= A.MaxActiveNpcs - Config.ALife.MaxOnlineNpcs then
-		table.insert(sp.pendingUntil, os.clock() + 5)
+		retryLater(sp)
 		return
 	end
 	local center = Markers.position(sp.marker)
@@ -1477,8 +1574,8 @@ local function spawnFrom(sp: Spawner)
 	if npc then
 		sp.alive += 1
 	else
-		-- достигнут лимит NPC: попробовать позже, а не терять место навсегда
-		table.insert(sp.pendingUntil, os.clock() + 5)
+		-- достигнут лимит NPC
+		retryLater(sp)
 	end
 end
 
@@ -1492,7 +1589,7 @@ local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHi
 		radius = Markers.num(inst, radiusAttr, 25),
 		assetHint = assetHint,
 		alive = 0,
-		pendingUntil = {},
+		pending = {},
 	}
 	table.insert(spawners, sp)
 	if started then
@@ -1527,12 +1624,22 @@ local function updateSpawners(now: number)
 		if sp.marker.Parent == nil then
 			continue
 		end
+		if #sp.pending == 0 then
+			continue
+		end
+		local pos = Markers.position(sp.marker)
+		local wanted = pos ~= nil and wantedNear(sp, pos)
 		local i = 1
-		while i <= #sp.pendingUntil do
-			if now >= sp.pendingUntil[i] then
-				local pos = Markers.position(sp.marker)
-				if pos and not playerNear(pos, 70) then
-					table.remove(sp.pendingUntil, i)
+		while i <= #sp.pending do
+			if now >= (if wanted then sp.pending[i].soon else sp.pending[i].due) then
+				if
+					pos
+					and (
+						not playerNear(pos, A.SpawnDistance)
+						or (wanted and not playerNear(pos, A.QuestSpawnDistance) and not inSight(pos))
+					)
+				then
+					table.remove(sp.pending, i)
 					if sp.alive < sp.count then
 						spawnFrom(sp)
 					end

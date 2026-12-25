@@ -228,41 +228,17 @@ def med_kit():
     for x in (-.52, .52): box((x, -.05, 1.0), (.14, .5, .06), WORN(), .015)
 
 
-def mod_damper():
-    f = mat("Fabric", (.62, .62, .58), .98, 0, 1.6, .45, 1); s = STEEL(); r = (0, H, 0)
-    lathe([(0, 0), (.13, 0), (.2, .02), (.2, .16), (.24, .18), (.24, 1.62), (.2, 1.64), (.2, 1.8), (.17, 1.83), (.07, 1.83), (.07, 1.6)], s, (-.9, 0, 0), r)
-    o = lathe([(.255, .26)] + [(.275 + .012 * (i % 2), .3 + i * .06) for i in range(20)] + [(.255, 1.52)], f, (-.9, 0, 0), r); displace(o, .025, 6)
-    for x in (-.52, -.05, .42):
-        for d in (0, .035): lathe([(.29, 0), (.302, .012), (.29, .024)], COPPER(), (x + d, 0, 0), r)
+def fitting(*names):
+    """Обвесы берутся из игровой модели: scripts/blender/attachments.py -> art/out/attachments.glb."""
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "art", "out", "attachments.glb"))
+    for o in list(sc.objects):
+        if o.name.split(".")[0] not in names: bpy.data.objects.remove(o)
 
 
-def mod_choke():
-    s = STEEL(); r = (0, H, 0)
-    lathe([(.2, 0), (.27, .02), (.27, .5), (.25, .54), (.25, .62), (.27, .66), (.27, .8), (.2, 1.35), (.2, 1.55), (.17, 1.58), (.13, 1.58), (.17, .8), (.2, .02)], s, (-.8, 0, 0), r)
-    for i in range(12):
-        a = i * math.pi / 6; box((-.52, math.cos(a) * .272, math.sin(a) * .272), (.38, .035, .035), BLACK(), .008, (a, 0, 0))
-    lathe([(.275, 0), (.285, .02), (.275, .04)], BRASS(), (.02, 0, 0), r)
-
-
-def mod_sight():
-    s, k = STEEL(), BLACK(); r = (0, H, 0)
-    box((0, 0, 0), (1.5, .32, .1), s, .02)
-    for i in range(9): box((-.64 + i * .16, 0, .065), (.08, .34, .05), s, .008)
-    box((-.35, .19, -.1), (.35, .06, .2), k, .015); box((.35, .19, -.1), (.35, .06, .2), k, .015)
-    lathe([(.0, 0), (.09, 0), (.1, .02), (.1, .08), (0, .09)], WORN(), (-.35, -.17, -.08), (H, 0, 0), 24); lathe([(.0, 0), (.09, 0), (.1, .02), (.1, .08), (0, .09)], WORN(), (.35, -.17, -.08), (H, 0, 0), 24)
-    box((-.55, 0, .3), (.16, .3, .42), k, .03); lathe([(.09, 0), (.13, .01), (.13, .17), (.09, .18)], WORN(), (-.65, 0, .45), r)
-    for y in (-.11, .11): box((.6, y, .33), (.1, .04, .46), k, .012)
-    box((.6, 0, .27), (.06, .03, .32), mat(None, (.7, .68, .6), .5, .5), .005); ball((.565, 0, .43), (.022, .022, .022), mat(None, (.9, .25, .05), .4, emit=(1, .25, .04)), seg=3)
-
-
-def mod_drum():
-    s = STEEL(); r = (H, 0, 0)
-    lathe([(0, 0), (.5, 0), (.66, .02), (.72, .06), (.72, .42), (.66, .46), (.5, .48), (0, .48)], s, (0, .24, 0), r)
-    for i in range(10):
-        a = i * math.pi / 5; box((math.cos(a) * .46, -.245, math.sin(a) * .46), (.34, .03, .05), s, .012, (0, -a, 0))
-    lathe([(0, 0), (.2, 0), (.2, .05), (.12, .08), (0, .08)], WORN(), (0, -.24, 0), r)
-    box((0, 0, .86), (.42, .34, .55), s, .03, (0, .08, 0)); cartridge((.18, 0, 1.17), (0, -H - .08, 0), .34, .07, .045, .2, BRASS(), COPPER())
-    box((-.08, 0, 1.14), (.44, .3, .03), WORN(), .008, (0, .08, 0))
+def mod_damper(): fitting("DamperRifle")
+def mod_choke(): fitting("Choke")
+def mod_sight(): fitting("Sight", "SightLens")
+def mod_drum(): fitting("Drum")
 
 
 def loot_hide():
@@ -328,7 +304,7 @@ def quest_radio_part():
 
 
 # ---------------------------------------------------------------- свет и камера
-VIEW = {"loot_tusk": (12, 14), "ammo_762": (24, 12), "mod_sight": (30, 20), "mod_drum": (28, 12), "helmet_combat": (28, 8), "food_bread": (-42, 24), "drink_water": (6, 10), "drink_spirit": (6, 10), "drink_energy": (10, 14), "quest_datapad": (22, 8), "mod_damper": (24, 18), "mod_choke": (32, 18)}
+VIEW = {"loot_tusk": (12, 14), "ammo_762": (24, 12), "mod_sight": (222, 22), "mod_drum": (150, 14), "helmet_combat": (28, 8), "food_bread": (-42, 24), "drink_water": (6, 10), "drink_spirit": (6, 10), "drink_energy": (10, 14), "quest_datapad": (22, 8), "mod_damper": (118, 18), "mod_choke": (130, 22)}
 
 
 def shoot(name):

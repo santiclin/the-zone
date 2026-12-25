@@ -327,7 +327,7 @@ export type WorldEventSnapshot = {
 	message: string?,
 }
 
-export type NotifyKind = "Info" | "Success" | "Warning" | "Danger" | "Quest" | "Trade"
+export type NotifyKind = "Info" | "Success" | "Warning" | "Danger" | "Quest" | "Trade" | "Radio"
 
 export type Notification = {
 	kind: NotifyKind,

@@ -190,7 +190,7 @@ local function news(events: { ALife.Event })
 					else "Радиоперехват: %s — бой. Потери несёт отряд «%s», противник: «%s»"
 				for _, s in PlayerService.all() do
 					if s.loaded then
-						PlayerService.notify(s.player, "Info", text:format(region.name, loser.name, winner.name), 7)
+						PlayerService.notify(s.player, "Radio", text:format(region.name, loser.name, winner.name), 7)
 					end
 				end
 				return

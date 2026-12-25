@@ -1039,17 +1039,26 @@ local function takeAim(npc: Npc, player: Player, now: number): number
 	return Combat.aimFactor(now - npc.aimSince, rank)
 end
 
-local function attack(npc: Npc, s: Session, dist: number, now: number)
-	local a = npc.archetype
-	local atk = a.attack
+-- Пора ли бить. Автоматы стреляют очередями с паузами, остальные по готовности оружия.
+local function trigger(npc: Npc, now: number): boolean
+	local atk = npc.archetype.attack
 	local automatic = atk.kind ~= "Melee" and atk.cooldown < A.BurstCooldown
 	if now - npc.lastAttack < (if automatic and npc.burst <= 0 then A.BurstPause else atk.cooldown) then
-		return
+		return false
 	end
 	if automatic then
 		npc.burst = (if npc.burst <= 0 then rng:NextInteger(A.BurstMin, A.BurstMax) else npc.burst) - 1
 	end
 	npc.lastAttack = now
+	return true
+end
+
+local function attack(npc: Npc, s: Session, dist: number, now: number)
+	local a = npc.archetype
+	local atk = a.attack
+	if not trigger(npc, now) then
+		return
+	end
 	local target = s.root :: BasePart
 	face(npc, target.Position)
 	swing(npc)
@@ -1182,10 +1191,9 @@ end
 
 local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
 	local atk = npc.archetype.attack
-	if now - npc.lastAttack < atk.cooldown then
+	if not trigger(npc, now) then
 		return
 	end
-	npc.lastAttack = now
 	face(npc, foe.root.Position)
 	swing(npc)
 	if atk.kind == "Melee" then
@@ -1214,7 +1222,7 @@ local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
 			)
 		end
 	end
-	if atk.damageType == "Bullet" and playerWithin(origin, 300) then
+	if atk.damageType == "Bullet" and playerWithin(origin, 600) then
 		Net.sendAll("ShotFired", npc.model, Rig.muzzle(npc.model) or origin, endpoints, atk.weaponId or "")
 	end
 	if total > 0 then

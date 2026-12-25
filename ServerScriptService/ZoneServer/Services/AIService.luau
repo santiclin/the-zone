@@ -32,7 +32,7 @@ local EnvironmentService = require(script.Parent.EnvironmentService)
 type Session = PlayerService.Session
 type Archetype = Npcs.Archetype
 
-export type NpcState = "Idle" | "Patrol" | "Alert" | "Chase" | "Attack" | "Cover" | "Flee" | "Dead"
+export type NpcState = "Idle" | "Patrol" | "Alert" | "Chase" | "Attack" | "Cover" | "Flee" | "Rest" | "Dead"
 
 type Spawner = {
 	marker: Instance,
@@ -55,6 +55,8 @@ export type SpawnOptions = {
 	fromSky: boolean?, -- высота точки приблизительная: искать поверхность сверху
 	onRemoved: ((npc: any, died: boolean) -> ())?,
 }
+
+type Seat = { at: Vector3, fire: Vector3, leaveAt: number, reached: boolean }
 
 export type Npc = {
 	id: string,
@@ -103,6 +105,10 @@ export type Npc = {
 	nextMoveAt: number,
 	lastAttack: number,
 	fleeUntil: number,
+	seat: Seat?, -- место у костра, куда NPC идёт или где сидит
+	nextRestAt: number,
+	standHip: number, -- HipHeight стоящего
+	strikes: number, -- сколько раз замахнулся: по смене числа клиент показывает удар
 	aggro: { [Player]: number },
 	spawner: Spawner?,
 	expiresAt: number?,
@@ -298,8 +304,20 @@ local function prepareAsset(model: Model, root: BasePart)
 	model.PrimaryPart = root
 end
 
+-- Сидящий ниже стоящего: клип посадки (Client/ActorAnimator) опускает подошвы на эту долю роста корня над полом.
+local SEATED = 0.67
+
 local function setState(npc: Npc, state: NpcState)
 	if npc.state ~= state then
+		if state == "Rest" then
+			local half = npc.root.Size.Y / 2
+			npc.humanoid.HipHeight = (npc.standHip + half) * SEATED - half
+		elseif npc.state == "Rest" then
+			npc.humanoid.HipHeight = npc.standHip
+		end
+		if state ~= "Rest" and state ~= "Patrol" and state ~= "Idle" then
+			npc.seat = nil
+		end
 		npc.state = state
 		npc.model:SetAttribute("ZoneState", state)
 		if npc.archetype.stealth then
@@ -369,6 +387,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	model:SetAttribute("ZoneHealth", a.health)
 	model:SetAttribute("ZoneMaxHealth", a.health)
 	model:SetAttribute("ZoneState", "Idle")
+	model:SetAttribute("ZoneWindup", a.attack.windup or 0)
 
 	local bodyHeight = root.Size.Y / 2 + humanoid.HipHeight + root.Size.Y
 	local ground = Markers.freeGround(position, o.fromSky == true, math.max(root.Size.X, root.Size.Z), bodyHeight, { folder })
@@ -438,6 +457,10 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		nextMoveAt = os.clock() + rng:NextNumber(0, 2),
 		lastAttack = 0,
 		fleeUntil = 0,
+		seat = nil,
+		nextRestAt = os.clock() + rng:NextNumber(0, A.RestFirst),
+		standHip = humanoid.HipHeight,
+		strikes = 0,
 		aggro = {},
 		spawner = o.spawner,
 		expiresAt = if o.lifetime then os.clock() + o.lifetime else nil,
@@ -887,6 +910,11 @@ local function face(npc: Npc, position: Vector3)
 	end
 end
 
+local function swing(npc: Npc)
+	npc.strikes += 1
+	npc.model:SetAttribute("ZoneStrike", npc.strikes)
+end
+
 local function attack(npc: Npc, s: Session, dist: number, now: number)
 	local a = npc.archetype
 	local atk = a.attack
@@ -896,6 +924,7 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 	npc.lastAttack = now
 	local target = s.root :: BasePart
 	face(npc, target.Position)
+	swing(npc)
 	if atk.kind == "Melee" then
 		local function strike()
 			if not npc.alive or s.dead or s.root == nil then
@@ -1027,6 +1056,7 @@ local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
 	end
 	npc.lastAttack = now
 	face(npc, foe.root.Position)
+	swing(npc)
 	if atk.kind == "Melee" then
 		task.delay(atk.windup or 0, function()
 			if npc.alive and foe.alive and not truce(npc, foe) and clearLine(npc, foe) then
@@ -1143,7 +1173,82 @@ local function awayFromFire(from: Vector3, to: Vector3): boolean
 	return true
 end
 
+-- Свободное место у горящего костра рядом с домом.
+local SEAT_RADIUS = 5
+local function findSeat(npc: Npc): Seat?
+	for _, fire in CollectionService:GetTagged(Tags.Campfire) do
+		local at = Markers.position(fire)
+		if at == nil or fire:GetAttribute("IsLit") == false or (at - npc.home).Magnitude > A.RestRange then
+			continue
+		end
+		local hearth = Markers.floor(at + Vector3.new(0, 2, 0), { folder, fire })
+		local first = rng:NextInteger(0, 5)
+		for i = 0, 5 do
+			local angle = (first + i) * math.pi / 3
+			local spot = Markers.floor(
+				Vector3.new(at.X + math.cos(angle) * SEAT_RADIUS, hearth.Y + 2, at.Z + math.sin(angle) * SEAT_RADIUS),
+				{ folder }
+			)
+			local free = math.abs(spot.Y - hearth.Y) < 1.2 and Markers.isClear(spot, 1.8, 4, { folder })
+			for _, other in npcs do
+				local taken = other.seat
+				if taken and other ~= npc and (taken.at - spot).Magnitude < 2.5 then
+					free = false
+					break
+				end
+			end
+			if free and awayFromFire(npc.root.Position, spot) then
+				return { at = spot, fire = at, leaveAt = 0, reached = false }
+			end
+		end
+	end
+	return nil
+end
+
+-- true — NPC идёт к костру или сидит у него.
+local function rest(npc: Npc, now: number): boolean
+	local seat = npc.seat
+	if seat == nil then
+		if npc.archetype.kind ~= "Human" or now < npc.nextRestAt then
+			return false
+		end
+		npc.nextRestAt = now + rng:NextNumber(A.RestPauseMin, A.RestPauseMax)
+		local found = findSeat(npc)
+		if found == nil then
+			return false
+		end
+		found.leaveAt = now + 25 -- столько есть на дорогу
+		npc.seat = found
+		seat = found
+	end
+	local place = seat :: Seat
+	local offset = place.at - npc.root.Position
+	local there = Vector3.new(offset.X, 0, offset.Z).Magnitude < 1.5
+	if now > place.leaveAt or (place.reached and not there) then
+		npc.seat = nil
+		npc.nextRestAt = now + rng:NextNumber(A.RestPauseMin, A.RestPauseMax)
+		return false
+	end
+	if not there then
+		moveTo(npc, place.at, false)
+		setState(npc, "Patrol")
+		return true
+	end
+	if not place.reached then
+		place.reached = true
+		place.leaveAt = now + rng:NextNumber(A.RestMin, A.RestMax)
+		npc.goal = nil
+		stop(npc)
+	end
+	face(npc, place.fire)
+	setState(npc, "Rest")
+	return true
+end
+
 local function patrol(npc: Npc, now: number)
+	if rest(npc, now) then
+		return
+	end
 	if npc.goal and (npc.root.Position - npc.goal).Magnitude > 3 and now < npc.nextMoveAt + 10 then
 		setState(npc, "Patrol")
 		return

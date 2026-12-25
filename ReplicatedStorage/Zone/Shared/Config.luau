@@ -104,6 +104,12 @@ Config.AI = {
 	CoverHealth = 0.6, -- ниже этой доли здоровья стрелок ищет укрытие
 	CoverDuration = 3.5,
 	CoverCooldown = 9,
+	RestRange = 30, -- люди, чей дом не дальше от костра, садятся к нему
+	RestFirst = 6, -- первый раз садятся почти сразу после появления
+	RestMin = 45,
+	RestMax = 110,
+	RestPauseMin = 25,
+	RestPauseMax = 70,
 }
 
 -- Фоновая симуляция отрядов (Core/ALife, ALifeService).

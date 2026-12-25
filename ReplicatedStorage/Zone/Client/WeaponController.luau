@@ -522,6 +522,10 @@ local function new(cue: ((string) -> ())?)
 		if playing then
 			frame *= offset(playing.gun, t, a, Vector3.zero)
 		end
+		local turn = spec.turn
+		if turn then
+			frame *= CFrame.fromOrientation(math.rad(turn.pitch), math.rad(turn.yaw), math.rad(turn.roll))
+		end
 
 		local barrel = frame
 		if spec.hinge then
@@ -597,7 +601,7 @@ local function new(cue: ((string) -> ())?)
 			if from ~= to then
 				local goal, other = anchor(to)
 				local arc = math.sin(math.pi * k)
-				at = at:Lerp(goal, k) + look:VectorToWorldSpace(Vector3.new(-0.1, -0.05, 0.06) * arc)
+				at = at:Lerp(goal, k) + look:VectorToWorldSpace((if hands.grip then Vector3.new(-0.1, -0.05, 0.06) else Vector3.new(-0.36, -0.2, 0.02)) * arc) -- у пистолета рука обходит правую кисть слева
 				curl = Hands.mix(curl, other, k, arc * 0.6)
 			end
 			left.pose(at, look * ELBOW_L, curl)

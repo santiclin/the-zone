@@ -89,16 +89,44 @@ local function blast(player: Player, position: Vector3, stats: Types.ThrowableSt
 	end
 end
 
+-- Вид предмета: модель из ViewWeapons.Thrown, приваренная к невидимому телу. Нет модели: видно само тело.
+local function dress(part: BasePart, kind: string)
+	local zone = ReplicatedStorage:FindFirstChild("Zone")
+	local assets = zone and zone:FindFirstChild("WorldAssets")
+	local weapons = assets and assets:FindFirstChild("ViewWeapons")
+	local thrown = weapons and weapons:FindFirstChild("Thrown")
+	local look = thrown and thrown:FindFirstChild(kind)
+	if not look then
+		return
+	end
+	part.Transparency = 1
+	for _, piece in look:GetChildren() do
+		if piece:IsA("BasePart") then
+			local clone = piece:Clone()
+			clone.CFrame = part.CFrame * piece.CFrame
+			clone.Anchored = false
+			clone.Massless = true
+			clone.Parent = part
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = part
+			weld.Part1 = clone
+			weld.Parent = clone
+		end
+	end
+end
+
 local function launch(player: Player, id: string, origin: Vector3, direction: Vector3, stats: Types.ThrowableStats)
 	local part = Instance.new("Part")
 	part.Name = "Thrown_" .. id
-	part.Size = if stats.kind == "Bolt" then Vector3.new(0.3, 0.3, 0.6) else Vector3.new(0.6, 0.6, 0.8)
+	part.Size = if stats.kind == "Bolt" then Vector3.new(0.36, 0.17, 0.17) else Vector3.new(0.42, 0.5, 0.42)
 	part.Color = if stats.kind == "Bolt" then Color3.fromRGB(150, 140, 125) else Color3.fromRGB(70, 80, 55)
 	part.Material = Enum.Material.Metal
 	part.CanQuery = false
 	part.CFrame = CFrame.lookAt(origin, origin + direction)
+	dress(part, stats.kind)
 	part.Parent = folder
 	part:SetNetworkOwner(nil)
+	part.AssemblyAngularVelocity = Vector3.new(math.random(-14, 14), math.random(-14, 14), math.random(-14, 14))
 	part.AssemblyLinearVelocity = direction * T.Speed + Vector3.new(0, T.Lift, 0)
 
 	task.spawn(function()

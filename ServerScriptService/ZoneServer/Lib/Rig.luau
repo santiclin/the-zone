@@ -17,46 +17,46 @@ type Hold = {
 local function pose(x: number, y: number, z: number, pitch: number, yaw: number, roll: number?): CFrame
 	return CFrame.new(x, y, z) * CFrame.fromOrientation(math.rad(pitch), math.rad(yaw), math.rad(roll or 0))
 end
-local LONG = pose(-0.3, 0.14, -1.05, 0, 3)
+local LONG = pose(-0.34, 0.4, -1.02, 0, 3)
 local LOW = pose(-0.42, -0.62, -0.92, -24, 38, 8)
 local HOLDS: { [string]: Hold } = {
 	pistol_vektor = {
-		right = Vector3.new(0, -0.25, 0.24),
-		left = Vector3.new(-0.08, -0.3, 0.16),
+		right = Vector3.new(0, -0.29, 0.28),
+		left = Vector3.new(-0.08, -0.33, 0.18),
 		palm = false,
 		muzzle = Vector3.new(0, 0.08, -0.45),
-		aim = pose(-0.55, 0.2, -1.65, 0, 2),
+		aim = pose(-0.5, 0.42, -1.55, 0, 2),
 		ready = pose(-0.55, -0.75, -1.05, -38, 8),
 	},
 	smg_kestrel = {
-		right = Vector3.new(0, -0.26, 0.32),
-		left = Vector3.new(0, -0.28, -0.42),
-		palm = false,
-		muzzle = Vector3.new(0, 0.03, -0.9),
+		right = Vector3.new(0, -0.34, 0.5),
+		left = Vector3.new(0, -0.18, -0.42),
+		palm = true,
+		muzzle = Vector3.new(0, 0.045, -0.8),
 		aim = LONG,
 		ready = LOW,
 	},
 	shotgun_hound = {
-		right = Vector3.new(0, -0.12, 0.42),
-		left = Vector3.new(0, -0.16, -0.5),
+		right = Vector3.new(0, -0.1, 0.44),
+		left = Vector3.new(0, -0.16, -0.62),
 		palm = true,
 		muzzle = Vector3.new(0, 0.05, -1.45),
 		aim = LONG,
 		ready = LOW,
 	},
 	rifle_kvr = {
-		right = Vector3.new(0, -0.3, 0.4),
-		left = Vector3.new(0, -0.14, -0.62),
+		right = Vector3.new(0, -0.42, 0.2),
+		left = Vector3.new(0, -0.24, -0.92),
 		palm = true,
-		muzzle = Vector3.new(0, 0.02, -2.02),
+		muzzle = Vector3.new(0, -0.09, -1.98),
 		aim = LONG,
 		ready = LOW,
 	},
 	dmr_lance = {
-		right = Vector3.new(0, -0.28, 0.44),
-		left = Vector3.new(0, -0.15, -0.62),
+		right = Vector3.new(0, -0.42, 0.22),
+		left = Vector3.new(0, -0.26, -1.0),
 		palm = true,
-		muzzle = Vector3.new(0, 0.03, -2.76),
+		muzzle = Vector3.new(0, -0.06, -2.7),
 		aim = LONG,
 		ready = LOW,
 	},

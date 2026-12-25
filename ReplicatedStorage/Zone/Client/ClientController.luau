@@ -21,6 +21,7 @@ local Rain=require(script.Parent.RainController)
 local Anomalies=require(script.Parent.AnomalyController)
 local Voice=require(script.Parent.VoiceController)
 local Beast=require(script.Parent.BeastController)
+local Lamp=require(script.Parent.LampController)
 local Collection=game:GetService("CollectionService")
 local function start(screen:ScreenGui)
 	screen.ResetOnSpawn=false
@@ -53,6 +54,7 @@ local function start(screen:ScreenGui)
 	local voice=Voice.new(s.options)
 	local beasts=Beast.new(s.options)
 	local interaction=Interact.new()
+	local lamp=Lamp.new()
 	local humanoid:Humanoid?=nil
 	local menu=true
 	local entered=false
@@ -153,6 +155,7 @@ local function start(screen:ScreenGui)
 		radio=feedback.radio,
 		boom=feedback.boom,
 		slam=feedback.slam,
+		sleep=function(duration:number,hours:number) panels.show(""); hud.sleep(duration,hours) end,
 		wound=function(model:Model?,position:Vector3,direction:Vector3,headshot:boolean,killed:boolean)
 			if model then
 				actors.hit(model,position,direction,headshot)
@@ -262,6 +265,11 @@ local function start(screen:ScreenGui)
 		held[name]=true
 		if name=="Crouch" then
 			if s.preview then crouch=not crouch else s.send("SetCrouch",not s.crouched) end
+		elseif name=="Lamp" then
+			local char=player.Character
+			local on=not (char and char:GetAttribute("ZoneLamp")==true)
+			if s.options.sound then feedback.dry() end -- щелчок выключателя
+			s.send("SetLamp",on)
 		elseif name=="Fire" then dry=false; fire()
 		elseif name=="Reload" and s.equipped and not gun.busy() then
 			if s.preview then reload(1.65)
@@ -308,7 +316,7 @@ local function start(screen:ScreenGui)
 	local keys:{[string]:{Enum.KeyCode}}={Bag={K.B,K.ButtonY},PDA={K.M,K.DPadUp},Pause={K.P,K.ButtonSelect},
 		Use={K.F,K.DPadDown},Run={K.LeftShift,K.ButtonL3},Crouch={K.C,K.ButtonB},Left={K.Q,K.ButtonL1},Right={K.E,K.ButtonR1},
 		Aim={K.MouseRightButton,K.ButtonL2},Fire={K.MouseLeftButton,K.ButtonR2},Reload={K.R,K.ButtonX},
-		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3},Bolt={K.T},Grenade={K.G},Skip={K.Space,K.ButtonA}}
+		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3},Bolt={K.T},Lamp={K.L},Grenade={K.G},Skip={K.Space,K.ButtonA}}
 	local W=require(script.Parent.Widgets)
 	local pad=W.frame(hud.root,"Touch",UDim2.new(),UDim2.fromScale(1,1),W.ink)
 	pad.BackgroundTransparency=1
@@ -324,6 +332,7 @@ local function start(screen:ScreenGui)
 		Use={text="Взять",x=-216,y=-48,size=52},Crouch={text="",glyph="crouch",x=-204,y=-108,size=44},Run={text="",glyph="run",x=-258,y=-98,size=44},
 		Grenade={text="",glyph="grenade",x=-60,y=-192,size=42},Bolt={text="",glyph="bolt",x=-110,y=-180,size=42},
 		Pause={text="II",x=-24,y=24,size=40,at="top"},PDA={text="",glyph="map",x=-70,y=24,size=40,at="top"},Bag={text="",glyph="stash",x=-116,y=24,size=40,at="top"},
+		Lamp={text="Свет",x=-160,y=-180,size=42},
 		Melee={text="3",x=-178,y=24,size=36,at="top"},Secondary={text="2",x=-218,y=24,size=36,at="top"},Primary={text="1",x=-258,y=24,size=36,at="top"},
 		Left={text="",glyph="arrow",x=30,y=-172,size=40,at="left",turn=-90},Right={text="",glyph="arrow",x=78,y=-172,size=40,at="left",turn=90},
 	}
@@ -493,6 +502,8 @@ local function start(screen:ScreenGui)
 			and (cam.CFrame.Position-head.Position).Magnitude<2))
 		if active and held.Fire and s.automatic then fire() end
 		hud.track(cam,dt)
+		lamp.set(player.Character~=nil and player.Character:GetAttribute("ZoneLamp")==true and (active or menu and entered))
+		lamp.update(cam,dt)
 		hud.hold(interaction.hold())
 		gun.update(cam,dt,{
 			active=active and s.equipped~=nil,aim=aim,phase=phase,travel=travel,sprint=pace and moving,

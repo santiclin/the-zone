@@ -4,6 +4,7 @@ local W=require(script.Parent.Widgets)
 local Art=require(script.Parent.Art)
 local Data=require(script.Parent.MockData)
 local UIS=game:GetService("UserInputService")
+local Tween=game:GetService("TweenService")
 local player=game:GetService("Players").LocalPlayer
 local U=UDim2.new
 local O=UDim2.fromOffset
@@ -266,16 +267,22 @@ local function new(root:Frame,s:Data.State)
 	local function target():(Vector3?,number,string)
 		local quest=s.quests[1]
 		local char=player.Character
-		if not quest or quest.ready or not char then return nil,0,"" end
+		if not quest or not char then return nil,0,"" end
 		local from=char:GetPivot().Position
-		if from.Y<-30 then return nil,0,"" end
-		for _,q in quest.steps do
-			if q.done then continue end
+		local deep=from.Y<-30
+		local spots:{Vector3}=if quest.back then {quest.back} else {}
+		if not quest.ready then
+			for _,q in quest.steps do
+				if not q.done then spots=q.spots or {}; break end
+			end
+		end
+		if #spots>0 then
 			local best:Vector3?,near=nil,math.huge
-			local spots:{Vector3}=q.spots or {}
 			for _,spot in spots do
 				local d=V(spot.X-from.X,spot.Z-from.Z).Magnitude
-				if d<near then best,near=spot,d end
+				-- под землёй годится только то, что в этом же подземелье
+				local reachable=if deep then spot.Y<-30 and math.abs(spot.Y-from.Y)<35 and d<200 else spot.Y>-30
+				if reachable and d<near then best,near=spot,d end
 			end
 			if not best then return nil,0,"" end
 			local angle=math.deg(math.atan2(best.X-from.X,-(best.Z-from.Z)))
@@ -453,7 +460,7 @@ local function new(root:Frame,s:Data.State)
 		if ticks%5==0 then
 			radarPins()
 			local _,far,side=target()
-			way.Text=if side=="" then "" elseif far<45 then "Это где-то рядом" else string.format("Ближайшее место: %d м, %s",math.round(far/10)*10,side)
+			way.Text=if side=="" then "" elseif far<45 then "Это где-то рядом" else string.format(if s.quests[1] and s.quests[1].ready then "Идти: %d м, %s" else "Ближайшее место: %d м, %s",math.round(far/10)*10,side)
 			local high=if step.TextBounds.Y>20 then 40 else 20
 			way.Position=O(0,24+high)
 			tip.Position=O(0,24+high+(if way.Text=="" then 0 else 20))
@@ -463,6 +470,35 @@ local function new(root:Frame,s:Data.State)
 			hour.Text=string.format("%02d:%02d",math.floor(clock),math.floor(clock%1*60))
 		end
 	end
-	return {root=hud,update=update,signal=signal,hurt=hurt,track=track,hold=hold}
+	-- Сон у костра: экран гаснет, а когда светлеет, вокруг уже утро ----------
+	local night=Instance.new("ScreenGui")
+	night.Name="ZoneSleep"
+	night.IgnoreGuiInset=true
+	night.ResetOnSpawn=false
+	night.DisplayOrder=50
+	night.Enabled=false
+	night.Parent=player:WaitForChild("PlayerGui")
+	local shade=W.frame(night,"Shade",U(),UDim2.fromScale(1,1),Color3.new(0,0,0))
+	local dream=W.label(shade,"",U(0,0,.5,-20),U(1,0,0,40),24,W.paper,W.head)
+	dream.TextXAlignment=Enum.TextXAlignment.Center
+	local sleeping=0
+	local function sleep(duration:number,hours:number)
+		sleeping+=1
+		local mine=sleeping
+		local whole=math.max(1,math.round(hours))
+		dream.Text=string.format("Вы спите %d ч",whole)
+		shade.BackgroundTransparency,dream.TextTransparency=1,1
+		night.Enabled=true
+		local fade=TweenInfo.new(duration*.25)
+		Tween:Create(shade,fade,{BackgroundTransparency=0}):Play()
+		Tween:Create(dream,fade,{TextTransparency=0}):Play()
+		task.wait(duration*.75)
+		if mine~=sleeping then return end
+		Tween:Create(shade,fade,{BackgroundTransparency=1}):Play()
+		Tween:Create(dream,fade,{TextTransparency=1}):Play()
+		task.wait(duration*.25)
+		if mine==sleeping then night.Enabled=false end
+	end
+	return {root=hud,sleep=sleep,update=update,signal=signal,hurt=hurt,track=track,hold=hold}
 end
 return {new=new}

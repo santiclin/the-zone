@@ -7,7 +7,7 @@ local Config=require(Shared.Config)
 local Factions=require(Shared.Factions)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->()}
+export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -125,7 +125,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		for _,q in v.active do
 			questTitles[q.id]=q.title
 			if not q.story then table.insert(s.sideQuests,{id=q.id,title=q.title}) end
-			table.insert(s.quests,{id=q.id,title=q.title,text=q.description,story=q.story,ready=q.ready,giver=q.giverName,reward=reward(q.rewards),steps=q.objectives})
+			table.insert(s.quests,{id=q.id,title=q.title,text=q.description,story=q.story,ready=q.ready,giver=q.giverName,reward=reward(q.rewards),steps=q.objectives,back=q.back})
 		end
 		table.sort(s.quests,function(a,b) return if a.story~=b.story then a.story else a.title<b.title end)
 		if current()=="PDA" then refresh() end
@@ -266,6 +266,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		effects.shot(origin,endpoints,weapon)
 	end)
 	Net.event(E.Explosion).OnClientEvent:Connect(effects.boom)
+	Net.event(E.Sleep).OnClientEvent:Connect(effects.sleep)
 	Net.event(E.Slam).OnClientEvent:Connect(effects.slam)
 	Net.event(E.NpcHit).OnClientEvent:Connect(effects.wound)
 	Net.event(E.AnomalyImpulse).OnClientEvent:Connect(effects.push)

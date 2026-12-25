@@ -15,6 +15,13 @@ return function(H)
 			for npc, tree in Dialogs.all() do
 				if Traders.get(npc) == nil and Traders.giver(npc) == nil then error("unknown speaker " .. npc) end
 				local seen, queue = { root = true }, { "root" }
+				if tree.intro then
+					seen.intro = true
+					table.insert(queue, "intro")
+					for _, q in tree.intro.when do
+						if Quests.get(q) == nil then error(npc .. ": missing quest " .. q) end
+					end
+				end
 				while #queue > 0 do
 					local id = table.remove(queue)
 					for _, o in tree[id].options or {} do
@@ -42,6 +49,17 @@ return function(H)
 			expect(has(log({ story_02_depot = true }), "новичку")).toBe(false)
 			expect(has(log(), "Глубине")).toBe(false)
 			expect(has(log({ story_09_depth = true }), "Глубине")).toBe(true)
+		end)
+
+		it("opens with the introduction until the first quest is taken", function()
+			local tree = Dialogs.get("trader_yakov")
+			local first = "story_01_first_steps"
+			expect(Dialog.start(tree, log())).toBe("intro")
+			expect(Dialog.start(tree, log({}, { [first] = {} }))).toBe("root")
+			expect(Dialog.start(tree, log({ [first] = true }))).toBe("root")
+			expect(Dialog.start(Dialogs.get("trader_lab"), log())).toBe("root")
+			expect(Dialog.choose(tree, "intro", 1, log())).toBe("jobs")
+			expect(Dialog.choose(tree, "intro", 0, log())).toBe("root")
 		end)
 
 		it("follows a choice, returns to the start and refuses hidden lines", function()

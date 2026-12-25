@@ -144,7 +144,7 @@ Interactive trader NPCs (`trader_yakov` in `DriftersCamp`, `trader_lab` "Док�
 - **Instance Type**: `Model` (with `PrimaryPart` = `HumanoidRootPart`, all parts `Anchored = true`)
 - **Attributes**:
   - `TraderId: string` (`"trader_yakov" | "trader_lab" | "trader_garrison"`)
-  - `DisplayName: string` (e.g. `"Старик Яков"`, `"Доктор Вельц"`, `"Прапорщик Сомов"`)
+  - `DisplayName: string` (e.g. `"Пидорович"`, `"Доктор Вельц"`, `"Прапорщик Сомов"`)
   - `Faction: string` (`"Drifters" | "Researchers" | "Bulwark" | "Scavengers" | "Garrison"`)
   - `RegionId: string`
   - `InventoryPool: string` (`"village_starter" | "research_lab" | "military_supply"`)
@@ -461,6 +461,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v6, имя торговца (2026-12-25)**: `DisplayName` у `trader_yakov` теперь `Пидорович` (`scripts/studio/rename_trader.luau`). `TraderId`, имена объектов карты и сохранения прежние. В дереве разговора может быть узел `intro` с условием `when`: он открывает разговор, пока условие верно.
 - **v6, анимации (2026-12-25)**: `ZoneState` получил значение `Rest` (сидит у костра, `HipHeight` на это время ниже). Новые атрибуты модели NPC: `ZoneStrike: number` растёт на каждом ударе или выстреле, `ZoneWindup: number` — замах в секундах. Костёр с `IsLit = false` для отдыха не годится.
 - **v6, интерфейс (2026-12-25)**: тег `Zone_MusicArea` на невидимой детали карты и её атрибут `Mood: string` — внутри играет своя музыка (сейчас только `bunker`). У `Gait` новое значение `Sit` — персонаж сидит. Клиент ставит всем `ProximityPrompt` `Style = Custom` и рисует подсказку сам; действия и клавиши прежние. Серверные remotes не менялись.
 - **v6, баланс (2026-12-25)**: remotes и формат сохранений не менялись. `Zone_PlayerSpawn`: новые точки `crossroads_campfire_01`, `swamp_campfire_01`; сервер берёт сохранённую точку или ближайшую к ней без врагов в радиусе `Config.Death.RespawnClearRadius`. `Zone_Anomaly` типов `Psi` и `Acid`: `Damage` — урон в секунду, у остальных — за срабатывание. `giver_tavern` стал торговцем: тег `Zone_Trader`, `TraderId = giver_tavern`, `InventoryPool = tavern_supply`, прежний `GiverId` снят, задания и id те же. `Count` у точек врагов на пути сюжета уменьшен (`scripts/studio/story_groups.luau`). Враждебный отряд симуляции не появляется рядом с игроком, если врагов станет больше `Config.ALife.MaxFoes` или игрок стрелял меньше `FightGrace` секунд назад. Погибшего во время выброса этот выброс больше не ранит.

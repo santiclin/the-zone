@@ -5,11 +5,13 @@ export type Condition = {
 	done: string?, -- задание выполнено
 	undone: string?, -- задание ещё не выполнено
 	active: string?, -- задание взято
+	untouched: string?, -- задание ещё не брали
 }
 
 export type Option = { text: string, to: string, when: Condition? }
-export type Node = { text: string, options: { Option }? }
-export type Tree = { [string]: Node } -- корневой узел всегда "root"
+export type Node = { text: string, options: { Option }?, when: Condition? }
+-- Корневой узел всегда "root". Узел "intro" (знакомство) открывает разговор, пока верно его условие when.
+export type Tree = { [string]: Node }
 
 export type Log = { active: { [string]: any }, completed: { [string]: any } }
 export type Choice = { index: number, text: string }
@@ -31,7 +33,16 @@ local function allowed(when: Condition?, log: Log): boolean
 	if when.active and not log.active[when.active] then
 		return false
 	end
+	if when.untouched and (log.active[when.untouched] or log.completed[when.untouched]) then
+		return false
+	end
 	return true
+end
+
+-- С какого узла начинается разговор.
+function Dialog.start(tree: Tree, log: Log): string
+	local intro = tree.intro
+	return if intro and allowed(intro.when, log) then "intro" else "root"
 end
 
 -- Текст узла и доступные реплики. Из любого узла, кроме корня, можно вернуться (index 0).

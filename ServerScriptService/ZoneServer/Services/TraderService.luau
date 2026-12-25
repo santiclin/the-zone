@@ -94,6 +94,12 @@ local function talk(s: Session, npcId: string, fallback: string): (string, { Typ
 	return Dialog.view(tree, node or "root", s.profile.quests)
 end
 
+-- Откуда начать разговор: при первой встрече со знакомства.
+local function firstNode(s: Session, npcId: string): string?
+	local tree = Dialogs.get(npcId)
+	return if tree then Dialog.start(tree, s.profile.quests) else nil
+end
+
 local function traderView(s: Session, t: Trader): Types.TraderView
 	local attitude: Economy.Attitude = attitudeOf(s, t.faction)
 	local stock: { Types.TraderStockEntry } = {}
@@ -219,7 +225,7 @@ local function openTrader(player: Player, t: Trader)
 	if os.clock() >= t.restockAt then
 		restock(t, Markers.str(t.inst, "InventoryPool", nil) or (Traders.get(t.id) or { pool = "village_starter" }).pool)
 	end
-	s.interaction = { kind = "Trader", id = t.id, position = anchorPosition(t.inst) }
+	s.interaction = { kind = "Trader", id = t.id, position = anchorPosition(t.inst), node = firstNode(s, t.id) }
 	QuestService.talked(s, t.id)
 	Net.send(player, "TraderOpen", traderView(s, t))
 end
@@ -233,7 +239,7 @@ local function openGiver(player: Player, g: Giver)
 		PlayerService.notify(player, "Danger", g.name .. " не станет с вами разговаривать")
 		return
 	end
-	s.interaction = { kind = "Dialog", id = g.id, position = anchorPosition(g.inst) }
+	s.interaction = { kind = "Dialog", id = g.id, position = anchorPosition(g.inst), node = firstNode(s, g.id) }
 	QuestService.talked(s, g.id)
 	Net.send(player, "DialogOpen", dialogView(s, g))
 end

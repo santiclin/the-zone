@@ -196,9 +196,9 @@ function DevService.buildTestMap()
 	tag(fire, Tags.Campfire, { CampfireId = "dev_fire", RegionId = "drifters_camp", IsLit = true, WarmthRadius = 16 })
 
 	-- торговцы и квестодатели
-	tag(npcDummy("Старик Яков", at(-12, 0, -10), Color3.fromRGB(120, 100, 70)), Tags.Trader, {
+	tag(npcDummy("Пидорович", at(-12, 0, -10), Color3.fromRGB(120, 100, 70)), Tags.Trader, {
 		TraderId = "trader_yakov",
-		DisplayName = "Старик Яков",
+		DisplayName = "Пидорович",
 		Faction = "Drifters",
 		InventoryPool = "village_starter",
 	})

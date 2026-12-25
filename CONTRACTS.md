@@ -301,7 +301,7 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
 
 ## 5. Server Gameplay Contracts (Claude Code)
 
-Версия серверного контракта: **6** (`Config.ContractVersion`). Изменения — §5.12. Источник правды по типам: `ReplicatedStorage/Zone/Shared/Types.luau`.
+Версия серверного контракта: **7** (`Config.ContractVersion`). Изменения — §5.12. Источник правды по типам: `ReplicatedStorage/Zone/Shared/Types.luau`.
 
 ### 5.1 Общие модули `ReplicatedStorage.Zone.Shared`
 
@@ -351,6 +351,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `Death` | `DeathInfo` | смерть: причина, время возрождения, позиция тайника |
 | `Respawned` | — | персонаж возродился |
 | `ReloadState` | `reloading, duration` | перезарядка началась или закончилась |
+| `Sleep` | `duration, hours` | игрок уснул у костра: экран гаснет на `duration` секунд |
 | `ItemUsed` | `itemId, duration` | началось применение расходника (анимация, прогресс) |
 
 ### 5.4 Клиент → сервер (RemoteEvent, без ответа)
@@ -363,6 +364,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `SwitchWeapon` | `slot: "Primary"\|"Secondary"\|"Melee"\|nil` | слот не пуст |
 | `SetSprint` | `sprinting: boolean` | выносливость и перегруз. `WalkSpeed` выставляет **сервер**. `true` поднимает из приседа |
 | `SetCrouch` | `crouching: boolean` | стойку, скорость и прыжок задаёт **сервер**, см. §5.11 |
+| `SetLamp` | `on: boolean` | живой персонаж; ставит атрибут персонажа `ZoneLamp` |
 | `CloseInteraction` | — | — |
 
 Клиент рисует выстрел сразу (трассер, звук, отдача), а хитмаркер берёт только из `HitConfirm`. `shotId` — монотонный счётчик клиента.
@@ -466,6 +468,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v7, ночь и подсказки (2026-12-25)**: `Config.ContractVersion` приведён к 7. Событие `Sleep(duration, hours)`, запрос `SetLamp(on)`, атрибут персонажа `ZoneLamp: boolean`. Сервер ставит `Lighting.ClockTime` при сне (часы дальше ведёт `ZoneWorldAtmosphere`). `QuestView.back: Vector3?` — место заказчика у выполненного задания; в `objectives[].spots` бывают точки с Y ниже −30 (подземелья), рядом с ними всегда есть спуск на поверхности. У цели `Collect` значение `source = "anomaly"` — места артефактов уровня 1–2. Подсказка костра висит на `Attachment` `ZoneFlame`. Аномалия с `IsActive` может разрядиться и об NPC.
 - **v7, падение тел и подсказки (2026-12-25)**: новый тег `Zone_Corpse` вешается на модель убитого NPC. Перед ним сервер ставит атрибуты `ZoneFall: Vector3` (направление удара), `ZoneFallAt: Vector3` (место попадания), `ZoneFallHead: boolean`. Настоящая модель замирает и скрыта, клиент роняет её копию в `Workspace.ZoneBodies` и переносит подсказки к телу. В `QuestView.objectives` добавлены `hint: string?` и `spots: {Vector3}?` (где искать), в `QuestObjectiveDef` — `hint` и `source` (с кого добывают предмет). Маркер `Zone_NpcSpawn` понимает `GuardPost`. Убийство бандита, который гнался за игроком, засчитывается игроку, даже если добили бродяги. Группы столкновений: `ZoneNpc`, `ZoneBody`. Сохранения не менялись.
 - **v7, насыпь (2026-12-25)**: remotes и сохранения не менялись. Центр `railway_station` в `Data/Regions` теперь `(-30, 16, -250)`, южнее насыпи. Убраны связи `swamps`–`military_base`, `swamps`–`research_institute`, `vehicle_graveyard`–`abandoned_factory`, добавлена `drifters_camp`–`vehicle_graveyard`. Новое поле `RegionDef.via` и `Regions.path(a, b)`: путь отряда к соседу ломаной через проход под мостом. Новая точка `NpcSpawn_RailNorth`, новые `ContainerId`: `rail_blockpost_01`, `road_farm_01`, `road_convoy_01`, `road_camp_01`.
 - **v7, оружие с тел (2026-12-25)**: у тела с тегом `Zone_Stash` (`StashKind = "Corpse"`) может быть второй `ProximityPrompt` «Подобрать» на `Weapon.Handle`. Когда оружие забрали, модель `Weapon` исчезает из тела.

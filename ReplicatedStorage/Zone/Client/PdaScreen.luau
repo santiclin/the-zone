@@ -1,0 +1,303 @@
+--!strict
+-- КПК: карта местности, журнал, справочник и отношения группировок.
+local W=require(script.Parent.Widgets)
+local Art=require(script.Parent.Art)
+local Types=require(script.Parent.ScreenTypes)
+local player=game:GetService("Players").LocalPlayer
+local U=UDim2.new
+local O=UDim2.fromOffset
+local V=Vector2.new
+local rgb=Color3.fromRGB
+local endingNames:{[string]:string}={tuned="Настройка",silence="Тишина",open_air="Открытый эфир"}
+local tabs={{"Карта","map"},{"Журнал","journal"},{"Справочник","info"},{"Люди","people"}}
+-- Что показано на карте и какие записи открыты: переживает перерисовку страницы.
+local zoom=1.6
+local centre:Vector2?=nil
+local quest=""
+local article=1
+local function markPlayer():(Vector2?,number)
+	local char=player.Character
+	if not char then return nil,0 end
+	local at=char:GetPivot()
+	if at.Position.Y<-30 then return nil,0 end
+	return Art.project(at.Position.X,at.Position.Z),math.deg(math.atan2(at.LookVector.X,-at.LookVector.Z))
+end
+local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
+	local s=c.s
+	local listW=if c.tall then 0 else (if c.compact then 170 else 196)
+	local viewW=if c.tall then w else w-listW-10
+	local viewH=if c.tall then h-150 else h
+	local view=W.frame(area,"Map",O(0,0),O(viewW,viewH),rgb(16,20,15))
+	view.ClipsDescendants=true
+	view.Active=true
+	local ratio=Art.ground.depth/Art.ground.width
+	local sheet=W.ground(view,rgb(214,218,190))
+	local pins=W.box(sheet,"Pins",U(),U(1,0,1,0))
+	for i=1,9 do
+		W.frame(pins,"Grid",U(i/10,0,0,0),U(0,1,1,0),rgb(20,26,18)).BackgroundTransparency=.72
+		W.frame(pins,"Grid",U(0,0,i/10,0),U(1,0,0,1),rgb(20,26,18)).BackgroundTransparency=.72
+	end
+	local at,turn=markPlayer()
+	if not centre then centre=at or V(.5,.75) end
+	local function place()
+		local mapW=viewW*zoom
+		local mapH=mapW*ratio
+		local mid=centre or V(.5,.5)
+		local halfX,halfY=math.min(.5,viewW/mapW/2),math.min(.5,viewH/mapH/2)
+		mid=V(math.clamp(mid.X,halfX,1-halfX),math.clamp(mid.Y,halfY,1-halfY))
+		centre=mid
+		sheet.Size=O(mapW,mapH)
+		sheet.Position=O(viewW/2-mid.X*mapW,viewH/2-mid.Y*mapH)
+	end
+	local function look(p:Vector2) centre=p; place() end
+	for _,region in Art.regions do
+		if not region.x or not region.z then continue end
+		local p=Art.project(region.x,region.z)
+		local b=Instance.new("TextButton")
+		b.Name="Region "..region.name
+		b.BackgroundTransparency=1
+		b.AnchorPoint=V(.5,.5)
+		b.Position=U(p.X,0,p.Y,0)
+		b.Size=O(130,22)
+		b.Font=W.head
+		b.TextSize=15
+		b.Text=region.name
+		b.TextColor3=rgb(240,232,204)
+		b.TextStrokeColor3=rgb(14,16,12)
+		b.TextStrokeTransparency=.15
+		b.Parent=pins
+		b.Activated:Connect(function() c.click(); look(p) end)
+	end
+	type Pin={text:string,glyph:string,color:Color3,at:Vector2}
+	local list:{Pin}={}
+	if at then table.insert(list,{text="Вы здесь",glyph="arrow",color=rgb(255,206,96),at=at}) end
+	if s.stash then table.insert(list,{text="Потерянный рюкзак",glyph="stash",color=W.paper,at=Art.project(s.stash.X,s.stash.Z)}) end
+	if s.eventPoint and s.eventEnds>workspace:GetServerTimeNow() then
+		local drop=s.eventName=="SupplyDrop"
+		table.insert(list,{text=if drop then "Сброс припасов" else "Стая мутантов",glyph=if drop then "stash" else "skull",color=W.red,at=Art.project(s.eventPoint.X,s.eventPoint.Z)})
+	end
+	for i,pin in list do
+		local back=W.frame(pins,"Pin",U(pin.at.X,0,pin.at.Y,0),O(26,26),rgb(14,16,12))
+		back.AnchorPoint=V(.5,.5)
+		back.BackgroundTransparency=.3
+		Instance.new("UICorner",back).CornerRadius=UDim.new(1,0)
+		W.stroke(back,pin.color,1.5)
+		local g=W.glyph(back,pin.glyph,O(4,4),18,pin.color)
+		if pin.glyph=="arrow" then g.Rotation=turn end
+		back.ZIndex=5+i
+	end
+	place()
+	local function scale(k:number) zoom=math.clamp(zoom*k,1,4); place() end
+	local from:Vector2?=nil
+	view.InputBegan:Connect(function(input:InputObject)
+		if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then from=V(input.Position.X,input.Position.Y) end
+	end)
+	view.InputEnded:Connect(function(input:InputObject)
+		if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then from=nil end
+	end)
+	view.MouseLeave:Connect(function() from=nil end)
+	view.InputChanged:Connect(function(input:InputObject)
+		if input.UserInputType==Enum.UserInputType.MouseWheel then scale(if input.Position.Z>0 then 1.2 else 1/1.2); return end
+		local start=from
+		if not start or not centre then return end
+		local now=V(input.Position.X,input.Position.Y)
+		local size=sheet.AbsoluteSize
+		centre-=V((now.X-start.X)/size.X,(now.Y-start.Y)/size.Y)
+		from=now
+		place()
+	end)
+	-- Масштаб, список меток, координаты.
+	local lx=if c.tall then 0 else viewW+10
+	local ly=if c.tall then viewH+8 else 0
+	local lw=if c.tall then w else listW
+	W.button(area,"−",O(lx,ly),O(44,36),function() c.click(); scale(1/1.4) end)
+	W.button(area,"+",O(lx+48,ly),O(44,36),function() c.click(); scale(1.4) end)
+	local region=Art.regions[tostring(player:GetAttribute("ZoneRegion") or "")]
+	local rowsY=ly+44
+	local rows=c.scroll(area,"Pins",O(lx,rowsY),O(lw,if c.tall then h-rowsY else h-44-(if c.compact then 0 else 92)))
+	for i,pin in list do
+		local b=W.button(rows,pin.text,O(0,(i-1)*42),O(lw-8,38),function() c.click(); look(pin.at) end,false,pin.glyph)
+		local g=b:FindFirstChild("Glyph")
+		if g and g:IsA("ImageLabel") then g.ImageColor3=pin.color end
+	end
+	c.fit(rows,#list*42)
+	if not at then W.label(rows,"Под землёй сигнала нет.",O(2,#list*42),O(lw-10,40),14,W.dim) end
+	if not c.compact then
+		W.label(area,"МЕСТО",O(lx,h-86),O(lw,16),12,W.dim,W.mono)
+		W.label(area,if region then region.name else "Окраина",O(lx,h-70),O(lw,24),17,W.paper,W.head)
+		local char=player.Character
+		local pos=if char then char:GetPivot().Position else Vector3.zero
+		W.label(area,string.format("X %04d\nY %04d",pos.X+1000,2000-pos.Z),O(lx,h-42),O(lw,38),13,W.sage,W.mono)
+	end
+end
+-- Список записей и открытая запись рядом (или под ним на вертикальном экране).
+type Entry={text:string,glyph:string,on:boolean,fn:()->()}
+local function split(area:Frame,c:Types.Ctx,w:number,h:number,name:string,entries:{Entry}):(ScrollingFrame,number)
+	local listW=if c.tall then w else math.floor(w*(if c.compact then .38 else .34))
+	local listH=if c.tall then math.min(#entries*42+4,h*.36) else h
+	local list=c.scroll(area,name.."List",O(0,0),O(listW,listH))
+	for i,e in entries do
+		local b=W.button(list,e.text,O(0,(i-1)*42),O(listW-10,38),function() c.click(); e.fn() end,e.on,e.glyph)
+		local caption=b:FindFirstChild("Caption")
+		if caption and caption:IsA("TextLabel") then caption.TextTruncate=Enum.TextTruncate.AtEnd end
+	end
+	c.fit(list,#entries*42)
+	if c.tall then
+		W.frame(area,"Rule",O(0,listH+5),O(w,1),W.key)
+		return c.scroll(area,name.."Text",O(0,listH+12),O(w,h-listH-12)),w-14
+	end
+	W.frame(area,"Rule",O(listW+4,0),O(1,h),W.key)
+	return c.scroll(area,name.."Text",O(listW+16,0),O(w-listW-16,h)),w-listW-32
+end
+local function writer(page:ScrollingFrame,room:number):((string,number,Color3,Enum.Font?)->(),()->number,(number)->())
+	local y=0
+	return function(str:string,px:number,color:Color3,font:Enum.Font?)
+		local high=W.tall(str,px,room)
+		W.label(page,str,O(0,y),O(room,high),px,color,font).TextYAlignment=Enum.TextYAlignment.Top
+		y+=high+5
+	end,function() return y end,function(n:number) y+=n end
+end
+local function drawJournal(area:Frame,c:Types.Ctx,w:number,h:number)
+	local s=c.s
+	if s.preview and s.accepted and #s.quests==0 then
+		s.quests={{id="preview",title="Пропавший дозор",text="Дозор ушёл к вышке у насыпи и не вернулся.",story=true,ready=false,giver="Седой",reward="",steps={{text="Проверить вышку",current=0,required=1,done=false}}}}
+	end
+	local open=s.quests[1]
+	for _,q in s.quests do if q.id==quest then open=q end end
+	local entries:{Entry}={}
+	for _,q in s.quests do
+		table.insert(entries,{text=q.title,glyph=if q.ready then "shield" elseif q.story then "quest" else "journal",on=q==open,fn=function() quest=q.id; c.ask(""); c.draw() end})
+	end
+	if s.ending then
+		table.insert(entries,{text="Итог: "..(endingNames[s.ending] or "история завершена"),glyph="emission",on=false,fn=function() c.show("Ending") end})
+	end
+	local page,room=split(area,c,w,h,"Journal",entries)
+	local add,where,gap=writer(page,room)
+	if not open then
+		add("Активных заданий нет",19,W.paper,W.head)
+		add("Поговорите с торговцами и жителями лагерей: работа в Зоне есть всегда.",15,W.dim)
+		add("Выполнено заданий: "..s.finished,14,W.sage,W.mono)
+		c.fit(page,where())
+		return
+	end
+	add(open.title,20,W.brass,W.head)
+	add((if open.story then "Основная линия" else "Поручение").."  •  "..open.giver,14,W.dim)
+	gap(2)
+	add(open.text,15,W.paper)
+	gap(6)
+	for _,step in open.steps do
+		local y=where()
+		local done=step.done
+		W.stroke(W.frame(page,"Box",O(2,y+4),O(11,11),if done then W.sage else W.ink),if done then W.sage else W.dim,1)
+		local str=step.text..(if step.required>1 then "   "..step.current.." / "..step.required else "")
+		local high=W.tall(str,15,room-26)
+		W.label(page,str,O(24,y),O(room-26,high),15,if done then W.dim else W.paper).TextYAlignment=Enum.TextYAlignment.Top
+		gap(high+5)
+	end
+	if open.ready then add("Всё сделано. Вернитесь: "..open.giver,15,W.sage) end
+	if open.reward~="" then
+		gap(4)
+		add("НАГРАДА",12,W.dim,W.mono)
+		add(open.reward,15,W.brass)
+	end
+	for i,side in s.sideQuests do
+		if side.id~=open.id then continue end
+		local token="quest:"..side.id
+		local sure=c.asked(token)
+		gap(8)
+		W.button(page,if sure then "Точно отказаться?" else "Отказаться от задания",O(0,where()),O(math.min(room,220),38),function()
+			c.click()
+			if sure then c.request("abandon",i) else c.ask(token) end
+		end,sure)
+		gap(42)
+	end
+	gap(6)
+	add("Выполнено заданий: "..s.finished,13,W.dim,W.mono)
+	c.fit(page,where())
+end
+local articles={
+	{"Выброс","emission","После сигнала тревоги остаётся примерно полторы минуты. Бегите в укрытие: пока идёт тревога, ближние отмечены на мини-карте. Под землёй безопаснее, на открытой местности выброс смертелен."},
+	{"Радиация","radiation","Треск счётчика предупреждает о фоне. Малая доза выходит сама за несколько минут, большая отнимает здоровье. Уйдите с пятна, затем примите антирад. Костюм с защитой от радиации копит дозу медленнее."},
+	{"Аномалии","electric","Аномалию выдаёт дрожание воздуха, пар или искры. Бросьте болт [T]: он разрядит ловушку на несколько секунд, и этого хватит, чтобы проскочить. Электричество, жар и химия требуют разной защиты."},
+	{"Артефакты","chemical","Артефакты рождаются рядом с аномалиями. С детектором в рюкзаке внизу мини-карты появляется уровень сигнала: чем он выше, тем ближе находка. Чтобы свойства работали, артефакт нужно надеть в контейнер костюма. Многие из них излучают."},
+	{"Раны","blood","Пули и когти вызывают кровотечение, и здоровье уходит, пока его не остановить. Бинт лучше всего закрывает рану, аптечка возвращает здоровье. Применение занимает время, поэтому сначала спрячьтесь."},
+	{"Голод и жажда","food","Значок еды или воды желтеет, когда пора подкрепиться, и краснеет, когда организм уже сдаёт. Держите при себе хотя бы одну банку и флягу."},
+	{"Вес","weight","До 50 кг вы идёте свободно, дальше шаг становится тяжёлым, а потом вы едва плетётесь. Лишнее продайте. Некоторые костюмы и артефакты прибавляют запас веса."},
+	{"Оружие","wrench","Оружие и броня изнашиваются. Полоска под ячейкой показывает состояние. Починить вещь может торговец. Глушитель, прицел и магазин ставятся прямо из рюкзака: выберите оружие и нажмите нужную кнопку."},
+	{"Смерть","skull","После гибели рюкзак и часть денег остаются там, где вы упали. Надетое остаётся при вас. Место отмечено на карте, но рюкзак лежит только двадцать минут."},
+}
+local function drawInfo(area:Frame,c:Types.Ctx,w:number,h:number)
+	local entries:{Entry}={}
+	for i,a in articles do
+		table.insert(entries,{text=a[1],glyph=a[2],on=i==article,fn=function() article=i; c.draw() end})
+	end
+	local page,room=split(area,c,w,h,"Info",entries)
+	local a=articles[article]
+	local add,where,gap=writer(page,room)
+	W.glyph(page,a[2],O(0,0),40,W.brass)
+	W.label(page,a[1],O(52,0),O(room-52,40),22,W.brass,W.head)
+	gap(52)
+	add(a[3],16,W.paper)
+	if c.s.known then gap(8); add("Седой: проводник из деревни. Ищет дозор.",15,W.dim) end
+	c.fit(page,where())
+end
+local attitudes:{[string]:{any}}={Friendly={"друзья",W.sage},Neutral={"нейтрально",W.dim},Hostile={"враги",W.red}}
+local function drawPeople(area:Frame,c:Types.Ctx,w:number,h:number)
+	local s=c.s
+	local page=c.scroll(area,"People",O(0,0),O(w,h))
+	local room=w-14
+	local cols=if room>620 then 2 else 1
+	local cw=math.floor((room-(cols-1)*10)/cols)
+	local tops={0,0}
+	for i,f in s.factions do
+		local col=(i-1)%cols+1
+		local note=W.tall(f.note,13,cw-26)
+		local high=58+note
+		local card=W.frame(page,f.id,O((col-1)*(cw+10),tops[col]),O(cw,high),rgb(24,30,23))
+		card.BackgroundTransparency=.25
+		W.frame(card,"Colour",U(),U(0,4,1,0),f.color)
+		W.label(card,f.name,O(14,4),O(cw-130,24),17,W.paper,W.head)
+		local mood=attitudes[f.attitude] or attitudes.Neutral
+		local value=W.label(card,mood[1].."  "..(if f.value>0 then "+" else "")..math.round(f.value),O(cw-126,4),O(118,24),14,mood[2])
+		value.TextXAlignment=Enum.TextXAlignment.Right
+		-- Шкала от −1000 до +1000 с нулём посередине.
+		local track=W.frame(card,"Track",O(14,34),O(cw-28,5),rgb(8,10,8))
+		local part=math.clamp(f.value/1000,-1,1)/2
+		W.frame(track,"Level",U(if part<0 then .5+part else .5,0,0,0),U(math.abs(part),0,1,0),if part<0 then W.red else W.sage)
+		W.frame(track,"Zero",U(.5,0,0,-2),O(1,9),W.dim)
+		W.label(card,f.note,O(14,46),O(cw-26,note),13,W.dim).TextYAlignment=Enum.TextYAlignment.Top
+		tops[col]+=high+8
+	end
+	if #s.factions==0 then W.label(page,"Сведений пока нет.",O(0,0),O(room,24),15,W.dim) end
+	c.fit(page,math.max(tops[1],tops[2]))
+end
+local function draw(body:Frame,c:Types.Ctx)
+	local w,h=c.size.X,c.size.Y
+	local high=if c.compact then 36 else 32
+	local each=math.floor(w/#tabs)
+	for i,t in tabs do
+		local on=c.tab==i
+		local b=Instance.new("ImageButton")
+		b.Name="Tab"..i
+		b.BackgroundTransparency=1
+		b.AutoButtonColor=false
+		b.Image=Art.tab
+		b.ScaleType=Enum.ScaleType.Slice
+		b.SliceCenter=Rect.new(20,20,300,48)
+		b.SliceScale=.5
+		b.ImageColor3=if on then rgb(255,226,160) else rgb(150,160,140)
+		b.Position=O((i-1)*each,0)
+		b.Size=O(each-4,high)
+		b.Parent=body
+		local tint=if on then W.brass else W.dim
+		local short=each<96
+		W.glyph(b,t[2],if short then U(.5,-10,.5,-10) else U(0,10,.5,-9),if short then 20 else 18,tint)
+		if not short then W.label(b,t[1],O(34,0),O(each-42,high),16,if on then W.paper else W.dim,W.head).TextTruncate=Enum.TextTruncate.AtEnd end
+		b.Activated:Connect(function() c.click(); c.tab=i; c.draw() end)
+	end
+	W.frame(body,"Line",O(0,high+3),O(w-4,1),W.key)
+	local area=W.box(body,"Screen",O(0,high+10),O(w,h-high-10))
+	local pages={drawMap,drawJournal,drawInfo,drawPeople}
+	pages[c.tab](area,c,w,h-high-10)
+end
+return {draw=draw,tabs=tabs,opened=function() centre=nil end}

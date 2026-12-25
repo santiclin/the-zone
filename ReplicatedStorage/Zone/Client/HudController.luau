@@ -1,118 +1,419 @@
 --!strict
+-- Полевой HUD: мини-карта в корпусе прибора, табличка оружия с полосами, значки состояний, лента сообщений.
 local W=require(script.Parent.Widgets)
-local U=UDim2.new
+local Art=require(script.Parent.Art)
 local Data=require(script.Parent.MockData)
+local UIS=game:GetService("UserInputService")
+local player=game:GetService("Players").LocalPlayer
+local U=UDim2.new
+local O=UDim2.fromOffset
+local V=Vector2.new
+local rgb=Color3.fromRGB
+local SPAN=190 -- сколько studs видно на мини-карте
 local function new(root:Frame,s:Data.State)
-	local hud=W.frame(root,"HUD",U(),U(1,0,1,0),W.ink)
-	hud.BackgroundTransparency=1
-	local block=W.frame(hud,"Vitals",U(0,14,1,-174),U(0,216,0,160),W.ink)
-	block.BackgroundTransparency=.11
-	local rows:{[string]:{bar:Frame,num:TextLabel}}={}
-	for i,title in {"Здоровье","Силы","Еда","Вода","Радиация"} do
-		local y=7+(i-1)*20
-		W.label(block,title,U(0,10,0,y),U(0,74,0,18),13,W.paper)
-		local line=W.frame(block,"Track",U(0,85,0,y+7),U(0,82,0,5),W.key)
-		local bar=W.frame(line,"Level",U(),U(),if i==5 then W.brass else W.sage)
-		local num=W.label(block,"",U(0,175,0,y),U(0,31,0,18),13,W.paper)
-		num.TextXAlignment=Enum.TextXAlignment.Right
-		rows[title]={bar=bar,num=num}
+	local hud=W.box(root,"HUD",U(),U(1,0,1,0))
+	local function group(name:string,size:Vector2,anchor:Vector2):(Frame,UIScale)
+		local g=W.box(hud,name,U(),O(size.X,size.Y))
+		g.AnchorPoint=anchor
+		local scale=Instance.new("UIScale")
+		scale.Parent=g
+		return g,scale
 	end
-	local weight=W.label(block,"",U(0,10,0,108),U(1,-16,0,21),13,W.paper)
-	local injury=W.label(block,"",U(0,10,0,130),U(1,-16,0,22),13,W.brass)
-	local detector=W.frame(hud,"Detector",U(0,14,1,-206),U(0,216,0,27),W.ink)
-	detector.BackgroundTransparency=.11
+
+	-- Мини-карта -----------------------------------------------------------------
+	local radar,radarScale=group("Radar",V(184,226),V(0,0))
+	local face=W.frame(radar,"Face",O(18,18),O(148,148),rgb(13,17,13))
+	Instance.new("UICorner",face).CornerRadius=UDim.new(1,0)
+	-- CanvasGroup обрезает содержимое по скруглению, обычный Frame так не умеет.
+	local lens=Instance.new("CanvasGroup")
+	lens.Name="Lens"
+	lens.BackgroundTransparency=1
+	lens.ClipsDescendants=true
+	lens.Size=U(1,0,1,0)
+	lens.Parent=face
+	Instance.new("UICorner",lens).CornerRadius=UDim.new(1,0)
+	local ground=W.ground(lens,rgb(196,204,170))
+	local wide=148*Art.ground.width/SPAN
+	local deep=148*Art.ground.depth/SPAN
+	ground.Size=O(wide,deep)
+	local lost=W.label(face,"НЕТ СИГНАЛА",U(0,0,.5,-10),U(1,0,0,20),14,W.dim,W.head)
+	lost.TextXAlignment=Enum.TextXAlignment.Center
+	local pins=W.box(face,"Pins",U(),U(1,0,1,0))
+	local arrow=W.glyph(face,"arrow",U(.5,-9,.5,-9),18,rgb(255,214,120))
+	W.image(radar,"Case",Art.ring,U(),O(184,184))
+	local north=W.label(radar,"С",O(82,14),O(20,18),15,W.brass,W.head)
+	north.TextXAlignment=Enum.TextXAlignment.Center
+	north.TextStrokeTransparency=.2
+	local board=W.strip(radar,O(14,186),O(156,34))
+	local place=W.label(board,"",U(0,8,0,2),U(1,-16,0,16),14,W.paper,W.head)
+	place.TextXAlignment=Enum.TextXAlignment.Center
+	place.TextTruncate=Enum.TextTruncate.AtEnd
+	place.TextWrapped=false
+	local hour=W.label(board,"",U(0,8,0,17),U(1,-16,0,14),12,W.brass,W.mono)
+	hour.TextXAlignment=Enum.TextXAlignment.Center
+
+	-- Детектор -------------------------------------------------------------------
+	local detector,detectorScale=group("Detector",V(184,34),V(0,0))
+	W.strip(detector,U(),U(1,0,1,0))
+	W.glyph(detector,"bolt",O(10,8),18,W.brass)
+	local level=W.bar(detector,O(36,14),O(136,7),W.brass)
 	detector.Visible=false
-	W.label(detector,"Сверчок",U(0,10,0,4),U(0,74,0,18),13,W.paper)
-	local scale=W.frame(detector,"Track",U(0,85,0,11),U(0,121,0,5),W.key)
-	local level=W.frame(scale,"Level",U(),U(),W.brass)
-	local function signal(value:number)
-		detector.Visible=value>0
-		if value>0 then level.Size=U(math.clamp(value,0,1),0,1,0) end
+
+	-- Оружие, здоровье и силы ----------------------------------------------------
+	local gun,gunScale=group("Weapon",V(300,104),V(1,1))
+	W.image(gun,"Case",Art.weapon,U(),U(1,0,1,0))
+	local picture=W.image(gun,"Gun","",O(18,14),O(164,52))
+	picture.ScaleType=Enum.ScaleType.Fit
+	local empty=W.label(gun,"РУКИ СВОБОДНЫ",O(18,14),O(164,52),15,W.dim,W.head)
+	empty.TextXAlignment=Enum.TextXAlignment.Center
+	local wear=W.bar(gun,O(20,63),O(160,3),W.sage)
+	local rounds=W.label(gun,"",O(200,15),O(86,32),30,W.paper,W.head)
+	rounds.TextXAlignment=Enum.TextXAlignment.Center
+	local reserve=W.label(gun,"",O(200,46),O(86,18),13,W.dim,W.body)
+	reserve.TextXAlignment=Enum.TextXAlignment.Center
+	local health=W.bar(gun,O(13,78),O(274,6),rgb(196,58,44))
+	local stamina=W.bar(gun,O(13,90),O(274,4),rgb(116,158,190))
+
+	-- Подсумок: болты, гранаты, стойка -------------------------------------------
+	local pouch,pouchScale=group("Pouch",V(150,26),V(1,1))
+	local stance=W.glyph(pouch,"stand",O(122,0),26,W.paper)
+	local function counter(name:string,x:number):(ImageLabel,TextLabel)
+		local g=W.glyph(pouch,name,O(x,4),18,W.paper)
+		local l=W.label(pouch,"",O(x+22,3),O(34,20),16,W.paper,W.head)
+		l.TextStrokeTransparency=.3
+		return g,l
 	end
-	local progress=W.frame(hud,"UseProgress",U(.5,-90,.5,55),U(0,180,0,5),W.ink)
-	local fill=W.frame(progress,"Fill",U(),U(),W.sage)
+	local boltIcon,boltCount=counter("bolt",0)
+	local nadeIcon,nadeCount=counter("grenade",58)
+
+	-- Значки состояний -----------------------------------------------------------
+	local column,columnScale=group("Conditions",V(34,240),V(1,1))
+	local list=Instance.new("UIListLayout")
+	list.VerticalAlignment=Enum.VerticalAlignment.Bottom
+	list.Padding=UDim.new(0,5)
+	list.Parent=column
+	local signs:{[string]:ImageLabel}={}
+	local holders:{[string]:ImageLabel}={}
+	for _,name in {"blood","radiation","food","water","weight","emission"} do
+		local back=W.image(column,name,Art.slot,U(),O(34,34))
+		back.ImageColor3=rgb(200,200,186)
+		back.Visible=false
+		holders[name]=back
+		signs[name]=W.glyph(back,name,O(6,6),22,W.sage)
+	end
+	-- 0 нет, 1 терпимо, 2 плохо, 3 опасно
+	local tones={rgb(150,190,96),rgb(232,190,70),rgb(222,66,44)}
+	local function sign(name:string,grade:number)
+		holders[name].Visible=grade>0
+		if grade>0 then signs[name].ImageColor3=tones[grade] end
+	end
+
+	-- Текущее задание ------------------------------------------------------------
+	local task_,taskScale=group("Objective",V(290,70),V(1,0))
+	local mark=W.glyph(task_,"quest",O(268,4),20,W.brass)
+	local goal=W.label(task_,"",O(0,0),O(260,24),17,W.brass,W.head)
+	local step=W.label(task_,"",O(0,24),O(260,44),15,W.paper,W.body)
+	for _,l in {goal,step} do
+		l.TextXAlignment=Enum.TextXAlignment.Right
+		l.TextStrokeTransparency=.35
+	end
+	step.TextYAlignment=Enum.TextYAlignment.Top
+
+	-- Лента сообщений ------------------------------------------------------------
+	local feed,feedScale=group("Feed",V(360,150),V(0,1))
+	type Line={row:Frame,text:TextLabel,icon:ImageLabel,born:number}
+	local lines:{Line}={}
+	local said=""
+	local function push(text:string)
+		local row=W.frame(feed,"Message",U(0,0,1,-30),U(1,0,0,28),W.ink)
+		row.BackgroundTransparency=.35
+		local fade=Instance.new("UIGradient")
+		fade.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.55,.25),NumberSequenceKeypoint.new(1,1)})
+		fade.Parent=row
+		local lower=text:lower()
+		local alarm=text:find("ыброс") or text:find("ЫБРОС")
+		local g=W.glyph(row,if alarm then "emission" elseif lower:find("задани") or lower:find("цель") then "quest" elseif lower:find("₽") then "money" else "info",O(6,5),18,if alarm then W.red else W.brass)
+		local l=W.label(row,text,O(32,0),U(1,-36,1,0),15,W.paper,W.body)
+		l.TextStrokeTransparency=.45
+		local height=math.max(28,W.tall(text,15,320)+8)
+		row.Size=U(1,0,0,height)
+		table.insert(lines,1,{row=row,text=l,icon=g,born=os.clock()})
+		if #lines>4 then lines[5].row:Destroy(); table.remove(lines,5) end
+		local y=0
+		for _,line in lines do
+			y+=line.row.Size.Y.Offset+3
+			line.row.Position=U(0,0,1,-y)
+		end
+	end
+	local function age()
+		for i=#lines,1,-1 do
+			local line=lines[i]
+			local t=math.clamp((os.clock()-line.born-6)/1.2,0,1)
+			line.row.BackgroundTransparency=.35+.65*t
+			line.text.TextTransparency=t
+			line.text.TextStrokeTransparency=.45+.55*t
+			line.icon.ImageTransparency=t
+			if t>=1 then line.row:Destroy(); table.remove(lines,i) end
+		end
+	end
+
+	-- Выброс ---------------------------------------------------------------------
+	local alarm,alarmScale=group("Alarm",V(340,46),V(.5,0))
+	W.strip(alarm,U(),U(1,0,1,0)).ImageColor3=rgb(255,150,120)
+	W.glyph(alarm,"emission",O(14,11),24,rgb(255,214,150))
+	local alarmText=W.label(alarm,"",O(46,0),U(1,-60,1,0),20,rgb(255,232,200),W.head)
+	alarm.Visible=false
+
+	-- Прицел, подсказка, применение ----------------------------------------------
+	local cross=W.box(hud,"Focus",U(),O(30,30))
+	cross.AnchorPoint=V(.5,.5)
+	for _,b in {{14,0,2,8},{14,22,2,8},{0,14,8,2},{22,14,8,2},{14,14,2,2}} do
+		W.frame(cross,"Line",O(b[1],b[2]),O(b[3],b[4]),rgb(226,226,206)).BackgroundTransparency=.25
+	end
+	local hint,hintScale=group("Prompt",V(320,34),V(.5,0))
+	local hintBack=W.strip(hint,U(),U(1,0,1,0))
+	local cap=W.frame(hintBack,"Key",O(8,6),O(22,22),rgb(224,216,188))
+	Instance.new("UICorner",cap).CornerRadius=UDim.new(0,3)
+	local letter=W.label(cap,"F",U(),U(1,0,1,0),16,W.ink,W.head)
+	letter.TextXAlignment=Enum.TextXAlignment.Center
+	local text=W.label(hintBack,"",O(38,0),U(1,-48,1,0),16,W.paper,W.body)
+	hint.Visible=false
+	local progress,progressScale=group("UseProgress",V(220,16),V(.5,0))
+	W.frame(progress,"Back",U(),U(1,0,1,0),W.ink).BackgroundTransparency=.3
+	local fill=W.bar(progress,O(4,5),O(212,6),W.sage)
 	progress.Visible=false
-	local text=W.label(hud,"",U(.5,-135,.5,20),U(0,270,0,29),15,W.paper)
-	text.TextXAlignment=Enum.TextXAlignment.Center
-	text.BackgroundColor3=W.ink
-	local dot=W.frame(hud,"Focus",U(.5,-2,.5,-2),U(0,4,0,4),W.paper)
-	-- Bars around the crosshair that point at the source of damage.
+
+	-- Полосы вокруг прицела показывают, откуда пришёл урон ------------------------
 	type Mark={pivot:Frame,bar:Frame,life:number,source:Vector3?}
 	local marks:{Mark}={}
 	for i=1,4 do
-		local pivot=W.frame(hud,"Hit",U(),U(0,190,0,190),W.ink)
-		pivot.BackgroundTransparency=1
-		pivot.AnchorPoint=Vector2.new(.5,.5)
+		local pivot=W.box(hud,"Hit",U(),O(190,190))
+		pivot.AnchorPoint=V(.5,.5)
 		pivot.Visible=false
 		pivot.Rotation=(i-1)*90
-		local bar=W.frame(pivot,"Bar",U(.5,-32,0,0),U(0,64,0,7),Color3.fromRGB(214,66,48))
+		local bar=W.frame(pivot,"Bar",U(.5,-32,0,0),O(64,7),rgb(214,66,48))
+		local taper=Instance.new("UIGradient")
+		taper.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.5,0),NumberSequenceKeypoint.new(1,1)})
+		taper.Parent=bar
 		marks[i]={pivot=pivot,bar=bar,life=0,source=nil}
 	end
 	local function hurt(source:Vector3?)
 		if not source then
-			for i,mark in marks do
-				mark.life=1
-				mark.source=nil
-				mark.pivot.Rotation=(i-1)*90
+			for i,m in marks do
+				m.life=1
+				m.source=nil
+				m.pivot.Rotation=(i-1)*90
 			end
 			return
 		end
 		local pick=marks[1]
-		for _,mark in marks do
-			if mark.life>0 and mark.source and (mark.source-source).Magnitude<4 then pick=mark; break end
-			if mark.life<pick.life then pick=mark end
+		for _,m in marks do
+			if m.life>0 and m.source and (m.source-source).Magnitude<4 then pick=m; break end
+			if m.life<pick.life then pick=m end
 		end
 		pick.life=1
 		pick.source=source
 	end
+	local blind=false
 	local function track(camera:Camera,dt:number)
-		for _,mark in marks do
-			mark.life=math.max(0,mark.life-dt/1.2)
-			mark.pivot.Visible=mark.life>0
-			if mark.life>0 then
-				mark.bar.BackgroundTransparency=1-.9*mark.life
-				if mark.source then
-					local offset=camera.CFrame:PointToObjectSpace(mark.source)
-					mark.pivot.Rotation=math.deg(math.atan2(offset.X,-offset.Z))
+		for _,m in marks do
+			m.life=math.max(0,m.life-dt/1.2)
+			m.pivot.Visible=m.life>0
+			if m.life>0 then
+				m.bar.BackgroundTransparency=1-.9*m.life
+				if m.source then
+					local offset=camera.CFrame:PointToObjectSpace(m.source)
+					m.pivot.Rotation=math.deg(math.atan2(offset.X,-offset.Z))
 				end
 			end
 		end
+		if not hud.Visible then return end
+		local pos,look=camera.CFrame.Position,camera.CFrame.LookVector
+		blind=pos.Y<-30
+		lens.Visible=not blind
+		pins.Visible=not blind
+		arrow.Visible=not blind
+		lost.Visible=blind
+		if blind then return end
+		local at=Art.project(pos.X,pos.Z)
+		ground.Position=O(74-at.X*wide,74-at.Y*deep)
+		arrow.Rotation=math.deg(math.atan2(look.X,-look.Z))
 	end
+
+	-- Метки на мини-карте: событие, потерянный рюкзак, собеседники рядом ----------
+	local Collection=game:GetService("CollectionService")
+	local pool:{ImageLabel}={}
+	local function radarPins()
+		local cam=workspace.CurrentCamera
+		if not cam or blind then return end
+		local from=cam.CFrame.Position
+		local used=0
+		local function put(at:Vector3,name:string,color:Color3,clampEdge:boolean)
+			local d=V(at.X-from.X,at.Z-from.Z)/SPAN
+			local r=d.Magnitude
+			if r>.45 then
+				if not clampEdge then return end
+				d*=.45/r
+			end
+			used+=1
+			if used>#pool then
+				local fresh=W.glyph(pins,name,U(),14,color)
+				fresh.AnchorPoint=V(.5,.5)
+				table.insert(pool,fresh)
+			end
+			local pin=pool[used]
+			Art.glyph(pin,name)
+			pin.ImageColor3=color
+			pin.Position=U(.5+d.X,0,.5+d.Y,0)
+			pin.Visible=true
+		end
+		for _,tag in {"Zone_Trader","Zone_QuestGiver"} do
+			for _,npc in Collection:GetTagged(tag) do
+				if npc:IsA("PVInstance") and npc:IsDescendantOf(workspace) then put(npc:GetPivot().Position,if tag=="Zone_Trader" then "money" else "chat",W.brass,false) end
+			end
+		end
+		for _,shelter in Collection:GetTagged("Zone_BlowoutShelter") do
+			if (s.eventPhase=="Warning" or s.eventPhase=="Active") and shelter:IsA("PVInstance") and shelter:IsDescendantOf(workspace) then put(shelter:GetPivot().Position,"shelter",W.sage,false) end
+		end
+		if s.stash then put(s.stash,"stash",W.paper,true) end
+		if s.eventPoint and s.eventEnds>workspace:GetServerTimeNow() then put(s.eventPoint,if s.eventName=="SupplyDrop" then "stash" else "skull",W.red,true) end
+		for i=used+1,#pool do pool[i].Visible=false end
+	end
+
 	local function align()
 		local cam=workspace.CurrentCamera
 		if not cam then return end
-		local center=cam.ViewportSize*.5-game:GetService("GuiService"):GetGuiInset()-root.AbsolutePosition
-		dot.Position=U(0,center.X-2,0,center.Y-2)
-		text.Position=U(0,center.X-135,0,center.Y+21)
-		for _,mark in marks do mark.pivot.Position=U(0,center.X,0,center.Y) end
+		local size=root.AbsoluteSize
+		local touch=UIS.PreferredInput==Enum.PreferredInput.Touch
+		local narrow=size.X<620
+		local k=math.clamp(math.min(size.Y/720,size.X/1100),.62,1.5)
+		if touch and not narrow then k=math.clamp(size.Y/700,.62,1.1) end
+		for _,scale in {radarScale,detectorScale,gunScale,pouchScale,columnScale,taskScale,feedScale,alarmScale,hintScale,progressScale} do scale.Scale=k end
+		if touch then
+			-- На телефоне мелкие подписи нечитаемы: крупнее шрифт, меньше строк.
+			for _,scale in {hintScale,feedScale,alarmScale,progressScale} do scale.Scale=math.max(k,.85) end
+		end
+		place.TextSize=if touch then 20 else 14
+		place.Size=U(1,-16,0,if touch then 30 else 16)
+		hour.Visible=not touch
+		reserve.TextSize=if touch then 18 else 13
+		local edge=math.floor(12*k)
+		radar.Position=O(edge,edge)
+		detector.Position=O(edge,edge+226*k)
+		if touch then
+			-- Низ экрана занят пальцами, поэтому табличка стоит рядом с картой.
+			gun.AnchorPoint=V(0,0)
+			pouch.AnchorPoint=V(0,0)
+			column.AnchorPoint=V(0,0)
+			list.FillDirection=Enum.FillDirection.Horizontal
+			column.Size=O(240,34)
+			if narrow then
+				gunScale.Scale=.5
+				gun.Position=O(edge,edge+232*k)
+				pouch.Position=O(edge,edge+232*k+58)
+				column.Position=O(edge,edge+232*k+80)
+				detector.Position=O(edge,edge+232*k+106)
+			else
+				gun.Position=O(edge+190*k,edge)
+				pouch.Position=O(edge+194*k,edge+110*k)
+				column.Position=O(edge+190*k,edge+142*k)
+			end
+		else
+			gun.AnchorPoint=V(1,1)
+			pouch.AnchorPoint=V(1,1)
+			column.AnchorPoint=V(1,1)
+			list.FillDirection=Enum.FillDirection.Vertical
+			column.Size=O(34,240)
+			gun.Position=U(1,-edge,1,-edge)
+			pouch.Position=U(1,-edge-4*k,1,-edge-110*k)
+			column.Position=U(1,-edge,1,-edge-146*k)
+		end
+		task_.Visible=not touch
+		task_.Position=U(1,-edge,0,edge)
+		feed.Position=if touch then U(0,edge,.72,0) else U(0,edge,1,-edge)
+		alarm.Position=U(.5,0,0,edge)
+		local center=cam.ViewportSize*.5-W.gui:GetGuiInset()-root.AbsolutePosition
+		cross.Position=O(center.X,center.Y)
+		hint.Position=O(center.X,center.Y+34*k)
+		progress.Position=O(center.X,center.Y+76*k)
+		for _,m in marks do m.pivot.Position=O(center.X,center.Y) end
 	end
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(align)
+	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(align)
 	task.defer(align)
-	local info=W.label(hud,"",U(0,14,0,4),U(1,-28,0,32),14,W.paper)
-	info.TextStrokeTransparency=.3
-	local function update(stats:{[string]:number},prompt:string,status:string,ads:boolean)
-		for name,row in rows do
-			local n=stats[name]
-			local value=if name=="Радиация" and s.online then tostring(math.round(s.dose)) elseif n then tostring(math.round(n)) else "—"
-			if row.num.Text~=value then
-				row.num.Text=value
-				row.bar.Size=U(math.clamp((n or 0)/100,0,1),0,1,0)
-			end
-			row.num.TextColor3=if n and (if name=="Радиация" then s.dose>150 else n<25) then W.brass else W.paper
+
+	local function signal(value:number)
+		detector.Visible=value>0
+		if value>0 then level(value) end
+	end
+	local shownGun=""
+	local ticks=0
+	-- pose: "stand" | "crouch" | "run"; status: строка для ленты
+	local function update(stats:{[string]:number},prompt:string,status:string,ads:boolean,pose:string,emission:string)
+		health((stats["Здоровье"] or 0)/100)
+		stamina((stats["Силы"] or 0)/100)
+		local held=if s.equipped then s.weapon else ""
+		if held~=shownGun then
+			shownGun=held
+			picture.Visible=held~="" and Art.gun(picture,held)
+			empty.Visible=held==""
 		end
-		local over=s.maxWeight>0 and s.weight>s.maxWeight
-		weight.Text=if s.online then string.format("Вес  %.1f / %.0f  •  предел %.0f кг",s.weight,s.maxWeight,s.hardWeight) else ""
-		weight.TextColor3=if over then W.brass else W.paper
-		injury.Text=if s.bleeding>0 then string.format("Кровотечение  %.1f/10",s.bleeding) elseif over then "Перегруз  •  бег недоступен" else "Доза  "..math.round(s.dose).." / "..math.round(s.maxDose)
+		wear(s.gunCondition or 0)
+		rounds.Text=if held=="" or not s.magazine then "—" else (s.loaded or 0).."/"..s.magazine
+		rounds.TextColor3=if s.magazine and (s.loaded or 0)<=s.magazine*.25 then W.red else W.paper
+		reserve.Text=if held=="" then "" elseif s.magazine then "запас  "..s.reserve else "ближний бой"
+		boltIcon.Visible,boltCount.Text=s.bolts>0,if s.bolts>0 then tostring(s.bolts) else ""
+		nadeIcon.Visible,nadeCount.Text=s.grenades>0,if s.grenades>0 then tostring(s.grenades) else ""
+		Art.glyph(stance,pose)
+		local food,water=stats["Еда"] or 100,stats["Вода"] or 100
+		local function need(n:number):number return if n<8 then 3 elseif n<25 then 2 elseif n<45 then 1 else 0 end
+		sign("food",need(food))
+		sign("water",need(water))
+		sign("blood",if s.bleeding>6 then 3 elseif s.bleeding>2.5 then 2 elseif s.bleeding>0 then 1 else 0)
+		sign("radiation",if s.dose>500 then 3 elseif s.dose>150 then 2 elseif s.dose>20 then 1 else 0)
+		sign("weight",if s.hardWeight>0 and s.weight>s.maxWeight then (if s.weight>(s.maxWeight+s.hardWeight)/2 then 3 else 2) elseif s.maxWeight>0 and s.weight>s.maxWeight*.9 then 1 else 0)
+		sign("emission",if emission~="" then 3 else 0)
+		alarm.Visible=emission~=""
+		alarmText.Text=emission
+		local quest=s.quests[1]
+		goal.Text,step.Text="",""
+		if quest then
+			goal.Text=quest.title
+			for _,q in quest.steps do
+				if not q.done then step.Text=q.text..(if q.required>1 then "  "..q.current.."/"..q.required else ""); break end
+			end
+			if quest.ready or step.Text=="" then step.Text="Вернуться: "..quest.giver end
+		end
+		mark.Visible=quest~=nil
 		local left=s.useEnds-os.clock()
 		progress.Visible=left>0 and s.useTime>0
-		if progress.Visible then fill.Size=U(math.clamp(1-left/s.useTime,0,1),0,1,0) end
-		text.Visible=prompt~=""
-		text.BackgroundTransparency=.12
-		text.Text=prompt
-		info.Size=U(1,if game:GetService("UserInputService").PreferredInput==Enum.PreferredInput.Touch then (if root.AbsoluteSize.X>=620 then -310 else -192) else -28,0,46)
-		info.Text=status
-		dot.Visible=not ads
+		if progress.Visible then fill(1-left/s.useTime) end
+		hint.Visible=prompt~=""
+		if hint.Visible then
+			local body,count=prompt:gsub("^%[F%]%s*","")
+			local input=UIS.PreferredInput
+			cap.Visible=count>0 and input~=Enum.PreferredInput.Touch
+			letter.Text=if input==Enum.PreferredInput.Gamepad then "▼" else "F"
+			text.Text=body
+			local indent=if cap.Visible then 38 else 12
+			text.Position=O(indent,0)
+			local width=math.clamp((utf8.len(body) or 20)*8.4+indent+14,90,420)
+			hint.Size=O(width,34)
+		end
+		cross.Visible=not ads
+		if status~=said then
+			said=status
+			if status~="" then push(status) end
+		end
+		age()
+		ticks+=1
+		if ticks%5==0 then
+			radarPins()
+			local region=Art.regions[tostring(player:GetAttribute("ZoneRegion") or "")]
+			place.Text=if region then region.name else "Окраина"
+			local clock=game:GetService("Lighting").ClockTime
+			hour.Text=string.format("%02d:%02d",math.floor(clock),math.floor(clock%1*60))
+		end
 	end
 	return {root=hud,update=update,signal=signal,hurt=hurt,track=track}
 end

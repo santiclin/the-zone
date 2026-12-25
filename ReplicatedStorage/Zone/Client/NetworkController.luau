@@ -4,7 +4,9 @@ local T=require(Shared.Types)
 local Net=require(Shared.Remotes)
 local Items=require(Shared.Items)
 local Config=require(Shared.Config)
+local Factions=require(Shared.Factions)
 local Data=require(script.Parent.MockData)
+local Facts=require(script.Parent.ItemFacts)
 export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3})->(),push:(Vector3)->(),boom:(Vector3,number)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
@@ -30,6 +32,8 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.cash=v.money
 		s.equipped=nil
 		s.ammo=""
+		s.loaded,s.magazine,s.reserve,s.gunCondition=nil,nil,0,nil
+		s.artifactSlots=v.artifactSlots
 		s.bolt,s.bolts,s.grenade,s.grenades=nil,0,nil,0
 		for _,entry in v.items do
 			local def=Items.get(entry.id)
@@ -37,7 +41,8 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			local worn:string?=nil
 			for slot,uid in v.equipment do if uid==entry.uid then worn=slot end end
 			s.bag[entry.slot]={count=entry.count,repair=repairs[entry.uid],id=entry.id,uid=entry.uid,price=def.basePrice,sell=prices[entry.uid],kind=def.category,
-				name=def.name..(if entry.count>1 then " ×"..entry.count else ""),note=def.description,
+				name=def.name..(if entry.count>1 then " ×"..entry.count else ""),note=def.description,title=def.name,
+				condition=entry.condition,weight=def.weight*entry.count,rarity=def.rarity,facts=Facts.facts(def),
 				slot=Items.equipSlotKind(def),worn=worn,usable=def.consumable~=nil or Items.equipSlotKind(def)~=nil}
 			local throwable=def.throwable
 			if throwable and throwable.kind=="Bolt" then
@@ -54,7 +59,19 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 				s.rpm=def.weapon.rpm
 				s.melee=def.weapon.kind=="Melee"
 				s.automatic=def.weapon.automatic
-				s.ammo=def.name.."   "..tostring(entry.loaded or "—")
+				s.ammo=def.name
+				s.gunCondition=entry.condition
+				local size=def.weapon.magazine
+				if size then
+					for _,id in s.fitted do
+						local mod=Items.get(id)
+						if mod and mod.mod and mod.mod.magazine then size+=mod.mod.magazine end
+					end
+					s.loaded,s.magazine=entry.loaded or 0,size
+					for _,other in v.items do
+						if table.find(def.weapon.ammoTypes or {},other.id) then s.reserve+=other.count end
+					end
+				end
 			end
 		end
 		-- What can be put on or taken off each gun, so the panel needs no item database.
@@ -66,12 +83,12 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			local fitted:{[string]:string}=entry.mods or {}
 			for slot,id in fitted do
 				local mod=Items.get(id)
-				table.insert(mods,{label="Снять   /   "..(if mod then mod.name else id),slot=slot})
+				table.insert(mods,{label="Снять: "..(if mod then mod.name else id),slot=slot})
 			end
 			for _,other in v.items do
 				local mod=Items.get(other.id)
 				if mod and mod.mod and not fitted[mod.mod.slot] and table.find(mod.mod.fits,entry.id) then
-					table.insert(mods,{label="Установить   /   "..mod.name,from=other.slot})
+					table.insert(mods,{label="Поставить: "..mod.name,from=other.slot})
 				end
 			end
 			table.sort(mods,function(a,b) return a.label<b.label end)
@@ -89,35 +106,50 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		ending(player:GetAttribute("ZoneEnding"))
 	end)
 	local questTitles:{[string]:string}={}
+	local function reward(r:T.QuestReward):string
+		local out:{string}={}
+		if r.money and r.money>0 then table.insert(out,r.money.." ₽") end
+		local goods:{{id:string,count:number}}=r.items or {}
+		for _,it in goods do
+			local def=Items.get(it.id)
+			if def then table.insert(out,def.name..(if it.count>1 then " ×"..it.count else "")) end
+		end
+		return table.concat(out,",  ")
+	end
 	local function quests(v:T.QuestSnapshot)
 		if not v.ending then s.ending=nil; s.endingText=nil end
 		ending(v.ending or player:GetAttribute("ZoneEnding"))
-		s.journal={}
+		s.quests={}
 		s.sideQuests={}
+		s.finished=#v.completed
 		for _,q in v.active do
 			questTitles[q.id]=q.title
 			if not q.story then table.insert(s.sideQuests,{id=q.id,title=q.title}) end
-			table.insert(s.journal,q.title.."   /   "..q.description)
-			for _,obj in q.objectives do table.insert(s.journal,obj.text.."   "..obj.current.." / "..obj.required) end
+			table.insert(s.quests,{id=q.id,title=q.title,text=q.description,story=q.story,ready=q.ready,giver=q.giverName,reward=reward(q.rewards),steps=q.objectives})
 		end
+		table.sort(s.quests,function(a,b) return if a.story~=b.story then a.story else a.title<b.title end)
 		if current()=="PDA" then refresh() end
 	end
 	local function reputation(v:T.ReputationSnapshot)
-		s.rep={}
-		for faction,r in v do table.insert(s.rep,faction.."   /   "..r.value.."   "..r.attitude) end
-		table.sort(s.rep)
+		s.factions={}
+		for id,r in v do
+			local def=Factions.get(id)
+			table.insert(s.factions,{id=id,name=if def then def.name else id,note=if def then def.description else "",value=r.value,attitude=r.attitude :: string,color=if def then def.color else Color3.new(1,1,1)})
+		end
+		table.sort(s.factions,function(a,b) return a.value>b.value end)
 		if current()=="PDA" then refresh() end
 	end
 	local function offers(list:{T.QuestView},turns:{string})
 		s.offers={}
-		for _,id in turns do table.insert(s.offers,{id=id,label="Сдать   /   "..(questTitles[id] or id),turn=true}) end
-		for _,q in list do table.insert(s.offers,{id=q.id,label="Принять   /   "..q.title,turn=false}) end
+		for _,id in turns do table.insert(s.offers,{id=id,label="Задание выполнено: "..(questTitles[id] or id),turn=true}) end
+		for _,q in list do table.insert(s.offers,{id=q.id,label="Взяться за дело: "..q.title,turn=false}) end
 	end
 	local function trader(v:T.TraderView)
 		if current()=="Ending" or current()=="Death" then return end
 		s.npc=v.name
 		s.trader=v.traderId
 		s.speaker=v.traderId
+		s.attitude=v.attitude
 		s.greeting=v.greeting
 		s.choices=v.choices
 		s.shop={}
@@ -130,17 +162,19 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		for _,offer in v.stock do
 			local def=Items.get(offer.id)
 			if def and offer.count>0 then
-				table.insert(s.shop,{id=offer.id,name=def.name,price=offer.price,kind=def.category,note=def.description} :: Data.Item)
+				table.insert(s.shop,{id=offer.id,name=def.name,price=offer.price,kind=def.category,note=def.description,title=def.name,
+					count=offer.count,weight=def.weight,rarity=def.rarity,facts=Facts.facts(def)} :: Data.Item)
 			end
 		end
 		offers(v.questOffers,v.questTurnIns)
-		if current()=="Trade" or (current()=="Talk" and s.trader~="") then refresh() else show("Trade") end
+		if current()=="Trade" or current()=="Talk" then refresh() else show("Talk") end
 	end
 	local function dialog(v:T.DialogView)
 		if current()=="Ending" or current()=="Death" then return end
 		s.npc=v.name
 		s.trader=""
 		s.speaker=v.giverId
+		s.attitude=""
 		s.greeting=v.greeting
 		s.choices=v.choices
 		offers(v.questOffers,v.questTurnIns)

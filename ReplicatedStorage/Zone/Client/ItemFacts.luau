@@ -1,0 +1,79 @@
+--!strict
+-- Свойства предмета строками для карточки: подпись, значение, хорошо это или плохо.
+local T=require(script.Parent.Parent.Shared.Types)
+export type Fact={label:string,value:string,good:boolean?}
+local shields:{[string]:string}={Bullet="Пули",Melee="Удары",Claw="Когти",Fire="Жар",Electric="Ток",Chemical="Химия",Radiation="Радиация",Gravity="Гравитация",Emission="Выброс",Explosion="Взрыв",Psi="Пси"}
+local order={"Bullet","Claw","Melee","Explosion","Fire","Electric","Chemical","Radiation","Gravity","Psi","Emission"}
+local function signed(n:number,unit:string):string
+	return (if n>0 then "+" else "−")..string.format("%g",math.abs(math.round(n*100)/100))..unit
+end
+local function facts(def:T.ItemDef):{Fact}
+	local out:{Fact}={}
+	local function add(label:string,value:string,good:boolean?) table.insert(out,{label=label,value=value,good=good}) end
+	local function change(label:string,n:number?,unit:string,bad:boolean?)
+		if n and n~=0 then add(label,signed(n,unit),(n>0)~=(bad==true)) end
+	end
+	local function guard(list:{[any]:number}?)
+		if not list then return end
+		for _,kind in order do
+			local n=list[kind]
+			if n then add(shields[kind],signed(n*100,"%"),n>0) end
+		end
+	end
+	local w=def.weapon
+	if w then
+		add("Урон",if w.pellets then w.damage.." × "..w.pellets else tostring(w.damage))
+		add("Темп",w.rpm.." в/мин")
+		if w.magazine then add("Магазин",tostring(w.magazine)) end
+		if w.kind=="Firearm" then
+			add("Дальность",w.range.." м")
+			add("Разброс",string.format("%g°",w.spread))
+		end
+	end
+	local a=def.armor
+	if a then
+		guard(a.protection :: any)
+		if a.artifactSlots then add("Контейнеры",tostring(a.artifactSlots)) end
+		change("Переноска",a.carryBonus," кг")
+		if a.speedMultiplier and a.speedMultiplier~=1 then change("Скорость",(a.speedMultiplier-1)*100,"%") end
+	end
+	local c=def.consumable
+	if c then
+		change("Здоровье",c.health,"")
+		change("Сытость",c.food,"")
+		change("Вода",c.water,"")
+		change("Силы",c.stamina,"")
+		change("Радиация",c.radiation,"",true)
+		change("Кровотечение",c.bleeding,"",true)
+	end
+	local r=def.artifact
+	if r then
+		change("Радиация",r.radiationPerSecond," /с",true)
+		change("Здоровье",r.healthPerSecond," /с")
+		if r.staminaRegen then change("Силы",r.staminaRegen*100,"%") end
+		change("Переноска",r.carryWeight," кг")
+		if r.bleedingResist then change("Свёртываемость",r.bleedingResist*100,"%") end
+		guard(r.protection :: any)
+	end
+	local m=def.ammo
+	if m then
+		add("Калибр",m.caliber)
+		add("Пробитие",math.round(m.penetration*100).."%")
+	end
+	local k=def.mod
+	if k then
+		if k.noise then change("Шум",(k.noise-1)*100,"%",true) end
+		if k.range then change("Дальность",(k.range-1)*100,"%") end
+		if k.spread then change("Разброс",(k.spread-1)*100,"%",true) end
+		if k.magazine then change("Магазин",k.magazine,"") end
+		if k.reload then change("Перезарядка",(k.reload-1)*100,"%",true) end
+	end
+	local g=def.throwable
+	if g and g.damage then
+		add("Урон",tostring(g.damage))
+		add("Радиус",tostring(g.radius).." м")
+		add("Запал",tostring(g.fuse).." с")
+	end
+	return out
+end
+return {facts=facts}

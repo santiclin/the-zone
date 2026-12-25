@@ -1,7 +1,11 @@
 --!strict
 -- Private preview. No replicated mutations or outgoing requests.
 export type ModAction = {label:string, from:number?, slot:string?}
-export type Item = {usable:boolean?,mods:{ModAction}?,name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string}
+export type Item = {usable:boolean?,mods:{ModAction}?,name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string,
+	title:string?,condition:number?,weight:number?,rarity:string?,facts:{Fact}?}
+export type Fact={label:string,value:string,good:boolean?}
+export type Quest={id:string,title:string,text:string,story:boolean,ready:boolean,giver:string,reward:string,steps:{{text:string,current:number,required:number,done:boolean}}}
+export type Faction={id:string,name:string,note:string,value:number,attitude:string,color:Color3}
 export type State = {
 	speaker:string, choices:{{index:number,text:string}},
 	weapon:string, fitted:{[string]:string}, -- оружие в руках: id предмета и модификации по слотам
@@ -12,16 +16,17 @@ export type State = {
 	send:(string,...any)->(), invoke:((string,number,number?)->string)?, online:boolean,
 	offers:{{id:string,label:string,turn:boolean}},trader:string,ammo:string,rpm:number,melee:boolean,automatic:boolean,liveSprint:boolean,crouched:boolean,sideQuests:{{id:string,title:string}},
 	capacity:number,options:{[string]:boolean},fov:number,message:string,npc:string,greeting:string,
-	journal:{string},rep:{string},preview:boolean, bag:{[number]:Item}, shop:{Item}, equipped:number?,
+	quests:{Quest},finished:number,factions:{Faction},attitude:string,artifactSlots:number,
+	loaded:number?,magazine:number?,reserve:number,gunCondition:number?,preview:boolean, bag:{[number]:Item}, shop:{Item}, equipped:number?,
 	cash:number, stats:{[string]:number}, accepted:boolean, known:boolean,
 }
 local function item(name:string, price:number, kind:string, note:string):Item
-	return {sell=math.floor(price/2),name=name,price=price,kind=kind,note=note}
+	return {sell=math.floor(price/2),title=name,name=name,price=price,kind=kind,note=note}
 end
 local function new(preview:boolean):State
 	local s:State={speaker="",choices={},weapon="",fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
 		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
-		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",journal={},rep={},preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
+		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",quests={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
 		cash=0, stats={},accepted=false,known=false}
 	if not s.preview then s.npc=""; s.greeting="" end
 	if s.preview then

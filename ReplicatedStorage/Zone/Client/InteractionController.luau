@@ -4,6 +4,12 @@ local function new()
 	local service=game:GetService("ProximityPromptService")
 	local visible:{[ProximityPrompt]:boolean}={}
 	local pressed:ProximityPrompt?=nil
+	-- Табличку рисует HUD, стандартная подсказка Roblox не нужна.
+	local function own(child:Instance)
+		if child:IsA("ProximityPrompt") then child.Style=Enum.ProximityPromptStyle.Custom end
+	end
+	for _,child in workspace:GetDescendants() do own(child) end
+	workspace.DescendantAdded:Connect(own)
 	local function release()
 		local prompt=pressed
 		pressed=nil
@@ -52,9 +58,12 @@ local function new()
 		return nil
 	end
 	local function label(obj:Instance?):string
+		local prompt=nearby(obj or workspace) or nearby(workspace)
+		if prompt then
+			local what=if prompt.ObjectText~="" then prompt.ActionText..": "..prompt.ObjectText else prompt.ActionText
+			return "[F]  "..what..(if prompt.HoldDuration>.05 then "  (удерживать)" else "")
+		end
 		if not obj then return "" end
-		local prompt=nearby(obj)
-		if prompt then return if prompt.Style==Enum.ProximityPromptStyle.Custom then "[F]  "..prompt.ActionText else "" end
 		local title=obj:GetAttribute("InteractionText") or obj:GetAttribute("DisplayName")
 		if not title and (obj:HasTag("Zone_Stash") or obj:HasTag("Zone_ArtifactPickup") or obj:HasTag("Zone_Campfire") or obj:HasTag("Zone_Portal")) then return "" end
 		-- Too far for the prompt: the name only, the key would do nothing yet.

@@ -1,6 +1,6 @@
 --!strict
 -- Music by situation: two decks cross-fade, and in calm moments there is silence between tracks.
-export type Mood="title"|"intro"|"calm"|"night"|"under"|"danger"|"storm"|"none"
+export type Mood="title"|"intro"|"calm"|"night"|"under"|"danger"|"storm"|"bunker"|"none"
 type Track={id:string,volume:number}
 type Deck={player:AudioPlayer,level:number,target:number,rate:number,volume:number}
 -- Sources and licences: ASSETS.md. Volumes even out the measured loudness of the tracks.
@@ -12,6 +12,7 @@ local lists:{[string]:{Track}}={
 	under={{id="9112795583",volume=.5},{id="1836968810",volume=.22}},
 	danger={{id="1843867314",volume=.67},{id="1843866957",volume=.42}},
 	storm={{id="102730546164558",volume=3}},
+	bunker={{id="134062884011451",volume=.42}},
 }
 -- Pause before the first track of a mood and between tracks, seconds.
 local waits:{[string]:{number}}={calm={8,70,150},night={8,60,120},under={2,25,60}}
@@ -56,6 +57,7 @@ local function new()
 		deck.player:Stop()
 		deck.player.Asset="rbxassetid://"..track.id
 		deck.player.TimePosition=0
+		deck.player.Looping=mood=="bunker" -- тема бункера сведена бесшовно
 		deck.volume=track.volume
 		deck.level=0
 		deck.target=1

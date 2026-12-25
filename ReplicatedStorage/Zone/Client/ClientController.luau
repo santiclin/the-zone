@@ -20,7 +20,9 @@ local function start(screen:ScreenGui)
 	screen.ResetOnSpawn=false
 	screen.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
 	screen.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
+	screen.ClipToDeviceSafeArea=false -- затемнение должно закрывать и вырез экрана
 	screen.DisplayOrder=30
+	screen.ZIndexBehavior=Enum.ZIndexBehavior.Sibling -- иначе CanvasGroup мини-карты не обрезает карту
 	local root=Instance.new("Frame")
 	root.Size=UDim2.fromScale(1,1)
 	root.Name="Terminal"
@@ -238,9 +240,16 @@ local function start(screen:ScreenGui)
 	end
 	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(adapt)
 	adapt()
-	local touch:{[string]:{string}}={Pause={"II","1"},PDA={"КПК","2"},Bag={"Вещи","3"},
-		Crouch={"Сесть","4"},Run={"Бег","5"},Use={"Дейст.","6"},Reload={"Маг.","7"},Aim={"Цель","8"},Fire={"Огонь","9"},
-		Left={"↶","10"},Right={"↷","11"},Primary={"1","12"},Secondary={"2","13"},Melee={"3","14"},Bolt={"Болт","15"},Grenade={"Гран.","16"}}
+	-- Центр кнопки от правого нижнего угла и размер. Группа стоит вокруг кнопки прыжка Roblox.
+	type Pad={text:string,glyph:string?,x:number,y:number,size:number,at:string?,turn:number?}
+	local touch:{[string]:Pad}={
+		Fire={text="Огонь",x=-150,y=-62,size=66},Aim={text="Цель",x=-60,y=-134,size=50},Reload={text="",glyph="bullet",x=-120,y=-124,size=44},
+		Use={text="Взять",x=-216,y=-48,size=52},Crouch={text="",glyph="crouch",x=-204,y=-108,size=44},Run={text="",glyph="run",x=-258,y=-98,size=44},
+		Grenade={text="",glyph="grenade",x=-60,y=-192,size=42},Bolt={text="",glyph="bolt",x=-110,y=-180,size=42},
+		Pause={text="II",x=-24,y=24,size=40,at="top"},PDA={text="",glyph="map",x=-70,y=24,size=40,at="top"},Bag={text="",glyph="stash",x=-116,y=24,size=40,at="top"},
+		Melee={text="3",x=-178,y=24,size=36,at="top"},Secondary={text="2",x=-218,y=24,size=36,at="top"},Primary={text="1",x=-258,y=24,size=36,at="top"},
+		Left={text="",glyph="arrow",x=30,y=-172,size=40,at="left",turn=-90},Right={text="",glyph="arrow",x=78,y=-172,size=40,at="left",turn=90},
+	}
 	for name,codes in keys do
 		local action=Instance.new("InputAction")
 		action.Name=name
@@ -252,15 +261,27 @@ local function start(screen:ScreenGui)
 		end
 		local spec=touch[name]
 		if spec then
-			local i=(tonumber(spec[2]) or 1)-1
-			local button=W.button(pad,spec[1],UDim2.new(),UDim2.fromOffset(48,48),function() end)
+			local button=W.button(pad,spec.text,UDim2.new(),UDim2.fromOffset(48,48),function() end,false,spec.glyph)
+			button.Name=name
+			button.AnchorPoint=Vector2.new(.5,.5)
+			local mark=button:FindFirstChild("Glyph")
+			if mark and mark:IsA("ImageLabel") and spec.turn then mark.Rotation=spec.turn end
 			local function arrange()
-				local columns=if root.AbsoluteSize.X>=620 then 5 else 3
-				button.Position=UDim2.new(1,-57*(i%columns+1),0,4+56*math.floor(i/columns))
+				local size=root.AbsoluteSize
+				-- На планшете кнопка прыжка крупнее и стоит выше.
+				local tablet=math.min(size.X,size.Y+58)>500
+				local k=if tablet then 1.6 else 1
+				local x,y=spec.x*k,spec.y*k
+				if spec.at=="top" then
+					if spec.x<-150 and size.X<620 then x=(spec.x+154)*k; y=68*k end
+					button.Position=UDim2.new(1,x,0,y)
+				elseif spec.at=="left" then button.Position=UDim2.new(0,x,1,y)
+				else button.Position=UDim2.new(1,if tablet then x-14 else x,1,if tablet then y-62 else y) end
+				button.Size=UDim2.fromOffset(spec.size*k,spec.size*k)
 			end
 			arrange()
 			root:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange)
-			button.BackgroundTransparency=.22
+			button.ImageTransparency=.15
 			local binding=Instance.new("InputBinding")
 			binding.UIButton=button
 			binding.Parent=action
@@ -317,6 +338,15 @@ local function start(screen:ScreenGui)
 		end
 		if now<dangerUntil then return "danger" end
 		if cam and cam.CFrame.Position.Y<-30 then return "under" end
+		if cam then
+			for _,area in Collection:GetTagged("Zone_MusicArea") do
+				if area:IsA("BasePart") then
+					local p=area.CFrame:PointToObjectSpace(cam.CFrame.Position)
+					local half=area.Size/2
+					if math.abs(p.X)<half.X and math.abs(p.Y)<half.Y and math.abs(p.Z)<half.Z and area:GetAttribute("Mood")=="bunker" then return "bunker" end
+				end
+			end
+		end
 		local hour=game:GetService("Lighting").ClockTime
 		return if hour<6 or hour>=20 then "night" else "calm"
 	end
@@ -375,7 +405,10 @@ local function start(screen:ScreenGui)
 			cam.CFrame=(base+delta)*CFrame.Angles(0,0,if reduced then 0 else -.15*lean)
 			applied=cam.CFrame
 		end
-		hideBody(active)
+		-- Под открытым меню камера остаётся в голове: без этого видны маски и шлемы аватара.
+		local head=if player.Character then player.Character:FindFirstChild("Head") else nil
+		hideBody(active or (cam.CameraType==Enum.CameraType.Custom and head~=nil and head:IsA("BasePart")
+			and (cam.CFrame.Position-head.Position).Magnitude<2))
 		if active and held.Fire and s.automatic then fire() end
 		hud.track(cam,dt)
 		gun.update(cam,dt,active and s.equipped~=nil,aim,sway,bob,reduced,s.weapon,s.fitted)
@@ -400,18 +433,18 @@ local function start(screen:ScreenGui)
 		local found=tonumber(player:GetAttribute("ZoneArtifactSignal")) or 0
 		hud.signal(found)
 		feedback.signal(found)
-		local msg=if gun.busy() then "ПЕРЕЗАРЯДКА" elseif s.message~="" then s.message elseif crouch then "ПРИСЕД" elseif pace then "БЕГ" else s.ammo..(if s.bolts>0 then "     Болты  "..s.bolts else "")..(if s.grenades>0 then "     Гранаты  "..s.grenades else "")
+		local alarm=""
 		local assets=zone:FindFirstChild("WorldAssets")
 		local world=assets and assets:FindFirstChild("WorldState")
 		if world and (world:GetAttribute("IsBlowoutLethal") or world:GetAttribute("BlowoutPhase")=="Warning") then
-			msg="ВЫБРОС   /   ИЩИТЕ УКРЫТИЕ"
+			alarm="ВЫБРОС: ИЩИТЕ УКРЫТИЕ"
 		end
 		local left=math.ceil(s.emissionEnds-workspace:GetServerTimeNow())
-		if left>0 and s.eventPhase~="Calm" then
-			local phase=if s.eventPhase=="Warning" then "До выброса" elseif s.eventPhase=="Active" then "Выброс" else "После выброса"
-			msg=phase.."   /   "..left.." с"
+		if left>0 and (s.eventPhase=="Warning" or s.eventPhase=="Active") then
+			alarm=(if s.eventPhase=="Warning" then "ВЫБРОС ЧЕРЕЗ " else "ВЫБРОС. ОСТАЛОСЬ ")..left.." С"
 		end
-		hud.update(s.stats,interaction.label(interaction.target(cam)),msg,aim>.5)
+		local pose=if crouch then "crouch" elseif pace and moving then "run" else "stand"
+		hud.update(s.stats,interaction.label(interaction.target(cam)),s.message,aim>.5,pose,alarm)
 	end)
 end
 return {start=start}

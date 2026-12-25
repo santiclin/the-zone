@@ -377,8 +377,11 @@ local function command(player: Player, text: string)
 		PlayerService.markDirty(s, "Quests")
 	elseif cmd == "/alife" then
 		print("[Zone] отряды:\n" .. require(Services.ALifeService).describe())
+	elseif cmd == "/squad" then
+		local ok = require(Services.ALifeService).place(args[2] or "", args[3] or "", tonumber(args[4]) or 0, tonumber(args[5]) or 1)
+		PlayerService.notify(player, if ok then "Info" else "Warning", if ok then "Отряд переставлен" else "Нет такого отряда или региона", 4)
 	elseif cmd == "/help" then
-		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /pack, /drop, /kill, /rep faction n, /save, /alife, /quest id|reset", 10)
+		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset", 10)
 	end
 end
 

@@ -236,30 +236,65 @@ function Markers.isRoof(surface: Vector3, exclude: { any }?): boolean
 	return floor ~= nil and under.Y - floor.Y > 4
 end
 
--- Свободное место для появления у точки: сама точка, затем круги вокруг неё.
--- Без проверки NPC возникал внутри стены, и физика выталкивала его на крышу.
-function Markers.freeGround(position: Vector3, fromSky: boolean, width: number, height: number, exclude: { any }?): Vector3
-	local function surface(at: Vector3): Vector3
-		return if fromSky then Markers.ground(at, exclude) else Markers.floor(at, exclude)
+-- Свободное место для появления у точки: сама точка, затем круги вокруг неё и вокруг anchor.
+-- Без проверок NPC возникал внутри стены, и физика выталкивала его на крышу, или за стеной комнаты, где нет пола.
+-- anchor — точка, от которой место должно быть видно; taken — занято ли место другим NPC.
+function Markers.freeGround(
+	position: Vector3,
+	fromSky: boolean,
+	width: number,
+	height: number,
+	exclude: { any }?,
+	anchor: Vector3?,
+	taken: ((Vector3) -> boolean)?
+): Vector3
+	local list = exclude or {}
+	local up = Vector3.new(0, 2.5, 0)
+	-- точка отсчёта тоже может стоять вровень с полом
+	local eye = if anchor then (Markers.below(anchor + Vector3.new(0, 1.5, 0), list) or anchor) + up else nil
+	local function surface(at: Vector3): Vector3?
+		if fromSky then
+			return Markers.ground(at, list)
+		end
+		return Markers.below(at + Vector3.new(0, 1.5, 0), list)
 	end
 	local first = surface(position)
+	local level = if first then first.Y elseif eye then eye.Y - up.Y else position.Y
 	local function fits(ground: Vector3): boolean
-		return Markers.isClear(ground, width, height, exclude) and not (fromSky and Markers.isRoof(ground, exclude))
+		if not Markers.isClear(ground, width, height, list) or (fromSky and Markers.isRoof(ground, list)) then
+			return false
+		end
+		if eye and not fromSky and Markers.raycast(eye, ground + up - eye, list) then
+			return false
+		end
+		return taken == nil or not taken(ground)
 	end
-	if fits(first) then
+	if first and fits(first) then
 		return first
 	end
-	for _, radius in { 3, 6, 10 } do
-		for i = 0, 7 do
-			local angle = i * math.pi / 4
-			local ground = surface(position + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius))
-			-- другой этаж или дно обрыва не подходят
-			if (fromSky or math.abs(ground.Y - first.Y) < 5) and fits(ground) then
+	local centers = { position }
+	if anchor then
+		table.insert(centers, anchor)
+	end
+	for i, center in centers do
+		if i > 1 then
+			local ground = surface(center)
+			if ground and fits(ground) then
 				return ground
 			end
 		end
+		for _, radius in { 3, 6, 10 } do
+			for step = 0, 7 do
+				local angle = step * math.pi / 4
+				local ground = surface(center + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius))
+				-- другой этаж или дно обрыва не подходят
+				if ground and (fromSky or math.abs(ground.Y - level) < 5) and fits(ground) then
+					return ground
+				end
+			end
+		end
 	end
-	return first
+	return (if anchor then surface(anchor) else nil) or first or Markers.floor(position, list)
 end
 
 return Markers

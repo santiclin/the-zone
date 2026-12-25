@@ -217,6 +217,11 @@ tables.corpse_mutant_rare = {
 	entries = { e("loot_tusk", 1, 2, 3), e("loot_hide", 1, 2, 2) },
 }
 
+tables.corpse_behemoth = {
+	rolls = { 2, 3 },
+	entries = { e("loot_hide", 2, 3, 5), e("loot_tusk", 1, 2, 3), e("art_shellstone", 1, 1, 1) },
+}
+
 tables.corpse_drifter = {
 	rolls = { 1, 2 },
 	money = { 10, 80 },

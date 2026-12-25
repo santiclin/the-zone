@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local Types = require(ReplicatedStorage.Zone.Shared.Types)
 local Factions = require(ReplicatedStorage.Zone.Shared.Factions)
 local Config = require(ReplicatedStorage.Zone.Shared.Config)
 local Regions = require(ServerStorage.ZoneServer.Data.Regions)
@@ -26,14 +27,18 @@ export type Squad = {
 	timer: number,
 	online: boolean,
 	engaged: boolean, -- online-отряд ведёт бой: маршрут стоит
+	supplies: number, -- 0..1, еда и патроны
+	finds: number, -- находки на продажу
 }
 
 export type Event = {
-	kind: "Arrived" | "Skirmish" | "Wiped" | "Returned",
+	kind: "Arrived" | "Skirmish" | "Wiped" | "Returned" | "Traded" | "Shared",
 	squad: string,
 	faction: string,
 	region: string,
 	enemy: string?, -- фракция противника
+	finds: number?, -- Traded: сколько находок продано
+	partner: string?, -- Shared: отряд, который поделился
 }
 
 export type Conditions = {
@@ -46,6 +51,7 @@ export type World = {
 	squads: { [string]: Squad },
 	order: { string },
 	rng: () -> number,
+	markets: { [string]: { string } }, -- регион -> фракции торговцев в нём
 }
 
 local ALife = {}
@@ -80,18 +86,20 @@ local function freshSquad(def: SquadDef, rng: () -> number): Squad
 		timer = C.StayMin + rng() * (C.StayMax - C.StayMin),
 		online = false,
 		engaged = false,
+		supplies = 1,
+		finds = 0,
 	}
 end
 
 -- available: какие регионы есть на карте. Отряды без дома на этой карте не создаются.
-function ALife.new(available: { [string]: boolean }, rng: () -> number): World
+function ALife.new(available: { [string]: boolean }, rng: () -> number, markets: { [string]: { string } }?): World
 	local graph: { [string]: RegionDef } = {}
 	for id, r in Regions.all() do
 		if available[id] then
 			graph[id] = r
 		end
 	end
-	local world: World = { graph = graph, squads = {}, order = {}, rng = rng }
+	local world: World = { graph = graph, squads = {}, order = {}, rng = rng, markets = markets or {} }
 	for _, def in Squads do
 		if graph[def.home] then
 			world.squads[def.id] = freshSquad(def, rng)
@@ -125,6 +133,71 @@ function ALife.destinations(world: World, sq: Squad): { string }
 		end
 	end
 	return out
+end
+
+-- Есть ли в регионе торговец, который станет говорить с этим отрядом.
+function ALife.canTrade(world: World, sq: Squad, regionId: string): boolean
+	if isMutant(sq) then
+		return false
+	end
+	local factions: { string } = world.markets[regionId] or {}
+	for _, faction in factions do
+		if Factions.relation(sq.def.faction, faction) >= 0 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Куда отряд пойдёт: с пустыми рюкзаками — к торговцу или домой, если они по соседству.
+local function choose(world: World, sq: Squad): string?
+	local options = ALife.destinations(world, sq)
+	if not isMutant(sq) and sq.supplies < C.LowSupplies then
+		local refill: { string } = {}
+		for _, id in options do
+			if id == sq.def.home or ALife.canTrade(world, sq, id) then
+				table.insert(refill, id)
+			end
+		end
+		if #refill > 0 then
+			options = refill
+		end
+	end
+	if #options == 0 then
+		return nil
+	end
+	return options[math.min(#options, 1 + math.floor(world.rng() * #options))]
+end
+
+-- Припасы тратятся, на обходе попадаются находки; у торговца и дома запас восполняется.
+local function provision(world: World, sq: Squad, dt: number, events: { Event })
+	if isMutant(sq) then
+		return
+	end
+	sq.supplies = math.max(0, sq.supplies - dt / C.SupplyTime)
+	if sq.to ~= nil or sq.state == "Shelter" or sq.engaged then
+		return
+	end
+	if ALife.canTrade(world, sq, sq.region) then
+		if sq.finds > 0 or sq.supplies < C.TradeSupplies then
+			table.insert(events, {
+				kind = "Traded",
+				squad = sq.def.id,
+				faction = sq.def.faction,
+				region = sq.region,
+				finds = sq.finds,
+			})
+			sq.finds = 0
+			sq.supplies = 1
+		end
+		return
+	end
+	if sq.region == sq.def.home then
+		sq.supplies = 1
+	end
+	if sq.state == "Patrol" and sq.finds < C.MaxFinds and world.rng() < 1 - math.exp(-dt / C.FindTime) then
+		sq.finds += 1
+	end
 end
 
 local function distance(a: RegionDef, b: RegionDef): number
@@ -164,6 +237,8 @@ local function advance(world: World, sq: Squad, dt: number, cond: Conditions, ev
 		if sq.timer <= 0 then
 			sq.size = sq.def.size
 			sq.region = sq.def.home
+			sq.supplies = 1
+			sq.finds = 0
 			stay(world, sq, cond)
 			table.insert(events, { kind = "Returned", squad = sq.def.id, faction = sq.def.faction, region = sq.region })
 		end
@@ -202,12 +277,12 @@ local function advance(world: World, sq: Squad, dt: number, cond: Conditions, ev
 	if sq.timer > 0 or resting then
 		return
 	end
-	local options = ALife.destinations(world, sq)
-	if #options == 0 then
+	local goal = choose(world, sq)
+	if goal == nil then
 		stay(world, sq, cond)
 		return
 	end
-	sq.to = options[math.min(#options, 1 + math.floor(world.rng() * #options))]
+	sq.to = goal
 	sq.progress = 0
 	sq.state = "Travel"
 end
@@ -230,7 +305,7 @@ function ALife.lose(sq: Squad, count: number): boolean
 end
 
 local function strength(sq: Squad): number
-	return sq.size * (C.Strength[sq.def.archetype] or 1)
+	return sq.size * (C.Strength[sq.def.archetype] or 1) * (C.HungryStrength + (1 - C.HungryStrength) * sq.supplies)
 end
 
 local function meet(world: World, a: Squad, b: Squad): boolean
@@ -278,11 +353,49 @@ local function skirmishes(world: World, dt: number, events: { Event })
 	end
 end
 
+-- Встретились свои: у кого припасов больше, делится.
+local function share(world: World, events: { Event })
+	for i = 1, #world.order do
+		local a = world.squads[world.order[i]]
+		for j = i + 1, #world.order do
+			local b = world.squads[world.order[j]]
+			if a.size <= 0 or b.size <= 0 or isMutant(a) or isMutant(b) or a.engaged or b.engaged then
+				continue
+			end
+			if
+				math.abs(a.supplies - b.supplies) < C.ShareGap
+				or Factions.relation(a.def.faction, b.def.faction) < 0
+				or not meet(world, a, b)
+			then
+				continue
+			end
+			local poor, rich = a, b
+			if a.supplies > b.supplies then
+				poor, rich = b, a
+			end
+			local half = (a.supplies + b.supplies) / 2
+			a.supplies, b.supplies = half, half
+			table.insert(events, {
+				kind = "Shared",
+				squad = poor.def.id,
+				faction = poor.def.faction,
+				region = poor.region,
+				partner = rich.def.id,
+			})
+		end
+	end
+end
+
 function ALife.step(world: World, dt: number, cond: Conditions): { Event }
 	local events: { Event } = {}
 	for _, id in world.order do
-		advance(world, world.squads[id], dt, cond, events)
+		local sq = world.squads[id]
+		advance(world, sq, dt, cond, events)
+		if sq.size > 0 then
+			provision(world, sq, dt, events)
+		end
 	end
+	share(world, events)
 	skirmishes(world, dt, events)
 	return events
 end
@@ -312,13 +425,21 @@ end
 
 -- ============================================================ сохранение
 
-export type SavedSquad = { size: number, region: string, to: string?, progress: number, timer: number }
+export type SavedSquad = Types.SavedSquad
 export type Saved = { [string]: SavedSquad }
 
 function ALife.save(world: World): Saved
 	local out: Saved = {}
 	for id, sq in world.squads do
-		out[id] = { size = sq.size, region = sq.region, to = sq.to, progress = sq.progress, timer = sq.timer }
+		out[id] = {
+			size = sq.size,
+			region = sq.region,
+			to = sq.to,
+			progress = sq.progress,
+			timer = sq.timer,
+			supplies = sq.supplies,
+			finds = sq.finds,
+		}
 	end
 	return out
 end
@@ -345,6 +466,8 @@ function ALife.sanitize(raw: any): Saved?
 				to = if type(r.to) == "string" and Regions.get(r.to) then r.to else nil,
 				progress = num(r.progress, 0, 1, 0),
 				timer = num(r.timer, 0, math.max(def.respawn, C.StayMax), 0),
+				supplies = num(r.supplies, 0, 1, 1),
+				finds = math.floor(num(r.finds, 0, C.MaxFinds, 0)),
 			}
 		end
 	end
@@ -373,6 +496,8 @@ function ALife.restore(world: World, saved: Saved?): Saved
 		sq.size = r.size
 		sq.region = r.region
 		sq.timer = r.timer
+		sq.supplies = r.supplies or 1
+		sq.finds = r.finds or 0
 		sq.to = nil
 		sq.progress = 0
 		sq.engaged = false

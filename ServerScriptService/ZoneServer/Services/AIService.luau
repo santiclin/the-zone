@@ -56,12 +56,14 @@ export type SpawnOptions = {
 	lifetime: number?,
 	assetHint: string?,
 	fromSky: boolean?, -- высота точки приблизительная: искать поверхность сверху
+	anchor: Vector3?, -- точка на карте: место появления должно быть видно от неё, а не за стеной
 	onRemoved: ((npc: any, died: boolean) -> ())?,
 }
 
 export type Wound = { position: Vector3, direction: Vector3, headshot: boolean }
 
 type Seat = { at: Vector3, fire: Vector3, leaveAt: number, reached: boolean }
+type Errand = { at: Vector3, look: Vector3, leaveAt: number, reached: boolean } -- дойти, постоять, вернуться
 
 export type Npc = {
 	id: string,
@@ -128,6 +130,9 @@ export type Npc = {
 	wound: Wound?, -- последнее попадание, для падения тела
 	seat: Seat?, -- место у костра, куда NPC идёт или где сидит
 	nextRestAt: number,
+	nextRegenAt: number,
+	camping: boolean, -- отряд встал на ночёвку: от костра надолго не отходит
+	errand: Errand?,
 	standHip: number, -- HipHeight стоящего
 	strikes: number, -- сколько раз замахнулся: по смене числа клиент показывает удар
 	aggro: { [Player]: number },
@@ -400,6 +405,8 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	humanoid.Health = a.health
 	humanoid.WalkSpeed = a.walkSpeed
 	humanoid.BreakJointsOnDeath = false
+	-- столкнувшись, двое NPC «лезли» друг по другу на сотню studs вверх и падали оттуда
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	model:SetAttribute("NpcId", id)
@@ -412,7 +419,17 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	model:SetAttribute("ZoneWindup", a.attack.windup or 0)
 
 	local bodyHeight = root.Size.Y / 2 + humanoid.HipHeight + root.Size.Y
-	local ground = Markers.freeGround(position, o.fromSky == true, math.max(root.Size.X, root.Size.Z), bodyHeight, { folder })
+	local width = math.max(root.Size.X, root.Size.Z)
+	local ground = Markers.freeGround(position, o.fromSky == true, width, bodyHeight, { folder }, o.anchor, function(at)
+		-- два тела в одном месте физика расталкивает с огромной скоростью
+		for _, other in npcs do
+			local need = 1.5 + (width + math.max(other.root.Size.X, other.root.Size.Z)) / 2
+			if (other.root.Position - at).Magnitude < need + 4 and ((other.root.Position - at) * Vector3.new(1, 0, 1)).Magnitude < need then
+				return true
+			end
+		end
+		return false
+	end)
 	model:PivotTo(
 		CFrame.new(ground + Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight + 0.5, 0))
 			* CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0)
@@ -509,6 +526,9 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		wound = nil,
 		seat = nil,
 		nextRestAt = os.clock() + rng:NextNumber(0, A.RestFirst),
+		nextRegenAt = 0,
+		camping = false,
+		errand = nil,
 		standHip = humanoid.HipHeight,
 		strikes = 0,
 		aggro = {},
@@ -1170,6 +1190,8 @@ local function trigger(npc: Npc, now: number): boolean
 	return true
 end
 
+local slam: (npc: Npc, radius: number) -> ()
+
 local function attack(npc: Npc, s: Session, dist: number, now: number)
 	local a = npc.archetype
 	local atk = a.attack
@@ -1179,7 +1201,9 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 		return
 	end
 	swing(npc)
-	if atk.kind == "Melee" then
+	if atk.slam then
+		task.delay(atk.windup or 0, slam, npc, atk.slam)
+	elseif atk.kind == "Melee" then
 		local function strike()
 			if not npc.alive or s.dead or s.root == nil then
 				return
@@ -1308,6 +1332,37 @@ local function scanFoe(npc: Npc, now: number): Npc?
 	return npc.foe
 end
 
+-- Удар по земле: волна достаёт игрока и враждебных NPC вокруг.
+function slam(npc: Npc, radius: number)
+	if not npc.alive then
+		return
+	end
+	local atk = npc.archetype.attack
+	local center = Markers.floor(npc.root.Position + npc.root.CFrame.LookVector * 2, { folder })
+	for _, s in PlayerService.all() do
+		local root = s.root
+		if not s.loaded or s.dead or root == nil or playerTruce(npc, s.player, root) or not clearToPlayer(npc, s) then
+			continue
+		end
+		local humanoid = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+		local grounded = humanoid == nil or humanoid.FloorMaterial ~= Enum.Material.Air
+		local dmg = Combat.slamDamage(atk.damage, (root.Position - center).Magnitude, radius, grounded)
+		if dmg > 0 then
+			VitalsService.damage(s.player, dmg, atk.damageType, { source = npc.name, sourcePosition = npc.root.Position })
+		end
+	end
+	-- список копируется: убитый удаляется из него прямо в цикле
+	for _, foe in table.clone(npcs) do
+		if foe ~= npc and foe.alive and Factions.relation(npc.faction, foe.faction) < 0 and not truce(npc, foe) and clearLine(npc, foe) then
+			local dmg = Combat.slamDamage(atk.damage, (foe.root.Position - center).Magnitude, radius, true)
+			if dmg > 0 then
+				AIService.damage(foe, dmg, atk.damageType, nil, nil, npc)
+			end
+		end
+	end
+	Net.sendAll("Slam", center, radius)
+end
+
 local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
 	local atk = npc.archetype.attack
 	face(npc, foe.root.Position)
@@ -1315,7 +1370,10 @@ local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
 		return
 	end
 	swing(npc)
-	if atk.kind == "Melee" then
+	if atk.slam then
+		task.delay(atk.windup or 0, slam, npc, atk.slam)
+		return
+	elseif atk.kind == "Melee" then
 		task.delay(atk.windup or 0, function()
 			if npc.alive and foe.alive and not truce(npc, foe) and clearLine(npc, foe) then
 				local d = (foe.root.Position - npc.root.Position).Magnitude
@@ -1484,6 +1542,73 @@ local function findSeat(npc: Npc): Seat?
 	return nil
 end
 
+local function restPause(npc: Npc): number
+	return if npc.camping then rng:NextNumber(3, 9) else rng:NextNumber(A.RestPauseMin, A.RestPauseMax)
+end
+
+-- Послать бойца к торговцу: он встаёт перед ним, ждёт и возвращается к отряду.
+function AIService.send(npc: Npc, seller: PVInstance)
+	local trader = seller:GetPivot()
+	local look = trader.Position
+	local skip: { any } = { folder, seller }
+	local level = Markers.floor(look, skip).Y
+	task.spawn(function()
+		for _, distance in { 6, 8, 10 } do
+			for _, turn in { 0, 0.5, -0.5 } do
+				local toward = (trader * CFrame.Angles(0, turn, 0)).LookVector * Vector3.new(1, 0, 1)
+				local spot = Markers.floor(look + toward.Unit * distance, skip)
+				-- стойка и прилавок не пол
+				if math.abs(spot.Y - level) > 1.2 or not Markers.isClear(spot, 1.8, 4, skip) then
+					continue
+				end
+				local size = npc.root.Size
+				local path = PathfindingService:CreatePath({
+					AgentRadius = math.max(size.X, size.Z) / 2 + 0.1,
+					AgentHeight = 5,
+					AgentCanJump = true,
+				})
+				local ok = pcall(function()
+					path:ComputeAsync(npc.root.Position, spot)
+				end)
+				if not npc.alive then
+					return
+				end
+				if ok and path.Status == Enum.PathStatus.Success then
+					npc.seat = nil
+					npc.errand = { at = spot, look = look, leaveAt = os.clock() + 60, reached = false }
+					return
+				end
+			end
+		end
+	end)
+end
+
+local function runErrand(npc: Npc, now: number): boolean
+	local errand = npc.errand
+	if errand == nil then
+		return false
+	end
+	if now > errand.leaveAt then
+		npc.errand = nil
+		return false
+	end
+	if ((errand.at - npc.root.Position) * Vector3.new(1, 0, 1)).Magnitude > 2 and not errand.reached then
+		moveTo(npc, errand.at, false)
+		npc.needPath = npc.nearPlayer -- торговцы сидят в помещениях: по прямой туда не попасть
+		setState(npc, "Patrol")
+		return true
+	end
+	if not errand.reached then
+		errand.reached = true
+		errand.leaveAt = now + rng:NextNumber(8, 14)
+		npc.goal = nil
+		stop(npc)
+	end
+	face(npc, errand.look)
+	setState(npc, "Idle")
+	return true
+end
+
 -- true — NPC идёт к костру или сидит у него.
 local function rest(npc: Npc, now: number): boolean
 	local seat = npc.seat
@@ -1491,7 +1616,7 @@ local function rest(npc: Npc, now: number): boolean
 		if npc.archetype.kind ~= "Human" or now < npc.nextRestAt then
 			return false
 		end
-		npc.nextRestAt = now + rng:NextNumber(A.RestPauseMin, A.RestPauseMax)
+		npc.nextRestAt = now + restPause(npc)
 		local found = findSeat(npc)
 		if found == nil then
 			return false
@@ -1505,7 +1630,7 @@ local function rest(npc: Npc, now: number): boolean
 	local there = Vector3.new(offset.X, 0, offset.Z).Magnitude < 1.5
 	if now > place.leaveAt or (place.reached and not there) then
 		npc.seat = nil
-		npc.nextRestAt = now + rng:NextNumber(A.RestPauseMin, A.RestPauseMax)
+		npc.nextRestAt = now + restPause(npc)
 		return false
 	end
 	if not there then
@@ -1670,6 +1795,15 @@ local function think(npc: Npc, now: number)
 			return
 		end
 		npc.target = nil
+		if a.regen and foe == nil and npc.health < npc.maxHealth and now - npc.hurtAt > A.RegenDelay and now >= npc.nextRegenAt then
+			npc.nextRegenAt = now + 1
+			npc.health = math.min(npc.maxHealth, npc.health + npc.maxHealth * a.regen)
+			npc.humanoid.Health = npc.health
+			npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
+		end
+		if runErrand(npc, now) then
+			return
+		end
 		-- далеко от дома — вернуться
 		if (npc.root.Position - npc.home).Magnitude > npc.radius * 2.5 then
 			npc.goal = npc.home
@@ -1809,6 +1943,7 @@ local function spawnFrom(sp: Spawner)
 		spawner = sp,
 		radius = sp.radius,
 		assetHint = sp.assetHint,
+		anchor = center,
 	})
 	if npc then
 		sp.alive += 1

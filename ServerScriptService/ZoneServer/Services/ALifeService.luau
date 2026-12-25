@@ -19,6 +19,7 @@ local Markers = require(Lib.Markers)
 local PlayerService = require(script.Parent.PlayerService)
 local AIService = require(script.Parent.AIService)
 local FactionService = require(script.Parent.FactionService)
+local TraderService = require(script.Parent.TraderService)
 local WorldEventService = require(script.Parent.WorldEventService)
 
 local ALifeService = {}
@@ -43,7 +44,64 @@ local function nearestPlayer(position: Vector3): number
 	return best
 end
 
+-- Костры карты. owner — фракция поста, который у костра уже сидит.
+type Camp = { region: string, fire: Instance, at: Vector3, owner: string? }
+local camps: { Camp } = {}
+
+local function findCamps()
+	local posts: { { at: Vector3, faction: string } } = {}
+	for _, inst in Markers.all(Tags.NpcSpawn) do
+		local at = Markers.position(inst)
+		local archetype = Npcs.resolve(Markers.str(inst, "NpcArchetype"))
+		local faction = Factions.resolve(Markers.str(inst, "Faction")) or (if archetype then archetype.faction else nil)
+		if at and faction then
+			table.insert(posts, { at = at, faction = faction })
+		end
+	end
+	for _, fire in Markers.all(Tags.Campfire) do
+		local at, region = Markers.position(fire), Markers.str(fire, "RegionId")
+		if at and region then
+			local owner: string? = nil
+			local best = 45
+			for _, post in posts do
+				local d = (post.at - at).Magnitude
+				if d < best then
+					best, owner = d, post.faction
+				end
+			end
+			table.insert(camps, { region = region, fire = fire, at = at, owner = owner })
+		end
+	end
+end
+
+-- Костёр, у которого отряд стоит, пока он в регионе: ближний к середине, горящий и не чужой.
+-- Середина региона бывает на крыше или в стене, и бойцы топтались у неё.
+local function campOf(w: ALife.World, sq: ALife.Squad): Vector3?
+	if sq.to ~= nil or sq.def.faction == "Mutants" then
+		return nil
+	end
+	local x, _, z = ALife.position(w, sq)
+	local best: Vector3? = nil
+	local bestDist = C.CampFireRange
+	for _, camp in camps do
+		local d = Vector3.new(camp.at.X - x, 0, camp.at.Z - z).Magnitude
+		if
+			camp.region == sq.region
+			and d < bestDist
+			and camp.fire:GetAttribute("IsLit") ~= false
+			and (camp.owner == nil or Factions.relation(sq.def.faction, camp.owner) >= 0)
+		then
+			best, bestDist = camp.at, d
+		end
+	end
+	return best
+end
+
 local function squadPosition(w: ALife.World, sq: ALife.Squad): Vector3
+	local camp = campOf(w, sq)
+	if camp then
+		return camp
+	end
 	local x, y, z = ALife.position(w, sq)
 	return Vector3.new(x, y, z)
 end
@@ -57,7 +115,11 @@ local function onlineCount(): number
 end
 
 local function spawnMember(sq: ALife.Squad, list: { AIService.Npc }, archetype: Npcs.Archetype, center: Vector3): boolean
-	local offset = Vector3.new(rng:NextNumber(-7, 7), 0, rng:NextNumber(-7, 7))
+	-- у костра отряд появляется вокруг огня, а не в нём
+	local angle = rng:NextNumber() * math.pi * 2
+	local offset = if sq.to == nil
+		then Vector3.new(math.cos(angle), 0, math.sin(angle)) * rng:NextNumber(8, 12)
+		else Vector3.new(rng:NextNumber(-7, 7), 0, rng:NextNumber(-7, 7))
 	local npc = AIService.spawn(archetype, center + offset, {
 		faction = sq.def.faction,
 		radius = C.SquadRadius,
@@ -169,12 +231,37 @@ local function updateOnline(w: ALife.World, sq: ALife.Squad, engaged: boolean, d
 	end
 	-- «дом» бойцов едет по маршруту отряда, патруль сам держится рядом
 	local home = Markers.ground(center, { workspace:FindFirstChild("ZoneNpcs") })
+	local camping = sq.state == "Rest" and campOf(w, sq) ~= nil
 	for _, npc in list do
 		npc.home = home
+		if camping and not npc.camping then
+			npc.nextRestAt = 0
+		end
+		npc.camping = camping
 	end
 end
 
-local function news(events: { ALife.Event })
+-- Отряд сдал находки: прилавок торговца меняется, а рядом с игроком один боец и правда идёт к нему.
+local function trade(w: ALife.World, e: ALife.Event): string?
+	local sq = w.squads[e.squad]
+	local name, seller = TraderService.squadVisit(e.region, e.faction, e.finds or 0, sq.size)
+	local list = members[e.squad]
+	if seller and list and list[1] and not AIService.inCombat(list[1]) then
+		AIService.send(list[1], seller)
+	end
+	return name
+end
+
+local function tell(text: string)
+	lastNews = os.clock()
+	for _, s in PlayerService.all() do
+		if s.loaded then
+			PlayerService.notify(s.player, "Radio", text, 7)
+		end
+	end
+end
+
+local function news(events: { ALife.Event }, deal: string?)
 	if os.clock() - lastNews < C.NewsInterval then
 		return
 	end
@@ -184,18 +271,16 @@ local function news(events: { ALife.Event })
 			local loser, winner = Factions.get(e.faction), Factions.get(e.enemy)
 			local region = w.graph[e.region]
 			if loser and winner and region then
-				lastNews = os.clock()
 				local text = if e.kind == "Wiped"
 					then "Радиоперехват: %s — отряд «%s» уничтожен, противник: «%s»"
 					else "Радиоперехват: %s — бой. Потери несёт отряд «%s», противник: «%s»"
-				for _, s in PlayerService.all() do
-					if s.loaded then
-						PlayerService.notify(s.player, "Radio", text:format(region.name, loser.name, winner.name), 7)
-					end
-				end
+				tell(text:format(region.name, loser.name, winner.name))
 				return
 			end
 		end
+	end
+	if deal then
+		tell(deal)
 	end
 end
 
@@ -236,7 +321,17 @@ local function tick(w: ALife.World, dt: number)
 			end
 		end
 	end
-	news(events)
+	local deal: string? = nil
+	for _, e in events do
+		if e.kind == "Traded" then
+			local name = trade(w, e)
+			local faction, region = Factions.get(e.faction), w.graph[e.region]
+			if name and faction and region and (e.finds or 0) > 0 then
+				deal = ("Радиоперехват: %s — отряд «%s» сдал находки. Торговец: %s"):format(region.name, faction.name, name)
+			end
+		end
+	end
+	news(events, deal)
 end
 
 -- Мир принадлежит одному игроку: тому, кто вошёл первым. Гости его не меняют и к себе не сохраняют.
@@ -253,7 +348,7 @@ local function rebuild(s: PlayerService.Session?)
 	end
 	local w = ALife.new(available, function()
 		return rng:NextNumber()
-	end)
+	end, TraderService.markets())
 	leftovers = if s then ALife.restore(w, s.profile.alife) else {}
 	world = w
 end
@@ -278,9 +373,28 @@ function ALifeService.describe(): string
 	for _, id in w.order do
 		local sq = w.squads[id]
 		local route = if sq.to then ("%s→%s %d%%"):format(sq.region, sq.to, sq.progress * 100) else sq.region
-		table.insert(lines, ("%s x%d %s %s%s"):format(id, sq.size, sq.state, route, if sq.online then " [online]" else ""))
+		table.insert(lines, ("%s x%d %s %s припасы %d%% находок %d%s"):format(id, sq.size, sq.state, route, sq.supplies * 100, sq.finds, if sq.online then " [online]" else ""))
 	end
 	return table.concat(lines, "\n")
+end
+
+-- Поставить отряд в регион с находками и запасом (/squad, только отладка).
+function ALifeService.place(id: string, region: string, finds: number, supplies: number): boolean
+	local w = world
+	local sq = if w then w.squads[id] else nil
+	if w == nil or sq == nil or w.graph[region] == nil then
+		return false
+	end
+	if sq.online and sq.region == region and sq.to == nil then
+		sq.finds, sq.supplies = finds, supplies -- отряд уже на месте: меняется только рюкзак
+		return true
+	elseif sq.online then
+		goOffline(sq)
+	end
+	sq.size, sq.region, sq.to, sq.progress = sq.def.size, region, nil, 0
+	sq.state, sq.timer = "Patrol", C.StayMax
+	sq.finds, sq.supplies = finds, supplies
+	return true
 end
 
 function ALifeService.init()
@@ -303,6 +417,7 @@ function ALifeService.start()
 			available[id] = true
 		end
 	end
+	findCamps()
 	-- владелец мог войти раньше, чем построен граф
 	rebuild(owner)
 	local count = #(world :: ALife.World).order

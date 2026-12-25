@@ -27,6 +27,7 @@ Remotes.ServerEvents = {
 	InteractionClosed = "InteractionClosed", -- () торговля/диалог закрыты сервером (отошёл, умер)
 	NpcHit = "NpcHit", -- (model: Model, position: Vector3, direction: Vector3, headshot: boolean, killed: boolean) в NPC попали: кровь, рывок, вскрик
 	Explosion = "Explosion", -- (position: Vector3, radius: number) вспышка и звук взрыва
+	Slam = "Slam", -- (position: Vector3, radius: number) бегемот ударил ногой по земле: пыль, толчок, гул
 	Death = "Death", -- (DeathInfo)
 	Respawned = "Respawned", -- ()
 	ReloadState = "ReloadState", -- (reloading: boolean, duration: number)

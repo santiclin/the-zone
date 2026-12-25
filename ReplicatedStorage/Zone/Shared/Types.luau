@@ -207,6 +207,8 @@ export type SavedSquad = {
 	to: string?,
 	progress: number,
 	timer: number,
+	supplies: number?, -- нет в сохранениях до 25.12.2026
+	finds: number?,
 }
 
 export type ProfileData = {

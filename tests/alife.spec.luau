@@ -198,6 +198,88 @@ return function(H)
 		end)
 	end)
 
+	describe("ALife supplies", function()
+		local MARKETS = { crossroads_hub = { "Drifters" }, military_base = { "Garrison" } }
+
+		it("a squad sells its finds where the trader is friendly", function()
+			local world = ALife.new(everything(), H.rng(7), MARKETS)
+			only(world, { "drifters_b", "scavengers_b" })
+			local good, bad = world.squads.drifters_b, world.squads.scavengers_b
+			good.region, good.finds, good.supplies, good.timer = "crossroads_hub", 3, 0.2, 1e9
+			bad.region, bad.finds, bad.supplies, bad.timer = "swamps", 3, 0.2, 1e9
+			local events = ALife.step(world, 1, DAY)
+			expect(#events).toBe(1)
+			expect(events[1].kind).toBe("Traded")
+			expect(events[1].finds).toBe(3)
+			expect(good.finds).toBe(0)
+			expect(good.supplies).toBe(1)
+			expect(ALife.canTrade(world, bad, "crossroads_hub")).toBe(false)
+			expect(#ALife.step(world, 1, DAY)).toBe(0)
+		end)
+
+		it("a hungry squad heads for the trader next door", function()
+			for seed = 1, 20 do
+				local world = ALife.new(everything(), H.rng(seed), MARKETS)
+				only(world, { "drifters_b" })
+				local sq = world.squads.drifters_b
+				sq.region, sq.supplies, sq.timer = "industrial_corridor", 0.1, 0
+				ALife.step(world, 1, DAY)
+				expect(sq.to == "crossroads_hub" or sq.to == "railway_station").toBe(true)
+			end
+		end)
+
+		it("friendly squads share, enemies do not", function()
+			local world = new()
+			only(world, { "drifters_b", "bulwark_a" })
+			local a, b = world.squads.drifters_b, world.squads.bulwark_a
+			a.region, b.region = "vehicle_graveyard", "vehicle_graveyard"
+			a.supplies, b.supplies, a.timer, b.timer = 0.1, 0.9, 1e9, 1e9
+			local events = ALife.step(world, 1, DAY)
+			expect(events[1].kind).toBe("Shared")
+			expect(events[1].squad).toBe("drifters_b")
+			expect(math.abs(a.supplies - 0.5) < 0.01).toBe(true)
+			world = new()
+			only(world, { "drifters_b", "scavengers_a" })
+			a, b = world.squads.drifters_b, world.squads.scavengers_a
+			a.region, b.region, a.supplies = "swamps", "swamps", 0.1
+			world.rng = function()
+				return 0.99
+			end
+			ALife.step(world, 1, DAY)
+			expect(a.supplies < 0.11).toBe(true)
+		end)
+
+		it("supplies and finds survive a save, old saves get a full pack", function()
+			local a = new()
+			a.squads.drifters_a.supplies, a.squads.drifters_a.finds = 0.4, 2
+			local b = new(99)
+			ALife.restore(b, ALife.sanitize(ALife.save(a)))
+			expect(b.squads.drifters_a.supplies).toBe(0.4)
+			expect(b.squads.drifters_a.finds).toBe(2)
+			local old = ALife.sanitize({ drifters_a = { size = 3, region = "swamps", progress = 0, timer = 0 } })
+			expect(old.drifters_a.supplies).toBe(1)
+			expect(old.drifters_a.finds).toBe(0)
+		end)
+
+		it("a visit fills the shelf and leaves enough for the player", function()
+			local Barter = H.module("ServerStorage.ZoneServer.Core.Barter")
+			local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
+			for _, f in Barter.finds do
+				expect(Items.get(f.id) ~= nil).toBe(true)
+			end
+			local stock = { ammo_9x18 = { count = 300, max = 300 }, food_bread = { count = 15, max = 15 } }
+			local order = { "ammo_9x18", "food_bread" }
+			local rng = H.rng(4)
+			for _ = 1, 200 do
+				Barter.visit(stock, order, { "Misc" }, 4, 3, rng)
+			end
+			expect(stock.ammo_9x18.count).toBe(150)
+			expect(stock.food_bread.count).toBe(8)
+			expect(stock.loot_scrap.count).toBe(3)
+			expect(stock.pistol_vektor).toBe(nil)
+		end)
+	end)
+
 	describe("ALife hand-off", function()
 		it("squads linked by a fight share the smallest distance", function()
 			local d = ALife.groupDistances({ a = 470, b = 490, c = 600, d = 900 }, { a = { b = true }, c = { b = true } })

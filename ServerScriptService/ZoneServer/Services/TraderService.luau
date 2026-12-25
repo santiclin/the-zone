@@ -12,6 +12,7 @@ local Config = require(Shared.Config)
 local Factions = require(Shared.Factions)
 
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
+local Barter = require(ServerStorage.ZoneServer.Core.Barter)
 local Economy = require(ServerStorage.ZoneServer.Core.Economy)
 local Traders = require(ServerStorage.ZoneServer.Data.Traders)
 local Dialogs = require(ServerStorage.ZoneServer.Data.Dialogs)
@@ -30,7 +31,7 @@ type Session = PlayerService.Session
 
 local TraderService = {}
 
-type StockSlot = { count: number, max: number, condition: number? }
+type StockSlot = Barter.Slot
 
 type Trader = {
 	id: string,
@@ -54,6 +55,7 @@ local function attitudeOf(s: Session, faction: string): Economy.Attitude
 end
 
 local traders: { [string]: Trader } = {}
+local rng = Random.new()
 local givers: { [string]: Giver } = {}
 
 local function restock(t: Trader, poolId: string)
@@ -436,6 +438,38 @@ local function registerGiver(inst: Instance)
 			openGiver(player, g)
 		end)
 	end
+end
+
+-- Отряд симуляции торгует в регионе. Возвращает имя торговца и его тело, чтобы бойцу было куда подойти.
+function TraderService.squadVisit(regionId: string, faction: string, finds: number, size: number): (string?, PVInstance?)
+	for _, t in traders do
+		if Markers.str(t.inst, "RegionId") == regionId and Factions.relation(faction, t.faction) >= 0 then
+			Barter.visit(t.stock, t.order, t.buysCategories, finds, size, function()
+				return rng:NextNumber()
+			end)
+			for _, s in PlayerService.all() do
+				if s.interaction and s.interaction.id == t.id then
+					refresh(s)
+				end
+			end
+			local inst = t.inst
+			return t.name, if inst:IsA("PVInstance") then inst else nil
+		end
+	end
+	return nil, nil
+end
+
+-- Регион -> фракции его торговцев.
+function TraderService.markets(): { [string]: { string } }
+	local out: { [string]: { string } } = {}
+	for _, t in traders do
+		local region = Markers.str(t.inst, "RegionId")
+		if region then
+			out[region] = out[region] or {}
+			table.insert(out[region], t.faction)
+		end
+	end
+	return out
 end
 
 -- Открыть торговца/квестодателя для игрока по id (отладочный хук и будущие диалоги).

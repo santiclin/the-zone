@@ -650,7 +650,7 @@ add({
 
 add({
 	id = "loot_hide",
-	name = "Шкура грызуна",
+	name = "Шкура мутанта",
 	description = "Жёсткая шкура мутанта. Торговцы берут на выделку.",
 	category = "Misc",
 	rarity = "Common",

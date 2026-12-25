@@ -85,6 +85,13 @@ return function(H)
 	end)
 
 	describe("Combat", function()
+		it("a ground slam fades with distance and misses whoever is in the air", function()
+			expect(Combat.slamDamage(45, 3, 15, true)).toBe(45)
+			expect(math.abs(Combat.slamDamage(45, 15, 15, true) - 18) < 0.01).toBe(true)
+			expect(Combat.slamDamage(45, 15.1, 15, true)).toBe(0)
+			expect(Combat.slamDamage(45, 3, 15, false)).toBe(0)
+		end)
+
 		it("kills in the promised number of hits with any weapon", function()
 			local Npcs = H.module("ServerStorage.ZoneServer.Data.Npcs")
 			local function shots(id, headshot)

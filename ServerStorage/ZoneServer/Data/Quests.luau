@@ -303,13 +303,13 @@ add({
 add({
 	id = "side_hides",
 	title = "Шкуры на выделку",
-	description = "Пидоровичу нужны шкуры грызунов. Платит честно, берёт всегда.",
+	description = "Пидоровичу нужны шкуры мутантов. Платит честно, берёт всегда.",
 	giver = "trader_yakov",
 	story = false,
 	repeatable = true,
 	consumeCollected = true,
 	objectives = {
-		{ kind = "Collect", target = "loot_hide", count = 3, text = "Принести шкуры грызунов" },
+		{ kind = "Collect", target = "loot_hide", count = 3, text = "Принести шкуры мутантов" },
 	},
 	rewards = { money = 350, reputation = { Drifters = 15 } },
 })
@@ -384,6 +384,19 @@ add({
 		{ kind = "Interact", target = "steal_institute_docs", count = 1, text = "Забрать документы института" },
 	},
 	rewards = { money = 1400, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 50 } },
+})
+
+add({
+	id = "side_behemoth_hunt",
+	title = "Тяжёлые шаги",
+	description = "У Матвея на привале по ночам звенит посуда: в промзоне, у западного края, поселился бегемот. Зверь бьёт ногой по земле, и валит всех, кто стоит рядом. Держитесь дальше и не жалейте патронов.",
+	giver = "giver_tavern",
+	story = false,
+	requires = { "story_02_depot" },
+	objectives = {
+		{ kind = "Kill", target = "mut_behemoth", count = 1, text = "Убить бегемота в промзоне" },
+	},
+	rewards = { money = 3500, items = { { id = "med_kit_army", count = 2 } }, reputation = { Drifters = 90 } },
 })
 
 add({

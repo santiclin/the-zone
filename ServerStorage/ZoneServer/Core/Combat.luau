@@ -77,6 +77,14 @@ function Combat.mitigate(damage: number, damageType: string, protection: Types.P
 	return damage * (1 - math.clamp(p, 0, 0.95))
 end
 
+-- Удар по земле: рядом в полную силу, к краю слабее. Кто в воздухе, того не задевает.
+function Combat.slamDamage(damage: number, distance: number, radius: number, grounded: boolean): number
+	if not grounded or distance > radius then
+		return 0
+	end
+	return damage * math.clamp(1.4 - distance / radius, 0.4, 1)
+end
+
 -- Урон по NPC от игрока: не меньше доли здоровья, при которой хватает hits попаданий.
 function Combat.playerDamage(damage: number, maxHealth: number, hits: { body: number, head: number? }, headshot: boolean): number
 	local needed = if headshot and hits.head then hits.head else hits.body

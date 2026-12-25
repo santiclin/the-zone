@@ -11,6 +11,7 @@ export type AttackDef = {
 	pellets: number?,
 	weaponId: string?, -- для визуала (ShotFired)
 	windup: number?, -- задержка перед ударом
+	slam: number?, -- удар по земле: достаёт всех, кто стоит на ней в этом радиусе
 }
 
 -- Сколько попаданий игрока хватает, чтобы убить, из любого оружия. Сильное оружие убивает быстрее.
@@ -35,6 +36,7 @@ export type Archetype = {
 	fleeHealth: number?, -- доля здоровья, при которой убегает
 	stealth: boolean?, -- прозрачен, пока не атакует
 	passive: boolean?, -- не нападает первым даже на врагов
+	regen: number?, -- доля здоровья в секунду, когда его давно не трогали
 	model: string?, -- имя модели в ServerStorage.ZoneWorldAssets
 	body: { size: Vector3, color: Color3, quadruped: boolean },
 }
@@ -176,6 +178,26 @@ add({
 	lootTable = "corpse_mutant_rare",
 	model = "Puppeteer",
 	body = { size = Vector3.new(2.4, 5, 1.6), color = Color3.fromRGB(150, 130, 150), quadruped = false },
+})
+
+add({
+	id = "mut_behemoth",
+	name = "Бегемот",
+	faction = "Mutants",
+	kind = "Mutant",
+	health = 700,
+	hits = { body = 22, head = 9 },
+	walkSpeed = 6,
+	runSpeed = 14,
+	detectRange = 60,
+	fov = 150,
+	hearingRange = 80,
+	attack = { kind = "Melee", damage = 45, damageType = "Melee", range = 7, cooldown = 2.8, windup = 0.9, slam = 15 },
+	protection = { Bullet = 0.35 },
+	lootTable = "corpse_behemoth",
+	regen = 0.01, -- иначе стычки с бандитами добивают его раньше игрока
+	model = "Behemoth",
+	body = { size = Vector3.new(6, 7, 4), color = Color3.fromRGB(120, 105, 95), quadruped = false },
 })
 
 -- ============================================================ люди
@@ -405,6 +427,7 @@ local mutantTypes: { [string]: string } = {
 	Crawler = "mut_crawler",
 	Shade = "mut_shade",
 	Puppeteer = "mut_puppeteer",
+	Behemoth = "mut_behemoth",
 	-- временные алиасы
 	BlindDog = "mut_gnawer",
 	Pseudodog = "mut_howler",

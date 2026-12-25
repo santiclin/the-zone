@@ -39,7 +39,7 @@ return function(H)
 				"recover_depth_docs",
 				"recover_mi8_box",
 			}),
-			kills = set({ "mut_gnawer", "mut_tusker", "faction:Scavengers" }),
+			kills = set({ "mut_behemoth", "mut_gnawer", "mut_tusker", "faction:Scavengers" }),
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
 			shelter = true,
 		}
@@ -77,7 +77,7 @@ return function(H)
 		it("a blocked quest blocks everything after it", function()
 			local w = fullWorld()
 			w.regions.railway_station = nil
-			expect(blocked(w)).toBe("side_control_room,side_kolos_docs,side_kolos_pioneer," .. NODES .. ",story_02_depot,story_03_first_artifact,story_04_the_storm," .. AFTER_SIGNAL)
+			expect(blocked(w)).toBe("side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer," .. NODES .. ",story_02_depot,story_03_first_artifact,story_04_the_storm," .. AFTER_SIGNAL)
 		end)
 
 		it("emission quest needs a shelter", function()

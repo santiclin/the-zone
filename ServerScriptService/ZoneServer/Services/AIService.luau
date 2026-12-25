@@ -431,9 +431,12 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		end
 		return false
 	end)
+	-- Считаем от корпуса: точка привязки у моделей стоит у ног, и тело появлялось на высоту бедра выше пола.
+	-- Под низкой крышей физика выталкивала его наверх.
 	model:PivotTo(
-		CFrame.new(ground + Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight + 0.5, 0))
+		CFrame.new(ground + Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight + 0.1, 0))
 			* CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0)
+			* root.CFrame:ToObjectSpace(model:GetPivot())
 	)
 	model.Parent = folder
 	CollectionService:AddTag(model, Tags.Npc)

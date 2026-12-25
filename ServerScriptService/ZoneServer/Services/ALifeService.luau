@@ -187,7 +187,7 @@ local function news(events: { ALife.Event })
 				lastNews = os.clock()
 				local text = if e.kind == "Wiped"
 					then "Радиоперехват: %s — отряд «%s» уничтожен, противник: «%s»"
-					else "Радиоперехват: %s — бой, у «%s» потери, противник: «%s»"
+					else "Радиоперехват: %s — бой. Потери несёт отряд «%s», противник: «%s»"
 				for _, s in PlayerService.all() do
 					if s.loaded then
 						PlayerService.notify(s.player, "Info", text:format(region.name, loser.name, winner.name), 7)

@@ -139,7 +139,7 @@ local function accept(player: Player, questId: any)
 		return Net.fail("NOT_FOUND", "Задание не найдено")
 	end
 	if not atGiver(s, def.giver) then
-		return Net.fail("TOO_FAR", "Поговорите с " .. Traders.displayName(def.giver))
+		return Net.fail("TOO_FAR", "Подойдите ближе. Собеседник: " .. Traders.displayName(def.giver))
 	end
 	local ok, reason = QuestLogic.accept(s.profile.quests, def, s.profile.reputation, os.time())
 	if not ok then
@@ -171,7 +171,7 @@ local function turnIn(player: Player, questId: any)
 		return Net.fail("NOT_FOUND", "Задание не взято")
 	end
 	if not atGiver(s, def.giver) then
-		return Net.fail("TOO_FAR", "Поговорите с " .. Traders.displayName(def.giver))
+		return Net.fail("TOO_FAR", "Подойдите ближе. Собеседник: " .. Traders.displayName(def.giver))
 	end
 	local count = countFn(s)
 	if not QuestLogic.isComplete(def, progress, count) then

@@ -23,7 +23,11 @@ type Actor = {
 	phase: number,
 	bones: { Leg }?,
 	hold: Hold?,
+	joints: { Joint }, -- корпус и голова человека: их дёргает попадание
+	flinch: Flinch?,
 }
+type Joint = { constraint: AnimationConstraint?, motor: Motor6D?, body: number, head: number } -- наклон в радианах
+type Flinch = { at: number, direction: Vector3, headshot: boolean, twist: number }
 -- оружие у корпуса: положение меняется от «наготове» к «прицел», кисти следуют за ним
 type Hold = { mount: Motor6D, torso: BasePart, ready: CFrame, aim: CFrame, blend: number, laid: number, arms: { IKControl } }
 -- role: "Leg" качается при ходьбе, "Bite" при атаке, "Tail" всегда
@@ -159,6 +163,35 @@ local function hold(humanoid: Humanoid, model: Model): Hold?
 	return { mount = mount, torso = torso, ready = ready, aim = aim, blend = 0, laid = 0, arms = arms }
 end
 
+-- Рывок от пули: резкий толчок и плавный возврат. 0..1
+local FLINCH = 0.55
+local function jolt(elapsed: number): number
+	if elapsed >= FLINCH then
+		return 0
+	elseif elapsed < 0.05 then
+		return elapsed / 0.05
+	end
+	local k = 1 - (elapsed - 0.05) / (FLINCH - 0.05)
+	return k * k * (3 - 2 * k)
+end
+
+local function spots(model: Model): { Joint }
+	local list: { Joint } = {}
+	local function add(part: string, name: string, body: number, head: number)
+		local holder = model:FindFirstChild(part)
+		local joint = holder and holder:FindFirstChild(name)
+		if joint and joint:IsA("AnimationConstraint") then
+			table.insert(list, { constraint = joint, body = body, head = head })
+		elseif joint and joint:IsA("Motor6D") then
+			table.insert(list, { motor = joint, body = body, head = head })
+		end
+	end
+	add("LowerTorso", "Root", 0.1, 0.05)
+	add("UpperTorso", "Waist", 0.5, 0.3)
+	add("Head", "Neck", 0.3, 0.85)
+	return list
+end
+
 -- Бросок зверя: −1 отвёл голову назад, +1 достал до цели.
 local function lunge(elapsed: number, windup: number): number
 	local back = math.max(windup, 0.12)
@@ -210,14 +243,34 @@ local function start()
 		end)
 	end
 
+	local waiting: { [Instance]: boolean } = {}
+	local function body(instance: Model): (BasePart?, Humanoid?)
+		local root = instance:FindFirstChild("HumanoidRootPart")
+		return if root and root:IsA("BasePart") then root else nil, instance:FindFirstChildOfClass("Humanoid")
+	end
+
+	-- Тело убитого тоже остаётся на карте, но метку с него снимают.
+	local function known(instance: Instance): boolean
+		return instance.Parent ~= nil and (instance:HasTag("Zone_Npc") or instance:HasTag("Zone_Actor"))
+	end
+
 	local function add(instance: Instance)
-		if not instance:IsA("Model") or actors[instance] then
+		if not instance:IsA("Model") or actors[instance] or waiting[instance] then
 			return
 		end
+		waiting[instance] = true
 		task.spawn(function()
-			local root = instance:WaitForChild("HumanoidRootPart", 10)
-			local humanoid = instance:FindFirstChildOfClass("Humanoid")
-			if not (root and root:IsA("BasePart") and humanoid and instance.Parent) then
+			-- Тело далёкого персонажа приходит, только когда игрок подойдёт: ждать его сколько понадобится.
+			local root, humanoid = body(instance)
+			while not (root and humanoid) and known(instance) do
+				task.wait(0.4)
+				root, humanoid = body(instance)
+			end
+			if root and humanoid then
+				task.wait(0.15) -- остальные детали того же тела
+			end
+			waiting[instance] = nil
+			if not (root and humanoid and known(instance) and root.Parent == instance) or actors[instance] then
 				return
 			end
 			local name = instance:GetAttribute("Gait")
@@ -247,6 +300,8 @@ local function start()
 				phase = math.random() * 6,
 				bones = bones,
 				hold = hold(humanoid, instance),
+				joints = if bones then {} else spots(instance),
+				flinch = nil,
 			}
 			actor.watch = instance:GetAttributeChangedSignal("ZoneStrike"):Connect(function()
 				strike(actor)
@@ -321,6 +376,11 @@ local function start()
 			if not model.Parent then
 				remove(model)
 				continue
+			elseif actor.root.Parent ~= model then
+				-- тело выгрузилось вместе с местностью: подключиться заново, когда вернётся
+				remove(model)
+				add(model)
+				continue
 			end
 			local distance = (actor.root.Position - eye).Magnitude
 			if distance > RANGE then
@@ -340,6 +400,18 @@ local function start()
 					local reach = if pull < 0 then 0.35 * pull else 0.9 * pull
 					spine.bone.Transform = CFrame.new(spine.axis:Cross(Vector3.yAxis) * reach)
 						* CFrame.fromAxisAngle(spine.axis, -0.12 * pull)
+					local flinch = actor.flinch
+					local w = if flinch then jolt(os.clock() - flinch.at) else 0
+					if flinch and w > 0 then
+						-- зверя сносит вбок, он проседает и мотает головой
+						local rest = spine.bone.WorldCFrame
+						local push = rest:VectorToObjectSpace(flinch.direction * 0.75 - Vector3.yAxis * 0.25)
+						local roll = rest:VectorToObjectSpace(Vector3.yAxis:Cross(flinch.direction))
+						spine.bone.Transform = CFrame.new(push * w) * CFrame.fromAxisAngle(roll, 0.5 * w) * spine.bone.Transform
+						head += w * (0.7 + 0.25 * math.sin(flinch.at * 40))
+						swing = math.max(swing, w * 0.8)
+						actor.phase += dt * 14 * w
+					end
 				end
 				for _, leg in bones do
 					local a = if leg.role == "Leg"
@@ -378,6 +450,52 @@ local function start()
 			end
 		end
 	end)
+
+	-- Animator записывает позу до PreSimulation, поэтому рывок добавляется здесь, поверх любой анимации.
+	Run.PreSimulation:Connect(function()
+		local now = os.clock()
+		for _, actor in actors do
+			local flinch = actor.flinch
+			if not flinch then
+				continue
+			end
+			local w = jolt(now - flinch.at)
+			if w <= 0 and now - flinch.at > FLINCH then
+				actor.flinch = nil
+				continue
+			end
+			local axis = Vector3.yAxis:Cross(flinch.direction)
+			for _, spot in actor.joints do
+				local constraint, motor = spot.constraint, spot.motor
+				local anchor = constraint and constraint.Attachment0
+				local base = motor and motor.Part0
+				local frame = if anchor then anchor.WorldCFrame elseif base and motor then base.CFrame * motor.C0 else nil
+				if frame then
+					local lean = CFrame.fromAxisAngle(frame:VectorToObjectSpace(axis), (if flinch.headshot then spot.head else spot.body) * w)
+					local turn = CFrame.fromAxisAngle(frame:VectorToObjectSpace(Vector3.yAxis), flinch.twist * spot.body * w)
+					if constraint then
+						constraint.Transform = lean * turn * constraint.Transform
+					elseif motor then
+						motor.Transform = lean * turn * motor.Transform
+					end
+				end
+			end
+		end
+	end)
+
+	-- Пуля попала: дёрнуть тело туда, куда она летела. Попадание сбоку ещё и разворачивает корпус.
+	local function hit(model: Model, position: Vector3, direction: Vector3, headshot: boolean)
+		local actor = actors[model]
+		local flat = direction * Vector3.new(1, 0, 1)
+		if not actor or flat.Magnitude < 0.05 then
+			return
+		end
+		flat = flat.Unit
+		local arm = position - actor.root.Position
+		local twist = math.clamp(arm.Z * flat.X - arm.X * flat.Z, -0.8, 0.8)
+		actor.flinch = { at = os.clock(), direction = flat, headshot = headshot, twist = twist }
+	end
+	return { hit = hit }
 end
 
 return { start = start }

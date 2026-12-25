@@ -11,6 +11,18 @@ return function(H)
 	end
 
 	describe("Dialogs", function()
+		it("every line and greeting has a recorded voice", function()
+			local Lines = H.module("ReplicatedStorage.Zone.Client.VoiceLines")
+			local function voiced(who, text)
+				local clip = Lines.talk[who] and Lines.talk[who][text]
+				if clip == nil then error(who .. " has no voice (run scripts/audio/voices.py): " .. text) end
+				if not (clip.to > clip.from) then error(who .. ": empty clip") end
+			end
+			for npc, tree in Dialogs.all() do
+				for _, node in tree do voiced(npc, node.text) end
+				voiced(npc, (Traders.get(npc) or Traders.giver(npc)).greeting)
+			end
+		end)
 		it("every link, quest and speaker exists and every node can be reached", function()
 			for npc, tree in Dialogs.all() do
 				if Traders.get(npc) == nil and Traders.giver(npc) == nil then error("unknown speaker " .. npc) end

@@ -7,7 +7,7 @@ local Config=require(Shared.Config)
 local Factions=require(Shared.Factions)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3})->(),push:(Vector3)->(),boom:(Vector3,number)->()}
+export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3})->(),push:(Vector3)->(),boom:(Vector3,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -266,6 +266,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		effects.shot(origin,endpoints)
 	end)
 	Net.event(E.Explosion).OnClientEvent:Connect(effects.boom)
+	Net.event(E.NpcHit).OnClientEvent:Connect(effects.wound)
 	Net.event(E.AnomalyImpulse).OnClientEvent:Connect(effects.push)
 	Net.event(E.ItemUsed).OnClientEvent:Connect(function(id:string,duration:number)
 		s.useTime=duration

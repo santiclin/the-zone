@@ -1,0 +1,93 @@
+--!strict
+-- Звук из длинных файлов: каждый кусок играется по своим границам. Загрузок аудио в аккаунт мало,
+-- поэтому реплики и эффекты собраны в несколько файлов (scripts/audio).
+local SoundService = game:GetService("SoundService")
+local Players = game:GetService("Players")
+
+export type Voice = {
+	play: (asset: string, region: NumberRange, volume: number, speed: number?, loop: boolean?) -> (),
+	stop: () -> (),
+	preload: (asset: string) -> (),
+	volume: (number) -> (),
+	busy: () -> boolean,
+}
+
+local Clips = {
+	ANOMALIES = "105324719231065",
+	-- имена файлов из VoiceLines
+	FILES = {
+		voice_talk_1 = "81566409238808",
+		voice_talk_2 = "130132444332960",
+		voice_fight_1 = "130754540660108",
+	} :: { [string]: string },
+}
+
+local function make(player: AudioPlayer): Voice
+	local untilAt = 0
+	local function load(asset: string)
+		local id = "rbxassetid://" .. asset
+		if player.Asset ~= id then
+			player.Asset = id
+		end
+	end
+	return {
+		preload = load,
+		play = function(asset, region, volume, speed, loop)
+			local pace = speed or 1
+			player:Stop()
+			load(asset)
+			player.PlaybackRegion = region
+			player.LoopRegion = region
+			player.Looping = loop == true
+			player.PlaybackSpeed = pace
+			player.Volume = volume
+			player.TimePosition = region.Min
+			player:Play()
+			untilAt = if loop then math.huge else os.clock() + (region.Max - region.Min) / pace
+		end,
+		stop = function()
+			player:Stop()
+			untilAt = 0
+		end,
+		volume = function(value)
+			player.Volume = value
+		end,
+		busy = function()
+			return os.clock() < untilAt
+		end,
+	}
+end
+
+local function wire(from: Instance, to: Instance)
+	local w = Instance.new("Wire")
+	w.SourceInstance = from
+	w.TargetInstance = to
+	w.Parent = from
+end
+
+-- Голос из точки мира: слышен до range, тише с расстоянием.
+function Clips.on(part: Instance, range: number): Voice
+	local player = Instance.new("AudioPlayer")
+	player.Name = "ZoneClip"
+	local emitter = Instance.new("AudioEmitter")
+	emitter:SetDistanceAttenuation({ [0] = 1, [range * 0.12] = 0.85, [range * 0.4] = 0.3, [range] = 0 })
+	emitter.Parent = player
+	wire(player, emitter)
+	player.Parent = part
+	emitter.Parent = part
+	return make(player)
+end
+
+-- Голос прямо в уши: собеседник в окне разговора.
+function Clips.flat(): Voice
+	local output = Instance.new("AudioDeviceOutput")
+	output.Name = "ZoneSpeech"
+	output.Player = Players.LocalPlayer
+	output.Parent = SoundService
+	local player = Instance.new("AudioPlayer")
+	player.Parent = output
+	wire(player, output)
+	return make(player)
+end
+
+return Clips

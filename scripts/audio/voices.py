@@ -1,0 +1,202 @@
+"""Русская озвучка персонажей.
+
+Запуск: .tools/voice/env/Scripts/python.exe scripts/audio/voices.py [--stress]
+Берёт реплики из Data/Dialogs.luau и Data/Traders.luau, крики из BARKS ниже, говорит их голосами
+Piper (модели в .tools/voice/models, источники и лицензии в ASSETS.md) и складывает в несколько
+длинных файлов art/audio/voice_*.ogg. Где какая реплика лежит, пишет в Client/VoiceLines.luau.
+--stress печатает транскрипцию: по ней проверяются ударения.
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+import soundfile as sf
+from scipy.signal import butter, fftconvolve, resample_poly, sosfilt
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+MODELS = os.path.join(ROOT, ".tools", "voice", "models")
+OUT = os.path.join(ROOT, "art", "audio")
+RATE = 44100
+LIMIT = 330  # секунд в одном файле: Roblox принимает до семи минут
+
+# голос: модель, высота (меньше единицы ниже), темп (больше единицы медленнее), хрипотца, эхо комнаты
+CAST = {
+    "trader_yakov": ("dmitri", 0.87, 1.0, 0.5, 0.10),
+    "trader_garrison": ("denis", 0.91, 0.92, 0.35, 0.05),
+    "trader_lab": ("dmitri", 1.07, 1.02, 0.0, 0.08),
+    "giver_medic": ("natasha", 0.97, 1.0, 0.0, 0.05),
+    "giver_tower": ("denis", 1.07, 0.96, 0.1, 0.03),
+    "giver_tavern": ("denis", 0.83, 1.05, 0.4, 0.06),
+}
+FIGHTERS = {"a": ("denis", 0.96, 0.86, 0.6, 0.0), "b": ("dmitri", 0.94, 0.84, 0.6, 0.0)}
+BARKS = {
+    "alert": ["Вон он! Огонь!", "Чужой! Вали его!", "Эй, ты! Стоять!", "Вижу цель!"],
+    "fight": ["Обходи его!", "Прикрой, перезаряжаю!", "Не высовывайся, бродяга!", "Зажимай его, зажимай!"],
+    "hurt": ["Ай!", "Ах, чёрт!", "Зацепило!", "Ранен, я ранен!"],
+    "death": ["А-а-ах!", "Всё, отбегался.", "Ох, мать."],
+    "lost": ["Куда он делся?", "Ушёл, гад!", "Показалось, что ли?"],
+    "kill": ["Готов!", "Один есть!"],
+    "calm": ["Здорово, бродяга.", "Тихо сегодня. Не нравится мне это.", "Не стой над душой.", "Береги патроны.", "Дождь опять собирается."],
+}
+# Слова, где синтезатор ставит ударение не туда.
+STRESS = {
+    "потом": "пото\u0301м",
+    "клинит": "клини\u0301т",
+    "перезаряжаю": "перезаряжа\u0301ю",
+    "падальщиком": "па\u0301дальщиком",
+    "падальщики": "па\u0301дальщики",
+    "длины": "длины\u0301",
+    "уже": "уже\u0301",
+    "закрывает глаза": "закрывает глаза\u0301",
+    "чужие дела": "чужие дела\u0301",
+    "вдоль стены": "вдоль стены\u0301",
+    "короче сорока": "короче сорока\u0301",
+}
+
+
+def luau(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return f.read()
+
+
+def lines():
+    """[(кто, текст)] без повторов."""
+    out = []
+    who = None
+    for row in luau("ServerStorage/ZoneServer/Data/Dialogs.luau").split("\n"):
+        m = re.match(r"\t(\w+) = \{$", row)
+        if m:
+            who = m.group(1)
+        m = re.search(r'(?:^\t+|\{ )text = "((?:[^"\\]|\\.)*)"', row)
+        if m and who and "ask(" not in row.split("text =")[0]:
+            out.append((who, m.group(1)))
+    for m in re.finditer(r'id = "(\w+)",\n\t\tname = .*?greeting = "([^"]*)"', luau("ServerStorage/ZoneServer/Data/Traders.luau"), re.S):
+        out.append((m.group(1), m.group(2)))
+    seen, unique = set(), []
+    for item in out:
+        if item not in seen and item[0] in CAST:
+            seen.add(item)
+            unique.append(item)
+    return unique
+
+
+def spoken(text):
+    text = re.sub(r"[«»]", "", text).replace(" — ", ", ").replace("…", ".")
+    for word, fixed in STRESS.items():
+        text = re.sub(rf"\b{word}\b", fixed, text)
+        text = re.sub(rf"\b{word.capitalize()}\b", fixed.capitalize(), text)
+    return text
+
+
+voices = {}
+
+
+def model(name):
+    if name not in voices:
+        from piper import PiperVoice
+
+        voices[name] = PiperVoice.load(os.path.join(MODELS, name + ".onnx"))
+    return voices[name]
+
+
+def say(cast, text, seed):
+    from piper import SynthesisConfig
+
+    name, pitch, tempo, rasp, room = cast
+    v = model(name)
+    chunks = [c.audio_float_array for c in v.synthesize(spoken(text), SynthesisConfig(length_scale=tempo * pitch, noise_scale=0.75, noise_w_scale=0.9))]
+    gap = np.zeros(int(v.config.sample_rate * 0.16 * pitch))
+    x = np.concatenate([np.concatenate([c, gap]) for c in chunks]).astype(np.float64)
+    # смена высоты вместе с тембром: другой рост и другая глотка
+    x = resample_poly(x, int(round(RATE / 50 / pitch)), int(round(v.config.sample_rate / 50)))
+    x = sosfilt(butter(2, 75, "high", fs=RATE, output="sos"), x)
+    loud = np.abs(x) > 0.02 * np.abs(x).max()
+    first, last = np.argmax(loud), len(x) - np.argmax(loud[::-1])
+    x = x[max(0, first - 800): last + 2600]
+    x /= np.abs(x).max()
+    if rasp:
+        x = (1 - rasp * 0.5) * x + rasp * 0.5 * np.tanh(4 * x)
+    if room:
+        rng = np.random.default_rng(seed)
+        n = int(RATE * 0.28)
+        ir = rng.standard_normal(n) * np.exp(-np.arange(n) / (RATE * 0.06))
+        ir = sosfilt(butter(1, 2600, "low", fs=RATE, output="sos"), ir)
+        ir /= np.sqrt((ir**2).sum())
+        x = np.concatenate([x, np.zeros(n)])
+        x = x + room * 2.2 * fftconvolve(x, ir)[: len(x)]
+    level = np.sqrt(np.mean(x[np.abs(x) > 0.03] ** 2))
+    x = np.tanh(x / level * 0.17 * 1.1)
+    edge = 300
+    x[:edge] *= np.linspace(0, 1, edge)
+    x[-edge:] *= np.linspace(1, 0, edge)
+    return x
+
+
+def encode(name, x):
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, name + ".ogg")
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = os.path.join(tmp, "x.wav")
+        sf.write(wav, x, RATE)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", "5", path], check=True)
+    print(name, f"{len(x) / RATE:.1f} с", os.path.getsize(path) // 1024, "КБ")
+
+
+def pack(items, prefix):
+    """items: [(ключ, звук)] -> {ключ: (файл, начало, конец)}"""
+    gap = np.zeros(int(RATE * 0.35))
+    where, parts, length, index = {}, [], 0, 1
+    for key, x in items:
+        if length and (length + len(x)) / RATE > LIMIT:
+            encode(f"{prefix}{index}", np.concatenate(parts))
+            index, parts, length = index + 1, [], 0
+        where[key] = (f"{prefix}{index}", length / RATE, (length + len(x)) / RATE)
+        parts += [x, gap]
+        length += len(x) + len(gap)
+    encode(f"{prefix}{index}", np.concatenate(parts))
+    return where
+
+
+def main():
+    talk = lines()
+    if "--stress" in sys.argv:
+        for who, text in talk + [("trader_yakov", t) for group in BARKS.values() for t in group]:
+            print(text, "\n   ", " | ".join("".join(p) for p in model("denis").phonemize(spoken(text))))
+        return
+    shouts = [(kind, v, i, text) for kind, group in BARKS.items() for i, text in enumerate(group) for v in FIGHTERS]
+    jobs = [(CAST[who], text, i) for i, (who, text) in enumerate(talk)] + [(FIGHTERS[v], text, 0) for _, v, _, text in shouts]
+    with ProcessPoolExecutor(4) as pool:
+        sounds = list(pool.map(say, *zip(*jobs)))
+    spoke = pack(list(zip(talk, sounds)), "voice_talk_")
+    cries = pack([((kind, v, i), x) for (kind, v, i, _), x in zip(shouts, sounds[len(talk):])], "voice_fight_")
+    out = [
+        "--!strict",
+        "-- Создано scripts/audio/voices.py, руками не править. Файл, начало и конец реплики в секундах.",
+        "export type Clip = { file: string, from: number, to: number }",
+        "local talk: { [string]: { [string]: Clip } } = {",
+    ]
+    for who in CAST:
+        out.append(f"\t{who} = {{")
+        for (w, text), (f, a, b) in spoke.items():
+            if w == who:
+                out.append(f'\t\t["{text}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},')
+        out.append("\t},")
+    out += ["}", "-- Крики бойцов: вид, голос, варианты.", "local barks: { [string]: { [string]: { Clip } } } = {"]
+    for kind in BARKS:
+        out.append(f"\t{kind} = {{")
+        for v in FIGHTERS:
+            row = ", ".join(f'{{ file = "{f}", from = {a:.3f}, to = {b:.3f} }}' for (k, w, _), (f, a, b) in cries.items() if k == kind and w == v)
+            out.append(f"\t\t{v} = {{ {row} }},")
+        out.append("\t},")
+    out += ["}", "return { talk = talk, barks = barks }", ""]
+    with open(os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(out))
+    print("реплик:", len(talk), "криков:", len(cries))
+
+
+if __name__ == "__main__":
+    main()

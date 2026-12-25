@@ -23,7 +23,9 @@ local endingNames:{[string]:string}={tuned="Настройка",silence="Тиш�
 -- Размер окна на большом экране; остальные страницы занимают LARGE.
 local LARGE=V(980,640)
 local sizes:{[string]:Vector2?}={Pause=V(420,430),Settings=V(560,440),Save=V(560,400),NewGame=V(560,320),Controls=V(760,470),Ending=V(640,460),PDA=V(960,560)}
-local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
+-- voice произносит реплики собеседника
+type Voice={say:(string,string)->(),hush:()->()}
+local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)->())
 	local cover=W.box(root,"Overlay",U(),U(1,0,1,0))
 	local veil=W.frame(cover,"Veil",O(-100,-100),U(1,200,1,200),W.ink) -- covers the top bar too
 	cover.Active=true
@@ -467,6 +469,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		if not last or last.who=="" or (last.text~=s.greeting and s.greeting~=opener) then
 			if not last then opener=s.greeting end
 			table.insert(ctx.log,{who=s.npc,text=s.greeting})
+			voice.say(s.speaker,s.greeting)
 			if #ctx.log>24 then table.remove(ctx.log,1) end
 		end
 	end
@@ -479,7 +482,7 @@ local function new(root:Frame,s:State,click:()->(),onChange:(string)->())
 		if nextPage=="" and not s.preview and not s.online then nextPage="Main" end
 		local talking=page=="Talk" or page=="Trade"
 		local talks=nextPage=="Talk" or nextPage=="Trade"
-		if talking and not talks then s.send("CloseInteraction") end
+		if talking and not talks then s.send("CloseInteraction"); voice.hush() end
 		if talks and not talking then ctx.log={}; ctx.side="bag" end
 		if nextPage=="PDA" then Pda.opened() end
 		forget()

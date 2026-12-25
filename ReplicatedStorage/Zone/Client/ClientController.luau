@@ -17,6 +17,8 @@ local Actors=require(script.Parent.ActorAnimator)
 local Grass=require(script.Parent.GrassController)
 local Light=require(script.Parent.LightController)
 local Rain=require(script.Parent.RainController)
+local Anomalies=require(script.Parent.AnomalyController)
+local Voice=require(script.Parent.VoiceController)
 local Collection=game:GetService("CollectionService")
 local function start(screen:ScreenGui)
 	screen.ResetOnSpawn=false
@@ -31,7 +33,7 @@ local function start(screen:ScreenGui)
 	root.BackgroundTransparency=1
 	root.Parent=screen
 	local zone=script.Parent.Parent
-	Actors.start()
+	local actors=Actors.start()
 	task.spawn(function()
 		local assets=zone:WaitForChild("WorldAssets",30)
 		if assets then Grass.start(assets) end
@@ -45,6 +47,8 @@ local function start(screen:ScreenGui)
 	local music=Music.new()
 	local gun=Weapon.new()
 	local feedback=Feedback.new()
+	Anomalies.start(s.options)
+	local voice=Voice.new(s.options)
 	local interaction=Interact.new()
 	local humanoid:Humanoid?=nil
 	local menu=true
@@ -76,7 +80,7 @@ local function start(screen:ScreenGui)
 	local open:(string)->()=function() end
 	-- Pages opened from the title keep its camera flight behind them.
 	local nested:{[string]:boolean}={Settings=true,Save=true,Controls=true,NewGame=true}
-	local panels=Panel.new(root,s,click,function(page:string)
+	local panels=Panel.new(root,s,click,voice,function(page:string)
 		if page=="Main" then cinema.title()
 		elseif page=="Intro" then
 			cinema.intro(function()
@@ -145,6 +149,13 @@ local function start(screen:ScreenGui)
 		end,
 		shot=feedback.shot,
 		boom=feedback.boom,
+		wound=function(model:Model?,position:Vector3,direction:Vector3,headshot:boolean,killed:boolean)
+			if model then
+				actors.hit(model,position,direction,headshot)
+				voice.hit(model,killed)
+			end
+			if s.options.fx then feedback.wound(position,direction,headshot) end
+		end,
 		push=function(impulse:Vector3)
 			local h=humanoid
 			local body=h and h.RootPart
@@ -169,6 +180,28 @@ local function start(screen:ScreenGui)
 	end
 	local shot=0
 	local lastShot=0
+	local ads=false
+	-- Часть врага под прицелом. Сервер её проверяет (AIService.aimed). Допуск невелик, но без него
+	-- в бегущую крысу почти не попасть.
+	local living=RaycastParams.new()
+	living.FilterType=Enum.RaycastFilterType.Include
+	local function aimed(cam:Camera):BasePart?
+		local from,look=cam.CFrame.Position,cam.CFrame.LookVector
+		local wall=workspace:Raycast(from,look*600,interaction.params)
+		living.FilterDescendantsInstances=Collection:GetTagged("Zone_Npc")
+		local result=workspace:Raycast(from,look*600,living) or workspace:Spherecast(from,.4,look*600,living)
+		if not result or not result.Instance:IsA("BasePart") then return nil end
+		local part=result.Instance
+		if wall and wall.Distance<result.Distance-.6 and not wall.Instance:IsDescendantOf(result.Instance.Parent) then return nil end
+		local model=part:FindFirstAncestorOfClass("Model")
+		while model and not model:HasTag("Zone_Npc") do model=model:FindFirstAncestorOfClass("Model") end
+		local head=model and model:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			local to=head.Position-from
+			if (to-look*to:Dot(look)).Magnitude<=.5 then return head end
+		end
+		return part
+	end
 	local function fire()
 		local cam=workspace.CurrentCamera
 		if not cam or not s.equipped or gun.busy() or os.clock()-lastShot<60/math.max(s.rpm,1) then return end
@@ -180,7 +213,7 @@ local function start(screen:ScreenGui)
 			return
 		end
 		if s.options.sound then feedback.report(pitch,quiet) end
-		s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector)
+		s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector,aimed(cam),ads)
 	end
 	local function press(name:string)
 		if UIS:GetFocusedTextBox() or Gui.MenuIsOpen then return end
@@ -368,7 +401,7 @@ local function start(screen:ScreenGui)
 		local active=not menu and h~=nil and h.Health>0
 		local reduced=Gui.ReducedMotionEnabled or not s.options.bob
 		local moving=active and h~=nil and h.MoveDirection.Magnitude>.05
-		local ads=active and not s.melee and held.Aim and s.equipped~=nil and not gun.busy()
+		ads=active and not s.melee and held.Aim==true and s.equipped~=nil and not gun.busy()
 		if s.online then
 			local stance=if h and h.Parent then h.Parent:GetAttribute("ZoneStance") else nil
 			crouch=if stance==nil then s.crouched else stance=="Crouch"

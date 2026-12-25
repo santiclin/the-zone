@@ -133,6 +133,44 @@ local function new()
 		light.Parent=core
 		Tween:Create(light,TweenInfo.new(.35),{Brightness=0}):Play()
 	end
+	-- Кровь в месте попадания: брызги по ходу пули и тёмное облачко.
+	local wounds=Instance.new("Part")
+	wounds.Name="Wound"
+	wounds.Anchored=true
+	wounds.CanCollide=false
+	wounds.CanTouch=false
+	wounds.CanQuery=false
+	wounds.Transparency=1
+	wounds.Size=Vector3.one*.1
+	wounds.Parent=shots
+	local function spray(texture:string,size:NumberSequence,speed:NumberRange,life:NumberRange,spread:number,fall:number,fade:number):ParticleEmitter
+		local e=Instance.new("ParticleEmitter")
+		e.Texture=texture
+		e.Color=ColorSequence.new(Color3.fromRGB(96,14,12),Color3.fromRGB(48,8,8))
+		e.Size=size
+		e.Transparency=NumberSequence.new(fade,1)
+		e.Lifetime=life
+		e.Speed=speed
+		e.SpreadAngle=Vector2.new(spread,spread)
+		e.Rotation=NumberRange.new(0,360)
+		e.Acceleration=Vector3.new(0,-fall,0)
+		e.EmissionDirection=Enum.NormalId.Front
+		e.LightInfluence=1
+		e.Enabled=false
+		e.Parent=wounds
+		return e
+	end
+	local drops=spray("rbxasset://textures/particles/sparkles_main.dds",NumberSequence.new(.13,.05),NumberRange.new(6,17),NumberRange.new(.25,.5),28,42,.05)
+	drops.Squash=NumberSequence.new(1.4)
+	drops.Orientation=Enum.ParticleOrientation.VelocityParallel
+	local mist=spray("rbxasset://textures/particles/smoke_main.dds",NumberSequence.new(.35,1.3),NumberRange.new(1,4),NumberRange.new(.3,.55),40,3,.45)
+	local function wound(position:Vector3,direction:Vector3,headshot:boolean)
+		local cam=workspace.CurrentCamera
+		if not cam or (position-cam.CFrame.Position).Magnitude>220 then return end
+		wounds.CFrame=CFrame.lookAlong(position,direction)
+		drops:Emit(if headshot then 20 else 12)
+		mist:Emit(if headshot then 5 else 3)
+	end
 	-- The detector chirps faster as the artifact gets closer.
 	local function signal(level:number)
 		if level<=0 or not audible or os.clock()<nextChirp then return end
@@ -153,7 +191,7 @@ local function new()
 		end
 		if not audio then reload:Stop() end
 	end
-	return {update=update,hit=hit,shot=shot,report=report,boom=boom,signal=signal,click=function() click.TimePosition=0; click:Play() end,
+	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,signal=signal,click=function() click.TimePosition=0; click:Play() end,
 		reload=function() reload.TimePosition=0; reload:Play() end}
 end
 return {new=new}

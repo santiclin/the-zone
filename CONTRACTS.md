@@ -21,7 +21,7 @@ Workspace/
   ZoneWorld/
     Regions/
       DriftersCamp/            -- Tier 0 starting safe haven (center: 0, 12, 0)
-      RailwayStation/          -- Tier 1 northern embankment & depot (center: 0, 18, -340)
+      RailwayStation/          -- Tier 1 embankment, bridge & depot (center: -30, 16, -250)
       Swamps/                  -- Tier 1-2 western misty wetlands (center: -380, 6, -80)
       VehicleGraveyard/        -- Tier 2 eastern irradiated scrapyard (center: 360, 14, -260)
       AbandonedFactory/        -- Tier 2-3 industrial complex (center: 440, 16, -640)
@@ -465,6 +465,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v7, насыпь (2026-12-25)**: remotes и сохранения не менялись. Центр `railway_station` в `Data/Regions` теперь `(-30, 16, -250)`, южнее насыпи. Убраны связи `swamps`–`military_base`, `swamps`–`research_institute`, `vehicle_graveyard`–`abandoned_factory`, добавлена `drifters_camp`–`vehicle_graveyard`. Новое поле `RegionDef.via` и `Regions.path(a, b)`: путь отряда к соседу ломаной через проход под мостом. Новая точка `NpcSpawn_RailNorth`, новые `ContainerId`: `rail_blockpost_01`, `road_farm_01`, `road_convoy_01`, `road_camp_01`.
 - **v7, оружие с тел (2026-12-25)**: у тела с тегом `Zone_Stash` (`StashKind = "Corpse"`) может быть второй `ProximityPrompt` «Подобрать» на `Weapon.Handle`. Когда оружие забрали, модель `Weapon` исчезает из тела.
 - **v7, оружие NPC (2026-12-25)**: новый атрибут модели NPC `ZoneWeapon: string` (id оружия в руках). Клиент ждёт, пока придут руки и оружие, и только потом ставит хват. У `Weapon.Handle` атрибут `Single: boolean`: в покое оружие держит одна рука.
 - **v7, сон точек спавна (2026-12-25)**: `Zone_NpcSpawn` и `Zone_MutantSpawn` заселяются, когда игрок ближе `Config.AI.WakeRange` (430), и пустеют дальше `SleepRange` (540). Число выживших помнится, убитые возвращаются по `RespawnSeconds` и во сне. Карта может держать больше 100 NPC в сумме: лимит действует только на тех, кто рядом. В графе регионов новые `radar` и `zaton`.

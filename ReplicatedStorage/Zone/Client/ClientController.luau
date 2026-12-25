@@ -150,6 +150,7 @@ local function start(screen:ScreenGui)
 		shot=function(origin:Vector3,endpoints:{Vector3},weapon:string) actors.shot(origin); feedback.shot(origin,endpoints,weapon) end,
 		radio=feedback.radio,
 		boom=feedback.boom,
+		slam=feedback.slam,
 		wound=function(model:Model?,position:Vector3,direction:Vector3,headshot:boolean,killed:boolean)
 			if model then
 				actors.hit(model,position,direction,headshot)

@@ -73,6 +73,7 @@ local BLOWS: { [string]: Blow } = {
 	mut_bloater = { id = 94904757804811, from = 0.75, hit = 1.38, stop = 1.9 },
 	mut_crawler = { id = 118203758907665, from = 0.3, hit = 0.6, stop = 1.2 },
 	mut_shade = { id = 118203758907665, from = 0.3, hit = 0.6, stop = 1.2 },
+	mut_behemoth = { id = 93614818801151, from = 1.0, hit = 1.98, stop = 2.5 },
 	mut_puppeteer = { id = 91430592950317, from = 1.2, hit = 1.5, stop = 1.9 },
 }
 -- посадка на землю у костра

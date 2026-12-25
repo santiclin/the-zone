@@ -136,7 +136,24 @@ function Gunfire.new(parent: Instance)
 		return 0.8 / (1 + distance / 70) * math.clamp((300 - distance) / 120, 0, 1)
 	end
 
-	return { shot = shot, boom = boom }
+	-- Удар по земле: начало того же раската, ниже и короче.
+	local function thud(position: Vector3)
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local distance = (position - camera.CFrame.Position).Magnitude
+		if distance > 200 then
+			return
+		end
+		local spot = spots[nextSpot]
+		nextSpot = nextSpot % #spots + 1
+		spot.part.Position = position
+		local whole = region("boom")
+		spot.far.play(Clips.BATTLE, NumberRange.new(whole.Min, whole.Min + 0.9), 1 / (1 + distance / 35), 0.62)
+	end
+
+	return { shot = shot, boom = boom, thud = thud }
 end
 
 return Gunfire

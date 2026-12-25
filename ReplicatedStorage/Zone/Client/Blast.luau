@@ -28,7 +28,8 @@ end
 function Blast.new(parent: Instance)
 	local jolt, joltAt = 0, 0
 
-	local function burst(position: Vector3, radius: number)
+	-- ground: удар по земле, только пыль и комья, без огня
+	local function burst(position: Vector3, radius: number, ground: boolean?)
 		local k = math.clamp(radius / 20, 0.6, 1.8)
 		local base = Instance.new("Part")
 		base.Name = "Blast"
@@ -137,10 +138,13 @@ function Blast.new(parent: Instance)
 		light.Color = Color3.fromRGB(255, 176, 96)
 		light.Range = math.min(60, radius * 2.6)
 		light.Brightness = 10
+		light.Enabled = not ground
 		light.Parent = base
 		base.Parent = parent
-		for _, go in fire do
-			go()
+		for i, go in fire do
+			if not ground or i == 4 or i == 6 then
+				go()
+			end
 		end
 		TweenService:Create(light, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { Brightness = 0 }):Play()
 		Debris:AddItem(base, LIFE)

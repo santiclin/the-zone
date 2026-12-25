@@ -152,6 +152,10 @@ local function new()
 		end
 		blasts.burst(position,radius)
 	end
+	local function slam(position:Vector3,radius:number)
+		if audible then gunfire.thud(position) end
+		blasts.burst(position,radius,true)
+	end
 	-- Кровь в месте попадания: брызги по ходу пули и тёмное облачко.
 	local wounds=Instance.new("Part")
 	wounds.Name="Wound"
@@ -218,6 +222,6 @@ local function new()
 			if alarm then geiger:Play() else geiger:Stop() end
 		end
 	end
-	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,dry=function() handle("dry") end,handle=handle}
+	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,slam=slam,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,dry=function() handle("dry") end,handle=handle}
 end
 return {new=new}

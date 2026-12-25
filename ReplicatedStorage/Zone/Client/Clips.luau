@@ -14,6 +14,7 @@ export type Voice = {
 
 local Clips = {
 	ANOMALIES = "105324719231065",
+	HANDLING = "119963829958109",
 	-- имена файлов из VoiceLines
 	FILES = {
 		voice_talk_1 = "81566409238808",

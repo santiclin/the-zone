@@ -45,8 +45,8 @@ local function start(screen:ScreenGui)
 	local hud=Hud.new(root,s)
 	local cinema=Cinema.new(root)
 	local music=Music.new()
-	local gun=Weapon.new()
 	local feedback=Feedback.new()
+	local gun=Weapon.new(function(name:string) if s.options.sound then feedback.handle(name) end end)
 	Anomalies.start(s.options)
 	local voice=Voice.new(s.options)
 	local interaction=Interact.new()
@@ -137,8 +137,7 @@ local function start(screen:ScreenGui)
 	player.CharacterRemoving:Connect(function() humanoid=nil; reset() end)
 	if player.Character then task.spawn(character,player.Character) end
 	local function reload(duration:number)
-		gun.reload(duration)
-		if duration>0 and s.options.sound then feedback.reload() end
+		gun.reload(duration,s.magazine~=nil and (s.loaded or 0)==0)
 	end
 	local dangerUntil=0
 	local effects={
@@ -147,7 +146,7 @@ local function start(screen:ScreenGui)
 			hud.hurt(source)
 			if s.options.fx and not menu then feedback.hit(amount) end
 		end,
-		shot=feedback.shot,
+		shot=function(origin:Vector3,endpoints:{Vector3}) actors.shot(origin); feedback.shot(origin,endpoints) end,
 		boom=feedback.boom,
 		wound=function(model:Model?,position:Vector3,direction:Vector3,headshot:boolean,killed:boolean)
 			if model then
@@ -251,7 +250,12 @@ local function start(screen:ScreenGui)
 		elseif name=="Bolt" or name=="Grenade" then
 			local item=if name=="Bolt" then s.bolt else s.grenade
 			if item and workspace.CurrentCamera then
-				s.send("ThrowItem",item,workspace.CurrentCamera.CFrame.LookVector)
+				if gun.busy() then return end
+				-- предмет уходит на сервер в тот момент, когда рука его выпускает
+				task.delay(gun.toss(name),function()
+					local cam=workspace.CurrentCamera
+					if cam and humanoid and humanoid.Health>0 then s.send("ThrowItem",item,cam.CFrame.LookVector) end
+				end)
 			elseif s.online then
 				local none=if name=="Bolt" then "Болтов нет" else "Гранат нет"
 				s.message=none
@@ -448,7 +452,10 @@ local function start(screen:ScreenGui)
 			and (cam.CFrame.Position-head.Position).Magnitude<2))
 		if active and held.Fire and s.automatic then fire() end
 		hud.track(cam,dt)
-		gun.update(cam,dt,active and s.equipped~=nil,aim,sway,bob,reduced,s.weapon,s.fitted)
+		gun.update(cam,dt,{
+			active=active and s.equipped~=nil,aim=aim,phase=phase,travel=travel,sprint=pace and moving,
+			crouch=crouch,reduced=reduced,ammo=if s.magazine then s.loaded or 0 else 1,
+		},s.weapon,s.fitted)
 		clock+=dt
 		if clock<.1 then return end
 		if h and not s.online then s.stats["Здоровье"]=100*h.Health/math.max(1,h.MaxHealth) end

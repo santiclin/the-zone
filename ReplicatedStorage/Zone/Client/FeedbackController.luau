@@ -1,4 +1,6 @@
 --!strict
+local Clips=require(script.Parent.Clips)
+local Handling=require(script.Parent.HandlingSounds)
 local function new()
 	local output=Instance.new("AudioDeviceOutput")
 	output.Name="ZoneOutput"
@@ -16,7 +18,20 @@ local function new()
 		return player
 	end
 	local click=voice("9119717523",.35)
-	local reload=voice("140069224599018",.4)
+	-- Щелчки магазина и затвора: куски одного файла, имена событий в ViewClips.
+	local handles={voice(Clips.HANDLING,.4),voice(Clips.HANDLING,.4),voice(Clips.HANDLING,.4)}
+	local handleIndex=1
+	local function handle(name:string)
+		local region=Handling[name]
+		if not region then return end
+		local player=handles[handleIndex]
+		handleIndex=handleIndex%#handles+1
+		player:Stop()
+		player.PlaybackRegion=region
+		player.PlaybackSpeed=.96+math.random()*.08
+		player.TimePosition=region.Min
+		player:Play()
+	end
 	-- Creator Store: Murklit, Rifle Gunshot. Keep the pool bounded during bursts.
 	local reports={voice("128799811976358",.2),voice("128799811976358",.2)}
 	local voiceIndex=1
@@ -189,9 +204,7 @@ local function new()
 		if alarm~=geiger.IsPlaying then
 			if alarm then geiger:Play() else geiger:Stop() end
 		end
-		if not audio then reload:Stop() end
 	end
-	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,signal=signal,click=function() click.TimePosition=0; click:Play() end,
-		reload=function() reload.TimePosition=0; reload:Play() end}
+	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,signal=signal,click=function() click.TimePosition=0; click:Play() end,handle=handle}
 end
 return {new=new}

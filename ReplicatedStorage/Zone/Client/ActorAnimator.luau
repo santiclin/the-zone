@@ -29,7 +29,7 @@ type Actor = {
 type Joint = { constraint: AnimationConstraint?, motor: Motor6D?, body: number, head: number } -- наклон в радианах
 type Flinch = { at: number, direction: Vector3, headshot: boolean, twist: number }
 -- оружие у корпуса: положение меняется от «наготове» к «прицел», кисти следуют за ним
-type Hold = { mount: Motor6D, torso: BasePart, ready: CFrame, aim: CFrame, blend: number, laid: number, arms: { IKControl } }
+type Hold = { mount: Motor6D, torso: BasePart, ready: CFrame, aim: CFrame, blend: number, laid: number, fired: number, moving: boolean, arms: { IKControl } }
 -- role: "Leg" качается при ходьбе, "Bite" при атаке, "Tail" всегда
 type Leg = { bone: Bone, axis: Vector3, side: number, joint: number, role: string }
 
@@ -160,7 +160,7 @@ local function hold(humanoid: Humanoid, model: Model): Hold?
 	if not torso then
 		return nil
 	end
-	return { mount = mount, torso = torso, ready = ready, aim = aim, blend = 0, laid = 0, arms = arms }
+	return { mount = mount, torso = torso, ready = ready, aim = aim, blend = 0, laid = 0, fired = 0, moving = false, arms = arms }
 end
 
 -- Рывок от пули: резкий толчок и плавный возврат. 0..1
@@ -429,9 +429,23 @@ local function start()
 				local wanted = if state == "Attack" or state == "Cover" or (state == "Chase" and speed < 13) then 1 else 0
 				local resting = state == "Rest"
 				local laid = math.clamp(held.laid + (if resting then dt else -dt) * 2, 0, 1)
-				if math.abs(held.blend - wanted) > 0.002 or laid > 0 or held.laid > 0 then
+				local since = os.clock() - held.fired
+				if math.abs(held.blend - wanted) > 0.002 or laid > 0 or held.laid > 0 or since < 0.4 or speed > 1 or held.moving then
+					held.moving = speed > 1
 					held.blend += (wanted - held.blend) * (1 - math.exp(-9 * dt))
 					local at = held.ready:Lerp(held.aim, held.blend)
+					if since < 0.3 then
+						-- отдача: приклад толкает в плечо, ствол подбрасывает
+						local w = if since < 0.03 then since / 0.03 else (1 - (since - 0.03) / 0.27) ^ 2
+						at *= CFrame.new(0, 0.02 * w, 0.2 * w) * CFrame.Angles(0.11 * w, 0, 0)
+					end
+					if speed > 1 then
+						-- на ходу оружие качается в такт шагам
+						local swing = math.clamp(speed / 16, 0, 1) * (1 - held.blend * 0.75)
+						local beat = os.clock() * (6 + speed * 0.35)
+						at *= CFrame.new(math.sin(beat) * 0.05 * swing, -math.abs(math.cos(beat)) * 0.06 * swing, 0)
+							* CFrame.Angles(math.cos(beat * 2) * 0.03 * swing, math.sin(beat) * 0.06 * swing, 0)
+					end
 					if laid > 0 then
 						-- у костра оружие лежит на земле справа, руки свободны
 						local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -495,7 +509,24 @@ local function start()
 		local twist = math.clamp(arm.Z * flat.X - arm.X * flat.Z, -0.8, 0.8)
 		actor.flinch = { at = os.clock(), direction = flat, headshot = headshot, twist = twist }
 	end
-	return { hit = hit }
+	-- Выстрел из точки origin: отдача у того, чей ствол там.
+	local function shot(origin: Vector3)
+		local best: Hold?, near = nil, 5
+		for _, actor in actors do
+			local held = actor.hold
+			if held then
+				local distance = (actor.root.Position - origin).Magnitude
+				if distance < near then
+					best, near = held, distance
+				end
+			end
+		end
+		if best then
+			best.fired = os.clock()
+		end
+	end
+
+	return { hit = hit, shot = shot }
 end
 
 return { start = start }

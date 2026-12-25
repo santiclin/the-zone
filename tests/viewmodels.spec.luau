@@ -2,6 +2,7 @@
 return function(H)
 	local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
 	local Models = H.module("ReplicatedStorage.Zone.Client.ViewModels")
+	local Clips = H.module("ReplicatedStorage.Zone.Client.ViewClips")
 	local describe, it, expect = H.describe, H.it, H.expect
 
 	describe("View models", function()
@@ -48,10 +49,69 @@ return function(H)
 			end
 		end)
 
-		it("the magazine leaves the gun on reload", function()
+		it("every gun has a full reload with the hand on the magazine", function()
 			for id, def in Items.all() do
 				if def.weapon and def.weapon.kind == "Firearm" then
-					expect(Models.specs[id].magMove.Magnitude).toBeGreaterThan(0.4)
+					local set = Clips.reload[id]
+					expect(set).toBeTruthy()
+					for _, clip in set do
+						local gone = 0
+						for _, key in clip.mag do
+							gone = math.max(gone, math.abs(key[3]))
+						end
+						expect(gone).toBeGreaterThan(1)
+						expect(clip.left[#clip.left].at).toBe("grip")
+						local held = false
+						for i, stop in clip.left do
+							held = held or stop.at == "mag"
+							expect(stop.at == "pouch" or Models.specs[id].hands[stop.at] ~= nil).toBe(true)
+							if i > 1 then
+								expect(stop.t).toBeGreaterThan(clip.left[i - 1].t)
+							end
+						end
+						expect(held).toBe(true)
+					end
+				end
+			end
+		end)
+
+		it("clip keys go forward in time and end at rest", function()
+			local all = { Clips.draw, Clips.holster, Clips.inspect, Clips.toss, Clips.slashes[1], Clips.slashes[2] }
+			for _, set in Clips.reload do
+				table.insert(all, set[1])
+				table.insert(all, set[2])
+			end
+			for _, clip in all do
+				for _, name in { "gun", "mag", "bolt", "barrel" } do
+					local keys = clip[name]
+					for i = 2, if keys then #keys else 1 do
+						expect(keys[i][1]).toBeGreaterThan(keys[i - 1][1])
+						expect(#keys[i]).toBe(#keys[1])
+					end
+				end
+				if clip ~= Clips.holster then
+					local last = clip.gun[#clip.gun]
+					expect(last[1]).toBe(1)
+					for i = 2, 7 do
+						expect(last[i]).toBe(0)
+					end
+				end
+			end
+		end)
+
+		it("clip curves pass through their keys without overshoot", function()
+			local keys = { { 0, 0 }, { 0.2, 1 }, { 0.5, 1 }, { 1, 0 } }
+			for i = 0, 100 do
+				local value = Clips.sample(keys, i / 100, {})[1]
+				expect(value >= -1e-6 and value <= 1 + 1e-6).toBe(true)
+			end
+			expect(Clips.sample(keys, 0.35, {})[1]).toBe(1)
+		end)
+
+		it("every grip has angles for all fingers", function()
+			for _, spec in Models.specs do
+				for _, grip in spec.hands do
+					expect(#grip.c).toBe(17)
 				end
 			end
 		end)

@@ -2,6 +2,7 @@
 -- AI мутантов и NPC: появление по маркерам, патруль, обнаружение, преследование, атака, бегство.
 
 local ServerStorage = game:GetService("ServerStorage")
+local Lighting = game:GetService("Lighting")
 local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
@@ -17,6 +18,7 @@ local Factions = require(Shared.Factions)
 
 local Combat = require(ServerStorage.ZoneServer.Core.Combat)
 local Route = require(ServerStorage.ZoneServer.Core.Route)
+local Night = require(ServerStorage.ZoneServer.Core.Night)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 local NpcNames = require(ServerStorage.ZoneServer.Data.NpcNames)
 
@@ -30,6 +32,7 @@ local VitalsService = require(script.Parent.VitalsService)
 local FactionService = require(script.Parent.FactionService)
 local LootService = require(script.Parent.LootService)
 local EnvironmentService = require(script.Parent.EnvironmentService)
+local AnomalyService = require(script.Parent.AnomalyService)
 
 type Session = PlayerService.Session
 type Archetype = Npcs.Archetype
@@ -114,6 +117,8 @@ export type Npc = {
 	pathing: boolean,
 	nearPlayer: boolean,
 	nextNearCheck: number,
+	hazards: { AnomalyService.Hazard }, -- аномалии поблизости
+	skirtSide: number?, -- с какой стороны обходит аномалию
 	nextMoveAt: number,
 	lastAttack: number,
 	aimAt: Player?, -- в кого целится, с какого момента и когда стрелял последний раз
@@ -526,6 +531,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		pathing = false,
 		nearPlayer = false,
 		nextNearCheck = 0,
+		hazards = {},
 		nextMoveAt = os.clock() + rng:NextNumber(0, 2),
 		lastAttack = 0,
 		aimAt = nil,
@@ -826,6 +832,43 @@ function AIService.hostilesNear(s: Session, position: Vector3, radius: number): 
 	return n
 end
 
+local dark = 0 -- темнота 0..1, обновляется раз в секунду
+local lit: { [Player]: boolean } = {} -- кого освещает костёр или свой фонарь
+local nextDark = 0
+local DEEP = -30 -- в подземельях ночи нет
+
+local function updateDark(now: number)
+	if now < nextDark then
+		return
+	end
+	nextDark = now + 1
+	dark = Night.darkness(Lighting.ClockTime)
+	table.clear(lit)
+	if dark <= 0 then
+		return
+	end
+	for _, s in PlayerService.all() do
+		if s.root == nil then
+			continue
+		end
+		if s.character and s.character:GetAttribute("ZoneLamp") == true then
+			lit[s.player] = true
+			continue
+		end
+		for _, fire in CollectionService:GetTagged(Tags.Campfire) do
+			local at = Markers.position(fire)
+			if at and fire:GetAttribute("IsLit") ~= false and (at - s.root.Position).Magnitude < Config.Night.FireLight then
+				lit[s.player] = true
+				break
+			end
+		end
+	end
+end
+
+local function darkFor(npc: Npc): number
+	return if npc.root.Position.Y > DEEP then dark else 0
+end
+
 local function canSee(npc: Npc, s: Session, dist: number): boolean
 	local a = npc.archetype
 	local head = s.head or s.root
@@ -833,7 +876,7 @@ local function canSee(npc: Npc, s: Session, dist: number): boolean
 		return false
 	end
 	local range = if s.crouching then a.detectRange * Config.Movement.CrouchDetectMultiplier else a.detectRange
-	if dist > range then
+	if dist > range * Night.sight(a.kind, darkFor(npc), lit[s.player] == true) then
 		return false
 	end
 	local eye = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.4, 0)
@@ -857,15 +900,15 @@ local function canSee(npc: Npc, s: Session, dist: number): boolean
 end
 
 local function heard(npc: Npc, s: Session, dist: number, now: number): boolean
-	local a = npc.archetype
+	local range = npc.archetype.hearingRange * Night.hearing(npc.archetype.kind, darkFor(npc))
 	for _, n in noises do
 		if n.player == s.player and now - n.time < 1 then
-			if (n.position - npc.root.Position).Magnitude <= math.min(n.radius, a.hearingRange) then
+			if (n.position - npc.root.Position).Magnitude <= math.min(n.radius, range) then
 				return true
 			end
 		end
 	end
-	if s.sprinting and s.moving and dist <= a.hearingRange * A.HearingMultiplierSprint then
+	if s.sprinting and s.moving and dist <= range * A.HearingMultiplierSprint then
 		return true
 	end
 	return false
@@ -1055,6 +1098,59 @@ local function spread(npc: Npc, now: number)
 	npc.needPath = false
 end
 
+-- Аномалии, которые этот NPC сейчас обходит. Зверь в погоне дороги не разбирает: его можно заманить.
+local function shunned(npc: Npc): { Route.Circle }
+	local out: { Route.Circle } = {}
+	if npc.archetype.kind == "Mutant" and (npc.state == "Chase" or npc.state == "Attack") then
+		return out
+	end
+	for _, h in npc.hazards do
+		if math.abs(h.y - npc.root.Position.Y) < h.radius then
+			table.insert(out, { x = h.x, z = h.z, radius = h.radius + A.HazardMargin })
+		end
+	end
+	return out
+end
+
+local function inside(circles: { Route.Circle }, x: number, z: number): boolean
+	for _, c in circles do
+		if (x - c.x) ^ 2 + (z - c.z) ^ 2 < c.radius ^ 2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Точка патруля не должна попадать в аномалию.
+local function inHazard(npc: Npc, point: Vector3): boolean
+	for _, h in npc.hazards do
+		if ((point - Vector3.new(h.x, point.Y, h.z)) * Vector3.new(1, 0, 1)).Magnitude < h.radius + A.HazardMargin then
+			return true
+		end
+	end
+	return false
+end
+
+-- Аномалия бьёт любого, кто в неё вошёл. Если зверя привёл игрок, добыча его.
+local function sting(npc: Npc)
+	for _, h in npc.hazards do
+		local pos = npc.root.Position
+		local amount, kind = AnomalyService.bite(h, pos, A.TickRate)
+		if amount > 0 then
+			local away = (pos - Vector3.new(h.x, pos.Y, h.z)) * Vector3.new(1, 0, 1)
+			local dir = if away.Magnitude > 0.1 then away.Unit else npc.root.CFrame.LookVector
+			npc.wound = { position = pos, direction = dir, headshot = false }
+			local _, killed = AIService.damage(npc, amount * A.HazardDamage, kind)
+			if (killed or amount > 5) and playerWithin(pos, 200) then
+				showWound(npc, npc.wound :: Wound, killed)
+			end
+			if killed then
+				return
+			end
+		end
+	end
+end
+
 -- Каждый тик вести NPC к dest: напрямую или по точкам обхода.
 local function steer(npc: Npc, now: number)
 	local dest = npc.dest
@@ -1065,8 +1161,10 @@ local function steer(npc: Npc, now: number)
 	if now >= npc.nextNearCheck then
 		npc.nextNearCheck = now + 1
 		npc.nearPlayer = playerWithin(pos, A.PathRange)
+		npc.hazards = AnomalyService.hazardsNear(pos, A.HazardRange)
 	end
 	local target = dest
+	local shun = shunned(npc)
 	local route = npc.route
 	-- упёрся в угол или столб: маршрут строится заново с этого места
 	if (pos - npc.stallPos).Magnitude > 1 then
@@ -1084,6 +1182,10 @@ local function steer(npc: Npc, now: number)
 	end
 	if route then
 		local index = Route.advance(route, npc.routeIndex, pos.X, pos.Z, if npc.needPath then 1.5 else 3)
+		-- маршрут аномалий не знает: точки внутри них пропускаются, остальное сделает обход
+		while index and index < #route and #shun > 0 and inside(shun, route[index].x, route[index].z) do
+			index += 1
+		end
 		if index then
 			npc.routeIndex = index
 			local point = route[index]
@@ -1098,6 +1200,13 @@ local function steer(npc: Npc, now: number)
 		requestPath(npc, dest, now)
 		if npc.needPath then
 			return -- по прямой в укрытие не попасть: ждём маршрут
+		end
+	end
+	if #shun > 0 then
+		local x, z, side = Route.skirt(pos.X, pos.Z, target.X, target.Z, shun, npc.skirtSide)
+		npc.skirtSide = side
+		if x and z then
+			target = Vector3.new(x, pos.Y, z)
 		end
 	end
 	-- идущие рядом расходятся на ходу, а не толкаются плечами
@@ -1784,7 +1893,7 @@ local function patrol(npc: Npc, now: number)
 		local angle = rng:NextNumber() * math.pi * 2
 		local r = rng:NextNumber() * npc.radius
 		local point = npc.home + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
-		if awayFromFire(npc.root.Position, point) then
+		if awayFromFire(npc.root.Position, point) and not inHazard(npc, point) then
 			goal = point
 			break
 		end
@@ -1799,8 +1908,38 @@ local function patrol(npc: Npc, now: number)
 	setState(npc, "Patrol")
 end
 
+-- Зверь под открытым небом во время самого выброса.
+local lethal = false
+local function exposed(npc: Npc): boolean
+	local pos = npc.root.Position
+	return npc.archetype.kind == "Mutant" and pos.Y > DEEP and not EnvironmentService.isSheltered(pos)
+end
+
+-- Секунда выброса: мутанты под открытым небом гибнут, каждый в свой срок.
+function AIService.scorch(dt: number)
+	for _, npc in table.clone(npcs) do
+		if npc.alive and exposed(npc) then
+			npc.wound = nil
+			AIService.damage(npc, npc.maxHealth * dt / Config.Emission.MutantLethalTime * rng:NextNumber(0.4, 1.6), "Emission")
+		end
+	end
+end
+
+-- Мечется, не разбирая дороги, и забывает о добыче.
+local function panic(npc: Npc, now: number): boolean
+	if not lethal or not exposed(npc) then
+		return false
+	end
+	npc.target = nil
+	npc.foe = nil
+	runFrom(npc, npc.root.Position + Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * 10, now)
+	npc.fleeUntil = now + rng:NextNumber(1.2, 3)
+	return true
+end
+
 -- На время выброса люди бегут в укрытия. Вызывает WorldEventService при смене фазы.
-function AIService.setEmission(active: boolean)
+function AIService.setEmission(active: boolean, deadly: boolean)
+	lethal = deadly
 	if emission == active then
 		return
 	end
@@ -1878,7 +2017,7 @@ local function think(npc: Npc, now: number)
 		end
 	end
 
-	if hide(npc, now) then
+	if hide(npc, now) or panic(npc, now) then
 		return
 	end
 
@@ -2270,8 +2409,13 @@ function AIService.start()
 					i += 1
 				end
 			end
+			updateDark(now)
 			for _, npc in npcs do
 				if npc.alive and npc.model.Parent then
+					sting(npc)
+					if not npc.alive then
+						continue
+					end
 					local ok, err = (pcall :: any)(think, npc, now)
 					if npc.alive then
 						applyWatch(npc)

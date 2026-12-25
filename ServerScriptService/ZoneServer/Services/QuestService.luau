@@ -42,10 +42,66 @@ local function countFn(s: Session): QuestLogic.CountFn
 	end
 end
 
--- Места на карте, где цель можно найти. Для разговоров и находок места нет: их надо искать по описанию.
+local DEEP = -30 -- ниже этого — подземелья
+
+-- Проходы, через которые попадают в подземное место, от него самого до люка на поверхности.
+local function entrances(at: Vector3): { Vector3 }
+	local start = EnvironmentService.regionAt(at)
+	if start == nil then
+		return {}
+	end
+	local portals = Markers.all(Tags.Portal)
+	local seen: { [string]: boolean } = { [start.id] = true }
+	local queue: { { id: string, path: { Vector3 } } } = { { id = start.id, path = {} } }
+	while #queue > 0 do
+		local place = table.remove(queue, 1) :: { id: string, path: { Vector3 } }
+		for _, inner in portals do
+			local from = Markers.position(inner)
+			local region = if from then EnvironmentService.regionAt(from) else nil
+			if region == nil or region.id ~= place.id then
+				continue
+			end
+			local pair = Markers.str(inner, "TargetPortalId")
+			for _, outer in portals do
+				local to = if pair and Markers.str(outer, "PortalId") == pair then Markers.position(outer) else nil
+				if to == nil then
+					continue
+				end
+				local path = table.clone(place.path)
+				table.insert(path, to)
+				if to.Y > DEEP then
+					return path
+				end
+				local next = EnvironmentService.regionAt(to)
+				if next and not seen[next.id] then
+					seen[next.id] = true
+					table.insert(queue, { id = next.id, path = path })
+				end
+			end
+		end
+	end
+	return {}
+end
+
+-- Где стоит торговец или заказчик.
+local function personAt(id: string): Vector3?
+	for _, inst in Markers.all(Tags.Trader) do
+		if Traders.resolveMarker(Markers.str(inst, "TraderId"), Markers.str(inst, "InventoryPool")) == id then
+			return Markers.position(inst)
+		end
+	end
+	for _, inst in Markers.all(Tags.QuestGiver) do
+		if Markers.str(inst, "GiverId") == id then
+			return Markers.position(inst)
+		end
+	end
+	return nil
+end
+
+-- Места на карте, где цель можно найти. Для подземных мест сюда входят и спуски к ним.
 local places: { [string]: { Vector3 } } = {}
 local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
-	local target = if obj.kind == "Kill" or obj.kind == "Reach" then obj.target else obj.source
+	local target = if obj.kind == "Collect" then obj.source else obj.target
 	if target == nil then
 		return nil
 	end
@@ -57,13 +113,43 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	local out: { Vector3 } = {}
 	local function check(inst: Instance, matches: boolean)
 		local at = if matches then Markers.position(inst) else nil
-		if at and at.Y > -30 then -- под землёй метка на карте только запутает
-			table.insert(out, at)
+		if at == nil then
+			return
 		end
+		if at.Y <= DEEP then
+			if obj.kind ~= "Reach" and obj.kind ~= "Interact" then
+				return
+			end
+			for _, door in entrances(at) do
+				table.insert(out, door)
+			end
+			if obj.kind == "Reach" then
+				return
+			end
+		end
+		table.insert(out, at)
 	end
 	if obj.kind == "Reach" then
 		for _, inst in Markers.all(Tags.RegionVolume) do
 			check(inst, Markers.str(inst, "RegionId") == target)
+		end
+	elseif obj.kind == "Interact" then
+		for _, inst in Markers.all(Tags.QuestObject) do
+			check(inst, Markers.str(inst, "ObjectiveId") == target)
+		end
+	elseif obj.kind == "Talk" then
+		local at = personAt(target)
+		if at then
+			table.insert(out, at)
+		end
+	elseif obj.kind == "Event" then
+		for _, inst in Markers.all(Tags.BlowoutShelter) do
+			check(inst, target == "EmissionSurvived")
+		end
+	elseif target == "anomaly" then
+		-- только простые места: у опасных аномалий новичку делать нечего
+		for _, inst in Markers.all(Tags.ArtifactSpawn) do
+			check(inst, Markers.num(inst, "Tier", 1) <= 2)
 		end
 	else
 		for _, inst in Markers.all(Tags.MutantSpawn) do
@@ -86,6 +172,9 @@ function QuestService.view(s: Session, def: QuestDef): Types.QuestView
 		if not objective.done then
 			objective.spots = spotsOf(def.objectives[i])
 		end
+	end
+	if view.ready then
+		view.back = personAt(def.giver)
 	end
 	return view
 end

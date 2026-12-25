@@ -272,6 +272,12 @@ function VitalsService.init()
 			updateMovement(s)
 		end
 	end)
+	Net.onEvent("SetLamp", 6, 6, function(player: Player, on: any)
+		local s = PlayerService.alive(player)
+		if type(on) == "boolean" and s and s.character then
+			s.character:SetAttribute("ZoneLamp", on)
+		end
+	end)
 	Net.onEvent("SetCrouch", 10, 10, function(player: Player, crouching: any)
 		if type(crouching) ~= "boolean" then
 			return

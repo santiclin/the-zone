@@ -41,7 +41,7 @@ add({
 	story = true,
 	requires = { "story_01_first_steps" },
 	objectives = {
-		{ kind = "Reach", target = "railway_station", count = 1, text = "Добраться до депо" },
+		{ kind = "Reach", target = "railway_station", count = 1, text = "Добраться до депо", hint = "Станция — к северу от лагеря, по дороге" },
 		{ kind = "Kill", target = "faction:Scavengers", count = 3, text = "Убить падальщиков", hint = "Блокпост под мостом к северу от станции или автопарк к востоку от лагеря. Тяжело одному — раньте их и бегите в лагерь: бродяги помогут" },
 	},
 	rewards = {
@@ -60,7 +60,7 @@ add({
 	requires = { "story_02_depot" },
 	consumeCollected = true,
 	objectives = {
-		{ kind = "Collect", target = "category:Artifact", count = 1, text = "Принести артефакт" },
+		{ kind = "Collect", target = "category:Artifact", count = 1, text = "Принести артефакт", source = "anomaly", hint = "Артефакты лежат у самых аномалий. Купите у Пидоровича детектор: рядом с находкой сигнал под мини-картой растёт. Болт на миг разряжает аномалию. Пусто — идите к следующей" },
 	},
 	rewards = {
 		money = 1500,
@@ -77,7 +77,7 @@ add({
 	story = true,
 	requires = { "story_03_first_artifact" },
 	objectives = {
-		{ kind = "Event", target = "EmissionSurvived", count = 1, text = "Пережить выброс" },
+		{ kind = "Event", target = "EmissionSurvived", count = 1, text = "Пережить выброс", hint = "Выброс бывает примерно раз в полчаса, о нём предупредят за полторы минуты. Укрытия: бункер Пидоровича, дома в лагере, депо" },
 		{ kind = "Talk", target = "trader_yakov", count = 1, text = "Поговорить с Пидоровичем" },
 	},
 	rewards = {
@@ -95,7 +95,7 @@ add({
 	story = true,
 	requires = { "story_04_the_storm" },
 	objectives = {
-		{ kind = "Interact", target = "tower_relay", count = 1, text = "Починить ретранслятор на вышке" },
+		{ kind = "Interact", target = "tower_relay", count = 1, text = "Починить ретранслятор на вышке", hint = "Вышка стоит у северных ворот лагеря, рядом с Геной" },
 	},
 	rewards = {
 		money = 2000,
@@ -114,7 +114,7 @@ add({
 	story = true,
 	requires = { "story_05_signal" },
 	objectives = {
-		{ kind = "Interact", target = "find_dispatch_log", count = 1, text = "Найти журнал диспетчера" },
+		{ kind = "Interact", target = "find_dispatch_log", count = 1, text = "Найти журнал диспетчера", hint = "Кирпичное депо на станции, к северу от лагеря. Журнал внутри" },
 	},
 	rewards = { money = 1600, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 80 } },
 })
@@ -127,8 +127,8 @@ add({
 	story = true,
 	requires = { "story_06_dispatch_log" },
 	objectives = {
-		{ kind = "Reach", target = "dead_forest", count = 1, text = "Дойти до Мёртвого леса" },
-		{ kind = "Interact", target = "find_forest_beacon", count = 1, text = "Найти лесной маяк" },
+		{ kind = "Reach", target = "dead_forest", count = 1, text = "Дойти до Мёртвого леса", hint = "Пройдите под мостом на север. Лес — к западу от привала «Перекрёсток»" },
+		{ kind = "Interact", target = "find_forest_beacon", count = 1, text = "Найти лесной маяк", hint = "Маяк стоит у антенн в глубине леса. Рядом радиация и пси-поле: не задерживайтесь" },
 	},
 	rewards = { money = 2200, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 100 } },
 })
@@ -141,7 +141,7 @@ add({
 	story = true,
 	requires = { "story_07_forest_beacon" },
 	objectives = {
-		{ kind = "Interact", target = "find_decoder_parts", count = 1, text = "Найти детали декодера" },
+		{ kind = "Interact", target = "find_decoder_parts", count = 1, text = "Найти детали декодера", hint = "Припять, к северу от привала. Детали в восточной панельке. Во дворах радиация: возьмите антирад" },
 	},
 	rewards = { money = 2600, reputation = { Researchers = 120 } },
 })
@@ -154,9 +154,9 @@ add({
 	story = true,
 	requires = { "story_08_decoder" },
 	objectives = {
-		{ kind = "Interact", target = "find_lab_access", count = 1, text = "Найти карту доступа" },
-		{ kind = "Reach", target = "underground_lab", count = 1, text = "Спуститься в «Глубину»" },
-		{ kind = "Interact", target = "recover_depth_docs", count = 1, text = "Забрать документы" },
+		{ kind = "Interact", target = "find_lab_access", count = 1, text = "Найти карту доступа", hint = "Завод к востоку от привала. Карта в цехе с турбинами" },
+		{ kind = "Reach", target = "underground_lab", count = 1, text = "Спуститься в «Глубину»", hint = "Люк рядом с цехом, с восточной стороны" },
+		{ kind = "Interact", target = "recover_depth_docs", count = 1, text = "Забрать документы", hint = "Документы в дальнем конце лаборатории, у сейфа" },
 	},
 	rewards = { money = 4000, reputation = { Researchers = 120, Drifters = 60 } },
 })
@@ -184,7 +184,7 @@ branch({
 	story = true,
 	requires = { "story_09_depth" },
 	objectives = {
-		{ kind = "Interact", target = "activate_eco_beacon", count = 1, text = "Включить полевой маяк" },
+		{ kind = "Interact", target = "activate_eco_beacon", count = 1, text = "Включить полевой маяк", hint = "Болота к западу от лагеря. Маяк у разрушенного причала, на мостках" },
 	},
 	rewards = { money = 3000, reputation = { Researchers = 200, Garrison = -80 } },
 })
@@ -197,7 +197,7 @@ branch({
 	story = true,
 	requires = { "story_09_depth" },
 	objectives = {
-		{ kind = "Interact", target = "recover_mi8_box", count = 1, text = "Забрать ящик с вертолёта" },
+		{ kind = "Interact", target = "recover_mi8_box", count = 1, text = "Забрать ящик с вертолёта", hint = "Разбитый вертолёт лежит на военной базе, к северо-западу от лагеря" },
 	},
 	rewards = { money = 5000, reputation = { Garrison = 250, Researchers = -120 } },
 })
@@ -210,7 +210,7 @@ branch({
 	story = true,
 	requires = { "story_09_depth" },
 	objectives = {
-		{ kind = "Interact", target = "recover_btr_radio", count = 1, text = "Снять рацию с бронемашины" },
+		{ kind = "Interact", target = "recover_btr_radio", count = 1, text = "Снять рацию с бронемашины", hint = "Свалка техники к северо-востоку от лагеря. Ищите колонну бронемашин" },
 	},
 	rewards = { money = 2500, reputation = { Drifters = 200, Garrison = -150 } },
 })
@@ -224,8 +224,8 @@ add({
 	requires = { "story_10_researchers" },
 	ending = "tuned",
 	objectives = {
-		{ kind = "Reach", target = "central_zone", count = 1, text = "Дойти до ЧАЭС" },
-		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Передать ответ у реактора" },
+		{ kind = "Reach", target = "central_zone", count = 1, text = "Дойти до ЧАЭС", hint = "ЧАЭС — на самом севере, за Припятью. Возьмите антирад и аптечки" },
+		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Передать ответ у реактора", hint = "Точка — у пролома в стене реактора. Там сильная радиация и пси-поле" },
 	},
 	rewards = { money = 10000, items = { { id = "art_lodestar", count = 1 } }, reputation = { Researchers = 300 } },
 })
@@ -239,8 +239,8 @@ add({
 	requires = { "story_10_garrison" },
 	ending = "silence",
 	objectives = {
-		{ kind = "Reach", target = "central_zone", count = 1, text = "Дойти до ЧАЭС" },
-		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Заложить заряд у реактора" },
+		{ kind = "Reach", target = "central_zone", count = 1, text = "Дойти до ЧАЭС", hint = "ЧАЭС — на самом севере, за Припятью. Возьмите антирад и аптечки" },
+		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Заложить заряд у реактора", hint = "Точка — у пролома в стене реактора. Там сильная радиация и пси-поле" },
 	},
 	rewards = { money = 15000, items = { { id = "armor_garrison", count = 1 } }, reputation = { Garrison = 300 } },
 })
@@ -254,8 +254,8 @@ add({
 	requires = { "story_10_drifters" },
 	ending = "open_air",
 	objectives = {
-		{ kind = "Reach", target = "central_zone", count = 1, text = "Дойти до ЧАЭС" },
-		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Подключить рацию у реактора" },
+		{ kind = "Reach", target = "central_zone", count = 1, text = "Дойти до ЧАЭС", hint = "ЧАЭС — на самом севере, за Припятью. Возьмите антирад и аптечки" },
+		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Подключить рацию у реактора", hint = "Точка — у пролома в стене реактора. Там сильная радиация и пси-поле" },
 	},
 	rewards = { money = 10000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 300 } },
 })
@@ -270,7 +270,7 @@ add({
 	story = false,
 	requires = { "story_01_first_steps" },
 	objectives = {
-		{ kind = "Interact", target = "find_scout_pda", count = 1, text = "Найти планшет разведчика" },
+		{ kind = "Interact", target = "find_scout_pda", count = 1, text = "Найти планшет разведчика", hint = "Разбитый «Урал» у дороги на север, между лагерем и станцией. Рядом с ним аномалия и радиация" },
 	},
 	rewards = { money = 600, reputation = { Drifters = 40 } },
 })
@@ -283,7 +283,7 @@ add({
 	story = false,
 	requires = { "side_scout_pda" },
 	objectives = {
-		{ kind = "Interact", target = "read_scout_notes", count = 1, text = "Прочесть заметки разведчика" },
+		{ kind = "Interact", target = "read_scout_notes", count = 1, text = "Прочесть заметки разведчика", hint = "Хижина разведчика стоит в северо-восточном углу лагеря" },
 	},
 	rewards = { money = 500, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 40 } },
 })
@@ -295,7 +295,7 @@ add({
 	giver = "giver_tower",
 	story = false,
 	objectives = {
-		{ kind = "Interact", target = "listen_bunker_radio", count = 1, text = "Послушать приёмник в бункере" },
+		{ kind = "Interact", target = "listen_bunker_radio", count = 1, text = "Послушать приёмник в бункере", hint = "Приёмник стоит в бункере Пидоровича" },
 	},
 	rewards = { money = 300, reputation = { Drifters = 20 } },
 })
@@ -337,7 +337,7 @@ add({
 	repeatable = true,
 	consumeCollected = true,
 	objectives = {
-		{ kind = "Collect", target = "med_kit", count = 2, text = "Принести аптечки" },
+		{ kind = "Collect", target = "med_kit", count = 2, text = "Принести аптечки", hint = "Аптечки продаёт Пидорович. Ещё их находят в ящиках и у убитых" },
 	},
 	rewards = { items = { { id = "med_antirad", count = 2 } }, money = 150, reputation = { Drifters = 40, Researchers = 20 } },
 })
@@ -380,8 +380,8 @@ add({
 	story = false,
 	requires = { "story_02_depot" },
 	objectives = {
-		{ kind = "Reach", target = "research_institute", count = 1, text = "Добраться до НИИ «Колос»" },
-		{ kind = "Interact", target = "steal_institute_docs", count = 1, text = "Забрать документы института" },
+		{ kind = "Reach", target = "research_institute", count = 1, text = "Добраться до НИИ «Колос»", hint = "НИИ стоит к северо-западу от лагеря, за болотами. От станции туда идёт грунтовка" },
+		{ kind = "Interact", target = "steal_institute_docs", count = 1, text = "Забрать документы института", hint = "Документы в главном корпусе" },
 	},
 	rewards = { money = 1400, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 50 } },
 })
@@ -394,7 +394,7 @@ add({
 	story = false,
 	requires = { "story_02_depot" },
 	objectives = {
-		{ kind = "Kill", target = "mut_behemoth", count = 1, text = "Убить бегемота в промзоне" },
+		{ kind = "Kill", target = "mut_behemoth", count = 1, text = "Убить бегемота в промзоне", hint = "Промзона за мостом, западный край. Держитесь не ближе двадцати шагов" },
 	},
 	rewards = { money = 3500, items = { { id = "med_kit_army", count = 2 } }, reputation = { Drifters = 90 } },
 })
@@ -407,8 +407,8 @@ add({
 	story = false,
 	requires = { "side_kolos_docs" },
 	objectives = {
-		{ kind = "Reach", target = "institute_collector", count = 1, text = "Спуститься в коллектор" },
-		{ kind = "Interact", target = "find_pioneer_flashdrive", count = 1, text = "Найти запись первопроходца" },
+		{ kind = "Reach", target = "institute_collector", count = 1, text = "Спуститься в коллектор", hint = "Люк во дворе НИИ «Колос»" },
+		{ kind = "Interact", target = "find_pioneer_flashdrive", count = 1, text = "Найти запись первопроходца", hint = "Тайник в коллекторе под институтом" },
 	},
 	rewards = { money = 1800, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 60 } },
 })
@@ -421,8 +421,8 @@ add({
 	story = false,
 	requires = { "side_kolos_pioneer" },
 	objectives = {
-		{ kind = "Reach", target = "vault_beta", count = 1, text = "Найти бункер «Бета»" },
-		{ kind = "Interact", target = "shutdown_beta_emitter", count = 1, text = "Отключить излучатель «Бета»" },
+		{ kind = "Reach", target = "vault_beta", count = 1, text = "Найти бункер «Бета»", hint = "Спуск в бункер — на западном краю болот" },
+		{ kind = "Interact", target = "shutdown_beta_emitter", count = 1, text = "Отключить излучатель «Бета»", hint = "Излучатель в дальнем от входа зале" },
 	},
 	rewards = { money = 2600, items = { { id = "ammo_545", count = 90 } }, reputation = { Researchers = 80 } },
 })
@@ -435,8 +435,8 @@ add({
 	story = false,
 	requires = { "side_node_beta" },
 	objectives = {
-		{ kind = "Reach", target = "vault_gamma", count = 1, text = "Найти узел «Гамма»" },
-		{ kind = "Interact", target = "disable_gamma_array", count = 1, text = "Отключить антенный узел «Гамма»" },
+		{ kind = "Reach", target = "vault_gamma", count = 1, text = "Найти узел «Гамма»", hint = "Вход в глубине Мёртвого леса, рядом с маяком" },
+		{ kind = "Interact", target = "disable_gamma_array", count = 1, text = "Отключить антенный узел «Гамма»", hint = "Рубильник в дальнем от входа зале" },
 	},
 	rewards = { money = 3200, items = { { id = "med_kit_army", count = 2 } }, reputation = { Researchers = 100 } },
 })
@@ -449,8 +449,8 @@ add({
 	story = false,
 	requires = { "side_node_gamma" },
 	objectives = {
-		{ kind = "Reach", target = "silent_reactor_interior", count = 1, text = "Войти в Тихий реактор" },
-		{ kind = "Interact", target = "interact_reactor_core", count = 1, text = "Осмотреть сердце реактора" },
+		{ kind = "Reach", target = "silent_reactor_interior", count = 1, text = "Войти в Тихий реактор", hint = "Пролом в стене реактора на ЧАЭС. Рядом радиация и пси-поле: возьмите антирад" },
+		{ kind = "Interact", target = "interact_reactor_core", count = 1, text = "Осмотреть сердце реактора", hint = "Ядро — в середине зала" },
 	},
 	rewards = { money = 5000, items = { { id = "med_antirad", count = 4 } }, reputation = { Drifters = 120 } },
 })
@@ -463,8 +463,8 @@ add({
 	story = false,
 	requires = { "side_reactor_heart" },
 	objectives = {
-		{ kind = "Reach", target = "choir_control", count = 1, text = "Дойти до центра управления" },
-		{ kind = "Interact", target = "confront_control_core", count = 1, text = "Подключиться к пульту" },
+		{ kind = "Reach", target = "choir_control", count = 1, text = "Дойти до центра управления", hint = "Дверь — в дальнем конце реакторного зала" },
+		{ kind = "Interact", target = "confront_control_core", count = 1, text = "Подключиться к пульту", hint = "Пульт — в середине центра управления" },
 	},
 	rewards = { money = 7000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },
 })

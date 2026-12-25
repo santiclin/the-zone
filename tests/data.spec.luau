@@ -155,6 +155,10 @@ return function(H)
 					end
 				end
 				for _, o in q.objectives do
+					-- игрок должен знать, где искать цель, и подпись не должна занимать пол-экрана
+					if o.kind ~= "Talk" and (o.hint == nil or utf8.len(o.hint) > 215) then
+						error("quest " .. id .. ": no hint or too long: " .. o.text)
+					end
 					if o.count < 1 then
 						error("quest " .. id .. " objective count")
 					end

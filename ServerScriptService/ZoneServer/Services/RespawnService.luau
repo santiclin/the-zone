@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
 
 local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
@@ -13,6 +14,7 @@ local Items = require(Shared.Items)
 
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local LootCore = require(ServerStorage.ZoneServer.Core.Loot)
+local Night = require(ServerStorage.ZoneServer.Core.Night)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -22,6 +24,7 @@ local InventoryService = require(script.Parent.InventoryService)
 local VitalsService = require(script.Parent.VitalsService)
 local LootService = require(script.Parent.LootService)
 local AIService = require(script.Parent.AIService)
+local WorldEventService = require(script.Parent.WorldEventService)
 
 type Session = PlayerService.Session
 
@@ -208,6 +211,59 @@ end
 -- ============================================================ костры и порталы
 
 local restCooldown: { [Player]: number } = {}
+local beds: { ProximityPrompt } = {} -- подсказки у костров: днём отдых, ночью сон
+
+local function campSpawn(s: Session, pos: Vector3): string?
+	local spawn = nearestSpawn(pos)
+	local spawnId = spawn and Markers.str(spawn, "SpawnId")
+	if spawnId then
+		s.profile.respawnPoint = spawnId
+	end
+	return spawnId
+end
+
+-- Почему сейчас не уснуть. nil — можно ложиться.
+local function awakeBecause(s: Session, pos: Vector3): string?
+	if WorldEventService.emissionPhase() ~= "Calm" then
+		return "Идёт выброс, не до сна"
+	end
+	if s.profile.stats.bleeding > 0 then
+		return "Сначала перевяжите рану"
+	end
+	if AIService.hostilesNear(s, pos, Config.Night.SleepQuiet) > 0 then
+		return "Рядом враги, уснуть не получится"
+	end
+	return nil
+end
+
+local function sleep(s: Session, pos: Vector3, hours: number)
+	local player = s.player
+	local why = awakeBecause(s, pos)
+	if why then
+		PlayerService.notify(player, "Warning", why)
+		return
+	end
+	local dark = Config.Night.SleepBlackout
+	s.busyUntil = os.clock() + dark
+	Net.send(player, "Sleep", dark, hours)
+	task.wait(dark * 0.4)
+	if s.dead or PlayerService.alive(player) ~= s then
+		return -- не проснулся
+	end
+	-- мир перематывается, пока экран чёрный
+	Lighting.ClockTime = Config.Night.WakeAt
+	WorldEventService.skip(hours * Config.Night.SecondsPerHour)
+	Night.sleep(s.profile.stats, hours)
+	VitalsService.heal(s, 0)
+	campSpawn(s, pos)
+	PlayerService.markDirty(s, "State")
+	task.wait(dark * 0.6)
+	if PlayerService.alive(player) ~= s then
+		return
+	end
+	local saved = PlayerService.save(s, false)
+	PlayerService.notify(player, "Success", if saved then "Утро. Игра сохранена" else "Утро")
+end
 
 local function rest(player: Player, campfire: Instance)
 	local s = PlayerService.alive(player)
@@ -215,17 +271,20 @@ local function rest(player: Player, campfire: Instance)
 		return
 	end
 	local now = os.clock()
+	local hours = Night.sleepHours(Lighting.ClockTime)
+	if hours > 0 then
+		if now >= s.busyUntil then
+			sleep(s, Markers.position(campfire) or Vector3.zero, hours)
+		end
+		return
+	end
 	if now < (restCooldown[player] or 0) then
 		PlayerService.notify(player, "Info", "Вы уже отдохнули. Попробуйте позже")
 		return
 	end
 	restCooldown[player] = now + 90
 	local pos = Markers.position(campfire) or Vector3.zero
-	local spawn = nearestSpawn(pos)
-	local spawnId = spawn and Markers.str(spawn, "SpawnId")
-	if spawnId then
-		s.profile.respawnPoint = spawnId
-	end
+	local spawnId = campSpawn(s, pos)
 	VitalsService.heal(s, 15)
 	s.profile.stats.stamina = Config.Survival.MaxStamina
 	PlayerService.notify(player, "Success", if spawnId then "Вы отдохнули у костра. Точка возрождения сохранена" else "Вы отдохнули у костра")
@@ -323,6 +382,16 @@ function RespawnService.init()
 	Markers.each(Tags.Campfire, function(inst)
 		local prompt = Markers.prompt(inst, { kind = "Rest", action = "Отдохнуть", object = "Костёр", holdDuration = 1.5 })
 		if prompt then
+			-- у земли подсказка уходила за нижний край экрана, стоило подойти к огню
+			local part = prompt.Parent
+			if part and part:IsA("BasePart") then
+				local flame = Instance.new("Attachment")
+				flame.Name = "ZoneFlame"
+				flame.Parent = part
+				flame.WorldPosition = part.Position + Vector3.new(0, 2.5, 0)
+				prompt.Parent = flame
+			end
+			table.insert(beds, prompt)
 			prompt.Triggered:Connect(function(player)
 				rest(player, inst)
 			end)
@@ -343,6 +412,18 @@ function RespawnService.init()
 	end)
 end
 
-function RespawnService.start() end
+function RespawnService.start()
+	task.spawn(function()
+		while true do
+			local action = if Night.is(Lighting.ClockTime) then "Спать до утра" else "Отдохнуть"
+			for _, prompt in beds do
+				if prompt.ActionText ~= action then
+					prompt.ActionText = action
+				end
+			end
+			task.wait(1)
+		end
+	end)
+end
 
 return RespawnService

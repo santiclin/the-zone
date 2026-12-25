@@ -338,6 +338,10 @@ local function command(player: Player, text: string)
 		s.profile.stats.radiation = tonumber(args[2]) or 500
 	elseif cmd == "/emission" then
 		require(Services.WorldEventService).triggerEmission()
+	elseif cmd == "/time" then
+		game:GetService("Lighting").ClockTime = (tonumber(args[2]) or 12) % 24
+	elseif cmd == "/hunt" then
+		require(Services.WorldEventService).nightHunt(s)
 	elseif cmd == "/pack" then
 		local root = s.root
 		require(Services.WorldEventService).mutantPack(if root then root.Position + root.CFrame.LookVector * 60 else nil)
@@ -388,7 +392,7 @@ local function command(player: Player, text: string)
 		local ok = require(Services.ALifeService).place(args[2] or "", args[3] or "", tonumber(args[4]) or 0, tonumber(args[5]) or 1)
 		PlayerService.notify(player, if ok then "Info" else "Warning", if ok then "Отряд переставлен" else "Нет такого отряда или региона", 4)
 	elseif cmd == "/help" then
-		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id", 10)
+		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id", 10)
 	end
 end
 

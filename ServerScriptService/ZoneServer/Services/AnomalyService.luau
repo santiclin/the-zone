@@ -201,6 +201,39 @@ local function release(a: Anomaly, pause: number)
 	end)
 end
 
+-- Опасное место глазами NPC. Пси-поле и радиация обитателям Зоны не вредят.
+export type Hazard = { x: number, y: number, z: number, radius: number, inst: Instance }
+
+function AnomalyService.hazardsNear(position: Vector3, range: number): { Hazard }
+	local out: { Hazard } = {}
+	for inst, a in anomalies do
+		if a.def.id == "Psi" or a.def.id == "Radiation" then
+			continue
+		end
+		local center = Markers.position(inst)
+		if center and (center - position).Magnitude <= range + a.radius then
+			table.insert(out, { x = center.X, y = center.Y, z = center.Z, radius = a.radius, inst = inst })
+		end
+	end
+	return out
+end
+
+-- NPC стоит в точке position: разрядить аномалию об него. Возвращает урон и его вид, 0 — мимо.
+function AnomalyService.bite(hazard: Hazard, position: Vector3, dt: number): (number, string)
+	local a = anomalies[hazard.inst]
+	if a == nil or os.clock() < a.armedAt then
+		return 0, ""
+	end
+	if (position - Vector3.new(hazard.x, hazard.y, hazard.z)).Magnitude > a.radius then
+		return 0, ""
+	end
+	if a.def.mode == "Continuous" then
+		return a.damage * dt, a.def.damageType
+	end
+	release(a, a.cooldown)
+	return a.damage, a.def.damageType
+end
+
 -- Болт в точке position. true — аномалия сработала вхолостую.
 function AnomalyService.discharge(position: Vector3): boolean
 	for inst, a in anomalies do

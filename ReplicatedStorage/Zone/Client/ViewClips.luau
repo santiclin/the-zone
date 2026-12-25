@@ -112,7 +112,7 @@ local function long(empty: boolean): Clip
 	return clip
 end
 
--- Магазин в рукояти: старый падает сам, левая рука приносит новый.
+-- Магазин в рукояти: старый падает сам, левая рука приносит новый и уходит, пистолет держит одна правая.
 local function pistol(empty: boolean): Clip
 	local k = if empty then 0.78 else 1
 	local clip: Clip = {
@@ -134,7 +134,7 @@ local function pistol(empty: boolean): Clip
 			{ 0.66 * k, 0, 0, 0, 0, 0, 0 },
 			REST,
 		},
-		left = { { t = 0, at = "grip" }, { t = 0.04, at = "grip" }, { t = 0.26 * k, at = "pouch" }, { t = 0.36 * k, at = "mag" }, { t = 0.7 * k, at = "mag" } },
+		left = { { t = 0, at = "pouch" }, { t = 0.26 * k, at = "pouch" }, { t = 0.36 * k, at = "mag" }, { t = 0.7 * k, at = "mag" } },
 		sounds = { { t = 0.14 * k, at = "magOut" }, { t = 0.64 * k, at = "magIn" } },
 	}
 	local left, sounds = clip.left :: Stops, clip.sounds :: Stops
@@ -148,7 +148,7 @@ local function pistol(empty: boolean): Clip
 		table.insert(sounds, { t = 0.8, at = "slide" })
 	end
 	table.insert(clip.gun, REST)
-	table.insert(left, { t = 0.97, at = "grip" })
+	table.insert(left, { t = 0.97, at = "pouch" })
 	return clip
 end
 

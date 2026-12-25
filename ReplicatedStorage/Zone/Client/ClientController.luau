@@ -353,6 +353,10 @@ local function start(screen:ScreenGui)
 		-- затирал поворот от мыши, и камера замирала.
 		if source and source==workspace.CurrentCamera and source.CFrame==applied then source.CFrame=base end
 		source=nil
+		-- Персонаж, созданный под меню или заставкой, камеру сам не получает: она оставалась
+		-- у прежнего, уже удалённого, и казалось, что игрок не может ходить.
+		local view=workspace.CurrentCamera
+		if view and humanoid and humanoid.Parent and view.CameraSubject~=humanoid then view.CameraSubject=humanoid end
 		if menu then
 			player:Move(Vector3.zero,false)
 			if humanoid then humanoid.Jump=false end

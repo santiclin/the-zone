@@ -397,7 +397,7 @@ local function new(root:Frame,s:Data.State)
 			text.Text=body
 			local indent=if cap.Visible then 38 else 12
 			text.Position=O(indent,0)
-			local width=math.clamp((utf8.len(body) or 20)*8.4+indent+14,90,420)
+			local width=math.clamp((utf8.len(body) or 20)*9.6+indent+18,90,420)
 			hint.Size=O(width,34)
 		end
 		cross.Visible=not ads

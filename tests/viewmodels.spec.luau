@@ -96,7 +96,7 @@ return function(H)
 							gone = math.max(gone, math.abs(key[3]))
 						end
 						expect(gone).toBeGreaterThan(1)
-						expect(clip.left[#clip.left].at).toBe("grip")
+						expect(clip.left[#clip.left].at).toBe(if Models.specs[id].hands.grip then "grip" else "pouch")
 						local held = false
 						for i, stop in clip.left do
 							held = held or stop.at == "mag"
@@ -142,6 +142,11 @@ return function(H)
 				expect(value >= -1e-6 and value <= 1 + 1e-6).toBe(true)
 			end
 			expect(Clips.sample(keys, 0.35, {})[1]).toBe(1)
+		end)
+
+		it("the pistol is held with one hand", function()
+			expect(Models.specs.pistol_vektor.hands.grip == nil).toBe(true)
+			expect(Models.specs.pistol_vektor.hands.mag ~= nil).toBe(true)
 		end)
 
 		it("every grip has angles for all fingers", function()

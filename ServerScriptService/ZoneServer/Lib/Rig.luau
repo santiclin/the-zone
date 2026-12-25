@@ -159,8 +159,8 @@ function Rig.muzzle(model: Model): Vector3?
 	return nil
 end
 
--- Отпустить суставы, чтобы тело упало само. false: у модели нет шарниров, падать нечему.
-function Rig.collapse(model: Model, humanoid: Humanoid, root: BasePart): boolean
+-- Отпустить суставы, чтобы тело упало само. push — куда летела пуля. false: у модели нет шарниров, падать нечему.
+function Rig.collapse(model: Model, humanoid: Humanoid, root: BasePart, push: Vector3?, headshot: boolean?): boolean
 	local sockets = 0
 	local joints: { AnimationConstraint } = {}
 	for _, d in model:GetDescendants() do
@@ -195,8 +195,14 @@ function Rig.collapse(model: Model, humanoid: Humanoid, root: BasePart): boolean
 	pcall(function()
 		root:SetNetworkOwner(nil)
 	end)
-	root.AssemblyLinearVelocity = speed * 0.6 - root.CFrame.LookVector * 3
-	root.AssemblyAngularVelocity = root.CFrame.RightVector * 2.5
+	local away = if push then push else -root.CFrame.LookVector
+	root.AssemblyLinearVelocity = speed * 0.6 + away * (if push then 7 else 3)
+	-- верх тела уходит по направлению пули
+	root.AssemblyAngularVelocity = Vector3.yAxis:Cross(away) * (if push then 4 else 2.5)
+	local head = model:FindFirstChild("Head")
+	if push and headshot and head and head:IsA("BasePart") then
+		head:ApplyImpulse(push * head.AssemblyMass * 6)
+	end
 	task.delay(SETTLE, function()
 		for _, part in limbs do
 			if part.Parent then
@@ -206,6 +212,26 @@ function Rig.collapse(model: Model, humanoid: Humanoid, root: BasePart): boolean
 		end
 	end)
 	return true
+end
+
+-- Модель без шарниров (звери): подбросить от пули и завалить на бок.
+function Rig.topple(model: Model, root: BasePart, ground: Vector3, push: Vector3?)
+	root.Anchored = true
+	local from = root.CFrame
+	local flat = if push then push * Vector3.new(1, 0, 1) else Vector3.zero
+	local side = if flat:Dot(from.RightVector) >= 0 then -1 else 1
+	local rest = CFrame.new(ground + Vector3.new(0, math.min(root.Size.X, root.Size.Y) / 2, 0) + flat * 1.2) * from.Rotation
+	local TIME = 0.42
+	task.spawn(function()
+		local t = 0
+		while t < TIME and model.Parent do
+			t = math.min(TIME, t + task.wait())
+			local k = t / TIME
+			local fall = k * k -- заваливается с ускорением
+			local hop = math.sin(k * math.pi) * 0.5
+			model:PivotTo((from:Lerp(rest, k) + Vector3.new(0, hop, 0)) * CFrame.Angles(0, 0, math.rad(90) * side * fall))
+		end
+	end)
 end
 
 return Rig

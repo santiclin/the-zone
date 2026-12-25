@@ -59,6 +59,8 @@ export type SpawnOptions = {
 	onRemoved: ((npc: any, died: boolean) -> ())?,
 }
 
+export type Wound = { position: Vector3, direction: Vector3, headshot: boolean }
+
 type Seat = { at: Vector3, fire: Vector3, leaveAt: number, reached: boolean }
 
 export type Npc = {
@@ -112,6 +114,9 @@ export type Npc = {
 	aimTick: number,
 	burst: number, -- сколько выстрелов осталось в очереди
 	fleeUntil: number,
+	staggerUntil: number, -- ранен: пошатнулся, не стреляет и не бежит
+	nextStagger: number,
+	wound: Wound?, -- последнее попадание, для падения тела
 	seat: Seat?, -- место у костра, куда NPC идёт или где сидит
 	nextRestAt: number,
 	standHip: number, -- HipHeight стоящего
@@ -129,6 +134,7 @@ local AIService = {}
 AIService.NpcKilled = Signal.new() :: Signal.Signal<Player?, string, string, Vector3>
 
 local A = Config.AI
+local A_TOLERANCE = Config.Combat.AimTolerance
 local npcs: { [string]: Npc } = {}
 local spawners: { Spawner } = {}
 local started = false
@@ -468,6 +474,9 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		aimTick = 0,
 		burst = 0,
 		fleeUntil = 0,
+		staggerUntil = 0,
+		nextStagger = 0,
+		wound = nil,
 		seat = nil,
 		nextRestAt = os.clock() + rng:NextNumber(0, A.RestFirst),
 		standHip = humanoid.HipHeight,
@@ -541,13 +550,10 @@ local function die(npc: Npc, killer: Player?)
 	local pos = npc.root.Position
 	-- тело падает само; модель без шарниров просто ложится на бок
 	task.defer(function()
-		if npc.model.Parent and not Rig.collapse(npc.model, npc.humanoid, npc.root) then
-			npc.root.Anchored = true
+		local push = if npc.wound then npc.wound.direction else nil
+		if npc.model.Parent and not Rig.collapse(npc.model, npc.humanoid, npc.root, push, npc.wound ~= nil and npc.wound.headshot) then
 			local ground = (Markers.below(pos, { folder }) or pos)
-			local lie = CFrame.new(ground + Vector3.new(0, math.min(npc.root.Size.X, npc.root.Size.Y) / 2, 0))
-				* (npc.root.CFrame - npc.root.Position)
-				* CFrame.Angles(0, 0, math.rad(90))
-			npc.model:PivotTo(lie)
+			Rig.topple(npc.model, npc.root, ground, push)
 		end
 	end)
 	if npc.spawner then
@@ -571,6 +577,20 @@ local function die(npc: Npc, killer: Player?)
 	AIService.NpcKilled:Fire(killer, npc.archetype.id, npc.faction, pos)
 end
 
+local function playerWithin(position: Vector3, radius: number): boolean
+	for _, s in PlayerService.all() do
+		if s.root and (s.root.Position - position).Magnitude < radius then
+			return true
+		end
+	end
+	return false
+end
+
+-- Показать попадание тем, кто рядом: кровь, рывок тела, вскрик.
+local function showWound(npc: Npc, wound: Wound, killed: boolean)
+	Net.sendAll("NpcHit", npc.model, wound.position, wound.direction, wound.headshot, killed)
+end
+
 -- Урон NPC. Возвращает (нанесённый урон, убит ли).
 function AIService.damage(npc: Npc, amount: number, damageType: string, attacker: Player?, penetration: number?, attackerNpc: Npc?): (number, boolean)
 	if not npc.alive then
@@ -580,6 +600,14 @@ function AIService.damage(npc: Npc, amount: number, damageType: string, attacker
 	npc.health = math.max(0, npc.health - dmg)
 	npc.humanoid.Health = math.max(npc.health, 0.01)
 	npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
+	if attackerNpc then
+		local from = (npc.root.Position - attackerNpc.root.Position) * Vector3.new(1, 0, 1)
+		local dir = if from.Magnitude > 0.1 then from.Unit else npc.root.CFrame.LookVector
+		npc.wound = { position = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.2, 0), direction = dir, headshot = false }
+		if playerWithin(npc.root.Position, 200) then
+			showWound(npc, npc.wound :: Wound, npc.health <= 0)
+		end
+	end
 	if attackerNpc and attackerNpc.alive and (npc.ignored[attackerNpc] or 0) <= os.clock() then
 		npc.foe = attackerNpc
 		npc.foeLastSeen = os.clock()
@@ -609,6 +637,59 @@ function AIService.damage(npc: Npc, amount: number, damageType: string, attacker
 		return dmg, true
 	end
 	return dmg, false
+end
+
+-- Попадание игрока: урон не меньше того, при котором хватает archetype.hits попаданий.
+function AIService.shoot(npc: Npc, amount: number, damageType: string, attacker: Player, penetration: number, wound: Wound): (number, boolean)
+	if not npc.alive then
+		return 0, false
+	end
+	local a = npc.archetype
+	local real = Combat.mitigate(amount, damageType, a.protection, penetration)
+	local dmg = Combat.playerDamage(real, npc.maxHealth, a.hits, wound.headshot)
+	npc.wound = wound
+	local now = os.clock()
+	if now >= npc.nextStagger and dmg >= npc.maxHealth * 0.15 then
+		npc.staggerUntil = now + A.StaggerTime
+		npc.nextStagger = npc.staggerUntil + A.StaggerPause
+		npc.burst = 0
+	end
+	local applied, killed = AIService.damage(npc, dmg, "Direct", attacker)
+	showWound(npc, wound, killed)
+	return applied, killed
+end
+
+-- Враг, который был под прицелом у клиента, и расстояние до него. nil, если клиент ошибся:
+-- враг мёртв, слишком далеко от линии выстрела или за стеной.
+function AIService.aimed(part: any, origin: Vector3, direction: Vector3, range: number, ignore: { Instance }): (Npc?, number)
+	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not part:IsDescendantOf(folder) then
+		return nil, 0
+	end
+	local npc = AIService.fromPart(part)
+	if npc == nil or not npc.alive then
+		return nil, 0
+	end
+	local along = (npc.root.Position - origin):Dot(direction)
+	if along <= 0 or along > range + A_TOLERANCE then
+		return nil, 0
+	end
+	local closest = origin + direction * along
+	if (closest - npc.root.Position).Magnitude > A_TOLERANCE then
+		return nil, 0
+	end
+	local skip = table.clone(ignore)
+	table.insert(skip, folder)
+	local head = npc.model:FindFirstChild("Head")
+	local points = { closest, npc.root.Position }
+	if head and head:IsA("BasePart") then
+		table.insert(points, head.Position)
+	end
+	for _, at in points do
+		if Markers.raycast(origin, at - origin, skip) == nil then
+			return npc, along
+		end
+	end
+	return nil, 0
 end
 
 -- NPC в конусе перед точкой (для ближнего боя).
@@ -772,14 +853,6 @@ local function stop(npc: Npc)
 	npc.humanoid:MoveTo(npc.root.Position)
 end
 
-local function playerWithin(position: Vector3, radius: number): boolean
-	for _, s in PlayerService.all() do
-		if s.root and (s.root.Position - position).Magnitude < radius then
-			return true
-		end
-	end
-	return false
-end
 
 local pathJobs = 0
 local emission = false -- идёт предупреждение или сам выброс
@@ -1389,6 +1462,11 @@ local function think(npc: Npc, now: number)
 	-- провалился под карту
 	if npc.root.Position.Y < Workspace.FallenPartsDestroyHeight + 20 then
 		despawn(npc)
+		return
+	end
+
+	if now < npc.staggerUntil then
+		stop(npc)
 		return
 	end
 

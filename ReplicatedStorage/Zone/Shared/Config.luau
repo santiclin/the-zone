@@ -72,6 +72,8 @@ Config.Combat = {
 	JamChanceAtZeroCondition = 0.25,
 	JamConditionThreshold = 0.6,
 	MinDamageFalloff = 0.45, -- урон на максимальной дистанции
+	SpreadScale = 0.6, -- общий множитель разброса оружия
+	AimSpreadMultiplier = 0.45, -- при прицеливании
 	SprintSpreadMultiplier = 2.2,
 	ConditionSpreadMultiplier = 1.5,
 	MeleeRange = 7,
@@ -81,6 +83,11 @@ Config.Combat = {
 	NoiseRadiusShot = 120,
 	NoiseRadiusMelee = 20,
 	HeadshotZoneNames = { "Head" },
+	-- Клиент сообщает, что было под прицелом, сервер проверяет. Насколько (studs) разброс
+	-- может увести пулю, чтобы она всё же попала.
+	HeadRadius = 0.6,
+	BodyRadius = 1.15,
+	AimTolerance = 7, -- на столько враг мог сместиться, пока выстрел шёл до сервера
 	ArmorDegradePerDamage = 0.0025,
 }
 
@@ -114,6 +121,8 @@ Config.AI = {
 	-- только первый. Без этого четверо солдат убивали за две секунды из-за границы видимости.
 	AimTime = 2.5, -- за сколько секунд меткость доходит до полной
 	AimStart = 0.2, -- доля меткости у первого выстрела
+	StaggerTime = 0.4, -- столько раненый не стреляет и не бежит
+	StaggerPause = 1.1, -- и столько потом его нельзя сбить снова
 	AimForget = 2.5, -- столько без выстрелов — прицеливается заново
 	BurstCooldown = 0.5, -- оружие с паузой короче этой стреляет очередями
 	BurstMin = 3,

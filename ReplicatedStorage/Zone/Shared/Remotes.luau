@@ -25,6 +25,7 @@ Remotes.ServerEvents = {
 	TraderOpen = "TraderOpen", -- (TraderView)
 	DialogOpen = "DialogOpen", -- (DialogView)
 	InteractionClosed = "InteractionClosed", -- () торговля/диалог закрыты сервером (отошёл, умер)
+	NpcHit = "NpcHit", -- (model: Model, position: Vector3, direction: Vector3, headshot: boolean, killed: boolean) в NPC попали: кровь, рывок, вскрик
 	Explosion = "Explosion", -- (position: Vector3, radius: number) вспышка и звук взрыва
 	Death = "Death", -- (DeathInfo)
 	Respawned = "Respawned", -- ()
@@ -34,7 +35,7 @@ Remotes.ServerEvents = {
 
 -- Клиент -> сервер (RemoteEvent, FireServer). Без ответа.
 Remotes.ClientEvents = {
-	FireWeapon = "FireWeapon", -- (shotId: number, origin: Vector3, direction: Vector3)
+	FireWeapon = "FireWeapon", -- (shotId: number, origin: Vector3, direction: Vector3, aimed: BasePart?, sights: boolean?) aimed — часть врага под прицелом
 	MeleeAttack = "MeleeAttack", -- (direction: Vector3)
 	Reload = "Reload", -- ()
 	SwitchWeapon = "SwitchWeapon", -- (slot: WeaponSlot | nil)

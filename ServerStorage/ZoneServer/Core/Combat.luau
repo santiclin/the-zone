@@ -68,6 +68,20 @@ function Combat.mitigate(damage: number, damageType: string, protection: Types.P
 	return damage * (1 - math.clamp(p, 0, 0.95))
 end
 
+-- Урон по NPC от игрока: не меньше доли здоровья, при которой хватает hits попаданий.
+function Combat.playerDamage(damage: number, maxHealth: number, hits: { body: number, head: number? }, headshot: boolean): number
+	local needed = if headshot and hits.head then hits.head else hits.body
+	return math.max(damage, maxHealth / math.max(1, needed) + 0.01)
+end
+
+-- Куда пришлась пуля, если разброс увёл её на off studs от точки прицеливания.
+function Combat.aimedZone(off: number, atHead: boolean): ("Head" | "Body")?
+	if atHead and off <= C.HeadRadius then
+		return "Head"
+	end
+	return if off <= C.BodyRadius then "Body" else nil
+end
+
 function Combat.fireInterval(rpm: number): number
 	return 60 / math.max(1, rpm)
 end
@@ -87,11 +101,13 @@ function Combat.jamChance(condition: number?): number
 end
 
 -- Итоговый разброс в градусах.
-function Combat.spread(weapon: Types.WeaponStats, condition: number?, sprinting: boolean): number
-	local s = weapon.spread
+function Combat.spread(weapon: Types.WeaponStats, condition: number?, sprinting: boolean, sights: boolean?): number
+	local s = weapon.spread * C.SpreadScale
 	s *= 1 + (1 - math.clamp(condition or 1, 0, 1)) * (C.ConditionSpreadMultiplier - 1)
 	if sprinting then
 		s *= C.SprintSpreadMultiplier
+	elseif sights then
+		s *= C.AimSpreadMultiplier
 	end
 	return s
 end

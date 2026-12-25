@@ -29,14 +29,14 @@ local C = Config.Combat
 local CombatService = {}
 local rng = Random.new()
 
-local function spreadDirection(dir: Vector3, degrees: number): Vector3
+local function spreadDirection(dir: Vector3, degrees: number): (Vector3, number)
 	if degrees <= 0 then
-		return dir
+		return dir, 0
 	end
 	local cf = CFrame.lookAt(Vector3.zero, dir)
 	local angle = math.rad(degrees) * math.sqrt(rng:NextNumber()) -- равномерно по кругу
 	local roll = rng:NextNumber() * math.pi * 2
-	return (cf * CFrame.Angles(0, 0, roll) * CFrame.Angles(angle, 0, 0)).LookVector
+	return (cf * CFrame.Angles(0, 0, roll) * CFrame.Angles(angle, 0, 0)).LookVector, angle
 end
 
 local function charactersToIgnore(s: Session): { Instance }
@@ -66,7 +66,7 @@ end
 
 type NpcHit = { npc: AIService.Npc, damage: number, headshot: boolean, position: Vector3 }
 
-local function fire(player: Player, shotId: any, origin: any, direction: any)
+local function fire(player: Player, shotId: any, origin: any, direction: any, aimed: any, sights: any)
 	if type(shotId) ~= "number" or not Net.isVector(origin) or not Net.isVector(direction) then
 		return
 	end
@@ -126,7 +126,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any)
 
 	local ammoDef = if item.loadedAmmo then Items.get(item.loadedAmmo) else nil
 	local ammo = if ammoDef then ammoDef.ammo else nil
-	local spread = Combat.spread(weapon, item.condition, s.sprinting and s.moving)
+	local spread = Combat.spread(weapon, item.condition, s.sprinting and s.moving, sights == true)
 	if s.crouching and not s.moving then
 		spread *= Config.Movement.CrouchSpreadMultiplier
 	end
@@ -135,24 +135,40 @@ local function fire(player: Player, shotId: any, origin: any, direction: any)
 	local endpoints: { Vector3 } = {}
 	local pellets = weapon.pellets or 1
 	local perNpc: { [string]: NpcHit } = {}
+	local marked, reach = AIService.aimed(aimed, originVec, dirVec, weapon.range, ignore)
+	local atHead = marked ~= nil and Combat.isHeadshotPart(aimed.Name)
+
+	local function wound(npc: AIService.Npc, position: Vector3, headshot: boolean)
+		local distance = (position - originVec).Magnitude
+		local dmg = Combat.firearmDamage(weapon, ammo, item.condition, distance, headshot)
+		local acc = perNpc[npc.id]
+		if acc then
+			acc.damage += dmg
+			acc.headshot = acc.headshot or headshot
+		else
+			perNpc[npc.id] = { npc = npc, damage = dmg, headshot = headshot, position = position }
+		end
+	end
 
 	for _ = 1, pellets do
-		local dir = spreadDirection(dirVec, spread)
+		local dir, angle = spreadDirection(dirVec, spread)
+		-- Игрок видит врага с задержкой и в движении, которого нет на сервере, поэтому луч сервера
+		-- по нему часто промахивается. Засчитываем то, что было под прицелом, с учётом разброса.
+		if marked then
+			local zone = Combat.aimedZone(reach * math.tan(angle), atHead)
+			if zone then
+				local at = originVec + dir * reach
+				table.insert(endpoints, at)
+				wound(marked, at, zone == "Head")
+				continue
+			end
+		end
 		local result = Markers.raycast(originVec, dir * weapon.range, ignore)
 		if result then
 			table.insert(endpoints, result.Position)
 			local npc = AIService.fromPart(result.Instance)
 			if npc and npc.alive then
-				local headshot = Combat.isHeadshotPart(result.Instance.Name)
-				local distance = (result.Position - originVec).Magnitude
-				local dmg = Combat.firearmDamage(weapon, ammo, item.condition, distance, headshot)
-				local acc = perNpc[npc.id]
-				if acc then
-					acc.damage += dmg
-					acc.headshot = acc.headshot or headshot
-				else
-					perNpc[npc.id] = { npc = npc, damage = dmg, headshot = headshot, position = result.Position }
-				end
+				wound(npc, result.Position, Combat.isHeadshotPart(result.Instance.Name))
 			end
 		else
 			table.insert(endpoints, originVec + dir * weapon.range)
@@ -160,7 +176,11 @@ local function fire(player: Player, shotId: any, origin: any, direction: any)
 	end
 
 	for id, acc in perNpc do
-		local applied, killed = AIService.damage(acc.npc, acc.damage, "Bullet", player, if ammo then ammo.penetration else 0)
+		local applied, killed = AIService.shoot(acc.npc, acc.damage, "Bullet", player, if ammo then ammo.penetration else 0, {
+			position = acc.position,
+			direction = dirVec,
+			headshot = acc.headshot,
+		})
 		table.insert(hits, {
 			position = acc.position,
 			targetId = id,
@@ -228,7 +248,11 @@ local function melee(player: Player, direction: any)
 	if target then
 		local headshot = rng:NextNumber() < 0.15
 		local dmg = damage * (if headshot then headMult else 1)
-		local applied, killed = AIService.damage(target, dmg, "Melee", player, 0)
+		local applied, killed = AIService.shoot(target, dmg, "Melee", player, 0, {
+			position = target.root.Position + Vector3.new(0, target.root.Size.Y * 0.3, 0),
+			direction = flat.Unit,
+			headshot = headshot,
+		})
 		table.insert(hits, {
 			position = target.root.Position,
 			targetId = target.id,

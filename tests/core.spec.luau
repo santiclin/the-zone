@@ -85,6 +85,30 @@ return function(H)
 	end)
 
 	describe("Combat", function()
+		it("kills in the promised number of hits with any weapon", function()
+			local Npcs = H.module("ServerStorage.ZoneServer.Data.Npcs")
+			local function shots(id, headshot)
+				local npc = Npcs.get(id)
+				local left, n = npc.health, 0
+				while left > 0 do
+					left -= Combat.playerDamage(1, npc.health, npc.hits, headshot)
+					n += 1
+				end
+				return n
+			end
+			expect(shots("mut_gnawer", false)).toBe(2)
+			expect(shots("mut_gnawer", true)).toBe(2)
+			for _, id in { "bandit_scout", "bandit_raider" } do
+				expect(shots(id, true)).toBe(1)
+				expect(shots(id, false)).toBe(5)
+			end
+			expect(Combat.playerDamage(500, 90, { body = 5 }, false)).toBe(500)
+			expect(Combat.aimedZone(0.3, true)).toBe("Head")
+			expect(Combat.aimedZone(0.9, true)).toBe("Body")
+			expect(Combat.aimedZone(3, true)).toBe(nil)
+			expect(Combat.aimedZone(0.3, false)).toBe("Body")
+		end)
+
 		local kvr = Items.get("rifle_kvr").weapon
 		local ammo = Items.get("ammo_545").ammo
 		it("falloff and headshots", function()

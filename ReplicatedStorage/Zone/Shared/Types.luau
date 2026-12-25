@@ -162,6 +162,8 @@ export type QuestObjectiveDef = {
 	target: string,
 	count: number,
 	text: string,
+	hint: string?, -- где искать и что делать, простыми словами
+	source: string?, -- Collect: с кого это добывают (archetypeId), чтобы показать место на карте
 }
 
 export type QuestReward = {
@@ -269,7 +271,7 @@ export type QuestView = {
 	giver: string,
 	giverName: string,
 	ready: boolean,
-	objectives: { { text: string, current: number, required: number, done: boolean } },
+	objectives: { { text: string, current: number, required: number, done: boolean, hint: string?, spots: { Vector3 }? } }, -- spots: где это найти
 	rewards: QuestReward,
 }
 

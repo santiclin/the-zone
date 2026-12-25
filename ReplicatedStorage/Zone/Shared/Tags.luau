@@ -27,6 +27,7 @@ local Tags = {
 
 	-- [server] Ставит сервер ---------------------------------------------------------
 	Npc = "Zone_Npc", -- модель живого NPC: NpcId, Archetype, Faction, DisplayName, ZoneState, ZoneHealth, ZoneMaxHealth
+	Corpse = "Zone_Corpse", -- модель убитого NPC: ZoneFall, ZoneFallAt, ZoneFallHead; падение считает клиент
 	ArtifactPickup = "Zone_ArtifactPickup", -- артефакт на земле: ItemId
 	Stash = "Zone_Stash", -- тайник с предметами: StashKind = "Corpse"|"Death"|"Drop"|"Supply"|"Ground"
 	Dev = "Zone_Dev", -- объекты отладочного полигона (только Studio)

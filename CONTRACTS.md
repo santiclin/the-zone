@@ -164,6 +164,7 @@ Spawn anchor for human NPCs (friendly drifters, guards, bandits, military, scien
   - `RespawnSeconds: number`
   - `PatrolRadius: number`
   - `PatrolRouteId: string` (`""` if stationary/camp)
+  - `GuardPost: string?` (`"Post"`: пост, который зачищает только игрок; `"Gate"`: ещё и закрывает проход враждебным отрядам)
   - `DangerTier: number` (`0..5`)
 
 ### 2.9 `Zone_MutantSpawn`
@@ -465,6 +466,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v7, падение тел и подсказки (2026-12-25)**: новый тег `Zone_Corpse` вешается на модель убитого NPC. Перед ним сервер ставит атрибуты `ZoneFall: Vector3` (направление удара), `ZoneFallAt: Vector3` (место попадания), `ZoneFallHead: boolean`. Настоящая модель замирает и скрыта, клиент роняет её копию в `Workspace.ZoneBodies` и переносит подсказки к телу. В `QuestView.objectives` добавлены `hint: string?` и `spots: {Vector3}?` (где искать), в `QuestObjectiveDef` — `hint` и `source` (с кого добывают предмет). Маркер `Zone_NpcSpawn` понимает `GuardPost`. Убийство бандита, который гнался за игроком, засчитывается игроку, даже если добили бродяги. Группы столкновений: `ZoneNpc`, `ZoneBody`. Сохранения не менялись.
 - **v7, насыпь (2026-12-25)**: remotes и сохранения не менялись. Центр `railway_station` в `Data/Regions` теперь `(-30, 16, -250)`, южнее насыпи. Убраны связи `swamps`–`military_base`, `swamps`–`research_institute`, `vehicle_graveyard`–`abandoned_factory`, добавлена `drifters_camp`–`vehicle_graveyard`. Новое поле `RegionDef.via` и `Regions.path(a, b)`: путь отряда к соседу ломаной через проход под мостом. Новая точка `NpcSpawn_RailNorth`, новые `ContainerId`: `rail_blockpost_01`, `road_farm_01`, `road_convoy_01`, `road_camp_01`.
 - **v7, оружие с тел (2026-12-25)**: у тела с тегом `Zone_Stash` (`StashKind = "Corpse"`) может быть второй `ProximityPrompt` «Подобрать» на `Weapon.Handle`. Когда оружие забрали, модель `Weapon` исчезает из тела.
 - **v7, оружие NPC (2026-12-25)**: новый атрибут модели NPC `ZoneWeapon: string` (id оружия в руках). Клиент ждёт, пока придут руки и оружие, и только потом ставит хват. У `Weapon.Handle` атрибут `Single: boolean`: в покое оружие держит одна рука.

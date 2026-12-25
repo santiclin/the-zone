@@ -23,8 +23,21 @@ for name, options in CAST do
 	end
 	local root = npc:FindFirstChild("HumanoidRootPart") :: BasePart
 	local hum = npc:FindFirstChildOfClass("Humanoid") :: Humanoid
-	-- уровень пола: у прежних моделей корень стоял на 3.25 выше
-	local floor = npc:GetAttribute("FloorY") or root.Position.Y - 3.25
+	-- пол: первая твёрдая поверхность под персонажем (доски бара лежат поверх неё и не ловят лучи)
+	local rays = RaycastParams.new()
+	rays.FilterDescendantsInstances = { npc }
+	rays.RespectCanCollide = true
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -14, 0), rays)
+	local floor = if hit then hit.Position.Y else npc:GetAttribute("FloorY") or root.Position.Y - 3.25
+	for _, d in W:FindFirstChild("ZoneTavern", true) and (W:FindFirstChild("ZoneTavern", true) :: any):GetDescendants() or {} do
+		if d:IsA("BasePart") and d.Material == Enum.Material.WoodPlanks and d.Size.Y < 0.3 then
+			local l = d.CFrame:PointToObjectSpace(root.Position)
+			local top = d.Position.Y + d.Size.Y / 2
+			if math.abs(l.X) < d.Size.X / 2 + 0.1 and math.abs(l.Z) < d.Size.Z / 2 + 0.1 and top > floor and top < floor + 0.5 then
+				floor = top
+			end
+		end
+	end
 	npc:SetAttribute("FloorY", floor)
 	local at = root.Position
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
@@ -33,7 +46,8 @@ for name, options in CAST do
 	local newHum = new:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local y = floor + newHum.HipHeight + newRoot.Size.Y / 2
 	local p = Vector3.new(at.X, y, at.Z)
-	new:PivotTo(CFrame.lookAt(p, p + look))
+	-- точка привязки модели не совпадает с корнем, поэтому сдвиг считается от корня
+	new:PivotTo(CFrame.lookAt(p, p + look) * newRoot.CFrame:ToObjectSpace(new:GetPivot()))
 	for _, d in new:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = d == newRoot
@@ -49,7 +63,7 @@ for name, options in CAST do
 		c.Parent = npc
 	end
 	npc.PrimaryPart = newRoot
-	npc:SetAttribute("Gait", "Calm")
+	npc:SetAttribute("Gait", "Calm") -- Якова потом сажает yakov_armchair.luau
 	npc:AddTag("Zone_Actor")
 	new:Destroy()
 	table.insert(out, name .. " <- " .. (source :: Model).Name)

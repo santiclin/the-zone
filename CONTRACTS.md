@@ -287,6 +287,7 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
   - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
+- **2026-12-25**: у `Zone_Anomaly` больше нет `IdleVFX`, `DischargeVFX`, `AnomalyLight`, `AmbientAudio`, `SpatialEmitter` и `Wire` (`scripts/studio/clean_anomalies.luau`). Вид и звук ведёт клиент (`Client/AnomalyController`) по `AnomalyType`, `Radius`, `IsActive` и `LastTriggeredAt`; скрипт мира аномалии не трогает.
 - **2026-12-25**: `ZoneWorldAtmosphere` ведёт часы, погоду, выброс и звук, но больше не пишет в `Lighting` (кроме `ClockTime`), `Atmosphere`, `Clouds` и цвет кадра и не создаёт капли. Картинку по `WorldState.WeatherState` и `ClockTime` собирает клиент: `LightController` и `RainController`. Атрибуты `WorldState` и `ZoneWorldAPI` не изменились. Перенос: `scripts/studio/light_handover.luau`. Яркость ламп в `Workspace` остаётся исходной, клиент умножает её у себя.
 - **2026-12-24**: `Zone_PlayerSpawn` `yakov_bunker_01` в бункере Якова, `IsDefault = true`; у `village_campfire_01` теперь `false`.
 - **2026-12-24 (v4)**: зачищены все оставшиеся заимствованные имена (0 совпадений по 4 зонам, переименованы 8 новых регионов в оригинальные `ResearchInstitute`, `InstituteCollector`, `CrossroadsHub`, `IndustrialCorridor`, `VaultBeta`, `VaultGamma`, `SilentReactorInterior`, `ChoirControl`, а также `Rifle_Pulse62`, `Wisp`, `Behemoth`); пересобраны все 6 моделей NPC с реалистичным взрослым ростом `6.40 studs` (добавлен `Researcher_Medic`); в Play подтверждены все 19/19 `Zone_QuestObject`, порталы Завод ↔ «Глубина», укрытия, точная синхронизация Выброса (`4.07 с` при `warningSec = 4`) и аномалии.
@@ -338,6 +339,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `Notify` | `Notification {kind, text, duration?}` | сообщения игроку (RU) |
 | `HitConfirm` | `shotId, {HitInfo}` | итог выстрела или удара игрока (хитмаркер) |
 | `ShotFired` | `shooter: Instance, origin, endpoints: {Vector3}, weaponId` | выстрелы NPC и других игроков (трассеры, звук) |
+| `NpcHit` | `model: Model, position: Vector3, direction: Vector3, headshot: boolean, killed: boolean` | попадание по NPC или мутанту: клиент дёргает тело, брызгает кровью, подаёт голос |
 | `DamageTaken` | `amount, damageType, sourcePosition?` | игрок получил урон (индикатор направления) |
 | `AnomalyImpulse` | `impulse: Vector3` | **клиент обязан** применить импульс к своему `HumanoidRootPart` (`ApplyImpulse`), потому что физикой персонажа владеет клиент |
 | `TraderOpen` | `TraderView` | игрок открыл торговлю |
@@ -352,7 +354,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 
 | Событие | Аргументы | Валидация на сервере |
 |---|---|---|
-| `FireWeapon` | `shotId: number, origin: Vector3, direction: Vector3` | активное огнестрельное оружие, патроны в магазине, темп `rpm`, `origin` не дальше 10 studs от головы, нет перезарядки, вне `Zone_SafeZone(DisableCombat)`. **Разброс и попадание считает сервер** |
+| `FireWeapon` | `shotId: number, origin: Vector3, direction: Vector3, aimed: BasePart?, sights: boolean?` | активное огнестрельное оружие, патроны в магазине, темп `rpm`, `origin` не дальше 10 studs от головы, нет перезарядки, вне `Zone_SafeZone(DisableCombat)`. **Разброс и попадание считает сервер** ; `aimed` — деталь врага под прицелом: сервер сам проверяет дальность, стены и разброс, `sights` — стрельба с прицела |
 | `MeleeAttack` | `direction: Vector3` | темп, выносливость; конус 70°, дальность 7 |
 | `Reload` | — | совместимые патроны в инвентаре |
 | `SwitchWeapon` | `slot: "Primary"\|"Secondary"\|"Melee"\|nil` | слот не пуст |
@@ -461,6 +463,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v7 (2026-12-25)**: новое событие `NpcHit`; `FireWeapon` принимает `aimed` и `sights`; у архетипа NPC есть `Hits` (сколько попаданий в тело и в голову хватает для смерти). Удар игрока снимает не меньше `Health / Hits`.
 - **v6, имя торговца (2026-12-25)**: `DisplayName` у `trader_yakov` теперь `Пидорович` (`scripts/studio/rename_trader.luau`). `TraderId`, имена объектов карты и сохранения прежние. В дереве разговора может быть узел `intro` с условием `when`: он открывает разговор, пока условие верно.
 - **v6, анимации (2026-12-25)**: `ZoneState` получил значение `Rest` (сидит у костра, `HipHeight` на это время ниже). Новые атрибуты модели NPC: `ZoneStrike: number` растёт на каждом ударе или выстреле, `ZoneWindup: number` — замах в секундах. Костёр с `IsLit = false` для отдыха не годится.
 - **v6, интерфейс (2026-12-25)**: тег `Zone_MusicArea` на невидимой детали карты и её атрибут `Mood: string` — внутри играет своя музыка (сейчас только `bunker`). У `Gait` новое значение `Sit` — персонаж сидит. Клиент ставит всем `ProximityPrompt` `Style = Custom` и рисует подсказку сам; действия и клавиши прежние. Серверные remotes не менялись.

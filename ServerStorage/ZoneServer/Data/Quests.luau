@@ -224,7 +224,7 @@ add({
 	requires = { "story_10_researchers" },
 	ending = "tuned",
 	objectives = {
-		{ kind = "Reach", target = "central_zone", count = 1, text = "Войти в Центральную зону" },
+		{ kind = "Reach", target = "central_zone", count = 1, text = "Дойти до ЧАЭС" },
 		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Передать ответ у реактора" },
 	},
 	rewards = { money = 10000, items = { { id = "art_lodestar", count = 1 } }, reputation = { Researchers = 300 } },
@@ -239,7 +239,7 @@ add({
 	requires = { "story_10_garrison" },
 	ending = "silence",
 	objectives = {
-		{ kind = "Reach", target = "central_zone", count = 1, text = "Войти в Центральную зону" },
+		{ kind = "Reach", target = "central_zone", count = 1, text = "Дойти до ЧАЭС" },
 		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Заложить заряд у реактора" },
 	},
 	rewards = { money = 15000, items = { { id = "armor_garrison", count = 1 } }, reputation = { Garrison = 300 } },
@@ -254,7 +254,7 @@ add({
 	requires = { "story_10_drifters" },
 	ending = "open_air",
 	objectives = {
-		{ kind = "Reach", target = "central_zone", count = 1, text = "Войти в Центральную зону" },
+		{ kind = "Reach", target = "central_zone", count = 1, text = "Дойти до ЧАЭС" },
 		{ kind = "Interact", target = "reach_reactor_core", count = 1, text = "Подключить рацию у реактора" },
 	},
 	rewards = { money = 10000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 300 } },

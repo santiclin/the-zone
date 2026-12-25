@@ -47,6 +47,8 @@ type Spawner = {
 	assetHint: string?,
 	alive: number,
 	pending: { Pending },
+	awake: boolean,
+	reserve: number, -- сколько живых ждёт, пока точка спит
 }
 
 export type SpawnOptions = {
@@ -151,7 +153,6 @@ local A = Config.AI
 local A_TOLERANCE = Config.Combat.AimTolerance
 local npcs: { [string]: Npc } = {}
 local spawners: { Spawner } = {}
-local started = false
 local nextId = 0
 local folder: Folder
 local rng = Random.new()
@@ -1964,32 +1965,62 @@ local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHi
 		assetHint = assetHint,
 		alive = 0,
 		pending = {},
+		awake = false,
+		reserve = 0,
 	}
+	sp.reserve = sp.count
 	table.insert(spawners, sp)
-	if started then
-		for _ = 1, sp.count do
-			spawnFrom(sp)
+end
+
+-- Точки вдали от игрока спят: NPC там нет, помнится только, сколько их живо.
+-- Иначе большая карта упирается в MaxActiveNpcs и думает за тех, кого никто не видит.
+local function wake(sp: Spawner)
+	sp.awake = true
+	local n = sp.reserve
+	sp.reserve = 0
+	for _ = 1, n do
+		local ok, err = (pcall :: any)(spawnFrom, sp)
+		if not ok then
+			warn(("[Zone] spawn %s error: %s"):format(sp.marker:GetFullName(), tostring(err)))
 		end
 	end
 end
 
--- Первое заселение по кругу: сначала по одному NPC на каждую точку, потом остальные.
--- Иначе лимит MaxActiveNpcs съедают первые точки, а последние остаются пустыми.
-local function populate()
-	local round = 1
-	local more = true
-	while more do
-		more = false
-		for _, sp in spawners do
-			if sp.count >= round then
-				more = true
-				local ok, err = (pcall :: any)(spawnFrom, sp)
-				if not ok then
-					warn(("[Zone] spawn %s error: %s"):format(sp.marker:GetFullName(), tostring(err)))
-				end
+local function sleep(sp: Spawner)
+	local mine: { Npc } = {}
+	for _, npc in npcs do
+		if npc.spawner == sp and npc.alive then
+			-- ушедших за игроком не убирать у него на глазах
+			if playerNear(npc.root.Position, A.SleepRange) then
+				return
 			end
+			table.insert(mine, npc)
 		end
-		round += 1
+	end
+	sp.awake = false
+	sp.reserve = #mine
+	sp.alive = 0
+	for _, npc in mine do
+		npc.spawner = nil -- это не гибель: места в очереди не занимает
+		despawn(npc)
+	end
+end
+
+local function updateSleep()
+	local woken = 0
+	for _, sp in spawners do
+		local pos = if sp.marker.Parent then Markers.position(sp.marker) else nil
+		if pos == nil then
+			continue
+		end
+		if sp.awake then
+			if not playerNear(pos, A.SleepRange) then
+				sleep(sp)
+			end
+		elseif woken < A.WakePerTick and playerNear(pos, A.WakeRange) then
+			wake(sp)
+			woken += 1
+		end
 	end
 end
 
@@ -1999,6 +2030,15 @@ local function updateSpawners(now: number)
 			continue
 		end
 		if #sp.pending == 0 then
+			continue
+		end
+		if not sp.awake then
+			for i = #sp.pending, 1, -1 do
+				if now >= sp.pending[i].due then
+					table.remove(sp.pending, i)
+					sp.reserve = math.min(sp.reserve + 1, sp.count)
+				end
+			end
 			continue
 		end
 		local pos = Markers.position(sp.marker)
@@ -2075,8 +2115,6 @@ function AIService.init()
 end
 
 function AIService.start()
-	started = true
-	populate()
 	task.spawn(function()
 		while true do
 			task.wait(A.TickRate)
@@ -2111,6 +2149,7 @@ function AIService.start()
 					end
 				end
 			end
+			updateSleep()
 			updateSpawners(now)
 		end
 	end)

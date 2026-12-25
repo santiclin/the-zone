@@ -35,6 +35,11 @@ return function(H)
 			expect(kinds.Grenade).toBe(true)
 		end)
 
+		it("spawners fall asleep further than they wake", function()
+			expect(Config.AI.SleepRange > Config.AI.WakeRange + 60).toBe(true)
+			expect(Config.AI.WakeRange > Config.AI.QuestRange).toBe(true)
+		end)
+
 		it("map spawners leave room for the squads", function()
 			expect(Config.AI.MaxActiveNpcs - Config.ALife.MaxOnlineNpcs >= 100).toBe(true)
 		end)

@@ -48,8 +48,7 @@ local function blast(player: Player, position: Vector3, stats: Types.ThrowableSt
 		end
 	end
 	local function reaches(target: Vector3): boolean
-		return not EnvironmentService.isCombatDisabled(target)
-			and Markers.raycast(center, target - center, characters) == nil
+		return Markers.raycast(center, target - center, characters) == nil
 	end
 
 	-- бросивший мог выйти, пока горел запал
@@ -159,10 +158,6 @@ local function throw(player: Player, itemId: any, direction: any)
 	local def = Items.get(itemId)
 	local stats = def and def.throwable
 	if s == nil or stats == nil or s.reloading or os.clock() < s.busyUntil then
-		return
-	end
-	if stats.kind == "Grenade" and s.combatDisabled then
-		PlayerService.notify(player, "Warning", "В лагере гранаты бросать нельзя", 2)
 		return
 	end
 	local head = (s.head or s.root) :: BasePart

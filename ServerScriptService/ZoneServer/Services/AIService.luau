@@ -713,15 +713,17 @@ end
 
 -- ============================================================ восприятие
 
+-- Игрок недавно ранил этого NPC или его товарища.
+local function wronged(npc: Npc, player: Player): boolean
+	local t = npc.aggro[player]
+	return t ~= nil and os.clock() - t < A.GrudgeTime
+end
+
 local function isHostileTo(npc: Npc, s: Session): boolean
 	if npc.archetype.passive then
 		return false
 	end
-	local t = npc.aggro[s.player]
-	if t and os.clock() - t < 60 then
-		return true
-	end
-	return FactionService.isHostile(s, npc.faction)
+	return wronged(npc, s.player) or FactionService.isHostile(s, npc.faction)
 end
 
 -- Сколько живых противников этого игрока рядом с точкой (в том числе невидимых).
@@ -789,8 +791,11 @@ local function isIgnored(npc: Npc, target: any, now: number): boolean
 	return untilTime ~= nil
 end
 
--- DisableCombat: ни стрелять из безопасной зоны, ни бить в неё.
-local function playerTruce(npc: Npc, root: BasePart): boolean
+-- DisableCombat: в лагере на игрока не нападают, пока он сам не ранил кого-нибудь.
+local function playerTruce(npc: Npc, player: Player, root: BasePart): boolean
+	if wronged(npc, player) then
+		return false
+	end
 	return EnvironmentService.isCombatDisabled(root.Position) or EnvironmentService.isCombatDisabled(npc.root.Position)
 end
 
@@ -818,8 +823,8 @@ local function chooseTarget(npc: Npc, now: number): (Session?, boolean)
 		if not isHostileTo(npc, s) or isIgnored(npc, s.player, now) then
 			continue
 		end
-		if s.combatDisabled or playerTruce(npc, root) then
-			continue -- в лагере NPC не атакуют
+		if playerTruce(npc, s.player, root) then
+			continue
 		end
 		local dist = (root.Position - npc.root.Position).Magnitude
 		local keep = npc.target == s.player
@@ -1068,7 +1073,7 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 				return
 			end
 			-- за время замаха игрок мог уйти за стену или в безопасную зону
-			if playerTruce(npc, s.root) or not clearToPlayer(npc, s) then
+			if playerTruce(npc, s.player, s.root) or not clearToPlayer(npc, s) then
 				return
 			end
 			local d = ((s.root :: BasePart).Position - npc.root.Position).Magnitude
@@ -1766,6 +1771,15 @@ function AIService.init()
 		addSpawner(inst, a, faction, nil, "PatrolRadius")
 	end)
 
+	-- смерть игрока закрывает счёты: иначе в лагере его ждали бы у точки возрождения
+	VitalsService.Died:Connect(function(s: Session)
+		for _, npc in npcs do
+			npc.aggro[s.player] = nil
+			if npc.target == s.player then
+				npc.target = nil
+			end
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		for _, npc in npcs do
 			npc.aggro[player] = nil

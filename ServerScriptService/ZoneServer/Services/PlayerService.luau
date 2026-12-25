@@ -46,7 +46,6 @@ export type Session = {
 
 	-- окружение (заполняет EnvironmentService / AnomalyService)
 	inSafeZone: boolean,
-	combatDisabled: boolean,
 	inShelter: boolean,
 	safeHeal: number,
 	safeRadClear: number,
@@ -369,7 +368,6 @@ local function newSession(player: Player): Session
 		moving = false,
 		staminaIdle = 10,
 		inSafeZone = false,
-		combatDisabled = false,
 		inShelter = false,
 		safeHeal = 0,
 		safeRadClear = 0,

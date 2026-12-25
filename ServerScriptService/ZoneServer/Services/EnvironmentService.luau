@@ -43,7 +43,7 @@ function EnvironmentService.safeZoneAt(position: Vector3): SafeZone?
 	return nil
 end
 
--- Бой запрещён в этой точке (безопасная зона с DisableCombat).
+-- В этой точке NPC первыми не нападают (безопасная зона с DisableCombat).
 function EnvironmentService.isCombatDisabled(position: Vector3): boolean
 	local z = EnvironmentService.safeZoneAt(position)
 	return z ~= nil and not z.combat
@@ -130,7 +130,6 @@ local function update(s: Session)
 	local pos = root.Position
 	local safe = EnvironmentService.safeZoneAt(pos)
 	s.inSafeZone = safe ~= nil
-	s.combatDisabled = safe ~= nil and not safe.combat
 	s.safeHeal = if safe then safe.heal else 0
 	s.safeRadClear = if safe then safe.radClear else 0
 	s.inShelter = EnvironmentService.isSheltered(pos)

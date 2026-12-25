@@ -354,7 +354,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 
 | Событие | Аргументы | Валидация на сервере |
 |---|---|---|
-| `FireWeapon` | `shotId: number, origin: Vector3, direction: Vector3, aimed: BasePart?, sights: boolean?` | активное огнестрельное оружие, патроны в магазине, темп `rpm`, `origin` не дальше 10 studs от головы, нет перезарядки, вне `Zone_SafeZone(DisableCombat)`. **Разброс и попадание считает сервер** ; `aimed` — деталь врага под прицелом: сервер сам проверяет дальность, стены и разброс, `sights` — стрельба с прицела |
+| `FireWeapon` | `shotId: number, origin: Vector3, direction: Vector3, aimed: BasePart?, sights: boolean?` | активное огнестрельное оружие, патроны в магазине, темп `rpm`, `origin` не дальше 10 studs от головы, нет перезарядки. **Разброс и попадание считает сервер** ; `aimed` — деталь врага под прицелом: сервер сам проверяет дальность, стены и разброс, `sights` — стрельба с прицела |
 | `MeleeAttack` | `direction: Vector3` | темп, выносливость; конус 70°, дальность 7 |
 | `Reload` | — | совместимые патроны в инвентаре |
 | `SwitchWeapon` | `slot: "Primary"\|"Secondary"\|"Melee"\|nil` | слот не пуст |
@@ -398,7 +398,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 |---|---|---|
 | `Zone_PlayerSpawn` | точки возрождения; первый вход — `IsDefault` | — |
 | `Zone_Campfire` | отдых: лечение, сохранение ближайшего `Zone_PlayerSpawn` как точки возрождения | `Rest` |
-| `Zone_SafeZone` | `HealPerSec`, `RadClearPerSec`; при `DisableCombat` огонь игрока блокируется, NPC не атакуют; `BlowoutShelter=true` укрывает от выброса | — |
+| `Zone_SafeZone` | `HealPerSec`, `RadClearPerSec`; при `DisableCombat` NPC не нападают первыми (на того, кто их ранил, отвечают); `BlowoutShelter=true` укрывает от выброса | — |
 | `Zone_BlowoutShelter` | укрытие от выброса | — |
 | `Zone_RadiationZone` | `RadPerSec` внутри объёма + линейный спад в `FalloffRadius` (единицы дозы, шкала 0..1000) | — |
 | `Zone_Anomaly` | урон по `AnomalyType`/`Radius`/`Damage`; **сервер пишет** `IsActive` и `LastTriggeredAt` при срабатывании, перевзвод через `TriggerCooldown` | — |
@@ -463,6 +463,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v7, лагерь (2026-12-25)**: `DisableCombat` больше не запрещает игроку стрелять, бить и бросать гранаты. Он значит, что NPC в зоне не нападают первыми и не дерутся между собой. Раненый игроком NPC и его товарищи отвечают `Config.AI.GrudgeTime` секунд, смерть игрока это прекращает.
 - **v7, звук боя (2026-12-25)**: `Notification.kind` получил значение `Radio` (радиоперехват, клиент играет эфир). `ShotFired` о бое NPC между собой приходит до 600 studs от игрока, было 300; `weaponId` выбирает звук выстрела.
 - **v7 (2026-12-25)**: новое событие `NpcHit`; `FireWeapon` принимает `aimed` и `sights`; у архетипа NPC есть `Hits` (сколько попаданий в тело и в голову хватает для смерти). Удар игрока снимает не меньше `Health / Hits`.
 - **v6, имя торговца (2026-12-25)**: `DisplayName` у `trader_yakov` теперь `Пидорович` (`scripts/studio/rename_trader.luau`). `TraderId`, имена объектов карты и сохранения прежние. В дереве разговора может быть узел `intro` с условием `when`: он открывает разговор, пока условие верно.

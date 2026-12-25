@@ -128,6 +128,7 @@ Config.AI = {
 	BurstMin = 3,
 	BurstMax = 5,
 	BurstPause = 0.9,
+	GrudgeTime = 60, -- столько секунд NPC мстит игроку за выстрел
 	FocusLimit = 1,
 	FocusPenalty = 0.35, -- меткость остальных: они прижимают огнём, а не убивают
 	SpawnDistance = 70, -- ближе к игроку точки карты никого не возвращают

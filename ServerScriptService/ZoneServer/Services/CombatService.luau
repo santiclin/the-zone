@@ -84,10 +84,6 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 	if (originVec - head.Position).Magnitude > C.MaxOriginOffset then
 		originVec = head.Position
 	end
-	if s.combatDisabled then
-		notifyThrottled(s, "safezone", "Warning", "В лагере стрелять нельзя")
-		return
-	end
 	if s.reloading or os.clock() < s.busyUntil then
 		return
 	end
@@ -203,7 +199,7 @@ local function melee(player: Player, direction: any)
 		return
 	end
 	local s = PlayerService.alive(player)
-	if s == nil or s.combatDisabled or os.clock() < s.busyUntil then
+	if s == nil or os.clock() < s.busyUntil then
 		return
 	end
 	local dirVec = direction :: Vector3

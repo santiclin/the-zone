@@ -28,7 +28,9 @@ end
 
 function DataService.init()
 	local ok, result = pcall(function()
-		return DataStoreService:GetDataStore(Config.Data.StoreName)
+		-- Прогоны в Studio пишут в своё хранилище и не трогают сохранения игроков.
+		local name = Config.Data.StoreName .. (if RunService:IsStudio() then Config.Data.StudioSuffix else "")
+		return DataStoreService:GetDataStore(name)
 	end)
 	if ok then
 		store = result

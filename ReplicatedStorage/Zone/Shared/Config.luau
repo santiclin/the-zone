@@ -236,6 +236,7 @@ Config.Death = {
 
 Config.Data = {
 	StoreName = "TheZone_Profiles_v1",
+	StudioSuffix = "_Studio", -- отдельное хранилище для запусков в Studio
 	ProfileVersion = 2, -- 2: концовка, отряды Зоны, вторая глава сюжета
 	AutosaveInterval = 120,
 	SessionLockTimeout = 360, -- три автосейва: столько живёт аренда упавшего сервера

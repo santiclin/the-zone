@@ -20,6 +20,7 @@ local Light=require(script.Parent.LightController)
 local Rain=require(script.Parent.RainController)
 local Anomalies=require(script.Parent.AnomalyController)
 local Voice=require(script.Parent.VoiceController)
+local Beast=require(script.Parent.BeastController)
 local Collection=game:GetService("CollectionService")
 local function start(screen:ScreenGui)
 	screen.ResetOnSpawn=false
@@ -50,6 +51,7 @@ local function start(screen:ScreenGui)
 	local gun=Weapon.new(function(name:string) if s.options.sound then feedback.handle(name) end end)
 	Anomalies.start(s.options)
 	local voice=Voice.new(s.options)
+	local beasts=Beast.new(s.options)
 	local interaction=Interact.new()
 	local humanoid:Humanoid?=nil
 	local menu=true
@@ -155,6 +157,7 @@ local function start(screen:ScreenGui)
 			if model then
 				actors.hit(model,position,direction,headshot)
 				voice.hit(model,killed)
+				beasts.hit(model,killed)
 			end
 			if s.options.fx then feedback.wound(position,direction,headshot) end
 		end,

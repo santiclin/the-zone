@@ -10,6 +10,8 @@
 | Обвесы | `Core/WeaponMods` | `InventoryService` | `Shared/Items` | `ViewModels` |
 | Улучшения у торговцев | `Shared/Upgrades` | `TraderService` | `Data/Traders` (`workshop`) | `TradeScreen` |
 | Болты и гранаты | `Core/Throwing` | `ThrowService` | `Shared/Config` | `Rounds`, `Blast` |
+| Гранатомёты | `Core/Throwing` | `ThrowService` | `Shared/Items` (`launch`) | `ShellController`, `Blast` |
+| Оптика | — | — | `Shared/Items` | `ScopeController` |
 | NPC и мутанты рядом | `Core/Alarm`, `Core/Route`, `Core/Shelter` | `AIService` | `Data/Npcs`, `Data/NpcNames` | `ActorAnimator`, `BeastController`, `Ragdoll` |
 | Жители лагерей | — | `RoutineService` | маркеры `Zone_ActorPost` | `ActorAnimator` |
 | Фоновая жизнь Зоны | `Core/ALife` | `ALifeService` | `Data/Regions`, `Data/Squads` | — |

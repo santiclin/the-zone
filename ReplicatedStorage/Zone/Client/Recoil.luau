@@ -19,7 +19,7 @@ local HEAT = 0.07 -- прирост отдачи с каждым выстрел�
 local HEAT_TOP = 1.4
 
 export type Gun = {
-	kick: (id: string, aim: number, crouch: boolean) -> (),
+	kick: (id: string, aim: number, crouch: boolean, tuned: number?) -> (), -- tuned: множитель от улучшений
 	step: (dt: number, pulled: number) -> (number, number, number),
 }
 
@@ -31,13 +31,13 @@ function Recoil.new(random: (() -> number)?): Gun
 	local climb = 0 -- подъём, который вернётся сам
 	local since, heat = 9, 1
 	local lean, tilt, spin = 0, 0, 0
-	local function kick(id: string, aim: number, crouch: boolean)
+	local function kick(id: string, aim: number, crouch: boolean, tuned: number?)
 		local s = Recoil.stats[id]
 		if not s then
 			return
 		end
 		heat = if since > 0.35 then 1 else math.min(HEAT_TOP, heat + HEAT)
-		local k = heat * (1 + (AIM - 1) * aim) * (if crouch then CROUCH else 1)
+		local k = heat * (1 + (AIM - 1) * aim) * (if crouch then CROUCH else 1) * (tuned or 1)
 		local up = s.up * k * (0.88 + roll() * 0.24)
 		pending += up
 		climb += up * s.back

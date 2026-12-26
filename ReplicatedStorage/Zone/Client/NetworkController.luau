@@ -4,6 +4,7 @@ local T=require(Shared.Types)
 local Net=require(Shared.Remotes)
 local Items=require(Shared.Items)
 local Config=require(Shared.Config)
+local Upgrades=require(Shared.Upgrades)
 local Factions=require(Shared.Factions)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
@@ -26,6 +27,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	end
 	local repairs:{[string]:number}={}
 	local prices:{[string]:number}={}
+	local bench:{[string]:{T.UpgradeOffer}}={}
 	local function inventory(v:T.InventorySnapshot)
 		s.bag={}
 		s.capacity=v.gridSlots
@@ -40,9 +42,9 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			if not def then continue end
 			local worn:string?=nil
 			for slot,uid in v.equipment do if uid==entry.uid then worn=slot end end
-			s.bag[entry.slot]={count=entry.count,repair=repairs[entry.uid],id=entry.id,uid=entry.uid,price=def.basePrice,sell=prices[entry.uid],kind=def.category,
+			s.bag[entry.slot]={count=entry.count,repair=repairs[entry.uid],upgrades=bench[entry.uid],id=entry.id,uid=entry.uid,price=def.basePrice,sell=prices[entry.uid],kind=def.category,
 				name=def.name..(if entry.count>1 then " ×"..entry.count else ""),note=def.description,title=def.name,
-				condition=entry.condition,weight=def.weight*entry.count,rarity=def.rarity,facts=Facts.facts(def),
+				condition=entry.condition,weight=def.weight*entry.count,rarity=def.rarity,facts=Facts.facts(def,entry.upgrades),
 				slot=Items.equipSlotKind(def),worn=worn,usable=def.consumable~=nil or Items.equipSlotKind(def)~=nil}
 			local throwable=def.throwable
 			if throwable and throwable.kind=="Bolt" then
@@ -56,6 +58,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 				s.equipped=entry.slot
 				s.weapon=entry.id
 				s.fitted=entry.mods or {}
+				s.recoil=Upgrades.recoil(entry.upgrades)
 				s.rpm=def.weapon.rpm
 				s.melee=def.weapon.kind=="Melee"
 				s.automatic=def.weapon.automatic
@@ -155,9 +158,11 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.shop={}
 		prices=v.sellPrices
 		repairs=v.repairPrices
+		bench=v.upgrades
 		for _,it in s.bag do
 			it.sell=prices[it.uid or ""]
 			it.repair=repairs[it.uid or ""]
+			it.upgrades=bench[it.uid or ""]
 		end
 		for _,offer in v.stock do
 			local def=Items.get(offer.id)
@@ -204,6 +209,8 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			return invoke(F.AbandonQuest,s.sideQuests[i].id)
 		elseif action=="repair" and it and it.uid and it.repair then
 			return invoke(F.Repair,s.trader,it.uid)
+		elseif action=="upgrade" and it and it.uid and it.upgrades and j and it.upgrades[j] then
+			return invoke(F.Upgrade,s.trader,it.uid,it.upgrades[j].id)
 		elseif action=="drop" and it and it.uid then
 			return invoke(F.DropItem,it.uid,1)
 		elseif (action=="attach" or action=="detach") and it and it.uid and it.mods and j then

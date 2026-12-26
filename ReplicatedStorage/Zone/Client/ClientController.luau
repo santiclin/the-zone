@@ -251,7 +251,7 @@ local function start(screen:ScreenGui)
 		if not s.melee then rounds.spend(lastShot) end
 		shot+=1
 		local muffled=gun.fire(s.options.fx)
-		if not s.melee then kickback.kick(s.weapon,aim,crouch) end
+		if not s.melee then kickback.kick(s.weapon,aim,crouch,s.recoil) end
 		if s.melee then
 			s.send("MeleeAttack",cam.CFrame.LookVector)
 			return

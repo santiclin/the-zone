@@ -1,13 +1,15 @@
 --!strict
 -- Свойства предмета строками для карточки: подпись, значение, хорошо это или плохо.
 local T=require(script.Parent.Parent.Shared.Types)
+local Upgrades=require(script.Parent.Parent.Shared.Upgrades)
 export type Fact={label:string,value:string,good:boolean?}
 local shields:{[string]:string}={Bullet="Пули",Melee="Удары",Claw="Когти",Fire="Жар",Electric="Ток",Chemical="Химия",Radiation="Радиация",Gravity="Гравитация",Emission="Выброс",Explosion="Взрыв",Psi="Пси"}
 local order={"Bullet","Claw","Melee","Explosion","Fire","Electric","Chemical","Radiation","Gravity","Psi","Emission"}
 local function signed(n:number,unit:string):string
 	return (if n>0 then "+" else "−")..string.format("%g",math.abs(math.round(n*100)/100))..unit
 end
-local function facts(def:T.ItemDef):{Fact}
+-- levels: улучшения этого экземпляра, числа показываются уже с ними.
+local function facts(def:T.ItemDef,levels:Upgrades.Levels?):{Fact}
 	local out:{Fact}={}
 	local function add(label:string,value:string,good:boolean?) table.insert(out,{label=label,value=value,good=good}) end
 	local function change(label:string,n:number?,unit:string,bad:boolean?)
@@ -17,20 +19,21 @@ local function facts(def:T.ItemDef):{Fact}
 		if not list then return end
 		for _,kind in order do
 			local n=list[kind]
-			if n then add(shields[kind],signed(n*100,"%"),n>0) end
+			if n then add(shields[kind],signed(math.round(n*100),"%"),n>0) end
 		end
 	end
-	local w=def.weapon
+	local w=if def.weapon then Upgrades.weapon(def.weapon,levels) else nil
 	if w then
 		add("Урон",if w.pellets then w.damage.." × "..w.pellets else tostring(w.damage))
 		add("Темп",w.rpm.." в/мин")
 		if w.magazine then add("Магазин",tostring(w.magazine)) end
+		if w.reloadTime then add("Перезарядка",string.format("%.2g с",w.reloadTime)) end
 		if w.kind=="Firearm" then
 			add("Дальность",w.range.." м")
-			add("Разброс",string.format("%g°",w.spread))
+			add("Разброс",string.format("%.3g°",w.spread))
 		end
 	end
-	local a=def.armor
+	local a=if def.armor then Upgrades.armor(def.armor,levels) else nil
 	if a then
 		guard(a.protection :: any)
 		if a.artifactSlots then add("Контейнеры",tostring(a.artifactSlots)) end
@@ -73,6 +76,10 @@ local function facts(def:T.ItemDef):{Fact}
 		add("Урон",tostring(g.damage))
 		add("Радиус",tostring(g.radius).." м")
 		add("Запал",tostring(g.fuse).." с")
+	end
+	for _,u in Upgrades.forItem(def) do
+		local level=if levels then levels[u.id] else nil
+		if level then add(u.name,if u.max>1 then level.." из "..u.max else "есть",true) end
 	end
 	return out
 end

@@ -1,14 +1,16 @@
 --!strict
 -- Private preview. No replicated mutations or outgoing requests.
 export type ModAction = {label:string, from:number?, slot:string?}
-export type Item = {usable:boolean?,mods:{ModAction}?,name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string,
+export type Upgrade={id:string,name:string,note:string,level:number,max:number,price:number?,locked:string?}
+export type Item = {upgrades:{Upgrade}?,usable:boolean?,mods:{ModAction}?,name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string,
 	title:string?,condition:number?,weight:number?,rarity:string?,facts:{Fact}?}
 export type Fact={label:string,value:string,good:boolean?}
 export type Quest={id:string,title:string,text:string,story:boolean,ready:boolean,giver:string,reward:string,steps:{{text:string,current:number,required:number,done:boolean,hint:string?,spots:{Vector3}?}},back:Vector3?}
 export type Faction={id:string,name:string,note:string,value:number,attitude:string,color:Color3}
 export type State = {
 	speaker:string, choices:{{index:number,text:string}},
-	weapon:string, fitted:{[string]:string}, -- оружие в руках: id предмета и модификации по слотам
+	weapon:string, recoil:number, -- множитель отдачи от улучшений
+	fitted:{[string]:string}, -- оружие в руках: id предмета и модификации по слотам
 	bolt:string?, bolts:number, grenade:string?, grenades:number,
 	ending:string?, endingText:string?, bleeding:number, weight:number, maxWeight:number, hardWeight:number, dose:number, maxDose:number,
 	respawnAt:number, stash:Vector3?, useEnds:number, useTime:number,
@@ -24,7 +26,7 @@ local function item(name:string, price:number, kind:string, note:string):Item
 	return {sell=math.floor(price/2),title=name,name=name,price=price,kind=kind,note=note}
 end
 local function new(preview:boolean):State
-	local s:State={speaker="",choices={},weapon="",fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
+	local s:State={speaker="",choices={},weapon="",recoil=1,fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
 		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
 		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",quests={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
 		cash=0, stats={},accepted=false,known=false}

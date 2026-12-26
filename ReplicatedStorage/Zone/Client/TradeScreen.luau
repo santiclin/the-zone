@@ -8,12 +8,45 @@ local Types=require(script.Parent.ScreenTypes)
 local O=UDim2.fromOffset
 local lastTap=0
 local lastKey=""
+local bench="" -- uid вещи, которую разбирают на верстаке вместо просмотра товара
 local function draw(body:Frame,c:Types.Ctx)
 	local s=c.s
 	local width,height=c.size.X,c.size.Y
 	local mine=c.side~="shop"
 	local item:Data.Item?=nil
 	if c.pick then item=if mine then s.bag[c.pick] else s.shop[c.pick] end
+	local upgrades:{Data.Upgrade}=if mine and item and item.upgrades then item.upgrades else {}
+	local working=item~=nil and item.uid~=nil and item.uid==bench and #upgrades>0
+	-- Верстак: список улучшений выбранной вещи, у каждого ступени и цена следующей.
+	local function workshop(parent:Instance,w:number,h:number)
+		local pick=c.pick
+		if not item or not pick then return end
+		local area=c.scroll(parent,"Workshop",O(12,10),O(w-18,h-20))
+		local inner=w-36
+		local priceWide=if inner>380 then 150 else 116
+		local row=if c.compact then 58 else 66
+		for i,u in upgrades do
+			local y=(i-1)*row
+			if i>1 then W.frame(area,"Line",O(0,y-4),O(inner,1),W.key).BackgroundTransparency=.4 end
+			local textWide=inner-priceWide-14
+			W.label(area,u.name,O(0,y+4),O(textWide,20),17,W.paper,W.head)
+			for n=1,u.max do
+				local pip=W.frame(area,"Pip",O((n-1)*24,y+29),O(20,5),if n<=u.level then W.brass else Color3.fromRGB(12,14,12))
+				W.stroke(pip,W.key,1)
+			end
+			W.label(area,u.note,O(u.max*24+8,y+22),O(textWide-u.max*24-8,if c.compact then 32 else 36),13,W.dim)
+			local x=inner-priceWide
+			if u.price then
+				local price:number=u.price
+				local enough=s.cash>=price
+				W.button(area,(if enough then "" else "Нужно ")..price.." ₽",O(x,y+10),O(priceWide,34),function() c.click(); c.request("upgrade",pick,i) end,enough,"wrench")
+			else
+				local done=W.label(area,if u.level>=u.max then "Готово" else u.locked or "",O(x,y+8),O(priceWide,38),13,if u.level>=u.max then W.sage else W.dim)
+				done.TextXAlignment=Enum.TextXAlignment.Center
+			end
+		end
+		c.fit(area,#upgrades*row)
+	end
 	local function grid(parent:Instance,w:number,h:number,side:string)
 		local area=c.scroll(parent,"Grid"..side,O(9,8),O(w-14,h-16))
 		local cols=math.max(4,math.floor((w-24)/(if c.compact then 56 else 62)))
@@ -57,6 +90,12 @@ local function draw(body:Frame,c:Types.Ctx)
 		else
 			if item.sell then table.insert(list,{text="Продать за "..item.sell.." ₽",glyph="money",primary=true,fn=function() c.request("sell",pick) end}) end
 			if item.repair then table.insert(list,{text="Починить за "..item.repair.." ₽",glyph="wrench",fn=function() c.request("repair",pick) end}) end
+			if #upgrades>0 then
+				table.insert(list,{text=if working then "Вернуться к товару" else "Улучшить",glyph=if working then "money" else "wrench",fn=function()
+					bench=if working then "" else item.uid or ""
+					c.draw()
+				end})
+			end
 		end
 	end
 	local hint="Выберите вещь слева, чтобы продать, или справа, чтобы купить."
@@ -80,7 +119,8 @@ local function draw(body:Frame,c:Types.Ctx)
 		local each=math.floor((height-head*2-cardHigh-12)/2)
 		heads(width,0,width,head+each+4)
 		grid(W.recess(body,O(0,head),O(width,each)),width,each,"bag")
-		grid(W.recess(body,O(0,head*2+each+4),O(width,each)),width,each,"shop")
+		local other=W.recess(body,O(0,head*2+each+4),O(width,each))
+		if working then workshop(other,width,each) else grid(other,width,each,"shop") end
 		if item then Card.draw(W.recess(body,O(0,height-cardHigh),O(width,cardHigh)),c,item,list,width,cardHigh,false,hint) end
 		return
 	end
@@ -89,7 +129,8 @@ local function draw(body:Frame,c:Types.Ctx)
 	local gridHigh=height-head-cardHigh-(if cardHigh>0 then 10 else 0)
 	heads(half,half+12,half,0)
 	grid(W.recess(body,O(0,head),O(half,gridHigh)),half,gridHigh,"bag")
-	grid(W.recess(body,O(half+12,head),O(half,gridHigh)),half,gridHigh,"shop")
+	local other=W.recess(body,O(half+12,head),O(half,gridHigh))
+	if working then workshop(other,half,gridHigh) else grid(other,half,gridHigh,"shop") end
 	if cardHigh>0 then Card.draw(W.recess(body,O(0,height-cardHigh),O(width,cardHigh)),c,item,list,width,cardHigh,true,hint) end
 end
 return {draw=draw}

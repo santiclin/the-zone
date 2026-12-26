@@ -2,10 +2,10 @@
 -- Скопировать в Client/TmpBench.luau (перед коммитом удалить) и вызвать:
 --   loadstring(game.ReplicatedStorage.Zone.Client.TmpBench.Source)({ id = "rifle_kvr", aim = 1, mods = { Sight = "mod_sight" } })
 -- Ещё: sprint, travel, phase, ammo, clip = "reload"|"draw"|"holster"|"inspect"|"toss"|"slashes", n, t = 0..1, fire = кадров после выстрела.
--- Снимать screen_capture с camera_position [-176,22,-34], look_at_position [-168,21.2,-54]. { clean = true } убирает стенд.
+-- Снимать screen_capture с camera_position [-176,82,-34], look_at_position [-168,81.2,-54]. { clean = true } убирает стенд.
 local A = ...
 local Zone = game:GetService("ReplicatedStorage").Zone
-local NAMES = { "ViewModels", "ViewHands", "ViewClips", "WeaponController" }
+local NAMES = { "ViewModels", "ViewHands", "ViewClips", "Fx", "WeaponController" }
 local stage = workspace:FindFirstChild("ArtStaging")
 if A.clean then
 	if stage then
@@ -52,7 +52,7 @@ if not bench or bench.source ~= source or bench.cam ~= cam then
 end
 local mods = A.mods or {}
 workspace.CurrentCamera.FieldOfView = if (A.aim or 0) > 0.5 then 51 else 75
-cam.CFrame = CFrame.lookAt(Vector3.new(-176, 22, -34), Vector3.new(-168, 21.2, -54))
+cam.CFrame = CFrame.lookAt(Vector3.new(-176, 82, -34), Vector3.new(-168, 81.2, -54))
 local view = { active = true, aim = A.aim or 0, phase = A.phase or 0, travel = A.travel or 0, sprint = A.sprint or false, crouch = false, reduced = false, ammo = A.ammo or 5 }
 local gun = bench.gun
 for _ = 1, 90 do -- убрать прежнее оружие и достать новое

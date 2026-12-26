@@ -3,19 +3,20 @@
 -- Звук запаздывает с расстоянием, поэтому дальнюю вспышку видно раньше.
 local Clips = require(script.Parent.Clips)
 local Battle = require(script.Parent.BattleSounds)
+local Arsenal = require(script.Parent.ArsenalSounds)
 
 local Gunfire = {}
 Gunfire.RANGE = 600 -- дальше сервер о выстрелах не сообщает
 local SOUND_SPEED = 1200 -- studs в секунду
 local WHIZ = 7 -- studs от уха до линии полёта
 
-type Look = { far: string, pitch: number }
-local LOOKS: { [string]: Look } = {
-	pistol_vektor = { far = "pistol", pitch = 1.25 },
-	smg_kestrel = { far = "pistol", pitch = 1.12 },
-	rifle_kvr = { far = "rifle", pitch = 1 },
-	dmr_lance = { far = "rifle", pitch = 0.85 },
-	shotgun_hound = { far = "shotgun", pitch = 0.72 },
+-- Дальний раскат у каждого ствола; ближний выстрел берётся из ArsenalSounds.shots.
+local LOOKS: { [string]: string } = {
+	pistol_vektor = "pistol",
+	smg_kestrel = "pistol",
+	rifle_kvr = "rifle",
+	dmr_lance = "rifle",
+	shotgun_hound = "shotgun",
 }
 Gunfire.looks = LOOKS
 
@@ -61,20 +62,19 @@ function Gunfire.new(parent: Instance)
 	for i = 1, 6 do
 		local part = point()
 		spots[i] = { part = part, near = Clips.even(part), far = Clips.even(part) }
-		spots[i].near.preload(Clips.GUNSHOT)
+		spots[i].near.preload(Clips.ARSENAL)
 		spots[i].far.preload(Clips.BATTLE)
 	end
 	local flights: { { part: Part, voice: Clips.Voice } } = {}
 	for i = 1, 3 do
 		local part = point()
 		flights[i] = { part = part, voice = Clips.even(part) }
-		flights[i].voice.preload(Clips.BATTLE)
+		flights[i].voice.preload(Clips.ARSENAL)
 	end
 	local nextSpot, nextFlight = 1, 1
 	local lastShot, lastWhiz = 0, 0
 
-	local function region(name: string): NumberRange
-		local set = Battle[name]
+	local function pick(set: { NumberRange }): NumberRange
 		return set[math.random(#set)]
 	end
 
@@ -89,16 +89,16 @@ function Gunfire.new(parent: Instance)
 			return
 		end
 		lastShot = os.clock()
-		local look = LOOKS[weapon] or LOOKS.rifle_kvr
+		local id = if LOOKS[weapon] then weapon else "rifle_kvr"
 		local spot = spots[nextSpot]
 		nextSpot = nextSpot % #spots + 1
 		task.delay(delay, function()
 			spot.part.Position = origin
 			if near > 0.01 then
-				spot.near.play(Clips.GUNSHOT, Clips.WHOLE, near, look.pitch * (0.97 + math.random() * 0.06))
+				spot.near.play(Clips.ARSENAL, pick(Arsenal.shots[id]), near, 0.97 + math.random() * 0.06)
 			end
 			if far > 0.01 then
-				spot.far.play(Clips.BATTLE, region(look.far), far, 0.95 + math.random() * 0.1)
+				spot.far.play(Clips.BATTLE, pick(Battle[LOOKS[id]]), far, 0.95 + math.random() * 0.1)
 			end
 		end)
 		if os.clock() - lastWhiz < 0.09 then
@@ -111,7 +111,7 @@ function Gunfire.new(parent: Instance)
 				local flight = flights[nextFlight]
 				nextFlight = nextFlight % #flights + 1
 				flight.part.Position = passed
-				flight.voice.play(Clips.BATTLE, region("whiz"), 0.5, 0.92 + math.random() * 0.16)
+				flight.voice.play(Clips.ARSENAL, pick(Arsenal.whiz), 0.5, 0.92 + math.random() * 0.16)
 				break
 			end
 		end
@@ -130,7 +130,7 @@ function Gunfire.new(parent: Instance)
 			nextSpot = nextSpot % #spots + 1
 			task.delay(delay, function()
 				spot.part.Position = position
-				spot.far.play(Clips.BATTLE, region("boom"), math.min(far * 1.6, 1))
+				spot.far.play(Clips.BATTLE, pick(Battle.boom), math.min(far * 1.6, 1))
 			end)
 		end
 		return 0.8 / (1 + distance / 70) * math.clamp((300 - distance) / 120, 0, 1)
@@ -149,7 +149,7 @@ function Gunfire.new(parent: Instance)
 		local spot = spots[nextSpot]
 		nextSpot = nextSpot % #spots + 1
 		spot.part.Position = position
-		local whole = region("boom")
+		local whole = pick(Battle.boom)
 		spot.far.play(Clips.BATTLE, NumberRange.new(whole.Min, whole.Min + 0.9), 1 / (1 + distance / 35), 0.62)
 	end
 

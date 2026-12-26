@@ -263,8 +263,8 @@ local function warm()
 	end)
 end
 
-local function new(cue: ((string) -> ())?)
-	local sound = cue or function(_: string) end
+local function new(cue: ((string, string?) -> ())?)
+	local sound: (string, string?) -> () = cue or function(_: string, _: string?) end
 	task.spawn(warm)
 	local model = Instance.new("Model")
 	model.Name = "ZoneViewModel"
@@ -438,7 +438,7 @@ local function new(cue: ((string) -> ())?)
 			local cue = playing.sounds[heard + 1]
 			if cue and t >= cue.t then
 				heard += 1
-				sound(cue.at)
+				sound(cue.at, (key:match("^[^|]*")))
 			end
 		end
 
@@ -475,7 +475,7 @@ local function new(cue: ((string) -> ())?)
 		for _ = 1, steps do
 			local h = dt / steps
 			for i = 1, 4 do
-				recoil.v[i] += (-(if i == 1 then 420 else 240) * recoil.x[i] - (if i == 1 then 30 else 21) * recoil.v[i]) * h
+				recoil.v[i] += (-(if i == 1 then 380 else 220) * recoil.x[i] - (if i == 1 then 24 else 17) * recoil.v[i]) * h
 				recoil.x[i] += recoil.v[i] * h
 			end
 		end
@@ -496,6 +496,7 @@ local function new(cue: ((string) -> ())?)
 			sights = CFrame.new(0, -current.sight, -current.eye)
 		end
 		local dash = spec.dash
+		local steady = 1 - aim * 0.7 -- в прицеле подъём показывает камера, мушка не должна уходить с линии
 		local frame = look
 			* CFrame.fromOrientation(lagY * free, lagX * free, lagX * 0.5 * free)
 			* CFrame.new(
@@ -518,8 +519,8 @@ local function new(cue: ((string) -> ())?)
 			* CFrame.new(dash.p * running)
 			* CFrame.fromOrientation(math.rad(dash.pitch) * running, math.rad(dash.yaw) * running, math.rad(dash.roll) * running)
 			* CFrame.fromOrientation(0, 0, math.sin(aim * math.pi) * 0.12)
-			* CFrame.new(0, 0, recoil.x[1])
-			* CFrame.fromOrientation(recoil.x[2], recoil.x[3], recoil.x[4])
+			* CFrame.new(0, recoil.x[2] * 0.12 * free, recoil.x[1])
+			* CFrame.fromOrientation(recoil.x[2] * steady, recoil.x[3] * steady, recoil.x[4])
 		if playing then
 			frame *= offset(playing.gun, t, a, Vector3.zero)
 		end
@@ -647,27 +648,27 @@ local function new(cue: ((string) -> ())?)
 			busyUntil = os.clock() + 0.6
 			return 0.85 * Clips.TOSS_RELEASE
 		end,
-		-- Возвращает высоту звука и, если стоит глушитель, имя приглушённого звука.
-		fire = function(bright: boolean): (number, string?)
+		-- Возвращает имя приглушённого звука, если стоит глушитель.
+		fire = function(bright: boolean): string?
 			local current = rig
 			sinceShot = 0
 			if not current then
-				return 1, nil
+				return nil
 			end
 			local spec = current.spec
 			if spec.melee then
 				slash = slash % #Clips.slashes + 1
 				start(Clips.slashes[slash], 0.52)
-				return spec.pitch, nil
+				return nil
 			end
 			if clip == Clips.inspect then
 				clip = nil
 			end
 			local kick = spec.kick
-			recoil.v[1] += 3.4 * kick
-			recoil.v[2] += 1.05 * kick
-			recoil.v[3] += (math.random() - 0.5) * 0.9 * kick
-			recoil.v[4] += (math.random() - 0.5) * 1.4 * kick
+			recoil.v[1] += 3.9 * kick
+			recoil.v[2] += 1.7 * kick
+			recoil.v[3] += (math.random() - 0.5) * 1.3 * kick
+			recoil.v[4] += (math.random() - 0.5) * 2.2 * kick
 			if bright and not current.quiet then
 				flare = 0.045
 				burst:Emit(5)
@@ -675,7 +676,7 @@ local function new(cue: ((string) -> ())?)
 			elseif bright then
 				smoke:Emit(1)
 			end
-			return spec.pitch, if current.quiet then spec.muffled else nil
+			return if current.quiet then spec.muffled else nil
 		end,
 		-- Для проверки в Studio: замереть на доле t набора.
 		freeze = function(next: Clips.Clip?, at: number)

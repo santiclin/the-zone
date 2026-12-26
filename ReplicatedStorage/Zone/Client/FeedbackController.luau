@@ -1,7 +1,7 @@
 --!strict
 local Clips=require(script.Parent.Clips)
-local Handling=require(script.Parent.HandlingSounds)
-local Shots=require(script.Parent.ShotSounds)
+local Arsenal=require(script.Parent.ArsenalSounds)
+local Pain=require(script.Parent.Pain)
 local Battle=require(script.Parent.BattleSounds)
 local Gunfire=require(script.Parent.Gunfire)
 local Blast=require(script.Parent.Blast)
@@ -23,48 +23,59 @@ local function new()
 		return player
 	end
 	local click=voice("9119717523",.35)
-	-- Щелчки магазина и затвора: куски одного файла, имена событий в ViewClips.
-	local handles={voice(Clips.HANDLING,.4),voice(Clips.HANDLING,.4),voice(Clips.HANDLING,.4)}
-	local handleIndex=1
-	local function handle(name:string)
-		local region=Handling[name]
-		if not region then return end
-		local player=handles[handleIndex]
-		handleIndex=handleIndex%#handles+1
-		player:Stop()
-		player.PlaybackRegion=region
-		player.PlaybackSpeed=.96+math.random()*.08
-		player.TimePosition=region.Min
-		player:Play()
-	end
-	-- Свои выстрелы: отдельные голоса, чтобы чужая стрельба их не обрывала.
-	local own={voice(Clips.GUNSHOT,.3),voice(Clips.GUNSHOT,.3)}
-	local ownIndex=1
-	-- Глушитель: свой хлопок и лязг затвора у каждого ствола, три варианта по кругу.
-	local soft={voice(Clips.SHOTS,.45),voice(Clips.SHOTS,.45),voice(Clips.SHOTS,.45)}
-	local softIndex=1
-	local function report(pitch:number,muffled:string?)
-		local set=muffled and Shots[muffled]
-		if set then
-			local sound=soft[softIndex]
-			local region=set[(softIndex-1)%#set+1]
-			softIndex=softIndex%#soft+1
-			sound:Stop()
-			sound.PlaybackRegion=region
-			sound.PlaybackSpeed=.97+math.random()*.06
-			sound.TimePosition=region.Min
-			sound:Play()
-			return
+	-- Оружие и ранения: куски одного файла. Голоса играют по кругу, чтобы звуки не обрывали друг друга.
+	local function bank(count:number)
+		local voices={}
+		for i=1,count do voices[i]=voice(Clips.ARSENAL,.4) end
+		local index=1
+		return function(region:NumberRange,volume:number,speed:number?)
+			local player=voices[index]
+			index=index%#voices+1
+			player:Stop()
+			player.PlaybackRegion=region
+			player.PlaybackSpeed=(speed or 1)*(.97+math.random()*.06)
+			player.Volume=volume
+			player.TimePosition=region.Min
+			player:Play()
 		end
-		local sound=own[ownIndex]
-		ownIndex=3-ownIndex
-		sound.PlaybackSpeed=pitch
-		sound.TimePosition=0
-		sound:Play()
+	end
+	local function pick(set:{NumberRange}):NumberRange return set[math.random(#set)] end
+	-- Щелчки магазина и затвора: имена событий в ViewClips. Чего нет у ствола, берётся из общих.
+	local clack=bank(4)
+	local function handle(name:string,weapon:string?)
+		local own=weapon and Arsenal.hands[weapon]
+		local region=(own and own[name]) or Arsenal.hands.common[name]
+		if region then clack(region,.45) end
+	end
+	-- Свои выстрелы: отдельные голоса, чтобы чужая стрельба их не обрывала. Глушитель задаёт свой набор.
+	local bang=bank(4)
+	local function report(weapon:string,muffled:string?)
+		local set=if muffled then Arsenal.soft[muffled] else Arsenal.shots[weapon]
+		if set then bang(pick(set),if muffled then .45 else .6) end
+	end
+	-- Ранение: удар по телу, стон при заметном уроне. Урон, который капает, звучит с паузами.
+	local body,throat=bank(3),bank(1)
+	local quiet:{[string]:number}={}
+	local nextGroan=0
+	local function pain(amount:number,kind:string)
+		local look=Pain.of(kind)
+		local now=os.clock()
+		if look.set and now>=(quiet[kind] or 0) then
+			quiet[kind]=now+look.pause
+			body(pick(Arsenal.hurt[look.set]),Pain.volume(amount))
+		end
+		if amount>=look.groan and now>=nextGroan then
+			nextGroan=now+.9+math.random()*.7
+			throat(pick(Arsenal.hurt.voice),.4+math.min(amount/80,.3))
+		end
+	end
+	local function death()
+		nextGroan=os.clock()+3
+		throat(pick(Arsenal.hurt.death),.7)
+		body(pick(Arsenal.hurt.fall),.5)
 	end
 	local audible=false
-	local blast=voice(Clips.GUNSHOT,.6)
-	blast.PlaybackSpeed=.45
+	local blast=bank(2)
 	local chirp=voice("9119717523",.3)
 	chirp.PlaybackSpeed=2.2
 	local nextChirp=0
@@ -145,11 +156,7 @@ local function new()
 		if distance>700 then return end
 		if audible then
 			local near=gunfire.boom(position)
-			if near>.01 then
-				blast.Volume=near
-				blast.TimePosition=0
-				blast:Play()
-			end
+			if near>.01 then blast(pick(Arsenal.boom),near) end
 		end
 		blasts.burst(position,radius)
 	end
@@ -223,6 +230,6 @@ local function new()
 			if alarm then geiger:Play() else geiger:Stop() end
 		end
 	end
-	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,slam=slam,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,dry=function() handle("dry") end,handle=handle}
+	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,slam=slam,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,handle=handle,pain=pain,death=death}
 end
 return {new=new}

@@ -11,8 +11,9 @@ A=Arm()
 CFG=dict(
  pistol_vektor=dict(p=(.12,-.24,.36),f=(.3,-.05,-.95),y=(0,.97,-.2),c=[15,40,25,55,75,45,58,75,45,60,75,45,14,20,20,10,0],box=((-.35,-.75,-.35),(.4,.3,.65)),
   tips=dict(Middle3=(-.11,-.28,.16),Ring3=(-.11,-.36,.19),Pinky3=(-.11,-.43,.2),Index3=(-.02,-.15,.045),Thumb3=(-.12,-.08,.14)),tw=dict(Index3=5,Thumb3=3,Middle3=3,Ring3=3,Pinky3=3)),
- knife_field=dict(p=(.1,.02,.17),f=(.1,-.99,0),y=(0,0,-1),c=[55,70,45,58,70,45,60,70,45,62,70,45,10,30,30,0,0],box=((-.35,-.4,-.3),(.4,.35,.6)),
-  tips=dict(Index3=(-.1,.02,.05),Middle3=(-.11,.03,.125),Ring3=(-.11,.02,.2),Pinky3=(-.1,-.0,.275),Thumb3=(-.12,-.12,.04)),tw=dict(Thumb3=2,Index3=3,Middle3=3,Ring3=3,Pinky3=3)))[which]
+ # обратный хват: клинок (-Z) вниз из-под мизинца, большой палец у навершия, лезвие по костяшкам
+ knife_field=dict(p=(-.1,.02,.095),f=(-.1,-.99,0),y=(0,0,1),c=[55,70,45,58,70,45,60,70,45,62,70,45,10,30,30,0,0],box=((-.4,-.4,-.35),(.35,.35,.6)),lo=-.07,hi=.29,
+  tips=dict(Index3=(.1,.02,.205),Middle3=(.11,.03,.13),Ring3=(.11,.02,.055),Pinky3=(.1,.0,-.02),Thumb3=(.09,.1,.235)),tw=dict(Thumb3=2,Index3=3,Middle3=3,Ring3=3,Pinky3=3)))[which]
 V,F=load_weapon(path,which)
 fld=Field(V,F,*CFG["box"],.018)
 fingers=np.array([b[:-1] in FINGERS or b=="Hand" for b in A.main]); ids=np.where(fingers)[0]
@@ -52,7 +53,7 @@ def parts(x):
         r+=((c[k*3+2]-.6*c[k*3+1])/25)**2*.15
     for k in (1,2): r+=((c[k*3]-c[k*3+3])/14)**2*.12+((c[k*3+1]-c[k*3+4])/18)**2*.12
     o["reg"]=r+((x[3:6]/28)**2).sum()*.5
-    if which[0]=='k': o['guard']=(np.maximum(0,.005-X[four,2]).max()*25)
+    if which[0]=='k': o['guard']=np.maximum(0,CFG['lo']-X[four,2]).max()*25+np.maximum(0,X[four,2]-CFG['hi']).max()*25
     # пальцы не проходят друг сквозь друга
     s=0; pts={f:np.concatenate([J[f][i]+(J[f][i+1]-J[f][i])*np.linspace(0,1,5)[:,None] for i in range(3)]) for f in FINGERS}
     fs=list(FINGERS)

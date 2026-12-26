@@ -14,11 +14,9 @@ export type Voice = {
 
 local Clips = {
 	ANOMALIES = "105324719231065",
-	HANDLING = "119963829958109",
-	SHOTS = "128297792973478",
+	ARSENAL = "131053670051552", -- оружие и ранения, границы в ArsenalSounds
 	BATTLE = "107451732332481",
 	STEPS = "114628000913433", -- границы в StepSounds
-	GUNSHOT = "128799811976358", -- Creator Store: Murklit, Rifle Gunshot
 	WHOLE = NumberRange.new(0, 60000), -- весь файл
 	-- имена файлов из VoiceLines
 	FILES = {

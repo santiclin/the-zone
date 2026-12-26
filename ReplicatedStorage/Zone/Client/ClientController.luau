@@ -6,6 +6,7 @@ local Gui=game:GetService("GuiService")
 local Starter=game:GetService("StarterGui")
 local player=Players.LocalPlayer
 local Rounds=require(script.Parent.Rounds)
+local Recoil=require(script.Parent.Recoil)
 local Data=require(script.Parent.MockData)
 local Weapon=require(script.Parent.WeaponController)
 local Feedback=require(script.Parent.FeedbackController)
@@ -51,7 +52,7 @@ local function start(screen:ScreenGui)
 	local cinema=Cinema.new(root)
 	local music=Music.new()
 	local feedback=Feedback.new()
-	local gun=Weapon.new(function(name:string) if s.options.sound then feedback.handle(name) end end)
+	local gun=Weapon.new(function(name:string,id:string?) if s.options.sound then feedback.handle(name,id) end end)
 	Anomalies.start(s.options)
 	local voice=Voice.new(s.options)
 	local beasts=Beast.new(s.options)
@@ -150,12 +151,14 @@ local function start(screen:ScreenGui)
 	end
 	local dangerUntil=0
 	local effects={
-		hurt=function(amount:number,source:Vector3?)
+		hurt=function(amount:number,kind:string,source:Vector3?)
 			if amount>=3 then dangerUntil=math.max(dangerUntil,os.clock()+14) end
 			hud.hurt(source)
 			if s.options.fx and not menu then feedback.hit(amount) end
+			if s.options.sound then feedback.pain(amount,kind) end
 		end,
 		shot=function(origin:Vector3,endpoints:{Vector3},weapon:string) actors.shot(origin); feedback.shot(origin,endpoints,weapon) end,
+		death=function() if s.options.sound then feedback.death() end end,
 		radio=feedback.radio,
 		boom=feedback.boom,
 		slam=feedback.slam,
@@ -192,6 +195,8 @@ local function start(screen:ScreenGui)
 	end
 	local shot=0
 	local lastShot=0
+	local kickback=Recoil.new()
+	local aim=0
 	local calmUntil=0 -- нажата перезарядка, сервер ещё не ответил
 	local ads=false
 	-- Часть врага под прицелом. Сервер её проверяет (AIService.aimed). Допуск невелик, но без него
@@ -237,7 +242,7 @@ local function start(screen:ScreenGui)
 		if why then
 			if not dry then
 				dry=true
-				if s.options.sound then feedback.dry() end
+				if s.options.sound then feedback.handle("dry",s.weapon) end
 				say(why)
 			end
 			return
@@ -245,12 +250,13 @@ local function start(screen:ScreenGui)
 		lastShot=os.clock()
 		if not s.melee then rounds.spend(lastShot) end
 		shot+=1
-		local pitch,muffled=gun.fire(s.options.fx)
+		local muffled=gun.fire(s.options.fx)
+		if not s.melee then kickback.kick(s.weapon,aim,crouch) end
 		if s.melee then
 			s.send("MeleeAttack",cam.CFrame.LookVector)
 			return
 		end
-		if s.options.sound then feedback.report(pitch,muffled) end
+		if s.options.sound then feedback.report(s.weapon,muffled) end
 		s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector,aimed(cam),ads)
 	end
 	local function press(name:string)
@@ -272,7 +278,7 @@ local function start(screen:ScreenGui)
 		elseif name=="Lamp" then
 			local char=player.Character
 			local on=not (char and char:GetAttribute("ZoneLamp")==true)
-			if s.options.sound then feedback.dry() end -- щелчок выключателя
+			if s.options.sound then feedback.handle("click") end
 			s.send("SetLamp",on)
 		elseif name=="Fire" then dry=false; fire()
 		elseif name=="Reload" and s.equipped and not gun.busy() then
@@ -390,7 +396,8 @@ local function start(screen:ScreenGui)
 	end)
 	UIS.WindowFocusReleased:Connect(reset)
 	Gui.MenuOpened:Connect(reset)
-	local phase,lean,low,aim,travel=0,0,0,0,0
+	local phase,lean,low,travel=0,0,0,0
+	local lastPitch:number?=nil -- куда смотрели после прошлого кадра, градусы
 	local source:Camera?=nil
 	local base=CFrame.identity
 	local applied=CFrame.identity
@@ -491,6 +498,14 @@ local function start(screen:ScreenGui)
 		if scene then cam.FieldOfView=scene else cam.FieldOfView+=(desired-cam.FieldOfView)*blend end
 		if active and cam.CameraType==Enum.CameraType.Custom then
 			source=cam
+			local up,turn=cam.CFrame:ToOrientation()
+			up=math.deg(up)
+			local kick,aside,roll=kickback.step(dt,(lastPitch or up)-up)
+			if kick~=0 or aside~=0 then
+				up=math.min(up+kick,math.max(up,79))
+				cam.CFrame=CFrame.new(cam.CFrame.Position)*CFrame.fromOrientation(math.rad(up),turn+math.rad(aside),0)
+			end
+			lastPitch=up
 			base=cam.CFrame
 			local delta=base.RightVector*(lean*.74+sway)+Vector3.yAxis*(bob-low*1.16)
 			if delta.Magnitude>.08 then
@@ -498,7 +513,7 @@ local function start(screen:ScreenGui)
 				if result then delta=delta.Unit*math.max(0,result.Distance-.23) end
 			end
 			cam.CFrame=(base+delta)*CFrame.Angles(0,0,if reduced then 0 else -.15*lean)
-			if not reduced then cam.CFrame*=feedback.shake() end
+			if not reduced then cam.CFrame*=feedback.shake()*CFrame.Angles(0,0,math.rad(roll)) end
 			applied=cam.CFrame
 		end
 		-- Под открытым меню камера остаётся в голове: без этого видны маски и шлемы аватара.

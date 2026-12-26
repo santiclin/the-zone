@@ -31,20 +31,100 @@ return function(H)
 		end)
 	end)
 
+	describe("Recoil", function()
+		local Recoil = H.module("ReplicatedStorage.Zone.Client.Recoil")
+		local function half()
+			return 0.5
+		end
+		-- count выстрелов через gap секунд, потом rest секунд покоя: наибольший подъём и итог
+		local function burst(id, count, gap, rest, pull)
+			local gun = Recoil.new(half)
+			local pitch, top, clock, fired = 0, 0, 0, 0
+			while clock < count * gap + rest do
+				if fired < count and clock >= fired * gap then
+					gun.kick(id, 0, false)
+					fired += 1
+				end
+				local up = gun.step(1 / 60, pull or 0)
+				pitch += up - (pull or 0)
+				top = math.max(top, pitch)
+				clock += 1 / 60
+			end
+			return top, pitch
+		end
+		it("every firearm kicks up and settles back only partly", function()
+			for id, def in Items.all() do
+				if def.weapon and def.weapon.kind ~= "Melee" then
+					local top, last = burst(id, 1, 0.1, 2)
+					expect(top > 0.3 and top < 6).toBe(true)
+					expect(last > 0 and last < top * 0.6).toBe(true)
+				end
+			end
+		end)
+		it("a burst climbs and a player who pulls down is not dragged below the target", function()
+			local top = burst("rifle_kvr", 8, 0.1, 1)
+			expect(top > 4 and top < 14).toBe(true)
+			local gun = Recoil.new(half)
+			gun.kick("rifle_kvr", 0, false)
+			local pitch = 0
+			for _ = 1, 5 do
+				pitch += gun.step(1 / 60, 0)
+			end
+			local pulled = pitch
+			pitch += gun.step(1 / 60, pulled) - pulled
+			for _ = 1, 120 do
+				pitch += gun.step(1 / 60, 0)
+			end
+			expect(math.abs(pitch) < 0.1).toBe(true)
+		end)
+	end)
+
 	describe("Sound clips", function()
 		it("suppressed and distant shots exist for every weapon that needs them", function()
-			local Shots = H.module("ReplicatedStorage.Zone.Client.ShotSounds")
+			local Arsenal = H.module("ReplicatedStorage.Zone.Client.ArsenalSounds")
 			local Battle = H.module("ReplicatedStorage.Zone.Client.BattleSounds")
 			local Gunfire = H.module("ReplicatedStorage.Zone.Client.Gunfire")
 			for id, def in Items.all() do
 				if def.weapon and def.weapon.kind ~= "Melee" then
 					expect(Gunfire.looks[id]).toBeTruthy()
-					expect(#Battle[Gunfire.looks[id].far] > 0).toBe(true)
+					expect(#Battle[Gunfire.looks[id]] > 0 and #Arsenal.shots[id] > 0).toBe(true)
 				end
 			end
 			for _, gun in Items.get("mod_damper").mod.fits do
-				expect(Shots[Models.specs[gun].muffled]).toBeTruthy()
+				expect(Arsenal.soft[Models.specs[gun].muffled]).toBeTruthy()
 			end
+		end)
+
+		it("every sound cue of a weapon animation has a clip", function()
+			local Arsenal = H.module("ReplicatedStorage.Zone.Client.ArsenalSounds")
+			local Clips = H.module("ReplicatedStorage.Zone.Client.ViewClips")
+			local common = Arsenal.hands.common
+			for id, pair in Clips.reload do
+				for _, clip in pair do
+					for _, cue in clip.sounds do
+						expect(Arsenal.hands[id][cue.at] or common[cue.at]).toBeTruthy()
+					end
+				end
+				expect(Arsenal.hands[id].ready).toBeTruthy()
+			end
+			for _, clip in { Clips.draw, Clips.holster, Clips.toss, Clips.slashes[1], Clips.slashes[2] } do
+				for _, cue in clip.sounds do
+					expect(cue.at == "ready" or common[cue.at] ~= nil).toBe(true)
+				end
+			end
+		end)
+
+		it("every damage type sounds like something, and a scratch is quieter than a wound", function()
+			local Arsenal = H.module("ReplicatedStorage.Zone.Client.ArsenalSounds")
+			local Pain = H.module("ReplicatedStorage.Zone.Client.Pain")
+			for _, look in Pain.looks do
+				expect(look.set == nil or #Arsenal.hurt[look.set] > 0).toBe(true)
+			end
+			for _, kind in { "Bullet", "Melee", "Claw", "Fire", "Electric", "Chemical", "Gravity", "Psi", "Fall", "Bleeding", "Emission" } do
+				expect(Pain.looks[kind].set).toBeTruthy()
+			end
+			expect(Pain.volume(2) < Pain.volume(25)).toBe(true)
+			expect(Pain.volume(500) <= 0.8).toBe(true)
 		end)
 
 		it("a shot turns from a crack into a late rumble with distance", function()

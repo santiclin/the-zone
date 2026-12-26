@@ -26,8 +26,7 @@ export type Spec = {
 	boltMove: number, -- ход затвора назад
 	kick: number, -- сила отдачи на экране
 	reach: number, -- насколько дальше от камеры держать оружие
-	pitch: number, -- скорость воспроизведения звука выстрела
-	muffled: string?, -- звук с глушителем из ShotSounds
+	muffled: string?, -- набор ArsenalSounds.soft для выстрела с глушителем
 	melee: boolean?,
 }
 
@@ -42,28 +41,27 @@ end
 
 local specs: { [string]: Spec } = {}
 
+-- Обратный хват: клинок (-Z) вниз из-под мизинца, навершие вверх. Сетка: scripts/blender/knife.py.
 specs.knife_field = {
 	parts = {
-		box("body", "wood", v(0.1, 0.13, 0.4), v(0, 0, 0.06)),
-		box("body", "steel", v(0.11, 0.14, 0.05), v(0, 0, 0.28)),
-		box("body", "steel", v(0.09, 0.24, 0.05), v(0, 0, -0.16)),
-		box("body", "blade", v(0.03, 0.15, 0.6), v(0, 0.01, -0.48)),
-		box("body", "dark", v(0.034, 0.03, 0.46), v(0, 0.05, -0.43)),
-		box("body", "blade", v(0.03, 0.1, 0.16), v(0, 0, -0.8), 18),
+		box("body", "wood", v(0.1, 0.13, 0.36), v(0, 0, 0.1)),
+		box("body", "steel", v(0.1, 0.13, 0.15), v(0, 0, 0.35)),
+		box("body", "steel", v(0.08, 0.19, 0.03), v(0, 0, -0.09)),
+		box("body", "blade", v(0.03, 0.12, 0.6), v(0, 0, -0.4)),
+		box("body", "blade", v(0.03, 0.07, 0.12), v(0, 0, -0.74), -14),
 	},
 	sight = 0.1,
-	muzzle = v(0, 0, -0.88),
+	muzzle = v(0, 0, -0.8),
 	boltMove = 0,
-	hold = { p = v(0.56, -0.52, -1.25), pitch = 0, yaw = 0, roll = 0 },
-	turn = { p = v(0, 0, 0), pitch = 83, yaw = 32, roll = -3 }, -- клинком вверх, лезвием от себя
-	dash = { p = v(0.05, -0.12, 0.1), pitch = -20, yaw = 8, roll = 6 },
+	hold = { p = v(0.34, -0.5, -1.2), pitch = 0, yaw = 0, roll = 0 },
+	turn = { p = v(0, 0, 0), pitch = -75.2, yaw = 18.4, roll = -159.3 },
+	dash = { p = v(0.1, -0.1, 0.12), pitch = 14, yaw = -8, roll = -10 },
 	hands = {
-		right = { p = v(0.07, 0.04, 0.182), f = v(0.153, -0.929, -0.337), n = v(-0.987, -0.157, -0.017), c = { 56, 82, 44, 60, 79, 50, 59, 66, 31, 47, 71, 45, 2, 34, 21, -24, -3 } },
+		right = { p = v(-0.049, 0.079, 0.076), f = v(-0.184, -0.911, 0.368), n = v(0.975, -0.216, -0.047), c = { 28, 95, 42, 49, 88, 57, 50, 78, 35, 40, 74, 52, 13, 8, 4, 4, -13 } },
 	},
 	magTop = v(0, 0, 0),
 	kick = 1,
 	reach = 0.25,
-	pitch = 1,
 	melee = true,
 }
 
@@ -94,9 +92,8 @@ specs.pistol_vektor = {
 	magTop = v(0, -0.1, 0.24),
 	locks = true,
 	muffled = "pistol",
-	kick = 1.15,
+	kick = 1.35,
 	reach = 0.5,
-	pitch = 1.25,
 }
 
 specs.smg_kestrel = {
@@ -131,9 +128,8 @@ specs.smg_kestrel = {
 	},
 	magTop = v(0, -0.15, -0.2),
 	muffled = "smg",
-	kick = 0.55,
+	kick = 0.75,
 	reach = 0.3,
-	pitch = 1.12,
 }
 
 specs.shotgun_hound = {
@@ -168,9 +164,8 @@ specs.shotgun_hound = {
 		mag = { p = v(-0.1, -0.09, 0), f = v(0.45, 0.35, -0.82), n = v(0.8, 0.45, 0.4), c = { 56, 66, 38, 60, 70, 40, 62, 72, 42, 62, 72, 42, 8, 24, 32, 0, 0 } },
 	},
 	magTop = v(0, 0.05, 0),
-	kick = 2.1,
+	kick = 2.4,
 	reach = 0.95,
-	pitch = 0.72,
 }
 
 specs.rifle_kvr = {
@@ -206,9 +201,8 @@ specs.rifle_kvr = {
 	},
 	magTop = v(0, -0.22, -0.66),
 	muffled = "rifle",
-	kick = 0.8,
+	kick = 1.05,
 	reach = 0.35,
-	pitch = 1,
 }
 
 specs.dmr_lance = {
@@ -241,9 +235,8 @@ specs.dmr_lance = {
 		bolt = { p = v(-0.02, -0.27, -0.45), f = v(0.75, -0.35, -0.55), n = v(0.45, 0.88, 0), c = { 47, 52, 34, 47, 52, 34, 47, 52, 34, 44, 49, 33, 4, 10, 14, 0, 0 } },
 	},
 	magTop = v(0, -0.24, -0.62),
-	kick = 1.5,
+	kick = 1.9,
 	reach = 0.4,
-	pitch = 0.85,
 }
 
 -- Модификации. Точка отсчёта: muzzle, rail или mag оружия. aim — высота оптической оси над rail.

@@ -7,7 +7,7 @@ local Config=require(Shared.Config)
 local Factions=require(Shared.Factions)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={hurt:(number,Vector3?)->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->()}
+export type Effects={hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -22,7 +22,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.weight,s.maxWeight,s.hardWeight=v.weight,v.maxWeight,v.hardWeight
 		s.liveSprint=v.sprinting
 		s.crouched=v.crouching
-		if v.dead and current()~="Death" then show("Death") end
+		if v.dead and current()~="Death" then effects.death(); show("Death") end
 	end
 	local repairs:{[string]:number}={}
 	local prices:{[string]:number}={}
@@ -259,8 +259,8 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.HitConfirm).OnClientEvent:Connect(function(_id:number,hits:{T.HitInfo})
 		if #hits>0 then notify("Попадание",.55) end
 	end)
-	Net.event(E.DamageTaken).OnClientEvent:Connect(function(amount:number,_kind:T.DamageType,source:Vector3?)
-		if amount>0 then effects.hurt(amount,source) end
+	Net.event(E.DamageTaken).OnClientEvent:Connect(function(amount:number,kind:T.DamageType,source:Vector3?)
+		if amount>0 then effects.hurt(amount,kind,source) end
 	end)
 	Net.event(E.ShotFired).OnClientEvent:Connect(function(_shooter:Instance?,origin:Vector3,endpoints:{Vector3},weapon:string)
 		effects.shot(origin,endpoints,weapon)

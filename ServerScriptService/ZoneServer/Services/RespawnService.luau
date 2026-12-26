@@ -24,6 +24,7 @@ local InventoryService = require(script.Parent.InventoryService)
 local VitalsService = require(script.Parent.VitalsService)
 local LootService = require(script.Parent.LootService)
 local AIService = require(script.Parent.AIService)
+local EnvironmentService = require(script.Parent.EnvironmentService)
 local WorldEventService = require(script.Parent.WorldEventService)
 
 type Session = PlayerService.Session
@@ -70,7 +71,9 @@ function RespawnService.spawnPoint(s: Session): CFrame
 		local p = Markers.position(inst)
 		if p then
 			local d = (p - origin).Magnitude
-			if d < bestDist and AIService.hostilesNear(s, p, D.RespawnClearRadius) == 0 then
+			-- в мирной зоне враги первыми не нападают: прохожий над бункером точку не занимает
+			local calm = EnvironmentService.isCombatDisabled(p) or AIService.hostilesNear(s, p, D.RespawnClearRadius) == 0
+			if d < bestDist and calm then
 				best = inst
 				bestDist = d
 			end

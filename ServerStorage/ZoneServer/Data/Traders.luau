@@ -190,6 +190,12 @@ local givers: { [string]: GiverDef } = {
 		faction = "Drifters",
 		greeting = "Вышка молчит третью неделю. Без связи мы тут как слепые.",
 	},
+	giver_arena = {
+		id = "giver_arena",
+		name = "Арни",
+		faction = "Drifters",
+		greeting = "Драться пришёл или посмотреть?",
+	},
 }
 
 -- Временные алиасы значений с карты (CONTRACTS §5.6).

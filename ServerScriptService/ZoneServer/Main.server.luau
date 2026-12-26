@@ -20,6 +20,7 @@ local order: { ModuleScript } = {
 	Services.AnomalyService,
 	Services.ThrowService,
 	Services.QuestService,
+	Services.ArenaService,
 	Services.TraderService,
 	Services.RoutineService,
 	Services.WorldEventService,

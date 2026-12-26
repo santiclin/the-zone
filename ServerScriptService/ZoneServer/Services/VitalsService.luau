@@ -36,8 +36,16 @@ VitalsService.Died = Signal.new() :: Signal.Signal<Session, string, string?, Vec
 local S = Config.Survival
 local M = Config.Movement
 
+-- Арена: вместо смерти бойца уносят с ринга. true — игрок остался жив.
+VitalsService.knockout = nil :: ((Session) -> boolean)?
+
+-- Ноль здоровья у Humanoid уже смерть, а с ринга уносят живым.
+local function shown(s: Session): number
+	return math.max(s.profile.stats.health, if s.held then 1 else 0)
+end
+
 function VitalsService.kill(s: Session, cause: string, killer: string?)
-	if s.dead then
+	if s.dead or (VitalsService.knockout and VitalsService.knockout(s)) then
 		return
 	end
 	s.dead = true
@@ -79,7 +87,7 @@ function VitalsService.damage(player: Player, amount: number, damageType: string
 		Survival.addBleeding(s.profile.stats, bleed, InventoryCore.artifactEffects(inv).bleedingResist)
 	end
 	if s.humanoid then
-		s.humanoid.Health = math.max(s.profile.stats.health, 0)
+		s.humanoid.Health = shown(s)
 	end
 	s.lastDamageBy = o.source
 	Net.send(player, "DamageTaken", applied, damageType, o.sourcePosition)
@@ -216,7 +224,7 @@ local function tick(dt: number)
 		})
 		local humanoid = s.humanoid :: Humanoid
 		if math.abs(humanoid.Health - s.profile.stats.health) > 0.05 then
-			humanoid.Health = math.max(s.profile.stats.health, 0)
+			humanoid.Health = shown(s)
 		end
 		if s.profile.stats.health <= 0 then
 			VitalsService.kill(s, Survival.dominantCause(result) or "Starvation", nil)

@@ -280,6 +280,13 @@ Config.Emission = {
 	MutantLethalTime = 24, -- столько секунд выброса в среднем выдерживает мутант под открытым небом
 }
 
+Config.Arena = {
+	Countdown = 5, -- от выхода на ринг до гонга
+	VictoryPause = 5, -- сколько победитель стоит на ринге
+	RingRadius = 18,
+	GatePause = 3, -- после боя ворота закрыты
+}
+
 Config.Events = {
 	Enabled = true,
 	IntervalMin = 6 * 60,

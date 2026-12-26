@@ -22,6 +22,7 @@ local Net = require(Lib.Net)
 local Metrics = require(Lib.Metrics)
 local Markers = require(Lib.Markers)
 local PlayerService = require(script.Parent.PlayerService)
+local Arena = require(ServerStorage.ZoneServer.Data.Arena)
 local InventoryService = require(script.Parent.InventoryService)
 local FactionService = require(script.Parent.FactionService)
 local AIService = require(script.Parent.AIService)
@@ -148,6 +149,9 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	elseif obj.kind == "Event" then
 		for _, inst in Markers.all(Tags.BlowoutShelter) do
 			check(inst, target == "EmissionSurvived")
+		end
+		for _, inst in Markers.all(Tags.ArenaPoint) do
+			check(inst, Arena.get(target) ~= nil and Markers.str(inst, "Role") == "Gate")
 		end
 	elseif target == "anomaly" then
 		-- только простые места: у опасных аномалий новичку делать нечего

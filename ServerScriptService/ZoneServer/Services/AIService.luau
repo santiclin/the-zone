@@ -67,6 +67,7 @@ export type SpawnOptions = {
 	fromSky: boolean?, -- высота точки приблизительная: искать поверхность сверху
 	anchor: Vector3?, -- точка на карте: место появления должно быть видно от неё, а не за стеной
 	onRemoved: ((npc: any, died: boolean) -> ())?,
+	bout: Player?, -- бой на арене: противник один этот игрок
 }
 
 export type Wound = { position: Vector3, direction: Vector3, headshot: boolean }
@@ -158,6 +159,7 @@ export type Npc = {
 	expiresAt: number?,
 	alive: boolean,
 	stealthParts: { BasePart },
+	bout: Player?, -- боец арены: ни с кем другим не дерётся, добычи с него нет
 }
 
 local AIService = {}
@@ -212,6 +214,13 @@ function AIService.fromPart(part: Instance): Npc?
 		model = model:FindFirstAncestorOfClass("Model")
 	end
 	return nil
+end
+
+-- Указать NPC противника: идёт туда, где тот сейчас, дальше действует по тому, что видит и слышит.
+function AIService.sic(npc: Npc, player: Player, position: Vector3)
+	npc.target = player
+	npc.lastKnown = position
+	npc.lastSeen = os.clock()
 end
 
 function AIService.noise(position: Vector3, radius: number, player: Player)
@@ -601,7 +610,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		nextStagger = 0,
 		wound = nil,
 		seat = nil,
-		nextRestAt = os.clock() + rng:NextNumber(0, A.RestFirst),
+		nextRestAt = if o.bout then math.huge else os.clock() + rng:NextNumber(0, A.RestFirst),
 		nextRegenAt = 0,
 		camping = false,
 		errand = nil,
@@ -618,6 +627,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		expiresAt = if o.lifetime then os.clock() + o.lifetime else nil,
 		alive = true,
 		stealthParts = stealthParts,
+		bout = o.bout,
 	}
 	npcs[id] = npc
 	if a.stealth then
@@ -696,7 +706,7 @@ local function die(npc: Npc, killer: Player?)
 	local held = npc.model:FindFirstChild("Weapon")
 	local weapon =
 		LootService.carried(heldWeapon(npc.model, npc.archetype), if held and held:IsA("Model") then held else nil)
-	if npc.archetype.lootTable or weapon then
+	if npc.bout == nil and (npc.archetype.lootTable or weapon) then
 		local drops, money = {}, 0
 		if npc.archetype.lootTable then
 			drops, money = LootService.roll(npc.archetype.lootTable)
@@ -715,6 +725,9 @@ local function die(npc: Npc, killer: Player?)
 		end
 	end)
 	removed(npc, true)
+	if npc.bout then
+		return -- победа на арене заданиям, счёту убитых и репутации не засчитывается
+	end
 	-- бандита добили бродяги, но привёл его игрок: задание засчитывается
 	local credit = killer or (if os.clock() < npc.huntUntil then npc.huntedBy else nil)
 	AIService.NpcKilled:Fire(credit, npc.archetype.id, npc.faction, pos)
@@ -747,6 +760,7 @@ local function raiseAlarm(npc: Npc, player: Player, now: number)
 			and other.target ~= player
 			and other.faction == npc.faction
 			and other.archetype.kind == npc.archetype.kind
+			and other.bout == npc.bout
 		then
 			local gap = (other.root.Position - npc.root.Position).Magnitude
 			if gap < A.AlarmRange and Alarm.stale(other.joinAt[player], now, A.AlarmMemory) then
@@ -925,6 +939,9 @@ local function wronged(npc: Npc, player: Player): boolean
 end
 
 local function isHostileTo(npc: Npc, s: Session): boolean
+	if npc.bout then
+		return npc.bout == s.player
+	end
 	if npc.archetype.passive then
 		return false
 	end
@@ -1039,7 +1056,7 @@ end
 
 -- DisableCombat: в лагере на игрока не нападают, пока он сам не ранил кого-нибудь.
 local function playerTruce(npc: Npc, player: Player, root: BasePart): boolean
-	if wronged(npc, player) or os.clock() < npc.huntUntil then
+	if npc.bout or wronged(npc, player) or os.clock() < npc.huntUntil then
 		return false
 	end
 	return EnvironmentService.isCombatDisabled(root.Position) or EnvironmentService.isCombatDisabled(npc.root.Position)
@@ -1614,7 +1631,7 @@ end
 
 -- DisableCombat действует и на бой NPC между собой. Кто вбежал туда за игроком, защиты не получает.
 local function truce(a: Npc, b: Npc): boolean
-	if posted(a) or posted(b) then
+	if posted(a) or posted(b) or a.bout or b.bout then
 		return true
 	end
 	local now = os.clock()
@@ -2127,7 +2144,7 @@ end
 
 -- true — тик потрачен на укрытие от выброса.
 local function hide(npc: Npc, now: number): boolean
-	if not emission or npc.archetype.kind ~= "Human" then
+	if not emission or npc.bout or npc.archetype.kind ~= "Human" then
 		return false
 	end
 	local spots: { Vector3 } = npc.shelters or EnvironmentService.sheltersNear(npc.root.Position, A.ShelterRange)

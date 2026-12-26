@@ -24,6 +24,8 @@ local Tags = {
 	Actor = "Zone_Actor", -- персонаж карты с анимацией: Gait, [server] ZoneAct
 	ActorPost = "Zone_ActorPost", -- место, где персонаж карты чем-то занят: Actor, Order, Act, Stay
 	QuestGiver = "Zone_QuestGiver", -- GiverId, DisplayName
+	Arena = "Zone_Arena", -- объём ринга: ArenaId, RegionId; внутри звуки Gong и Cheer
+	ArenaPoint = "Zone_ArenaPoint", -- Role = "Gate"|"Player"|"Foe"|"Leave"|"Exit"
 	EventPoint = "Zone_EventPoint", -- EventPointId (точки сброса припасов и появления стай)
 
 	-- [server] Ставит сервер ---------------------------------------------------------

@@ -742,6 +742,122 @@ add({
 	rewards = { money = 7000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },
 })
 
+-- ============================================================ арена: бои описаны в Data/Arena
+
+add({
+	id = "arena_1",
+	title = "Арена: разминка",
+	description = "Арни держит арену в ангаре у «Перекрёстка». Начинают все одинаково: пистолет, куртка и один падальщик напротив.",
+	giver = "giver_arena",
+	story = false,
+	requires = { "story_02_depot" },
+	objectives = {
+		{
+			kind = "Event",
+			target = "arena_1",
+			count = 1,
+			text = "Победить падальщика",
+			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
+		},
+	},
+	rewards = { money = 500, reputation = { Drifters = 20 } },
+})
+
+add({
+	id = "arena_2",
+	title = "Арена: двое на одного",
+	description = "Публике понравилось. Теперь против вас выйдут двое, а у вас будет обрез. Не давайте им стрелять с двух сторон.",
+	giver = "giver_arena",
+	story = false,
+	requires = { "arena_1" },
+	objectives = {
+		{
+			kind = "Event",
+			target = "arena_2",
+			count = 1,
+			text = "Победить двух падальщиков",
+			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
+		},
+	},
+	rewards = { money = 900, reputation = { Drifters = 20 } },
+})
+
+add({
+	id = "arena_3",
+	title = "Арена: псарня",
+	description = "Трое воющих псов не ели четыре дня. Арни даёт дробовик и советует держать спину у стены.",
+	giver = "giver_arena",
+	story = false,
+	requires = { "arena_2" },
+	objectives = {
+		{
+			kind = "Event",
+			target = "arena_3",
+			count = 1,
+			text = "Перестрелять псов",
+			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
+		},
+	},
+	rewards = { money = 1300, reputation = { Drifters = 30 } },
+})
+
+add({
+	id = "arena_4",
+	title = "Арена: дезертиры",
+	description = "Трое солдат сбежали из Гарнизона и задолжали Арни за еду. Стреляют они лучше падальщиков, зато вам выдадут автомат и бронежилет.",
+	giver = "giver_arena",
+	story = false,
+	requires = { "arena_3" },
+	objectives = {
+		{
+			kind = "Event",
+			target = "arena_4",
+			count = 1,
+			text = "Победить троих дезертиров",
+			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
+		},
+	},
+	rewards = { money = 2000, reputation = { Drifters = 40 } },
+})
+
+add({
+	id = "arena_5",
+	title = "Арена: гость из деревни",
+	description = "Люди Арни привезли клетку из деревни за военной базой. В клетке пусто, но она раскачивается.",
+	giver = "giver_arena",
+	story = false,
+	requires = { "arena_4" },
+	objectives = {
+		{
+			kind = "Event",
+			target = "arena_5",
+			count = 1,
+			text = "Убить кровососа",
+			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
+		},
+	},
+	rewards = { money = 2500, reputation = { Drifters = 50 } },
+})
+
+add({
+	id = "arena_6",
+	title = "Арена: последний бой",
+	description = "Двое налётчиков и боец Хора в экзоскелете. После этого боя драться на арене будет не с кем.",
+	giver = "giver_arena",
+	story = false,
+	requires = { "arena_5" },
+	objectives = {
+		{
+			kind = "Event",
+			target = "arena_6",
+			count = 1,
+			text = "Победить троих противников",
+			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
+		},
+	},
+	rewards = { money = 4000, reputation = { Drifters = 80 } },
+})
+
 local Quests = {}
 
 function Quests.get(id: string): QuestDef?

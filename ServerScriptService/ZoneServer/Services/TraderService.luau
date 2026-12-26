@@ -264,8 +264,8 @@ end
 
 local function openTrader(player: Player, t: Trader)
 	local s = PlayerService.alive(player)
-	if s == nil then
-		return
+	if s == nil or s.held then
+		return -- с ринга через сетку не торгуют и заданий не сдают
 	end
 	if FactionService.isHostile(s, t.faction) then
 		PlayerService.notify(player, "Danger", t.name .. " не станет с вами разговаривать")
@@ -284,8 +284,8 @@ end
 
 local function openGiver(player: Player, g: Giver)
 	local s = PlayerService.alive(player)
-	if s == nil then
-		return
+	if s == nil or s.held then
+		return -- с ринга через сетку не торгуют и заданий не сдают
 	end
 	if FactionService.isHostile(s, g.faction) then
 		PlayerService.notify(player, "Danger", g.name .. " не станет с вами разговаривать")

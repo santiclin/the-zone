@@ -42,6 +42,7 @@ local function collect(): Reachability.WorldInfo
 		kills = {},
 		items = {},
 		shelter = #Markers.all(Tags.BlowoutShelter) > 0,
+		arena = #Markers.all(Tags.ArenaPoint) > 0,
 	}
 
 	local function item(id: string)

@@ -66,6 +66,8 @@ export type Session = {
 	lastSent: { [string]: number },
 	joinedAt: number,
 	lastDamageBy: string?,
+	-- на арене дерутся выданным снаряжением: свои вещи и самочувствие ждут здесь
+	held: { inventory: Types.Inventory, stats: Types.SurvivalStats }?,
 	leaseToken: string?, -- какой арендой профиля владеет эта сессия
 }
 
@@ -306,7 +308,13 @@ end
 
 local function snapshotProfile(s: Session): any
 	-- в DataStore уходит копия без ссылок на живые структуры
-	return Profile.sanitize(s.profile, QuestsData.get, s.profile.createdAt)
+	local profile = s.profile
+	if s.held then
+		profile = table.clone(profile)
+		profile.inventory = s.held.inventory
+		profile.stats = s.held.stats
+	end
+	return Profile.sanitize(profile, QuestsData.get, s.profile.createdAt)
 end
 
 -- Вызывается синхронно перед каждым сохранением: сервис дописывает в профиль своё состояние.
@@ -339,6 +347,7 @@ end
 -- Начать с чистого профиля в той же сессии. Аренда сохранения остаётся за ней.
 function PlayerService.resetProfile(s: Session)
 	s.profile = Profile.new(os.time())
+	s.held = nil
 	s.player:SetAttribute("ZoneNewGame", true)
 	s.joinedAt = os.clock()
 	s.reloadToken += 1
@@ -389,6 +398,7 @@ local function newSession(player: Player): Session
 		lastSent = {},
 		joinedAt = os.clock(),
 		lastDamageBy = nil,
+		held = nil,
 		leaseToken = nil,
 	}
 end

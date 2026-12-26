@@ -23,6 +23,7 @@ return function(H)
 				"giver_medic",
 				"giver_tower",
 				"giver_tavern",
+				"giver_arena",
 			}),
 			regions = set({
 				"research_institute",
@@ -60,6 +61,7 @@ return function(H)
 			kills = set({ "mut_behemoth", "mut_gnawer", "mut_tusker", "faction:Scavengers" }),
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
 			shelter = true,
+			arena = true,
 		}
 	end
 
@@ -96,7 +98,8 @@ return function(H)
 			local w = fullWorld()
 			w.regions.railway_station = nil
 			expect(blocked(w)).toBe(
-				"side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer,"
+				"arena_1,arena_2,arena_3,arena_4,arena_5,arena_6,"
+					.. "side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer,"
 					.. NODES
 					.. ",story_02_depot,story_03_first_artifact,story_04_the_storm,"
 					.. AFTER_SIGNAL

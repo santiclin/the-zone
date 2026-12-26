@@ -350,6 +350,9 @@ local function dropItem(player: Player, uid: any, count: any)
 	if s == nil then
 		return Net.fail("DEAD", "Недоступно")
 	end
+	if s.held then
+		return Net.fail("LOCKED", "Это снаряжение арены")
+	end
 	local inv = s.profile.inventory
 	local item = InventoryCore.get(inv, uid)
 	if item == nil then

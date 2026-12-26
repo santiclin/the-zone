@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Types = require(ReplicatedStorage.Zone.Shared.Types)
 local Items = require(ReplicatedStorage.Zone.Shared.Items)
+local Arena = require(script.Parent.Parent.Data.Arena)
 
 type QuestDef = Types.QuestDef
 type Set = { [string]: boolean }
@@ -16,6 +17,7 @@ export type WorldInfo = {
 	kills: Set, -- "<archetypeId>" и "faction:<id>" из точек спавна
 	items: Set, -- "<itemId>" и "category:<категория>", которые можно добыть
 	shelter: boolean, -- есть ли укрытие от выброса
+	arena: boolean, -- есть ли ворота на ринг
 }
 
 local Reachability = {}
@@ -36,6 +38,9 @@ local function objectiveProblem(kind: string, target: string, world: WorldInfo):
 	elseif kind == "Event" then
 		if target == "EmissionSurvived" then
 			return if world.shelter then nil else "нет укрытия от выброса"
+		end
+		if Arena.get(target) then
+			return if world.arena then nil else "нет ворот арены"
 		end
 		return "неизвестное событие " .. target
 	end

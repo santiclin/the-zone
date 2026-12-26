@@ -129,7 +129,7 @@ local function update(s: Session)
 		return
 	end
 	local pos = root.Position
-	local safe = EnvironmentService.safeZoneAt(pos)
+	local safe = if s.held then nil else EnvironmentService.safeZoneAt(pos) -- на ринге лагерь не лечит
 	s.inSafeZone = safe ~= nil
 	s.safeHeal = if safe then safe.heal else 0
 	s.safeRadClear = if safe then safe.radClear else 0

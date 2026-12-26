@@ -122,6 +122,8 @@ Environmental anomaly hazards with built-in VFX and audio emitters.
   - `TriggerCooldown: number` (seconds before re-arming after trigger, e.g. `2.5..5.0`)
   - `ArtifactSpawnChance: number` (`0.0..1.0`)
   - `ArtifactTier: number` (`1..5`)
+  - `QuietAfter: string?` (ObjectiveId: поле гаснет навсегда, когда игрок выполнил этот шаг `Interact`)
+  - `Quiet: boolean?` (**сервер пишет** `true` у погасшего поля, клиент убирает вид и звук)
   - `IsActive: boolean` (toggled to `false` briefly by server when discharged by a bolt or player; World VFX reacts automatically to `IsActive` and `LastTriggeredAt`!)
   - `LastTriggeredAt: number` (`workspace:GetServerTimeNow()` timestamp written by server on trigger so client/world VFX plays discharge burst)
 
@@ -140,14 +142,14 @@ Searchable crates, wooden boxes, metal lockers, medboxes, and hidden drifter sta
   - `RequiredKeyId: string` (`""` if unlocked)
 
 ### 2.7 `Zone_Trader`
-Interactive trader NPCs (`trader_yakov` in `DriftersCamp`, `trader_lab` "Доктор Вельц" in `Swamps`, `trader_garrison` "Прапорщик Сомов" in `MilitaryBase`).
+Interactive trader NPCs (`trader_yakov` in `DriftersCamp`, `trader_lab` "Доктор Вельц" in `Swamps`, `trader_garrison` "Прапорщик Сомов" in `MilitaryBase`, `trader_skadovsk` "Борода" in `Zaton`).
 - **Instance Type**: `Model` (with `PrimaryPart` = `HumanoidRootPart`, all parts `Anchored = true`)
 - **Attributes**:
-  - `TraderId: string` (`"trader_yakov" | "trader_lab" | "trader_garrison"`)
+  - `TraderId: string` (`"trader_yakov" | "trader_lab" | "trader_garrison" | "trader_skadovsk"`)
   - `DisplayName: string` (e.g. `"Пидорович"`, `"Доктор Вельц"`, `"Прапорщик Сомов"`)
   - `Faction: string` (`"Drifters" | "Researchers" | "Bulwark" | "Scavengers" | "Garrison"`)
   - `RegionId: string`
-  - `InventoryPool: string` (`"village_starter" | "research_lab" | "military_supply"`)
+  - `InventoryPool: string` (`"village_starter" | "research_lab" | "military_supply" | "skadovsk_supply"`)
   - `BuyMultiplier: number` (e.g. `1.0 .. 1.15`)
   - `SellMultiplier: number` (e.g. `0.40 .. 0.60`)
   - `CanRepair: boolean`
@@ -293,6 +295,9 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
   - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
+- **2026-12-26, «Тёмная долина»** (`scripts/studio/dark_valley.luau`): регион `dark_valley`; контейнеры `valley_office_01` (таблица `valley_boss`), `valley_shed_01`, `valley_stash_silo`; `shelter_valley_office`, `find_valley_ledger`, спавны `valley_yard_01`, `valley_shed_01`, `valley_tuskers`, точка событий `ep_valley_yard`, воронка `valley_vortex_01`, костёр `cf_dark_valley`.
+- **2026-12-26, «Свалка»** (`scripts/studio/scrap_hills.luau`): `Region_VehicleGraveyard` расширен до холмов и подписан «Свалка»; зоны `rad_scrap_hill_1..5`, контейнеры `scrap_stash_hill_big`, `scrap_stash_hill_far` (таблица `scrap_hill`), `scrap_diggers_crate`; `find_hot_container`, спавны `scrap_diggers_01`, `scrap_hill_rats`, аномалии `scrap_hill_burner`, `scrap_hill_electro`, костёр `cf_scrap_diggers`. `MutantSpawn_ScrapDogs` перенесён за холмы, радиус 26.
+- **2026-12-26, «Радар» и «Затон»** (`scripts/studio/far_quests.luau`, папки `QuestHooks`): `Trader_Skadovsk` (`trader_skadovsk`) и его места, `find_barge_manifest`, `find_watch_pda`, `find_group_recorder`, `stop_radar_console`, `cut_radar_feeder`, `find_radar_roster`; пси-поля `radar_field_1..4`. У них и у `Anomaly_radar_psi_01` стоит `QuietAfter = cut_radar_feeder`.
 - **2026-12-26, арена** (`scripts/studio/arena.luau`): теги `Zone_Arena` и `Zone_ArenaPoint` (§2.17); `QuestGiver_giver_arena` (`GiverId = giver_arena`) и его места, `Shelter_Arena` (`shelter_arena`). Прежний `Crossroads_SparringYard` перенесён в `ServerStorage.ZoneWorldAssets.Retired`.
 - **2026-12-26, деревня кровососов** (`scripts/studio/hamlet.luau`): регион `bloodsucker_village`, контейнеры `hamlet_house_01`, `hamlet_lair_01` (таблица `hamlet_lair`), `hamlet_stash_tower` (`hamlet_tower`), `Shelter_HamletCellar` (`shelter_hamlet_cellar`), точки мутантов `hamlet_shade_*`, `Anomaly_hamlet_vortex_01` с артефактом.
 - **2026-12-26, стадион** (`scripts/studio/stadium.luau`): маркеры `Loot_prip_stadium_01` (`RequiredKeyId = key_prip_stadium`, таблица `locked_stadium`, `RespawnSeconds = 7200`), `Loot_prip_stash_stadium`, `Shelter_Stadium` (`shelter_res_stadium`), `NpcSpawn_StadiumGate`, `NpcSpawn_StadiumStand`, `Anomaly_prip_electro_02`, `ArtifactSpawn_prip_electro_02`. Ключ гарантированно лежит в `prip_school_01`. Объём региона `residential_district` теперь (570, 180, 400) с центром (335, 75, −1062).
@@ -462,7 +467,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.10 Объекты карты, без которых задания недоступны
 
-- `Zone_Trader`: `trader_yakov`, `trader_lab`, `trader_garrison`. `Zone_QuestGiver`: `giver_medic`, `giver_tower`. `Zone_QuestObject`: `ObjectiveId = "tower_relay"`. Что ещё добавить и где: `docs/map-objects-to-add.md`.
+- `Zone_Trader`: `trader_yakov`, `trader_lab`, `trader_garrison`, `trader_skadovsk`. `Zone_QuestGiver`: `giver_medic`, `giver_tower`. `Zone_QuestObject`: `ObjectiveId = "tower_relay"`. Что ещё добавить и где: `docs/map-objects-to-add.md`.
 - В Studio `ReachabilityService` при старте пишет в Output каждое непроходимое задание и отсутствующего торговца.
 - Имя известного торговца или квестодателя берётся из `Data/Traders`, а не из `DisplayName` маркера, чтобы совпадать с журналом заданий.
 
@@ -481,6 +486,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v7, «Радар», «Затон», «Свалка», «Тёмная долина» (2026-12-26)**: remotes и `ProfileVersion` не менялись. Торговец `trader_skadovsk`, задания `side_zaton_*`, `side_radar_*`, `side_scrap_hot`, `side_valley_ledger`, регион `dark_valley`, таблицы `scrap_hill` и `valley_boss`. `QuestLogic.did(log, defs, kind, target)` отвечает, выполнен ли шаг; по нему `AnomalyService` раз в секунду гасит поля с `QuietAfter`, поэтому после загрузки сохранения они тоже погашены.
 - **v7, новое оружие (2026-12-26)**: remotes и `ProfileVersion` не менялись. Необязательное поле `WeaponStats.launch: LaunchStats` (`kind: "Shell" | "Rocket"`, `speed`, `gravity`): ствол пускает снаряд, `damage` тогда урон взрыва. Сервер создаёт деталь `Shell_Shell` или `Shell_Rocket` с атрибутами `Speed` и `Gravity`, по ним клиент ведёт видимый снаряд. `AttackDef.rare` стал списком `{ { id, chance } }`, выбирает `Npcs.pickWeapon`. Новые id: `pistol_hawk`, `rifle_aks74u`, `rifle_tr301`, `rifle_vintar`, `mg_pkm`, `rifle_gauss`, `launcher_rg6`, `launcher_rpg7` и патроны к ним. Предмет `key_prip_stadium`, таблица `locked_stadium`.
 
 - **v7, статистика (2026-12-26)**: remotes и атрибуты не менялись. События AnalyticsService: валюта `Rubles` (sku: id предмета, `repair_<id>`, `upgrade_<id>`, id задания, `loot`, `death`), воронка новичка из 6 шагов, воронка `Story` по главам, счётчики `Death`, `Kill`, `QuestDone`, `RegionVisited`. Имена событий не менять: по ним копится история. `ZoneDevHook:Invoke("metrics")` показывает последние записи

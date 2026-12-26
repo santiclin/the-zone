@@ -35,7 +35,7 @@ function Economy.sellPrice(def: Types.ItemDef, condition: number?, sellMultiplie
 	if def.category == "Quest" or def.basePrice <= 0 then
 		return 0
 	end
-	local mult = sellMultiplier
+	local mult = sellMultiplier * E.SellPriceScale
 	if attitude == "Friendly" then
 		mult *= 1 + E.FriendlyDiscount * 0.5
 	elseif attitude == "Hostile" then
@@ -66,7 +66,7 @@ end
 
 -- Прибавка к цене продажи за сделанные улучшения: работа окупается только частью.
 function Economy.upgradeResale(value: number, sellMultiplier: number): number
-	return math.floor(value * sellMultiplier * 0.5)
+	return math.floor(value * sellMultiplier * E.SellPriceScale * 0.5)
 end
 
 return Economy

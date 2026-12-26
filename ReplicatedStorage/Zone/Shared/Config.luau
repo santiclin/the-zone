@@ -290,6 +290,7 @@ Config.Events = {
 
 Config.Economy = {
 	SellRatioBase = 0.45,
+	SellPriceScale = 0.25, -- во сколько торговцы режут скупку: главный доход дают задания (решение владельца)
 	FriendlyDiscount = 0.15,
 	HostilePenalty = 0.35,
 	RepairCostRatio = 0.35,

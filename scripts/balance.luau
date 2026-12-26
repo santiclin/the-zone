@@ -118,9 +118,48 @@ local BOXES = {
 	{ "residential_apartment", 11, 1200 }, { "military_armory", 5, 1180 }, { "lab_classified", 2, 1200 },
 	{ "central_legendary", 3, 1200 }, { "locked_armory", 1, 900 }, { "locked_lab", 1, 1200 }, { "locked_ship", 1, 1200 }, { "locked_store", 1, 1200 },
 }
+line("## Урон оружия")
+line()
+line("Целое оружие, обычный патрон, вблизи, без брони цели. Второе число: попадание в голову.")
+line()
+head({ "Оружие", "Урон в тело", "Урон в голову", "Выстрелов в минуту" })
+for _, id in { "knife_field", table.unpack(GUNS) } do
+	local d = Items.get(id)
+	local w = d.weapon
+	local ammo = w.ammoTypes and Items.get(w.ammoTypes[1]).ammo
+	local n = w.pellets or 1
+	row({
+		d.name,
+		("%.0f"):format(Combat.firearmDamage(w, ammo, 1, 0, false) * n),
+		("%.0f"):format(Combat.firearmDamage(w, ammo, 1, 0, true) * n),
+		tostring(w.rpm),
+	})
+end
+line()
+line("## Здоровье врагов")
+line()
+head({ "Кто", "Здоровье", "Защита от пуль", "Хватает попаданий: тело / голова" })
+local everyone = {}
+for _, a in Npcs.all() do
+	table.insert(everyone, a)
+end
+table.sort(everyone, function(a, b)
+	return if a.health == b.health then a.id < b.id else a.health < b.health
+end)
+for _, a in everyone do
+	local h = a.hits
+	row({
+		a.name,
+		tostring(a.health),
+		("%.0f %%"):format(((a.protection and a.protection.Bullet) or 0) * 100),
+		if h then ("%d / %d"):format(h.body, h.head or h.body) else "настоящий урон",
+	})
+end
+line()
+
 line("## Доход с ящиков")
 line()
-line("Продажа по обычной доле 0,5 от цены, отношение нейтральное.")
+line("Продажа торговцу с долей 0,5 и общим множителем скупки `Economy.SellPriceScale`, отношение нейтральное.")
 line()
 head({ "Таблица", "Ящиков", "Выручка с одного, ₽", "Со всех за обход, ₽" })
 local sum = 0

@@ -19,6 +19,7 @@ local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
 local Metrics = require(Lib.Metrics)
 local Markers = require(Lib.Markers)
+local StashLook = require(Lib.StashLook)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
 
@@ -152,17 +153,6 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 	if opts.adornee then
 		holder = opts.adornee
 	else
-		local box = Instance.new("Part")
-		box.Name = "Stash_" .. opts.kind
-		box.Size = if opts.kind == "Supply" then Vector3.new(3, 2, 3) else Vector3.new(1.6, 0.8, 1.2)
-		box.Color = if opts.kind == "Supply"
-			then Color3.fromRGB(70, 90, 60)
-			elseif opts.kind == "Death" then Color3.fromRGB(120, 40, 40)
-			else Color3.fromRGB(110, 90, 60)
-		box.Material = Enum.Material.Fabric
-		box.Anchored = true
-		box.CanCollide = false
-		box.CanQuery = false
 		local at = position or Vector3.zero
 		-- контейнер падает с неба, остальное остаётся на том же этаже, что и игрок
 		local ground: Vector3
@@ -177,9 +167,8 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 			end
 			ground = Markers.below(at, exclude) or at
 		end
-		box.CFrame = CFrame.new(ground + Vector3.new(0, box.Size.Y / 2, 0))
-		box.Parent = folder
-		holder = box
+		local first = drops[1]
+		holder = StashLook.build(opts.kind, first and first.id, ground, roll() * math.pi * 2, folder)
 		ownsHolder = true
 	end
 	holder:SetAttribute("StashKind", opts.kind)

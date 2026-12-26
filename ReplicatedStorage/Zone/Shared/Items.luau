@@ -230,6 +230,218 @@ add({
 -- ============================================================ Патроны
 
 add({
+	id = "pistol_hawk",
+	name = "Пистолет «Чёрный ястреб»",
+	description = "Тяжёлый пистолет под .45. Лягается как мул, зато из нового ствола налётчику хватает одной пули в голову.",
+	category = "Weapon",
+	rarity = "Rare",
+	weight = 1.9,
+	basePrice = 2400,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Secondary",
+		damage = 52,
+		rpm = 170,
+		range = 190,
+		magazine = 8,
+		ammoTypes = { "ammo_45" },
+		reloadTime = 1.9,
+		spread = 2.0,
+		headshotMultiplier = 2.6,
+		conditionLossPerShot = 0.002,
+		automatic = false,
+	},
+})
+
+add({
+	id = "rifle_aks74u",
+	name = "Автомат АКС-74У",
+	description = "Укороченный «Калашников» со складным прикладом. Лёгкий и дешёвый, но дальше ста шагов пули уходят куда хотят.",
+	category = "Weapon",
+	rarity = "Uncommon",
+	weight = 2.7,
+	basePrice = 2700,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 22,
+		rpm = 680,
+		range = 250,
+		magazine = 30,
+		ammoTypes = { "ammo_545" },
+		reloadTime = 2.3,
+		spread = 2.4,
+		headshotMultiplier = 2.1,
+		conditionLossPerShot = 0.0014,
+		automatic = true,
+	},
+})
+
+add({
+	id = "rifle_tr301",
+	name = "Винтовка ТРс 301",
+	description = "Западная автоматическая винтовка под 5.56. Точная и скорострельная, грязи не любит.",
+	category = "Weapon",
+	rarity = "Rare",
+	weight = 3.1,
+	basePrice = 6400,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 28,
+		rpm = 780,
+		range = 450,
+		magazine = 30,
+		ammoTypes = { "ammo_556" },
+		reloadTime = 2.4,
+		spread = 0.9,
+		headshotMultiplier = 2.3,
+		conditionLossPerShot = 0.0022,
+		automatic = true,
+	},
+})
+
+add({
+	id = "rifle_vintar",
+	name = "Винтовка «Винтарь-ВС»",
+	description = "Бесшумная снайперская винтовка на основе «Вала». Десять патронов, оптика и ни одного лишнего звука.",
+	category = "Weapon",
+	rarity = "Epic",
+	weight = 2.9,
+	basePrice = 8200,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 48,
+		rpm = 360,
+		range = 380,
+		magazine = 10,
+		ammoTypes = { "ammo_939" },
+		reloadTime = 2.5,
+		spread = 0.5,
+		headshotMultiplier = 2.9,
+		conditionLossPerShot = 0.002,
+		automatic = true,
+		noise = 0.3,
+	},
+})
+
+add({
+	id = "mg_pkm",
+	name = "Пулемёт ПКМ",
+	description = "Лента на сто патронов и вес, который чувствуешь на каждом шагу. Прижимает к земле целый отряд.",
+	category = "Weapon",
+	rarity = "Epic",
+	weight = 7.7,
+	basePrice = 11000,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 36,
+		rpm = 650,
+		range = 520,
+		magazine = 100,
+		ammoTypes = { "ammo_762" },
+		reloadTime = 6.2,
+		spread = 2.6,
+		headshotMultiplier = 2.2,
+		conditionLossPerShot = 0.0007,
+		automatic = true,
+	},
+})
+
+add({
+	id = "rifle_gauss",
+	name = "Гаусс-пушка",
+	description = "Разгоняет сердечник магнитным полем. Пробивает любую броню, каждый выстрел съедает часть батареи.",
+	category = "Weapon",
+	rarity = "Legendary",
+	weight = 5.6,
+	basePrice = 34000,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 190,
+		rpm = 38,
+		range = 900,
+		magazine = 10,
+		ammoTypes = { "ammo_gauss" },
+		reloadTime = 3.4,
+		spread = 0.12,
+		headshotMultiplier = 3.0,
+		conditionLossPerShot = 0.004,
+		automatic = false,
+		noise = 0.7,
+	},
+})
+
+add({
+	id = "launcher_rg6",
+	name = "Гранатомёт РГ-6 «Бульдог»",
+	description = "Револьверный гранатомёт на шесть выстрелов ВОГ-25. Граната летит дугой и рвётся от удара.",
+	category = "Weapon",
+	rarity = "Epic",
+	weight = 5.6,
+	basePrice = 12500,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 130,
+		rpm = 95,
+		range = 400,
+		magazine = 6,
+		ammoTypes = { "ammo_vog" },
+		reloadTime = 5.2,
+		spread = 1.2,
+		headshotMultiplier = 1.0,
+		conditionLossPerShot = 0.003,
+		automatic = false,
+		launch = { kind = "Shell", speed = 150, gravity = 0.3, radius = 19, penetration = 0.2 },
+	},
+})
+
+add({
+	id = "launcher_rpg7",
+	name = "Гранатомёт РПГ-7",
+	description = "Один выстрел, после которого спорить уже не с кем. Перезаряжать долго, прятаться от взрыва тоже надо успеть.",
+	category = "Weapon",
+	rarity = "Epic",
+	weight = 6.3,
+	basePrice = 9500,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 420,
+		rpm = 20,
+		range = 700,
+		magazine = 1,
+		ammoTypes = { "ammo_og7" },
+		reloadTime = 4.4,
+		spread = 0.7,
+		headshotMultiplier = 1.0,
+		conditionLossPerShot = 0.01,
+		automatic = false,
+		launch = { kind = "Rocket", speed = 240, gravity = 0.03, radius = 28, penetration = 0.6 },
+	},
+})
+
+add({
 	id = "ammo_9x18",
 	name = "Патроны 9x18",
 	description = "Пистолетный патрон. Слаб против брони.",
@@ -292,6 +504,71 @@ add({
 	maxStack = 100,
 	hasCondition = false,
 	ammo = { caliber = "9x39", damageMultiplier = 1.0, penetration = 0.4 },
+})
+
+add({
+	id = "ammo_45",
+	name = "Патроны .45 ACP",
+	description = "Толстая тяжёлая пуля для больших пистолетов. Останавливает хорошо, броню берёт плохо.",
+	category = "Ammo",
+	rarity = "Uncommon",
+	weight = 0.02,
+	basePrice = 6,
+	maxStack = 100,
+	hasCondition = false,
+	ammo = { caliber = ".45 ACP", damageMultiplier = 1.0, penetration = 0.12 },
+})
+
+add({
+	id = "ammo_556",
+	name = "Патроны 5.56x45",
+	description = "Натовский патрон. Бьёт точно и берёт броню чуть лучше нашего 5.45.",
+	category = "Ammo",
+	rarity = "Uncommon",
+	weight = 0.012,
+	basePrice = 9,
+	maxStack = 150,
+	hasCondition = false,
+	ammo = { caliber = "5.56x45", damageMultiplier = 1.0, penetration = 0.32 },
+})
+
+add({
+	id = "ammo_vog",
+	name = "Выстрел ВОГ-25",
+	description = "Осколочная граната для подствольников и «Бульдога». Рвётся от удара.",
+	category = "Ammo",
+	rarity = "Rare",
+	weight = 0.25,
+	basePrice = 95,
+	maxStack = 12,
+	hasCondition = false,
+	ammo = { caliber = "40 мм", damageMultiplier = 1.0, penetration = 0.2 },
+})
+
+add({
+	id = "ammo_og7",
+	name = "Выстрел ПГ-7В",
+	description = "Реактивная граната к РПГ-7. Весит два с лишним килограмма, зато сносит всё в радиусе взрыва.",
+	category = "Ammo",
+	rarity = "Epic",
+	weight = 2.2,
+	basePrice = 340,
+	maxStack = 4,
+	hasCondition = false,
+	ammo = { caliber = "ПГ-7", damageMultiplier = 1.0, penetration = 0.6 },
+})
+
+add({
+	id = "ammo_gauss",
+	name = "Батареи гаусс-пушки",
+	description = "Батарея с металлическими сердечниками. Делали их только в закрытых лабораториях Зоны.",
+	category = "Ammo",
+	rarity = "Legendary",
+	weight = 0.12,
+	basePrice = 170,
+	maxStack = 30,
+	hasCondition = false,
+	ammo = { caliber = "Гаусс", damageMultiplier = 1.0, penetration = 0.95 },
 })
 
 -- ============================================================ Броня
@@ -812,7 +1089,12 @@ add({
 	basePrice = 1100,
 	maxStack = 1,
 	hasCondition = false,
-	mod = { slot = "Muzzle", fits = { "pistol_vektor", "smg_kestrel", "rifle_kvr" }, noise = 0.35, range = 0.85 },
+	mod = {
+		slot = "Muzzle",
+		fits = { "pistol_vektor", "smg_kestrel", "rifle_kvr", "rifle_aks74u", "rifle_tr301" },
+		noise = 0.35,
+		range = 0.85,
+	},
 })
 
 add({
@@ -840,7 +1122,15 @@ add({
 	hasCondition = false,
 	mod = {
 		slot = "Sight",
-		fits = { "smg_kestrel", "rifle_kvr", "dmr_lance", "rifle_val", "shotgun_chaser" },
+		fits = {
+			"smg_kestrel",
+			"rifle_kvr",
+			"dmr_lance",
+			"rifle_val",
+			"shotgun_chaser",
+			"rifle_aks74u",
+			"rifle_tr301",
+		},
 		spread = 0.75,
 	},
 })

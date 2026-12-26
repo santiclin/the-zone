@@ -28,6 +28,13 @@ export type DamageType =
 -- Доля поглощаемого урона 0..1 по типам.
 export type Protection = { [string]: number }
 
+export type LaunchStats = {
+	kind: "Shell" | "Rocket", -- граната по дуге или ракета с двигателем
+	speed: number, -- studs в секунду
+	gravity: number, -- доля обычного падения
+	radius: number, -- радиус взрыва, studs
+	penetration: number, -- сколько пулевой защиты не спасает от осколков
+}
 export type WeaponStats = {
 	kind: "Firearm" | "Melee",
 	slot: WeaponSlot,
@@ -44,6 +51,7 @@ export type WeaponStats = {
 	automatic: boolean,
 	staminaCost: number?, -- для ближнего боя
 	noise: number?, -- множитель слышимости: встроенный глушитель
+	launch: LaunchStats?, -- стреляет снарядом, который летит и взрывается; damage тогда урон взрыва
 }
 
 export type AmmoStats = {

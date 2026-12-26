@@ -39,6 +39,14 @@ SHOTS = {
     "shotgun_hound": [cut("toz34_shoot", 0, 2.0, tail=0.9)],
     "rifle_val": [cut("val_shoot", 0, 0.66, 0.55, 0.3), cut("val_shoot2", 0, 0.66, 0.55, 0.3)],
     "shotgun_chaser": [cut("tm_spas12_shot", 0, 1.7, tail=0.8)],
+    "rifle_vintar": [cut("t_vintorez_shot", peak=0.5, tail=0.2), cut("vintorez_shoot", peak=0.5), cut("vintorez_shoot2", peak=0.5)],
+    "rifle_tr301": [cut("lr300_shoot", tail=0.4), cut("lr300_shoot2", tail=0.4)],
+    "rifle_aks74u": [cut(f"ak74u_shot_{i}", 0, 1.1, tail=0.5) for i in range(4)],
+    "rifle_gauss": [cut("gauss_shoot", 0, 2.7, tail=1.2)],
+    "mg_pkm": [cut("pkm_shot", tail=0.5)],
+    "launcher_rg6": [cut("gen_grenshoot", tail=0.2)],
+    "launcher_rpg7": [cut("rpg7_shoot", 0, 2.3, tail=1.0)],
+    "pistol_hawk": [cut("t_desert_eagle_shot", tail=0.4)],
 }
 SOFT = {
     "pistol": [cut("pb_shoot", peak=0.7)],
@@ -69,6 +77,20 @@ HANDS = {
     "rifle_val": {"magOut": cut("val_reload", 0, 0.3), "magIn": cut("val_reload", 1.36, 1.64), "rack": cut("val_reload", 1.96), "ready": READY(0.55)},
     "shotgun_chaser": {
         "shell1": cut("w1300_load", peak=0.7), "pumpBack": cut("w1300_open", peak=0.75), "pumpFront": cut("w1300_close", peak=0.75), "ready": cut("w1300_close", peak=0.5),
+    },
+    "rifle_vintar": {"magOut": cut("vintorez_reload", 0, 0.22), "magIn": cut("vintorez_reload", 0.96, 1.16), "rack": cut("vintorez_reload", 1.36), "ready": READY(0.55)},
+    "rifle_tr301": {"magOut": cut("lr300_reload", 0, 0.24, 0.75), "magIn": cut("lr300_reload", 1.24, 1.46), "rack": cut("lr300_reload", 2.18), "ready": READY(0.55)},
+    "rifle_aks74u": {"magOut": cut("ak74u_reload", 0.06, 0.3), "magIn": cut("ak74u_reload", 0.66, 0.87), "rack": cut("ak74u_reload", 0.92), "ready": READY(0.55)},
+    "rifle_gauss": {"magOut": cut("gauss_reload", 0, 0.24), "magIn": cut("gauss_reload", 0.76, 1.02), "rack": cut("svu_reload", 2.12), "ready": READY(0.6)},
+    "mg_pkm": {
+        "open": cut("svu_reload", 0.5, 0.72, 0.8), "magOut": cut("g36_reload", 0.08, 0.32), "magIn": cut("g36_reload", 0.88, 1.08), "belt": cut("bm16_reload", 1.2, 1.4, 0.6),
+        "close": cut("svu_reload", 1.42, 1.68), "rack": cut("g36_reload", 1.92), "ready": READY(0.65),
+    },
+    "launcher_rg6": {"open": cut("w1300_open", peak=0.6), "shell1": cut("gen_grenload", peak=0.8), "close": cut("w1300_close", peak=0.75), "ready": READY(0.55)},
+    "launcher_rpg7": {"slide": cut("rpg7_reload", 0, 0.75, 0.6, 0.1), "lock": cut("rpg7_reload", 1.7), "ready": READY(0.6)},
+    "pistol_hawk": {
+        "magOut": cut("walther_reload", 0, 0.3), "magIn": cut("walther_reload", 1.3, 1.66), "slide": cut("usp_draw", 0.68, 0.998),
+        "ready": cut("usp_draw", 0.68, 0.998, 0.6), "dry": cut("pistol_empty", 0, 0.16, 0.7),
     },
 }
 WHIZ = [cut(f"whine_{i}", 0, 0.6, 0.8, 0.25) for i in range(1, 5)]

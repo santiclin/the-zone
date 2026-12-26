@@ -27,7 +27,22 @@ local function head(cells)
 end
 
 local DISTANCE = 40
-local GUNS = { "pistol_vektor", "smg_kestrel", "shotgun_hound", "shotgun_chaser", "rifle_kvr", "rifle_val", "dmr_lance" }
+local GUNS = {
+	"pistol_vektor",
+	"pistol_hawk",
+	"smg_kestrel",
+	"shotgun_hound",
+	"shotgun_chaser",
+	"rifle_aks74u",
+	"rifle_kvr",
+	"rifle_tr301",
+	"rifle_val",
+	"rifle_vintar",
+	"dmr_lance",
+	"mg_pkm",
+	"rifle_gauss",
+}
+local LAUNCHERS = { "launcher_rg6", "launcher_rpg7" }
 local TARGETS = { "mut_gnawer", "bandit_raider", "military_patrol", "mut_tusker", "choir_exo", "mut_behemoth" }
 
 -- Сколько выстрелов (все дробины попали) и сколько секунд от первого выстрела, с перезарядками.
@@ -134,6 +149,17 @@ for _, id in { "knife_field", table.unpack(GUNS) } do
 		("%.0f"):format(Combat.firearmDamage(w, ammo, 1, 0, true) * n),
 		tostring(w.rpm),
 	})
+end
+line()
+line("## Гранатомёты")
+line()
+line("Урон взрыва в центре, к краю радиуса падает до нуля. Точность и голова не важны.")
+line()
+head({ "Оружие", "Урон в центре", "Радиус, studs", "Зарядов", "Перезарядка, с" })
+for _, id in LAUNCHERS do
+	local d = Items.get(id)
+	local w = d.weapon
+	row({ d.name, tostring(w.damage), tostring(w.launch.radius), tostring(w.magazine), tostring(w.reloadTime) })
 end
 line()
 line("## Здоровье врагов")

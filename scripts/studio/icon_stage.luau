@@ -36,6 +36,16 @@ local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 		{ src = { V.shotgun_hound }, turn = side }, { src = { V.rifle_kvr }, turn = side }, { src = { V.dmr_lance }, turn = side },
 		{ src = { V.rifle_val }, turn = side }, { src = { V.shotgun_chaser }, turn = side },
 	} },
+	guns2 = { cols = 3, rows = 3, cells = {
+		{ src = { V.pistol_hawk }, turn = side },
+		{ src = { V.rifle_aks74u }, turn = side },
+		{ src = { V.rifle_tr301 }, turn = side },
+		{ src = { V.rifle_vintar }, turn = side },
+		{ src = { V.mg_pkm }, turn = side },
+		{ src = { V.rifle_gauss }, turn = side },
+		{ src = { V.launcher_rg6 }, turn = side },
+		{ src = { V.launcher_rpg7 }, turn = side },
+	} },
 	goods = { cols = 5, rows = 4, cells = {
 		art("art_cinder"), art("art_shellstone"), art("art_moonglass"), art("art_veinroot"), art("art_stormheart"),
 		art("art_lodestar"), { src = { Q.Equip_Medkit }, turn = three }, { src = { Q.Equip_Bandage }, turn = three }, { src = { Q.Equip_AntiRad }, turn = three }, { src = { Q.Equip_CannedFood }, turn = three },

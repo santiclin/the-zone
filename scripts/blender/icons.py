@@ -179,6 +179,54 @@ def ammo_762():
     box((0, .09, .07), (1.12, .03, .12), s, .01); box((0, -.02, .012), (1.12, .24, .02), s, .005); box((0, -.13, .06), (1.12, .02, .06), s, .005)
 
 
+def ammo_556():
+    def caps():
+        b, t = BRASS(), COPPER()
+        for i in range(9):
+            for j in range(4): cartridge((-.5 + i * .125, -.26 + j * .172, .26), (0, 0, 0), .34, .052, .034, .15, b, t)
+    ammo_box("5,56×45", caps, (.70, .78, .52)); b, t = BRASS(), mat(None, (.08, .22, .07), .4, .5, dirt=.2, bump=.1)
+    cartridge((.02, -.66, .06), (0, H, .25), .44, .056, .036, .17, b, t); cartridge((-.05, -.82, .06), (0, H, -.12), .44, .056, .036, .17, b, t)
+
+
+def ammo_45():
+    def caps():
+        b, t = BRASS(), COPPER()
+        for i in range(7):
+            for j in range(3): cartridge((-.48 + i * .16, -.22 + j * .21, .34), (0, 0, 0), .30, .077, None, .17, b, t)
+    ammo_box(".45", caps, (.95, .50, .36)); b, t = BRASS(), COPPER()
+    cartridge((.25, -.72, .08), (0, H, .5), .33, .082, None, .18, b, t); cartridge((-.35, -.68, .08), (0, H, 2.7), .33, .082, None, .18, b, t)
+
+
+def ammo_vog():
+    ol, st, dk = OLIVE(), STEEL(), BLACK()
+    def grenade(loc, rot):
+        lathe([(0, 0), (.27, 0), (.30, .03), (.30, .36), (.335, .40), (.335, .44), (.30, .47)], st, loc, rot)
+        lathe([(.335, .47), (.335, .55), (.31, .56), (.31, .60), (.335, .61), (.335, .68)], mat(None, (.52, .27, .10), .35, 1, dirt=.3, bump=.12), loc, rot)
+        lathe([(.33, .68), (.33, 1.0), (.30, 1.10), (.23, 1.22), (.15, 1.30)], ol, loc, rot); lathe([(.15, 1.29), (.15, 1.36), (.10, 1.42), (0, 1.43)], dk, loc, rot)
+    grenade((-.42, .1, 0), (0, 0, 0)); grenade((.42, .16, 0), (0, 0, .6)); grenade((-.62, -.62, .335), (0, H, -.12))
+
+
+def ammo_og7():
+    ol, st, dk = OLIVE(), STEEL(), BLACK(); rot = (0, H, .42); at = (-1.7, -.5, 0)
+    lathe([(0, 0), (.12, 0), (.12, .10), (.10, .12), (.10, 1.05), (.16, 1.10), (.16, 1.42), (.20, 1.52), (.34, 1.78), (.36, 1.86), (.36, 2.22), (.34, 2.32), (.24, 2.82), (.13, 3.22), (.10, 3.30)], ol, at, rot)
+    lathe([(.365, 1.88), (.372, 1.90), (.372, 2.18), (.365, 2.20)], dk, at, rot); lathe([(.105, 3.29), (.105, 3.36), (.075, 3.46), (.06, 3.52), (0, 3.54)], st, at, rot)
+    d = Vector((math.cos(.42), math.sin(.42), 0)); q = Vector((-d.y, d.x, 0))
+    for y in (.16, .30): lathe([(.104, y), (.125, y + .01), (.125, y + .05), (.104, y + .06)], st, at, rot)
+    for k in range(4):
+        a = k * H + .5; n = q * math.cos(a) + Vector((0, 0, 1)) * math.sin(a); c = Vector(at) + d * .62 + n * .20
+        o = box((0, 0, 0), (.42, .012, .22), st, .004); o.matrix_world = Matrix.Translation(c) @ Matrix((d, n.cross(d), n)).transposed().to_4x4()
+
+
+def ammo_gauss():
+    dk, cu, st = BLACK(), mat(None, (.55, .24, .10), .3, 1, dirt=.25, bump=.1), WORN()
+    box((0, 0, .52), (.92, .52, 1.0), dk, .06); box((0, 0, 1.06), (.80, .42, .12), dk, .03); box((0, 0, .05), (1.0, .60, .12), dk, .03)
+    for x in (-.22, .22): box((x, 0, 1.14), (.18, .24, .06), cu, .015)
+    box((0, -.262, .55), (.66, .02, .66), mat(None, (.62, .42, .08), .6, .1, dirt=.45), .01); box((0, -.276, .66), (.50, .01, .12), mat(None, (.05, .05, .05), .8), 0)
+    text("Гаусс", (0, -.274, .40), (H, 0, 0), .17, mat(None, (.05, .045, .035), .9))
+    for x in (-.40, .40): box((x, -.262, .55), (.05, .03, .84), st, .01)
+    box((0, -.285, .665), (.44, .008, .07), mat(None, (.05, .35, .8), .4, 0, dirt=0, bump=0, emit=(.10, .55, 1)), 0)
+
+
 def helmet_combat():
     g = mat("Metal", (.42, .50, .30), .55, .3, .9, .55); prof = []
     for i in range(15):
@@ -378,7 +426,7 @@ def key_decoder():
 
 
 # ---------------------------------------------------------------- свет и камера
-VIEW = {"key_mil_armory": (18, 10), "key_lab_safe": (20, 10), "key_prip_store": (14, 10), "key_zaton_chest": (16, 10), "key_lab_access": (16, 8), "loot_tusk": (12, 14), "ammo_762": (24, 12), "mod_sight": (222, 22), "mod_drum": (150, 14), "helmet_combat": (28, 8), "food_bread": (-42, 24), "drink_water": (6, 10), "drink_spirit": (6, 10), "drink_energy": (10, 14), "quest_datapad": (22, 8), "mod_damper": (118, 18), "mod_choke": (130, 22)}
+VIEW = {"key_mil_armory": (18, 10), "key_lab_safe": (20, 10), "key_prip_store": (14, 10), "key_zaton_chest": (16, 10), "key_lab_access": (16, 8), "loot_tusk": (12, 14), "ammo_762": (24, 12), "ammo_vog": (18, 14), "ammo_og7": (8, 24), "ammo_gauss": (30, 16), "mod_sight": (222, 22), "mod_drum": (150, 14), "helmet_combat": (28, 8), "food_bread": (-42, 24), "drink_water": (6, 10), "drink_spirit": (6, 10), "drink_energy": (10, 14), "quest_datapad": (22, 8), "mod_damper": (118, 18), "mod_choke": (130, 22)}
 
 
 def shoot(name):
@@ -406,7 +454,7 @@ bg = next(n for n in sc.world.node_tree.nodes if n.type == "BACKGROUND"); bg.inp
 sc.render.engine = "CYCLES"; gpu(); sc.cycles.samples = 64; sc.cycles.use_denoising = True; sc.render.film_transparent = True
 sc.render.resolution_x = sc.render.resolution_y = 256; sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"
 sc.view_settings.view_transform = "Standard"
-ALL = [ammo_9x18, ammo_12g, ammo_545, ammo_939, ammo_762, helmet_combat, food_bread, drink_water, drink_energy, drink_spirit, med_kit, mod_damper, mod_choke, mod_sight, mod_drum, loot_hide, loot_tusk, loot_scrap, quest_datapad, quest_radio_part, key_mil_armory, key_lab_safe, key_prip_store, key_zaton_chest, key_lab_access, key_decoder]
+ALL = [ammo_9x18, ammo_12g, ammo_545, ammo_939, ammo_762, ammo_556, ammo_45, ammo_vog, ammo_og7, ammo_gauss, helmet_combat, food_bread, drink_water, drink_energy, drink_spirit, med_kit, mod_damper, mod_choke, mod_sight, mod_drum, loot_hide, loot_tusk, loot_scrap, quest_datapad, quest_radio_part, key_mil_armory, key_lab_safe, key_prip_store, key_zaton_chest, key_lab_access, key_decoder]
 want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for f in ALL:
     if want and f.__name__ not in want: continue

@@ -81,17 +81,19 @@ for i, n in enumerate("cinder shellstone moonglass veinroot stormheart lodestar 
 suits = cutout("suits"); D = [crop(cell(dolls, 4, 1, i)) for i in range(4)] + [crop(cell(suits, 4, 1, i)) for i in range(3)]
 for n, d in zip("armor_jacket armor_drifter armor_garrison armor_hazmat armor_raincoat armor_assault armor_exo".split(), D): G[n] = d[: int(d.shape[0] * 0.56)]
 W = {n: crop(cell(guns, 3, 3, i)) for i, n in enumerate("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser".split())}
+guns2 = cutout("guns2")
+W |= {n: crop(cell(guns2, 3, 3, i)) for i, n in enumerate("pistol_hawk rifle_aks74u rifle_tr301 rifle_vintar mg_pkm rifle_gauss launcher_rg6 launcher_rpg7".split())}
 for f in sorted(os.listdir(R + "items")): G[f[:-4]] = crop(read(R + "items/" + f))
 for n, g in W.items(): G[n] = g
 
-N, COLS = 128, 8
+N, COLS = 112, 9  # Roblox ужимает картинки крупнее 1024 px: 9 × 112 = 1008, место на 81 предмет
 names = sorted(G); sheet = np.zeros((N * -(-len(names) // COLS), N * COLS, 4)); index = {}
 for i, n in enumerate(names):
     r, c = divmod(i, COLS); sheet[r * N : (r + 1) * N, c * N : (c + 1) * N] = finish(fit(G[n], N, N)); index[n] = i
 png(R + "icons.png", bleed(sheet)); print("icons", sheet.shape, json.dumps(index))
-sheet = np.zeros((160 * 4, 640, 4))
+sheet = np.zeros((160 * -(-len(W) // 3), 960, 4))
 for i, (n, g) in enumerate(W.items()):
-    r, c = divmod(i, 2); sheet[r * 160 : (r + 1) * 160, c * 320 : (c + 1) * 320] = finish(fit(g[:, ::-1], 320, 160, 0.92, 1.25))
+    r, c = divmod(i, 3); sheet[r * 160 : (r + 1) * 160, c * 320 : (c + 1) * 320] = finish(fit(g[:, ::-1], 320, 160, 0.92, 1.25))
 png(R + "guns.png", bleed(sheet)); print("guns", list(W))
 F = [finish(fit(d, 200, 400, 0.96), 1.18) for d in D]; F += [np.zeros_like(F[0])] * (-len(F) % 4)  # по четыре в ряд
 sheet = np.concatenate([np.concatenate(F[i : i + 4], 1) for i in range(0, len(F), 4)], 0); png(R + "dolls.png", bleed(sheet)); print("dolls", sheet.shape)

@@ -1,21 +1,30 @@
 """Сжимает пальцы вокруг оружия при заданной ладони: грубый хват для ViewModels.luau. Точный правый хват пистолета делает solve_grips.py.
-blender -b --factory-startup --python scripts/blender/fit_left.py -- val|chaser   (сетки из arsenal2.py)
+blender -b --factory-startup --python scripts/blender/fit_left.py -- val|chaser|vintar|... [grip mag bolt cover]   (сетки из arsenal2.py)
 Печатает строки hands и кладёт снимки в art/out/fit_*.png. Левая рука считается зеркалом правой."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from grips import *
-OUT = os.path.join(ROOT, "art", "out"); GUN = sys.argv[-1]
+OUT = os.path.join(ROOT, "art", "out"); GUN, *WANT = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 UNDER = dict(f=(.75, -.35, -.55), n=(.45, .88, 0)); SIDE = dict(f=(.38, .05, -.92), n=(.92, 0, .38)); OVER = dict(f=(.93, -.12, -.3), n=(.12, -1, 0))
 RIGHT = dict(p=(.075, -.40, .17), f=(-.38, -.28, -.88), n=(-.92, 0, -.4), keep=[30, 48, 25])
 G = dict(
     val=dict(right=RIGHT, grip=dict(p=(-.06, -.245, -1.0), **UNDER), mag=dict(p=(-.085, -.62, -.46), only="mag", **SIDE), bolt=dict(p=(-.02, .235, -.25), **OVER)),
     chaser=dict(right=RIGHT, grip=dict(p=(-.05, -.24, -1.2), **UNDER), mag=dict(p=(-.075, -.115, -.05), only="mag", f=(.6, .1, -.8), n=(.62, .75, .2))),
+    vintar=dict(right=RIGHT, grip=dict(p=(-.06, -.245, -1.0), **UNDER), mag=dict(p=(-.085, -.45, -.46), only="mag", **SIDE), bolt=dict(p=(-.02, .235, -.25), **OVER)),
+    tr301=dict(right=RIGHT, grip=dict(p=(-.06, -.185, -.98), **UNDER), mag=dict(p=(-.08, -.62, -.46), only="mag", **SIDE), bolt=dict(p=(-.02, .26, -.24), **OVER)),
+    aks74u=dict(right=RIGHT, grip=dict(p=(-.06, -.245, -.88), **UNDER), mag=dict(p=(-.09, -.60, -.50), only="mag", **SIDE), bolt=dict(p=(-.02, .235, -.32), **OVER)),
+    gauss=dict(right=RIGHT, grip=dict(p=(-.06, -.31, -1.04), **UNDER), mag=dict(p=(-.105, -.45, -.45), only="mag", **SIDE), bolt=dict(p=(-.02, .26, .0), **OVER)),
+    pkm=dict(right=RIGHT, grip=dict(p=(-.06, -.265, -1.12), **UNDER), mag=dict(p=(-.175, -.46, -.56), only="mag", **SIDE), bolt=dict(p=(-.02, .26, .02), **OVER), cover=dict(p=(-.02, .26, .24), **OVER)),
+    rg6=dict(right=RIGHT, grip=dict(p=(-.085, -.34, -1.13), f=(.38, -.2, -.9), n=(.92, 0, .4)), mag=dict(p=(-.10, -.32, -.66), only="mag", f=(.6, .1, -.8), n=(.9, .35, .3))),
+    rpg7=dict(right=RIGHT, grip=dict(p=(-.05, -.13, -.68), **UNDER), mag=dict(p=(-.05, -.12, -1.25), only="mag", **UNDER)),
+    hawk=dict(right=dict(p=(.076, -.296, .399), f=(.087, .114, -.99), n=(-.994, -.063, -.094), keep=[9, 43, 25]), mag=dict(p=(0, -.62, .33), only="mag", f=(.35, 0, -.94), n=(0, 1, 0)), bolt=dict(p=(-.03, .245, .25), **OVER)),
 )[GUN]
 A = Arm(); D = json.load(open(os.path.join(OUT, GUN + "_mesh.json")))
 MAX = (95, 105, 70)
 idx = {b: np.where(A.main == b)[0] for b in A.bones}
 for name, g in G.items():
+    if WANT and name not in WANT: continue
     m = 1 if name == "right" else -1
     V, F, k = [], [], 0
     for key, q in D.items():

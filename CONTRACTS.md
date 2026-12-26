@@ -277,7 +277,7 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
 - **Weapons** (`ReplicatedStorage/Zone/WorldAssets/Weapons`):
   - `PM_Makarov`, `DoubleBarrel_Shotgun`, `AK74U_Rifle`, `VSS_Vintorez`, `Bolt_Throw`
 - **Artifacts** (`ReplicatedStorage/Zone/WorldAssets/Artifacts`):
-  - `art_shellstone` («Скорлупник», Gravity, Tier 1), `art_veinroot` («Жилокорень», Acid, Tier 1), `art_stormheart` («Сердце грозы», Arc, Tier 2), `art_cinder` («Огарок», Thermal, Tier 2), `art_moonglass` («Лунное стекло», Psi/Gravity, Tier 3), `art_lodestar` («Путеводный камень», Central Zone, Tier 5)
+  - 13 моделей `art_*`, имя модели = id предмета. Внутри `Core` (PrimaryPart, невидимая, несёт `PointLight` и `ParticleEmitter`), `Shell`, при необходимости `Glass` и `Glow`; атрибуты `Tier`, `AnomalyType`, `DisplayName` справочные. Кто где рождается, решает `Data/Anomalies.luau`. Ставит `scripts/studio/artifacts.luau`
 - **Equipment** (`ReplicatedStorage/Zone/WorldAssets/Equipment`):
   - `Equip_Medkit`, `Equip_Bandage`, `Equip_AntiRad`, `Equip_GeigerDetector` («Дозиметр ДП-5»), `Equip_GasMask`, `Equip_Backpack`, `Equip_CannedFood` («Консервы»)
 - **Anomalies** (`ReplicatedStorage/Zone/WorldAssets/Anomalies`):
@@ -473,6 +473,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v7, артефакты (2026-12-26)**: remotes не менялись. Новые id: `art_battery`, `art_droplet`, `art_twist`, `art_nightstar`, `art_bubble`, `art_goldfish`, `art_soul`. Пока сумма `radiationPerSecond` надетых больше нуля, `RadiationDecayPerSecond` не действует. Защита артефакта может быть отрицательной (до −50 %). `Zone_ArtifactSpawn` ставит находку на пол под меткой, высота метки больше не важна
 - **v7, «Вал» и «Чейзер» (2026-12-26)**: remotes не менялись, `ProfileVersion = 4`. Предметы `rifle_val`, `shotgun_chaser`, `ammo_939` (калибр `9x39`). `WeaponStats.noise: number?` — множитель слышимости выстрела для NPC, перемножается с глушителем. `AttackDef.rare: { id, chance }?` — другой ствол у части NPC. Атрибут модели NPC `ZoneWeapon` теперь решает и то, какое оружие лежит на теле и какой id приходит в `ShotFired`. Сетки: `WorldAssets.ViewWeapons.rifle_val` и `.shotgun_chaser`, части `body`, `bolt`, `mag`; у «Чейзера» `bolt` — цевьё, `mag` — патрон в руке.
 - **v7, война, улучшения, проверка запросов (2026-12-26)**: функция `Upgrade`, поле `TraderView.upgrades`, событие `WarSync`, поле `FullSync.war`. В сохранении новые необязательные поля `inventory.items[uid].upgrades` и `points` (id точки → группировка). Сервер проверяет расстояние до каждой подсказки (`Markers.triggered`) и не принимает точку выстрела за стеной. Смена снаряжения во время перезарядки шлёт `ReloadState(false)`. «Новая игра» сбрасывает отряды, точки, прилавки и ящики (`PlayerService.Reset`).
 

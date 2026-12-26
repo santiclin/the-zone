@@ -66,6 +66,7 @@ end
 -- Что из чего ставилось (исходники: сгенерированные риги в Workspace, после установки удалены):
 -- T.person("A Yakov", "NPCModels", "Trader_Yakov", 5.4, "Calm")
 -- T.person("A Scientist", "NPCModels", "Researcher_Scientist", 5.4, "Calm")
+-- T.person("A Nika", "NPCModels", "Drifter_Medic", 5.2, "Calm")
 -- T.person("A Crawler", "MutantModels", "Crawler", 5.1, "Hunter")
 -- T.beast("G_Tusker_autosetup", "Tusker", 5.4), T.beast("G_Gnawer_autosetup", "Gnawer", 3.2, Color3.fromRGB(176, 150, 130))
 return T

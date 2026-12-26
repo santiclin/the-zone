@@ -21,7 +21,8 @@ local Tags = {
 	Portal = "Zone_Portal", -- PortalId, TargetPortalId, DisplayName, InteractionText, RequiresKeyId
 
 	-- Дополнения сервера (запрошены у Неона, CONTRACTS.md §5.7) ------------
-	Actor = "Zone_Actor", -- неподвижный персонаж карты с анимацией: Gait
+	Actor = "Zone_Actor", -- персонаж карты с анимацией: Gait, [server] ZoneAct
+	ActorPost = "Zone_ActorPost", -- место, где персонаж карты чем-то занят: Actor, Order, Act, Stay
 	QuestGiver = "Zone_QuestGiver", -- GiverId, DisplayName
 	EventPoint = "Zone_EventPoint", -- EventPointId (точки сброса припасов и появления стай)
 

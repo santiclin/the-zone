@@ -6,7 +6,7 @@ local CAST = {
 	Trader_Yakov = { "Trader_Yakov" },
 	Trader_Lab = { "Researcher_Scientist", "Researcher_Medic" },
 	Trader_Garrison = { "Military_Trooper" },
-	QuestGiver_giver_medic = { "Researcher_Medic" },
+	QuestGiver_giver_medic = { "Drifter_Medic", "Researcher_Medic" },
 	QuestGiver_giver_tower = { "Drifter_Veteran" },
 	QuestGiver_TavernKeeper = { "Tavern_Keeper", "Trader_Yakov" },
 }
@@ -17,7 +17,8 @@ for name, options in CAST do
 	for _, o in options do
 		source = source or models:FindFirstChild(o) :: Model?
 	end
-	if not (npc and source) then
+	-- кто сидит (Пидорович), того не трогать: посадка сделана вручную
+	if not (npc and source) or npc:GetAttribute("Gait") == "Sit" then
 		table.insert(out, name .. ": пропущен")
 		continue
 	end
@@ -57,6 +58,9 @@ for name, options in CAST do
 	end
 	newRoot.Transparency = 1
 	newHum.DisplayName = hum.DisplayName
+	if name == "QuestGiver_giver_medic" then
+		npc:SetAttribute("DisplayName", "Фельдшер Ника")
+	end
 	newHum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	npc:ClearAllChildren()
 	for _, c in new:GetChildren() do

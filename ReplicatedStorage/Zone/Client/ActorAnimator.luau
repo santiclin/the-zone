@@ -71,6 +71,9 @@ type Actor = {
 	lift: { number },
 	liftGoal: { number },
 	slopeGoal: { CFrame },
+	act: Act?, -- последнее занятие
+	busy: number, -- 0 стоит без дела, 1 занят
+	busyRate: number,
 	debt: number, -- время, накопленное за пропущенные кадры
 }
 
@@ -103,6 +106,21 @@ local ELBOW_LEFT = Vector3.new(-1, -3, -0.4)
 -- Стрелковая стойка: левое плечо вперёд, голова смотрит на цель и чуть наклонена к прикладу.
 local BLADE = CFrame.Angles(math.rad(-6), math.rad(-28), 0)
 local CHEEK = CFrame.Angles(math.rad(-4), 0, math.rad(-7))
+
+-- Занятия персонажей карты (атрибут ZoneAct): куда идут кисти в осях корпуса, как наклонён корпус и голова.
+type Act = { left: CFrame?, right: CFrame?, bend: number, head: number, drift: Vector3, pace: number }
+local ACTS: { [string]: Act } = {
+	-- руки над столом или над больным
+	Work = { left = CFrame.new(-0.42, -1.45, -1.35), right = CFrame.new(0.42, -1.45, -1.4), bend = 0.3, head = -0.5, drift = Vector3.new(0.14, 0.07, 0.12), pace = 2.1 },
+	-- левая держит блокнот, правая пишет
+	Write = { left = CFrame.new(-0.3, -0.95, -1.05), right = CFrame.new(0.12, -0.85, -1.1), bend = 0.08, head = -0.45, drift = Vector3.new(0.07, 0.02, 0.03), pace = 7 },
+	-- греет руки
+	Warm = { left = CFrame.new(-0.35, -1.1, -1.45), right = CFrame.new(0.35, -1.1, -1.45), bend = 0.14, head = -0.3, drift = Vector3.new(0.05, 0.04, 0.05), pace = 1.6 },
+	-- гарнитура у уха
+	Radio = { right = CFrame.new(0.72, 0.55, -0.3), bend = 0.02, head = -0.1, drift = Vector3.new(0.01, 0.02, 0.01), pace = 1 },
+	-- рука у подбородка
+	Think = { right = CFrame.new(0.12, 0.12, -0.78), left = CFrame.new(0.35, -0.95, -0.72), bend = 0.03, head = -0.12, drift = Vector3.new(0.015, 0.02, 0.01), pace = 0.9 },
+}
 
 -- Всё ли тело вооружённого человека уже пришло на клиент. Без кисти или плеча рука осталась бы висеть мимо оружия.
 local NEEDED: { [string]: { string } } = {
@@ -469,6 +487,23 @@ local function start()
 			end
 		end
 
+		-- занятие персонажа карты: наклон корпуса и взгляд на руки
+		local doing = actor.model:GetAttribute("ZoneAct")
+		local act = if type(doing) == "string" and not actor.hold then ACTS[doing] else nil
+		if act then
+			actor.act = act
+		end
+		actor.busy, actor.busyRate = Motion.damp(actor.busy, actor.busyRate, if act then 1 else 0, 0.4, dt)
+		local busy = math.clamp(actor.busy, 0, 1) * (1 - going)
+		local duty = actor.act
+		if duty and busy > 0.01 then
+			pose.rot[1] = CFrame.Angles(-duty.bend * 0.4 * busy, 0, 0) * pose.rot[1]
+			pose.rot[2] = CFrame.Angles(-duty.bend * 0.6 * busy, 0, 0) * pose.rot[2]
+			local glance = math.noise(actor.clock * 0.35, 9) * 0.5
+			o.head = (o.head or CFrame.identity):Lerp(CFrame.Angles(0, glance, 0) * CFrame.Angles(duty.head, 0, 0), busy)
+			o.headWeight = math.max(o.headWeight, busy * 0.9)
+		end
+
 		local pelvis, chest = Body.trunk(rig, pose, o)
 
 		local held, hands = actor.hold, actor.hands
@@ -497,6 +532,23 @@ local function start()
 			hands.weight[2] = 1 - resting
 			hands.pole[1] = chest * ELBOW_LEFT
 			hands.pole[2] = chest * (if held.single then ELBOW_HANGING:Lerp(ELBOW_RIGHT, alert) else ELBOW_RIGHT)
+		elseif hands then
+			hands.weight[1], hands.weight[2] = 0, 0
+			if duty and busy > 0.01 then
+				for i = 1, 2 do
+					local goal = if i == 1 then duty.left else duty.right
+					if goal then
+						-- кисти движутся вразнобой и с остановками
+						local beat = actor.clock * duty.pace + i * 2.1
+						local rest = math.clamp(math.noise(actor.clock * 0.4, i * 7) * 2 + 0.7, 0.1, 1)
+						local drift = duty.drift * Vector3.new(math.sin(beat), math.sin(beat * 1.7 + 1), math.cos(beat * 0.8)) * rest
+						hands.target[i] = chest * CFrame.new(drift) * goal
+						hands.weight[i] = busy
+					end
+				end
+				hands.pole[1] = chest * Vector3.new(-1.7, -2.2, 0.8)
+				hands.pole[2] = chest * Vector3.new(1.7, -2.2, 0.8)
+			end
 		end
 		Body.arms(rig, pose, chest, hands)
 		return pelvis
@@ -591,7 +643,10 @@ local function start()
 				seated = seated,
 				pose = Motion.pose(),
 				hold = held,
-				hands = if held then { target = {}, pole = { Vector3.zero, Vector3.zero }, weight = { 0, 0 } } else nil,
+				hands = if rig then { target = {}, pole = { Vector3.zero, Vector3.zero }, weight = { 0, 0 } } else nil,
+				act = nil,
+				busy = 0,
+				busyRate = 0,
 				options = {
 					floor = 0,
 					base = CFrame.identity,
@@ -720,6 +775,10 @@ local function start()
 			end
 			if me and me.Character then
 				table.insert(skip, me.Character)
+			end
+			-- персонажи карты стоят не в ZoneNpcs: без этого стопа ловит собственную ногу и поднимается на неё
+			for model in actors do
+				table.insert(skip, model)
 			end
 			ground.FilterDescendantsInstances = skip
 		end

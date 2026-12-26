@@ -43,7 +43,7 @@ local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 	} },
 	dolls = { cols = 4, rows = 1, cells = { npc("Drifter_Rookie", false), npc("Drifter_Veteran", false), npc("Military_Trooper", false), npc("Researcher_Scientist", false) } },
 	faces = { cols = 4, rows = 2, cells = {
-		npc("Trader_Yakov", true), npc("Tavern_Keeper", true), npc("Researcher_Medic", true), npc("Researcher_Scientist", true),
+		npc("Trader_Yakov", true), npc("Tavern_Keeper", true), npc("Drifter_Medic", true), npc("Researcher_Scientist", true),
 		npc("Military_Trooper", true), npc("Drifter_Veteran", true), npc("Drifter_Rookie", true), npc("Bandit_Scout", true),
 	} },
 }

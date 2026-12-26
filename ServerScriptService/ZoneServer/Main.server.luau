@@ -21,6 +21,7 @@ local order: { ModuleScript } = {
 	Services.ThrowService,
 	Services.QuestService,
 	Services.TraderService,
+	Services.RoutineService,
 	Services.WorldEventService,
 	Services.ALifeService,
 	Services.RespawnService,

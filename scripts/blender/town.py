@@ -72,7 +72,7 @@ class Wall:
     def fill(s, x0, z0, x1, z1, kind, d):
         k, m = s.k, s.k(s.mat); w, h, cx, cz = x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2
         A = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
-        for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]): m.face([s.at(ax, az), s.at(ax, az, -d), s.at(bx, bz, -d), s.at(bx, bz)], Q)
+        for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]): m.face([s.at(bx, bz), s.at(bx, bz, -d), s.at(ax, az, -d), s.at(ax, az)], Q)  # откос лицом внутрь проёма: наизнанку его не видно, в доме щели
         if kind == "open": return
         if kind == "loggia":
             s.quad(k("Plaster"), x0, z0, x1, z1, -d)
@@ -524,7 +524,7 @@ for o in objs:
     m = o.name.split("__")[1]
     if m not in mats: mats[m] = bpy.data.materials.new(m); mats[m].diffuse_color = (*C_[m], 1)
     o.data.materials.clear(); o.data.materials.append(mats[m])
-sc = bpy.context.scene; sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.light = "STUDIO"; sc.display.shading.color_type = "MATERIAL"; sc.display.shading.show_cavity = True; sc.display.shading.show_shadows = True; sc.render.resolution_x, sc.render.resolution_y = 1000, 800
+sc = bpy.context.scene; sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.light = "STUDIO"; sc.display.shading.color_type = "MATERIAL"; sc.display.shading.show_cavity = True; sc.display.shading.show_backface_culling = True; sc.display.shading.show_shadows = True; sc.render.resolution_x, sc.render.resolution_y = 1000, 800
 cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.clip_end = 2000; cam.data.lens = 40
 for name, L in items.items():
     for o in objs: o.hide_render = o not in L

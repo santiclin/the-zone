@@ -15,7 +15,7 @@ export type PointDef = {
 local defs: { PointDef } = {
 	{
 		id = "point_scrap",
-		name = "Свалка техники",
+		name = "Свалка",
 		region = "vehicle_graveyard",
 		x = 335,
 		y = 15,

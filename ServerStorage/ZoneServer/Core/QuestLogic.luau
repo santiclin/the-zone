@@ -119,6 +119,30 @@ function QuestLogic.isComplete(def: QuestDef, progress: QuestProgress, countOf: 
 	return true
 end
 
+-- Сделана ли цель хоть в одном взятом или сданном задании. По этому карта помнит, что игрок в ней изменил.
+function QuestLogic.did(
+	log: QuestLog,
+	defs: { [string]: QuestDef },
+	kind: Types.QuestObjectiveKind,
+	target: string
+): boolean
+	for id, def in defs do
+		local progress = log.active[id]
+		local completed = log.completed[id] ~= nil
+		if not completed and progress == nil then
+			continue
+		end
+		for i, obj in def.objectives do
+			if obj.kind == kind and obj.target == target then
+				if completed or (progress and (progress.progress[i] or 0) >= obj.count) then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 -- Зарегистрировать игровое событие. keys — все ключи, которыми может совпасть цель
 -- (например, для убийства: {"mut_gnawer", "faction:Mutants"}). Возвращает изменённые квесты.
 function QuestLogic.record(

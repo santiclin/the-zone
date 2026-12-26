@@ -81,6 +81,19 @@ tables.scrap_tech = {
 	},
 }
 
+-- Вершины радиоактивных холмов: туда лезут с антирадом, поэтому и лежит там не хлам.
+tables.scrap_hill = {
+	rolls = { 2, 3 },
+	guaranteed = { e("med_antirad", 1, 2, 1) },
+	entries = {
+		e("loot_scrap", 3, 6, 8),
+		e("ammo_939", 10, 20, 4),
+		e("ammo_12g", 6, 14, 4),
+		e("med_kit_army", 1, 1, 3),
+		e("art_veinroot", 1, 1, 1),
+	},
+}
+
 tables.factory_industrial = {
 	rolls = { 2, 3 },
 	entries = {
@@ -267,6 +280,22 @@ tables.hamlet_tower = {
 		e("food_canned", 1, 2, 4),
 		e("ammo_939", 10, 20, 3),
 		e("rifle_vintar", 1, 1, 1, { 0.5, 0.9 }),
+	},
+}
+
+-- Сундук главаря в конторе «Тёмной долины».
+tables.valley_boss = {
+	rolls = { 2, 3 },
+	guaranteed = {
+		e("med_kit_army", 1, 1, 1),
+		e("ammo_545", 30, 60, 1),
+	},
+	entries = {
+		e("ammo_12g", 10, 24, 5),
+		e("ammo_762", 10, 30, 4),
+		e("ammo_556", 20, 40, 3),
+		e("helmet_combat", 1, 1, 1, { 0.5, 0.9 }),
+		e("art_veinroot", 1, 1, 1),
 	},
 }
 

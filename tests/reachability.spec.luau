@@ -24,6 +24,7 @@ return function(H)
 				"giver_tower",
 				"giver_tavern",
 				"giver_arena",
+				"trader_skadovsk",
 			}),
 			regions = set({
 				"research_institute",
@@ -36,6 +37,9 @@ return function(H)
 				"dead_forest",
 				"underground_lab",
 				"central_zone",
+				"zaton",
+				"radar",
+				"dark_valley",
 			}),
 			objectives = set({
 				"steal_institute_docs",
@@ -57,8 +61,24 @@ return function(H)
 				"recover_btr_radio",
 				"recover_depth_docs",
 				"recover_mi8_box",
+				"find_barge_manifest",
+				"find_watch_pda",
+				"find_group_recorder",
+				"stop_radar_console",
+				"cut_radar_feeder",
+				"find_radar_roster",
+				"find_hot_container",
+				"find_valley_ledger",
 			}),
-			kills = set({ "mut_behemoth", "mut_gnawer", "mut_tusker", "faction:Scavengers" }),
+			kills = set({
+				"mut_bloater",
+				"mut_crawler",
+				"mut_puppeteer",
+				"mut_behemoth",
+				"mut_gnawer",
+				"mut_tusker",
+				"faction:Scavengers",
+			}),
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
 			shelter = true,
 			arena = true,
@@ -78,8 +98,10 @@ return function(H)
 	local AFTER_SIGNAL = "story_05_signal,story_06_dispatch_log,story_07_forest_beacon,story_08_decoder,story_09_depth,"
 		.. "story_10_drifters,story_10_garrison,story_10_researchers,story_11_open_air,story_11_silence,story_11_tuned"
 
-	-- цепочка «Четыре рубильника»; ids по алфавиту, узлы выдаёт Вельц
-	local NODES = "side_node_beta,side_node_gamma,side_reactor_heart"
+	-- «Радар» идёт после маяка в лесу, «Затон» после бури; рубильники стоят в алфавите между ними
+	local RADAR = "side_radar_burner,side_radar_group,side_radar_puppeteer,side_radar_roster"
+	local ZATON = "side_zaton_barge,side_zaton_parcel,side_zaton_shore,side_zaton_watch"
+	local LATE = "side_node_beta,side_node_gamma," .. RADAR .. ",side_reactor_heart"
 
 	describe("Reachability", function()
 		it("all quests pass on a complete map", function()
@@ -91,7 +113,7 @@ return function(H)
 			w.objectives.tower_relay = nil
 			w.npcs.trader_lab = nil
 			w.npcs.trader_garrison = nil
-			expect(blocked(w)).toBe("side_control_room,side_lab_samples," .. NODES .. "," .. AFTER_SIGNAL)
+			expect(blocked(w)).toBe("side_control_room,side_lab_samples," .. LATE .. "," .. AFTER_SIGNAL)
 		end)
 
 		it("a blocked quest blocks everything after it", function()
@@ -100,7 +122,9 @@ return function(H)
 			expect(blocked(w)).toBe(
 				"arena_1,arena_2,arena_3,arena_4,arena_5,arena_6,"
 					.. "side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer,"
-					.. NODES
+					.. LATE
+					.. ",side_scrap_hot,side_valley_ledger,"
+					.. ZATON
 					.. ",story_02_depot,story_03_first_artifact,story_04_the_storm,"
 					.. AFTER_SIGNAL
 			)
@@ -109,7 +133,9 @@ return function(H)
 		it("emission quest needs a shelter", function()
 			local w = fullWorld()
 			w.shelter = false
-			expect(blocked(w)).toBe("side_control_room,story_04_the_storm," .. AFTER_SIGNAL)
+			expect(blocked(w)).toBe(
+				"side_control_room," .. RADAR .. "," .. ZATON .. ",story_04_the_storm," .. AFTER_SIGNAL
+			)
 		end)
 
 		it("keys come from quests and from boxes that can be opened", function()

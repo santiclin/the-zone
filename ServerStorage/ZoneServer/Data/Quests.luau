@@ -307,7 +307,7 @@ branch({
 			target = "recover_btr_radio",
 			count = 1,
 			text = "Снять рацию с бронемашины",
-			hint = "Свалка техники к северо-востоку от лагеря. Ищите колонну бронемашин",
+			hint = "Свалка к северо-востоку от лагеря. Ищите колонну бронемашин",
 		},
 	},
 	rewards = { money = 2500, reputation = { Drifters = 200, Garrison = -150 } },
@@ -740,6 +740,243 @@ add({
 		},
 	},
 	rewards = { money = 7000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },
+})
+
+-- ============================================================ «Затон»: «Скадовск» и его берега
+
+add({
+	id = "side_scrap_hot",
+	title = "Горячий груз",
+	description = "Пидорович вспомнил про свинцовый контейнер, который кто-то закопал на «Свалке» и не вернулся. Лежит он на самом большом холме, а холм звенит так, что счётчик захлёбывается.",
+	giver = "trader_yakov",
+	story = false,
+	requires = { "story_02_depot" },
+	objectives = {
+		{
+			kind = "Interact",
+			target = "find_hot_container",
+			count = 1,
+			text = "Забрать контейнер с вершины",
+			hint = "Самый высокий холм «Свалки», восточнее бронемашин. Возьмите антирад и не задерживайтесь",
+		},
+	},
+	rewards = { money = 1100, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 30 } },
+})
+
+add({
+	id = "side_valley_ledger",
+	title = "Долговая тетрадь",
+	description = "Банда из «Тёмной долины» собирает дань с бродяг и всё пишет в тетрадь. Матвей хочет, чтобы тетради не стало: нет записи, нет и долга.",
+	giver = "giver_tavern",
+	story = false,
+	requires = { "story_02_depot" },
+	objectives = {
+		{
+			kind = "Reach",
+			target = "dark_valley",
+			count = 1,
+			text = "Дойти до «Тёмной долины»",
+			hint = "Старая ферма за заводом, на восток по грунтовке",
+		},
+		{
+			kind = "Interact",
+			target = "find_valley_ledger",
+			count = 1,
+			text = "Забрать тетрадь из конторы",
+			hint = "Кирпичная контора колхоза, стол главаря. Банда держит двор, заходить можно и в обход",
+		},
+	},
+	rewards = { money = 1900, items = { { id = "ammo_545", count = 60 } }, reputation = { Drifters = 60 } },
+})
+
+add({
+	id = "side_zaton_parcel",
+	title = "Посылка на «Скадовск»",
+	description = "Матвей держит связь с Бородой, хозяином сухогруза на «Затоне». Связь кончилась вместе с последним курьером. Дойдите до «Скадовска» и передайте, что бар ещё стоит.",
+	giver = "giver_tavern",
+	story = false,
+	requires = { "story_04_the_storm" },
+	objectives = {
+		{
+			kind = "Reach",
+			target = "zaton",
+			count = 1,
+			text = "Дойти до «Затона»",
+			hint = "Север карты, за жилым районом Припяти",
+		},
+		{
+			kind = "Talk",
+			target = "trader_skadovsk",
+			count = 1,
+			text = "Поговорить с Бородой",
+			hint = "Борода в кубрике «Скадовска». На палубу ведёт трап с западного берега",
+		},
+	},
+	rewards = { money = 1200, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 40 } },
+})
+
+add({
+	id = "side_zaton_shore",
+	title = "Чистый берег",
+	description = "Пузыри облюбовали южный берег и ползут к трапу. Борода платит за каждого, кто больше не ползёт.",
+	giver = "trader_skadovsk",
+	story = false,
+	requires = { "side_zaton_parcel" },
+	objectives = {
+		{
+			kind = "Kill",
+			target = "mut_bloater",
+			count = 3,
+			text = "Убить трёх пузырей",
+			hint = "Держатся на южном берегу «Затона», за баржей",
+		},
+	},
+	rewards = { money = 1400, items = { { id = "ammo_12g", count = 24 } }, reputation = { Drifters = 40 } },
+})
+
+add({
+	id = "side_zaton_barge",
+	title = "Последний рейс",
+	description = "Баржа стоит на мели с самой аварии. Борода уверен, что везла она не щебень, и хочет увидеть накладную.",
+	giver = "trader_skadovsk",
+	story = false,
+	requires = { "side_zaton_shore" },
+	objectives = {
+		{
+			kind = "Interact",
+			target = "find_barge_manifest",
+			count = 1,
+			text = "Забрать накладную с баржи",
+			hint = "Баржа у южного берега «Затона». Накладная на палубе, перед рубкой",
+		},
+	},
+	rewards = { money = 1800, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 50 } },
+})
+
+add({
+	id = "side_zaton_watch",
+	title = "Ночная вахта",
+	description = "По накладной груз сняли и унесли на северный берег. Туда же ушёл Гребень с двумя вахтенными, и третью ночь его фонарь не мигает. Там, где он стоял, теперь ползуны.",
+	giver = "trader_skadovsk",
+	story = false,
+	requires = { "side_zaton_barge" },
+	objectives = {
+		{
+			kind = "Kill",
+			target = "mut_crawler",
+			count = 3,
+			text = "Убить трёх ползунов",
+			hint = "Северный берег «Затона», по ту сторону воды",
+		},
+		{
+			kind = "Interact",
+			target = "find_watch_pda",
+			count = 1,
+			text = "Найти КПК Гребня",
+			hint = "У погасшего костра на северном берегу",
+		},
+	},
+	rewards = {
+		money = 2800,
+		items = { { id = "med_kit_army", count = 1 }, { id = "ammo_545", count = 90 } },
+		reputation = { Drifters = 80 },
+	},
+})
+
+-- ============================================================ «Радар»: антенна, которая зовёт
+
+add({
+	id = "side_radar_group",
+	title = "Рыжий лес",
+	description = "Гена поймал позывной группы Лося: одна и та же фраза, каждые сорок секунд, четвёртые сутки. Передают из Рыжего леса, у самой антенны. Живые так не говорят.",
+	giver = "giver_tower",
+	story = false,
+	requires = { "story_07_forest_beacon" },
+	objectives = {
+		{
+			kind = "Reach",
+			target = "radar",
+			count = 1,
+			text = "Дойти до «Радара»",
+			hint = "Северо-запад карты, дальше военной базы и Мёртвого леса",
+		},
+		{
+			kind = "Interact",
+			target = "find_group_recorder",
+			count = 1,
+			text = "Найти рацию группы Лося",
+			hint = "Стоянка в Рыжем лесу, к югу от забора. Лес фонит: возьмите антирад",
+		},
+	},
+	rewards = { money = 2200, items = { { id = "med_antirad", count = 3 } }, reputation = { Drifters = 60 } },
+})
+
+add({
+	id = "side_radar_burner",
+	title = "Выжигатель",
+	description = "Лось записал всё: антенна включена, и чем ближе к ней, тем меньше хочется уходить. Перед ней стоят пси-поля. Остановите передачу на пульте и снимите питание, тогда поля погаснут.",
+	giver = "giver_tower",
+	story = false,
+	requires = { "side_radar_group" },
+	objectives = {
+		{
+			kind = "Interact",
+			target = "stop_radar_console",
+			count = 1,
+			text = "Остановить передачу на пульте",
+			hint = "Пульт в аппаратной, длинном доме слева от дороги. Двор держит Хор",
+		},
+		{
+			kind = "Interact",
+			target = "cut_radar_feeder",
+			count = 1,
+			text = "Обесточить антенну",
+			hint = "Рубильник в щитовой под самой антенной. Между пси-полями есть просвет",
+		},
+	},
+	rewards = {
+		money = 4500,
+		items = { { id = "med_kit_army", count = 2 } },
+		reputation = { Drifters = 120, Researchers = 60 },
+	},
+})
+
+add({
+	id = "side_radar_puppeteer",
+	title = "Кукловод",
+	description = "Антенна молчит, а люди у забора всё равно идут на север. Вельц считает, что там остался приёмник, и этот приёмник живой.",
+	giver = "trader_lab",
+	story = false,
+	requires = { "side_radar_burner" },
+	objectives = {
+		{
+			kind = "Kill",
+			target = "mut_puppeteer",
+			count = 1,
+			text = "Убить кукловода",
+			hint = "Рыжий лес, к западу от двора «Радара». Бьёт на расстоянии: держите между вами дерево",
+		},
+	},
+	rewards = { money = 3800, items = { { id = "art_moonglass", count = 1 } }, reputation = { Researchers = 100 } },
+})
+
+add({
+	id = "side_radar_roster",
+	title = "Полроты",
+	description = "Полроты Сомова ушло на музыку в лес. Последней стояла рота, что охраняла «Радар». Прапорщику нужен ротный журнал: кого считать живым, а кого вычеркнуть.",
+	giver = "trader_garrison",
+	story = false,
+	requires = { "story_07_forest_beacon" },
+	objectives = {
+		{
+			kind = "Interact",
+			target = "find_radar_roster",
+			count = 1,
+			text = "Забрать ротный журнал",
+			hint = "Казарма «Радара», стол в дальнем углу",
+		},
+	},
+	rewards = { money = 2600, items = { { id = "ammo_545", count = 90 } }, reputation = { Garrison = 80 } },
 })
 
 -- ============================================================ арена: бои описаны в Data/Arena

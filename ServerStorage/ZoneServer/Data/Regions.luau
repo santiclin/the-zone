@@ -69,7 +69,7 @@ add({
 })
 add({
 	id = "vehicle_graveyard",
-	name = "Свалка техники",
+	name = "Свалка",
 	x = 360,
 	y = 14,
 	z = -260,
@@ -83,7 +83,7 @@ add({
 	y = 16,
 	z = -640,
 	tier = 2,
-	links = { "residential_district", "crossroads_hub" },
+	links = { "residential_district", "crossroads_hub", "dark_valley" },
 })
 add({
 	id = "military_base",
@@ -138,6 +138,15 @@ add({
 	z = -786,
 	tier = 4,
 	links = { "military_base", "radar" },
+})
+add({
+	id = "dark_valley",
+	name = "Тёмная долина",
+	x = 624,
+	y = 16,
+	z = -634,
+	tier = 3,
+	links = { "abandoned_factory" },
 })
 add({ id = "zaton", name = "Затон", x = 316, y = 11, z = -1370, tier = 3, links = { "residential_district" } })
 add({

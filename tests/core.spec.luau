@@ -267,6 +267,24 @@ return function(H)
 	end)
 
 	describe("QuestLogic", function()
+		it("remembers what the player switched off, during the quest and after it", function()
+			local log, defs = QL.newLog(), Quests.all()
+			local burner = Quests.get("side_radar_burner")
+			local function off()
+				return QL.did(log, defs, "Interact", "cut_radar_feeder")
+			end
+			expect(off()).toBe(false)
+			log.completed.side_radar_group = 1
+			expect((QL.accept(log, burner, Rep.new(), 0))).toBeTruthy()
+			QL.record(log, Quests.get, "Interact", { "stop_radar_console" })
+			expect(off()).toBe(false)
+			QL.record(log, Quests.get, "Interact", { "cut_radar_feeder" })
+			expect(off()).toBe(true)
+			log.active.side_radar_burner = nil
+			log.completed.side_radar_burner = 1
+			expect(off()).toBe(true)
+		end)
+
 		it("chain, kill progress, collect by inventory, finish", function()
 			local log = QL.newLog()
 			local rep = Rep.new()

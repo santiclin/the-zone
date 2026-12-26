@@ -61,6 +61,29 @@ local pools: { [string]: Pool } = {
 			{ id = "mod_damper", count = 1 },
 		},
 	},
+	-- Дальний север: патроны под стволы Припяти и лекарства, оружия мало
+	skadovsk_supply = {
+		id = "skadovsk_supply",
+		buysCategories = { "Weapon", "Ammo", "Armor", "Helmet", "Consumable", "Artifact", "Misc" },
+		stock = {
+			{ id = "food_canned", count = 15 },
+			{ id = "drink_water", count = 15 },
+			{ id = "drink_spirit", count = 20 },
+			{ id = "med_bandage", count = 15 },
+			{ id = "med_kit", count = 8 },
+			{ id = "med_kit_army", count = 3 },
+			{ id = "med_antirad", count = 12 },
+			{ id = "ammo_12g", count = 80 },
+			{ id = "ammo_545", count = 240 },
+			{ id = "ammo_939", count = 120 },
+			{ id = "ammo_556", count = 180 },
+			{ id = "ammo_762", count = 60 },
+			{ id = "armor_raincoat", count = 1, condition = 0.9 },
+			{ id = "helmet_gasmask", count = 1, condition = 0.9 },
+			{ id = "tool_bolt", count = 60 },
+			{ id = "grenade_burr", count = 4 },
+		},
+	},
 	-- Середина карты: пополнить запас перед лесом, жилым районом и реактором
 	tavern_supply = {
 		id = "tavern_supply",
@@ -162,6 +185,16 @@ local traders: { [string]: TraderDef } = {
 		greeting = "Садись, грейся. Патроны и бинты — под стойкой.",
 		buyMultiplier = 1.15,
 		sellMultiplier = 0.45,
+		canRepair = true,
+	},
+	trader_skadovsk = {
+		id = "trader_skadovsk",
+		name = "Борода",
+		faction = "Drifters",
+		pool = "skadovsk_supply",
+		greeting = "Заходи на борт, сухопутный. Течёт только в трюме.",
+		buyMultiplier = 1.2,
+		sellMultiplier = 0.5,
 		canRepair = true,
 	},
 	trader_lab = {

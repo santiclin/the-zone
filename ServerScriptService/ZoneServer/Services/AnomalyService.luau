@@ -13,6 +13,8 @@ local Config = require(Shared.Config)
 
 local Anomalies = require(ServerStorage.ZoneServer.Data.Anomalies)
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
+local QuestLogic = require(ServerStorage.ZoneServer.Core.QuestLogic)
+local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 local Throwing = require(ServerStorage.ZoneServer.Core.Throwing)
 
 local Lib = script.Parent.Parent.Lib
@@ -39,6 +41,8 @@ type Anomaly = {
 	artifactChance: number,
 	artifact: Instance?,
 	nextArtifactRoll: number,
+	quietAfter: string?, -- ObjectiveId, после которого аномалия гаснет навсегда
+	quiet: boolean?,
 }
 
 type ArtifactPoint = {
@@ -55,6 +59,7 @@ local points: { [Instance]: ArtifactPoint } = {}
 local folder: Folder
 local rng = Random.new()
 local TICK = 0.2
+local nextQuiet = 0
 
 local function rand(): number
 	return rng:NextNumber()
@@ -253,6 +258,38 @@ function AnomalyService.discharge(position: Vector3): boolean
 	return false
 end
 
+-- Аномалии, которые держит установка: игрок её отключил, и они погасли.
+local function updateQuiet()
+	local fell = false
+	for inst, a in anomalies do
+		local target = a.quietAfter
+		if target == nil then
+			continue
+		end
+		local quiet, known = false, false
+		for _, s in PlayerService.all() do
+			if s.loaded then
+				known = true
+				quiet = quiet or QuestLogic.did(s.profile.quests, Quests.all(), "Interact", target)
+			end
+		end
+		if not known or quiet == a.quiet then
+			continue
+		end
+		-- первый расчёт после входа в игру только восстанавливает прежнее состояние
+		fell = fell or (quiet and a.quiet == false)
+		a.quiet = quiet
+		a.armedAt = if quiet then math.huge else 0
+		inst:SetAttribute("IsActive", not quiet)
+		inst:SetAttribute("Quiet", quiet)
+	end
+	if fell then
+		for _, s in PlayerService.all() do
+			PlayerService.notify(s.player, "Success", "Гул стих. Пси-поля погасли")
+		end
+	end
+end
+
 -- Детектор в рюкзаке: сила сигнала ближайшего артефакта, 0..1 с шагом 0.05.
 local function updateDetector(s: Session, position: Vector3)
 	local signal = 0
@@ -330,6 +367,10 @@ local function tick(dt: number)
 			end
 		end
 	end
+	if now >= nextQuiet then
+		nextQuiet = now + 1
+		updateQuiet()
+	end
 	-- плановое появление артефактов
 	for _, p in points do
 		if (p.artifact == nil or p.artifact.Parent == nil) and now >= p.nextRoll then
@@ -369,6 +410,8 @@ function AnomalyService.init()
 			artifactChance = Markers.num(inst, "ArtifactSpawnChance", 0),
 			artifact = nil,
 			nextArtifactRoll = 0,
+			quietAfter = Markers.str(inst, "QuietAfter"),
+			quiet = nil,
 		}
 		anomalies[inst] = a
 		inst:SetAttribute("IsActive", true)

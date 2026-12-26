@@ -390,6 +390,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `Buy` | `traderId, itemId, count` | — |
 | `Sell` | `traderId, uid, count` | `{ money = earned }` |
 | `Repair` | `traderId, uid` | `{ cost }` |
+| `Upgrade` | `traderId, uid, upgradeId` | `{ cost }`; что доступно и почём, приходит в `TraderView.upgrades` (uid → `{UpgradeOffer}`) |
 | `AcceptQuest` | `questId` | — |
 | `TurnInQuest` | `questId` | — |
 | `AbandonQuest` | `questId` | — (сюжетные квесты бросить нельзя) |

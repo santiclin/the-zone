@@ -7,10 +7,10 @@
 ```
 ReplicatedStorage.Zone.Shared   контракты: Types, Config, Items, Factions, Remotes, Tags   (сервер + клиент)
 ServerStorage.ZoneServer.Core   чистая логика без Roblox API (тестируется в Lune)
-ServerStorage.ZoneServer.Data   данные: Npcs, LootTables, Anomalies, Traders, Quests
+ServerStorage.ZoneServer.Data   данные: Npcs, Squads, Points, Regions, LootTables, Keys, Anomalies, Traders, Quests, Dialogs, Endings
 ServerScriptService.ZoneServer  Main.server.luau → Lib/* → Services/* (Roblox API, сеть, мир)
 ReplicatedStorage.Zone.Client   клиент (HUD, панели, камера, оружие)
-Workspace.ZoneWorld + ZoneWorld* мир Неона: карта, маркеры Zone_*, атмосфера, ZoneWorldAPI
+Workspace.ZoneWorld + ZoneWorld* мир (живёт в месте, не в git): карта, маркеры Zone_*, атмосфера, ZoneWorldAPI
 ```
 
 Правило зависимостей: `Services → Core/Data → Shared`. `Core` не знает про `Services` и Roblox-сервисы; `Data` описывает контент; `Shared` не зависит ни от чего, кроме `Types`.
@@ -34,11 +34,12 @@ Workspace.ZoneWorld + ZoneWorld* мир Неона: карта, маркеры Z
 | 11 | AnomalyService | Урон/импульсы аномалий, артефакты |
 | 12 | ThrowService | Болты и гранаты: полёт, взрыв, разрядка аномалий |
 | 13 | QuestService | Журнал заданий, прогресс по событиям, награды |
-| 14 | TraderService | Торговля, квестодатели, ремонт |
-| 15 | WorldEventService | Выброс (+ `ZoneWorldAPI.TriggerBlowout`), стаи, сбросы припасов |
-| 16 | ALifeService | Фоновые отряды (`Core/ALife`): offline-запись ↔ настоящие NPC рядом с игроком, радиоперехваты |
-| 17 | RespawnService | Смерть и возрождение, костры, порталы |
-| 18 | ReachabilityService | Отчёт в Output: какие задания и торговцы недоступны на текущей карте |
+| 14 | TraderService | Торговля, квестодатели, диалоги, ремонт, улучшения |
+| 15 | RoutineService | Жители лагерей: дела по часам, костёр, сон, путь между постами |
+| 16 | WorldEventService | Выброс (+ `ZoneWorldAPI.TriggerBlowout`), стаи, сбросы припасов |
+| 17 | ALifeService | Фоновые отряды (`Core/ALife`), война за точки (`Core/War`): offline-запись ↔ настоящие NPC рядом с игроком, радиоперехваты |
+| 18 | RespawnService | Смерть и возрождение, костры, порталы |
+| 19 | ReachabilityService | Отчёт в Output: какие задания и торговцы недоступны на текущей карте |
 
 Связь между сервисами: прямые `require` по направленному графу (порядок выше) и `Lib/Signal` для событий снизу вверх (`VitalsService.Died`, `AIService.NpcKilled`, `EnvironmentService.RegionEntered`). Циклов нет.
 
@@ -64,4 +65,4 @@ Workspace.ZoneWorld + ZoneWorld* мир Неона: карта, маркеры Z
 
 ## Проверки
 
-`scripts/check.ps1`: Rojo sourcemap → `luau-lsp analyze` (strict) → Lune-тесты `tests/*.spec.luau` (харнесс эмулирует `script`/`game`/`require` по sourcemap) → `rojo build`. Интеграционные проверки — Play в test1 (MCP `execute_luau` + `ZoneDevHook`).
+`scripts/check.ps1`: Rojo sourcemap → `luau-lsp analyze` (strict) → Lune-тесты `tests/*.spec.luau` (харнесс эмулирует `script`/`game`/`require` по sourcemap) → `rojo build`. Интеграционные проверки — Play в Studio (MCP `execute_luau` + `ZoneDevHook`).

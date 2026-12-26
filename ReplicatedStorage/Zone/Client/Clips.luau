@@ -23,6 +23,7 @@ local Clips = {
 		voice_talk_1 = "81566409238808",
 		voice_talk_2 = "130132444332960",
 		voice_fight_1 = "130754540660108",
+		voice_giver_arena_1 = "105243146281280",
 	} :: { [string]: string },
 }
 

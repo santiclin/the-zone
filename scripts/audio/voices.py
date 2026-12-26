@@ -5,6 +5,8 @@
 Piper (модели в .tools/voice/models, источники и лицензии в ASSETS.md) и складывает в несколько
 длинных файлов art/audio/voice_*.ogg. Где какая реплика лежит, пишет в Client/VoiceLines.luau.
 --stress печатает транскрипцию: по ней проверяются ударения.
+--only giver_arena озвучивает одного персонажа в свой файл и меняет в VoiceLines.luau только его раздел:
+пересобирать и загружать заново всех ради нового собеседника незачем.
 """
 import os
 import re
@@ -31,6 +33,7 @@ CAST = {
     "giver_medic": ("natasha", 0.97, 1.0, 0.0, 0.05),
     "giver_tower": ("denis", 1.07, 0.96, 0.1, 0.03),
     "giver_tavern": ("denis", 0.83, 1.05, 0.4, 0.06),
+    "giver_arena": ("dmitri", 0.92, 0.9, 0.7, 0.14),
 }
 FIGHTERS = {"a": ("denis", 0.96, 0.86, 0.6, 0.0), "b": ("dmitri", 0.94, 0.84, 0.6, 0.0)}
 BARKS = {
@@ -166,6 +169,21 @@ def main():
     if "--stress" in sys.argv:
         for who, text in talk + [("trader_yakov", t) for group in BARKS.values() for t in group]:
             print(text, "\n   ", " | ".join("".join(p) for p in model("denis").phonemize(spoken(text))))
+        return
+    if "--only" in sys.argv:
+        only = sys.argv[sys.argv.index("--only") + 1]
+        mine = [q for q in talk if q[0] == only]
+        with ProcessPoolExecutor(4) as pool:
+            sounds = list(pool.map(say, *zip(*[(CAST[only], text, i) for i, (_, text) in enumerate(mine)])))
+        rows = [f'\t\t["{text}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},\n' for (_, text), (f, a, b) in pack(list(zip(mine, sounds)), f"voice_{only}_").items()]
+        path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        text = re.sub(rf"\t{only} = \{{\n.*?\n\t\}},\n", "", text, flags=re.S)
+        head, tail = text.split("\n}\n-- Крики", 1)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(head + f"\n\t{only} = {{\n" + "".join(rows) + "\t},\n}\n-- Крики" + tail)
+        print("реплик:", len(mine))
         return
     shouts = [(kind, v, i, text) for kind, group in BARKS.items() for i, text in enumerate(group) for v in FIGHTERS]
     jobs = [(CAST[who], text, i) for i, (who, text) in enumerate(talk)] + [(FIGHTERS[v], text, 0) for _, v, _, text in shouts]

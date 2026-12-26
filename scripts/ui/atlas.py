@@ -1,5 +1,5 @@
 """Собирает атласы интерфейса из кадров съёмочной площадки (чёрный и белый фон) и рендеров Blender.
-<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png
+<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons и guns)
 Исходники: art/ui/shots/*.jpg (scripts/studio/icon_stage.luau), art/ui/items/*.png, art/ui/map/raw.png"""
 import json, os, subprocess, sys
 import numpy as np
@@ -77,7 +77,7 @@ goods = cutout("goods"); guns = cutout("guns"); dolls = cutout("dolls")
 G = {n: crop(cell(goods, 5, 4, i)) for i, n in enumerate("art_cinder art_shellstone art_moonglass art_veinroot art_stormheart art_lodestar med_kit_army med_bandage med_antirad food_canned tool_detector helmet_gasmask backpack grenade_burr tool_bolt".split())}
 D = [crop(cell(dolls, 4, 1, i)) for i in range(4)]
 for n, d in zip("armor_jacket armor_drifter armor_garrison armor_hazmat".split(), D): G[n] = d[: int(d.shape[0] * 0.56)]
-W = {n: crop(cell(guns, 3, 2, i)) for i, n in enumerate("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance".split())}
+W = {n: crop(cell(guns, 3, 3, i)) for i, n in enumerate("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser".split())}
 for f in sorted(os.listdir(R + "items")): G[f[:-4]] = crop(read(R + "items/" + f))
 for n, g in W.items(): G[n] = g
 
@@ -86,10 +86,11 @@ names = sorted(G); sheet = np.zeros((N * -(-len(names) // COLS), N * COLS, 4)); 
 for i, n in enumerate(names):
     r, c = divmod(i, COLS); sheet[r * N : (r + 1) * N, c * N : (c + 1) * N] = finish(fit(G[n], N, N)); index[n] = i
 png(R + "icons.png", bleed(sheet)); print("icons", sheet.shape, json.dumps(index))
-sheet = np.zeros((160 * 3, 640, 4))
+sheet = np.zeros((160 * 4, 640, 4))
 for i, (n, g) in enumerate(W.items()):
     r, c = divmod(i, 2); sheet[r * 160 : (r + 1) * 160, c * 320 : (c + 1) * 320] = finish(fit(g[:, ::-1], 320, 160, 0.92, 1.25))
 png(R + "guns.png", bleed(sheet)); print("guns", list(W))
+if "items" in sys.argv: sys.exit()  # только предметы и оружие, без фигур, портретов и карты
 sheet = np.concatenate([finish(fit(d, 200, 400, 0.96), 1.18) for d in D], 1); png(R + "dolls.png", bleed(sheet)); print("dolls", sheet.shape)
 f = read(R + "shots/faces_b.jpg"); out = []
 for i in range(7):

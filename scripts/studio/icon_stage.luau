@@ -31,9 +31,10 @@ local function npc(name: string, head: boolean): Cell
 	return { src = { store.NPCModels:FindFirstChild(name) }, turn = A(0, rad(yaw), 0), head = head, arms = true }
 end
 local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
-	guns = { cols = 3, rows = 2, cells = {
+	guns = { cols = 3, rows = 3, cells = {
 		{ src = { V.knife_field }, turn = side }, { src = { V.pistol_vektor }, turn = side }, { src = { V.smg_kestrel }, turn = side },
 		{ src = { V.shotgun_hound }, turn = side }, { src = { V.rifle_kvr }, turn = side }, { src = { V.dmr_lance }, turn = side },
+		{ src = { V.rifle_val }, turn = side }, { src = { V.shotgun_chaser }, turn = side },
 	} },
 	goods = { cols = 5, rows = 4, cells = {
 		art("art_cinder"), art("art_shellstone"), art("art_moonglass"), art("art_veinroot"), art("art_stormheart"),

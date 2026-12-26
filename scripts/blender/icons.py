@@ -155,6 +155,15 @@ def ammo_545():
     cartridge((.02, -.66, .06), (0, H, .25), .5, .06, .038, .3, b, t); cartridge((-.05, -.80, .06), (0, H, -.12), .5, .06, .038, .3, b, t)
 
 
+def ammo_939():
+    def caps():
+        b, t = mat(None, (.17, .20, .11), .35, .75, dirt=.3, bump=.1), mat(None, (.05, .05, .055), .4, .6, dirt=.25, bump=.1)
+        for i in range(7):
+            for j in range(3): cartridge((-.48 + i * .16, -.22 + j * .21, .22), (0, 0, 0), .36, .066, .058, .4, b, t)
+    ammo_box("9×39", caps, (.62, .64, .60)); b, t = mat(None, (.17, .20, .11), .35, .75, dirt=.3, bump=.1), mat(None, (.05, .05, .055), .4, .6, dirt=.25, bump=.1)
+    cartridge((.02, -.66, .07), (0, H, .25), .42, .07, .061, .42, b, t); cartridge((-.05, -.82, .07), (0, H, -.12), .42, .07, .061, .42, b, t)
+
+
 def ammo_12g():
     red, b = mat(None, (.42, .045, .03), .45, 0, dirt=.45, bump=.12), BRASS()
     def shell(loc, rot):
@@ -397,7 +406,7 @@ bg = next(n for n in sc.world.node_tree.nodes if n.type == "BACKGROUND"); bg.inp
 sc.render.engine = "CYCLES"; gpu(); sc.cycles.samples = 64; sc.cycles.use_denoising = True; sc.render.film_transparent = True
 sc.render.resolution_x = sc.render.resolution_y = 256; sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"
 sc.view_settings.view_transform = "Standard"
-ALL = [ammo_9x18, ammo_12g, ammo_545, ammo_762, helmet_combat, food_bread, drink_water, drink_energy, drink_spirit, med_kit, mod_damper, mod_choke, mod_sight, mod_drum, loot_hide, loot_tusk, loot_scrap, quest_datapad, quest_radio_part, key_mil_armory, key_lab_safe, key_prip_store, key_zaton_chest, key_lab_access, key_decoder]
+ALL = [ammo_9x18, ammo_12g, ammo_545, ammo_939, ammo_762, helmet_combat, food_bread, drink_water, drink_energy, drink_spirit, med_kit, mod_damper, mod_choke, mod_sight, mod_drum, loot_hide, loot_tusk, loot_scrap, quest_datapad, quest_radio_part, key_mil_armory, key_lab_safe, key_prip_store, key_zaton_chest, key_lab_access, key_decoder]
 want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for f in ALL:
     if want and f.__name__ not in want: continue

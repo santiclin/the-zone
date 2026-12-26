@@ -37,6 +37,8 @@ SHOTS = {
     "rifle_kvr": [cut(f"ak74_shot_{i}", 0, 1.4, tail=0.7) for i in range(4)],
     "dmr_lance": [cut("svd_shoot", 0, 2.6, tail=1.0)],
     "shotgun_hound": [cut("toz34_shoot", 0, 2.0, tail=0.9)],
+    "rifle_val": [cut("val_shoot", 0, 0.66, 0.55, 0.3), cut("val_shoot2", 0, 0.66, 0.55, 0.3)],
+    "shotgun_chaser": [cut("tm_spas12_shot", 0, 1.7, tail=0.8)],
 }
 SOFT = {
     "pistol": [cut("pb_shoot", peak=0.7)],
@@ -63,6 +65,10 @@ HANDS = {
     "shotgun_hound": {
         "open": cut("bm16_reload", 0, 0.3), "shellsOut": cut("bm16_reload", 0.58, 0.77), "shell1": cut("bm16_reload", 1.2, 1.4, 0.7),
         "shell2": cut("bm16_reload", 1.72, 1.92, 0.7), "close": cut("bm16_reload", 2.26, 2.72), "ready": cut("w1300_close", peak=0.5),
+    },
+    "rifle_val": {"magOut": cut("val_reload", 0, 0.3), "magIn": cut("val_reload", 1.36, 1.64), "rack": cut("val_reload", 1.96), "ready": READY(0.55)},
+    "shotgun_chaser": {
+        "shell1": cut("w1300_load", peak=0.7), "pumpBack": cut("w1300_open", peak=0.75), "pumpFront": cut("w1300_close", peak=0.75), "ready": cut("w1300_close", peak=0.5),
     },
 }
 WHIZ = [cut(f"whine_{i}", 0, 0.6, 0.8, 0.25) for i in range(1, 5)]

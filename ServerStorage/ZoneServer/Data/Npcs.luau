@@ -235,7 +235,7 @@ add({
 	protection = { Bullet = 0.05 },
 	lootTable = "corpse_drifter",
 	fleeHealth = 0.25,
-	model = "Drifter_Rookie",
+	model = "Drifter_Leather",
 	looks = ROOKIE_LOOKS,
 	body = humanBody(Color3.fromRGB(120, 110, 90)),
 })
@@ -263,7 +263,7 @@ add({
 	},
 	protection = { Bullet = 0.2 },
 	lootTable = "corpse_drifter_rich",
-	model = "Drifter_Veteran",
+	model = "Drifter_Vest",
 	looks = VETERAN_LOOKS,
 	body = humanBody(Color3.fromRGB(100, 110, 80)),
 })
@@ -290,7 +290,7 @@ add({
 		weaponId = "pistol_vektor",
 	},
 	lootTable = "corpse_drifter",
-	model = "Drifter_Rookie",
+	model = "Drifter_Leather",
 	looks = ROOKIE_LOOKS,
 	body = humanBody(Color3.fromRGB(130, 115, 95)),
 })
@@ -318,7 +318,7 @@ add({
 	},
 	protection = { Bullet = 0.3 },
 	lootTable = "corpse_drifter_rich",
-	model = "Drifter_Veteran",
+	model = "Drifter_Vest",
 	looks = VETERAN_LOOKS,
 	body = humanBody(Color3.fromRGB(90, 100, 75)),
 })
@@ -456,8 +456,8 @@ local npcAliases: { [string]: string } = {
 
 -- Прежние имена моделей в ServerStorage.ZoneWorldAssets.NPCModels.
 local legacyModels: { [string]: string } = {
-	Drifter_Rookie = "Stalker_Rookie",
-	Drifter_Veteran = "Stalker_Veteran",
+	Drifter_Leather = "Drifter_Rookie",
+	Drifter_Vest = "Drifter_Veteran",
 }
 
 function Npcs.legacyModel(name: string?): string?

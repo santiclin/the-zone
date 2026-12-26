@@ -27,7 +27,7 @@ end
 local function art(id: string): Cell return { src = { assets.Artifacts[id] }, turn = three } end
 -- бродяги, кроме Ники, смотрят в другую сторону: у их генератора другая ось модели
 local function npc(name: string, head: boolean): Cell
-	local yaw = (if head then 200 else 194) + (if name:match("^Drifter_") and name ~= "Drifter_Medic" then 180 else 0)
+	local yaw = (if head then 200 else 194) + (if name:match("^Drifter_") and name ~= "Drifter_Medic" and name ~= "Drifter_Armor" then 180 else 0)
 	return { src = { store.NPCModels:FindFirstChild(name) }, turn = A(0, rad(yaw), 0), head = head, arms = true }
 end
 local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
@@ -48,6 +48,7 @@ local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 		art("art_bubble"), art("art_nightstar"), art("art_soul"),
 	} },
 	dolls = { cols = 4, rows = 1, cells = { npc("Drifter_Leather", false), npc("Drifter_Glasses", false), npc("Military_Trooper", false), npc("Researcher_Scientist", false) } },
+	suits = { cols = 4, rows = 1, cells = { npc("Drifter_Raincoat", false), npc("Drifter_Armor", false), npc("Military_Exo", false) } },
 	faces = { cols = 4, rows = 2, cells = {
 		npc("Trader_Yakov", true), npc("Tavern_Keeper", true), npc("Drifter_Medic", true), npc("Researcher_Scientist", true),
 		npc("Military_Trooper", true), npc("Drifter_Vest", true), npc("Drifter_Green", true), npc("Bandit_Scout", true),
@@ -85,9 +86,9 @@ local function pose(model: Model)
 		local dir = (hand.Position - at).Unit
 		local angle = math.acos(math.clamp(-dir.Y, -1, 1)) - rad(24)
 		local spin = CFrame.new(at) * CFrame.fromAxisAngle(dir:Cross(-Vector3.yAxis).Unit, angle) * CFrame.new(-at)
-		for _, n in { "UpperArm", "LowerArm", "Hand" } do
-			local p = model:FindFirstChild(s .. n, true) :: BasePart
-			p.CFrame = spin * p.CFrame
+		for _, n in { s .. "UpperArm", s .. "LowerArm", s .. "Hand", "Exo_" .. s .. "UpperArm", "Exo_" .. s .. "LowerArm" } do
+			local p = model:FindFirstChild(n, true) :: BasePart?
+			if p then p.CFrame = spin * p.CFrame end
 		end
 	end
 end

@@ -1,5 +1,5 @@
 """Собирает атласы интерфейса из кадров съёмочной площадки (чёрный и белый фон) и рендеров Blender.
-<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons и guns)
+<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons, guns и dolls)
 Исходники: art/ui/shots/*.jpg (scripts/studio/icon_stage.luau), art/ui/items/*.png, art/ui/map/raw.png"""
 import json, os, subprocess, sys
 import numpy as np
@@ -78,8 +78,8 @@ goods = cutout("goods"); guns = cutout("guns"); dolls = cutout("dolls")
 G = {n: crop(cell(goods, 5, 4, i)) for i, n in enumerate("art_cinder art_shellstone art_moonglass art_veinroot art_stormheart art_lodestar med_kit_army med_bandage med_antirad food_canned tool_detector helmet_gasmask backpack grenade_burr tool_bolt".split())}
 arts = cutout("arts", True)
 for i, n in enumerate("cinder shellstone moonglass veinroot stormheart lodestar battery droplet twist goldfish bubble nightstar soul".split()): G["art_" + n] = crop(cell(arts, 5, 3, i))
-D = [crop(cell(dolls, 4, 1, i)) for i in range(4)]
-for n, d in zip("armor_jacket armor_drifter armor_garrison armor_hazmat".split(), D): G[n] = d[: int(d.shape[0] * 0.56)]
+suits = cutout("suits"); D = [crop(cell(dolls, 4, 1, i)) for i in range(4)] + [crop(cell(suits, 4, 1, i)) for i in range(3)]
+for n, d in zip("armor_jacket armor_drifter armor_garrison armor_hazmat armor_raincoat armor_assault armor_exo".split(), D): G[n] = d[: int(d.shape[0] * 0.56)]
 W = {n: crop(cell(guns, 3, 3, i)) for i, n in enumerate("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser".split())}
 for f in sorted(os.listdir(R + "items")): G[f[:-4]] = crop(read(R + "items/" + f))
 for n, g in W.items(): G[n] = g
@@ -93,8 +93,9 @@ sheet = np.zeros((160 * 4, 640, 4))
 for i, (n, g) in enumerate(W.items()):
     r, c = divmod(i, 2); sheet[r * 160 : (r + 1) * 160, c * 320 : (c + 1) * 320] = finish(fit(g[:, ::-1], 320, 160, 0.92, 1.25))
 png(R + "guns.png", bleed(sheet)); print("guns", list(W))
-if "items" in sys.argv: sys.exit()  # только предметы и оружие, без фигур, портретов и карты
-sheet = np.concatenate([finish(fit(d, 200, 400, 0.96), 1.18) for d in D], 1); png(R + "dolls.png", bleed(sheet)); print("dolls", sheet.shape)
+F = [finish(fit(d, 200, 400, 0.96), 1.18) for d in D]; F += [np.zeros_like(F[0])] * (-len(F) % 4)  # по четыре в ряд
+sheet = np.concatenate([np.concatenate(F[i : i + 4], 1) for i in range(0, len(F), 4)], 0); png(R + "dolls.png", bleed(sheet)); print("dolls", sheet.shape)
+if "items" in sys.argv: sys.exit()  # только предметы, оружие и фигуры, без портретов и карты
 f = read(R + "shots/faces_b.jpg"); out = []
 for i in range(7):
     r, c = divmod(i, 4); x0, y0 = c * 250 + 125 - 104, (30, 416)[r]; p = f[y0 : y0 + 260, max(0, x0) : max(0, x0) + 208, :3]

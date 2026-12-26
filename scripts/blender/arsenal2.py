@@ -17,14 +17,6 @@ def plate(pts, w, mat, x=0.0, bevel=.006, seg=2):
     bm.faces.new(A); bm.faces.new(B); return put(bm, mat, bevel, seg)
 
 
-def skin(rings, mat, caps=True):
-    bm = bmesh.new(); rows = [[bm.verts.new(p) for p in r] for r in rings]; n = len(rows[0])
-    for A, B in zip(rows, rows[1:]):
-        for k in range(n): bm.faces.new((A[k], A[(k + 1) % n], B[(k + 1) % n], B[k]))
-    if caps: bm.faces.new(rows[0]); bm.faces.new(rows[-1])
-    return put(bm, mat)
-
-
 def stack(secs, mat, n=6):
     """Сечения снизу вверх: (z, центр y, длина по y, ширина, скругление, наклон сечения)."""
     return skin([[(x, y + q, z + q * t) for x, q in outline(w, l, r, n)] for z, y, l, w, r, t in secs], mat)
@@ -33,25 +25,6 @@ def stack(secs, mat, n=6):
 def along(secs, mat, n=6):
     """Сечения вдоль ствола: (y, центр z, ширина, высота, скругление)."""
     return skin([[(x, y, z + q) for x, q in outline(w, h, r, n)] for y, z, w, h, r in secs], mat)
-
-
-def curve(pts, k=5):
-    """Плавная линия через точки."""
-    P = [Vector(p) for p in pts]; out = []
-    for i in range(len(P) - 1):
-        a, b, c, d = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, len(P) - 1)]
-        for j in range(k):
-            t = j / k; out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    return out + [P[-1]]
-
-
-def rod(pts, r, mat, n=10):
-    P = [Vector(p) for p in pts]; rings = []; side = None
-    for i, p in enumerate(P):
-        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
-        side = t.orthogonal().normalized() if side is None else (side - t * side.dot(t)).normalized(); up = t.cross(side)
-        rings.append([p + side * math.cos(2 * math.pi * k / n) * r + up * math.sin(2 * math.pi * k / n) * r for k in range(n)])
-    return skin(rings, mat)
 
 
 def pin(y, z, w, r, mat=STEEL):

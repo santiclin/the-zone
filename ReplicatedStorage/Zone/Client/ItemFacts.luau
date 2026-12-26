@@ -38,6 +38,7 @@ local function facts(def:T.ItemDef,levels:Upgrades.Levels?):{Fact}
 		guard(a.protection :: any)
 		if a.artifactSlots then add("Контейнеры",tostring(a.artifactSlots)) end
 		change("Переноска",a.carryBonus," кг")
+		if a.noSprint then add("Бег","нет",false) end
 		if a.speedMultiplier and a.speedMultiplier~=1 then change("Скорость",(a.speedMultiplier-1)*100,"%") end
 	end
 	local c=def.consumable

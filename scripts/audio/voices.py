@@ -33,6 +33,7 @@ CAST = {
     "giver_medic": ("natasha", 0.97, 1.0, 0.0, 0.05),
     "giver_tower": ("denis", 1.07, 0.96, 0.1, 0.03),
     "giver_tavern": ("denis", 0.83, 1.05, 0.4, 0.06),
+    "trader_skadovsk": ("dmitri", 0.81, 1.02, 0.6, 0.09),
     "giver_arena": ("dmitri", 0.92, 0.9, 0.7, 0.14),
 }
 FIGHTERS = {"a": ("denis", 0.96, 0.86, 0.6, 0.0), "b": ("dmitri", 0.94, 0.84, 0.6, 0.0)}

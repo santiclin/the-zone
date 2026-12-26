@@ -826,9 +826,11 @@ local function start(options: { [string]: boolean })
 				end
 				local distance = (center - eye).Magnitude
 				local entry = live[model]
-				if entry and distance > HIDE then
+				-- установку отключили: поле догорает и больше не появляется
+				local quiet = model:GetAttribute("Quiet") == true
+				if entry and (distance > HIDE or (quiet and entry.charge <= 0)) then
 					close(entry)
-				elseif not entry and distance < SHOW and model:IsDescendantOf(workspace) then
+				elseif not entry and not quiet and distance < SHOW and model:IsDescendantOf(workspace) then
 					open(model, center)
 				end
 			end

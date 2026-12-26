@@ -6,10 +6,10 @@ local Art={
 	plate=id("140155626014760"),recess=id("76073166183583"),strip=id("88506468078395"),slot=id("76149278283570"),
 	button=id("79087742940736"),tab=id("111553863852157"),weapon=id("114801239021191"),ring=id("121522729169488"),
 	glass=id("120119336235658"),grunge=id("99448988985436"),glyphs=id("117625580053646"),pda=id("103631109334280"),
-	icons=id("135833840846111"),guns=id("77721303283153"),dolls=id("92395183443677"),faces=id("116951384906273"),
+	icons=id("135833840846111"),guns=id("77721303283153"),dolls=id("92395183443677"),faces=id("85502468744369"),
 	-- Снимок местности: общий вид и шесть чётких листов 2×3 (Roblox ужимает картинки крупнее 1024 px).
 	map=id("82014622341625"),
-	sheets={id("106727124145617"),id("71788203875012"),id("86163173489432"),id("101847219350277"),id("118177214124691"),id("134666774140484")},
+	sheets={id("106727124145617"),id("71788203875012"),id("86163173489432"),id("122977516475885"),id("118177214124691"),id("120736661326525")},
 }
 local function index(list:string):{[string]:number}
 	local out:{[string]:number}={}
@@ -22,7 +22,7 @@ local icons=index("ammo_12g ammo_45 ammo_545 ammo_556 ammo_762 ammo_939 ammo_9x1
 local glyphs=index("health blood radiation food water weight stamina crouch stand run arrow quest skull money stash shelter emission lock shield claw fire chemical electric bullet chat map journal info people grenade bolt wrench")
 local guns=index("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser pistol_hawk rifle_aks74u rifle_tr301 rifle_vintar mg_pkm rifle_gauss launcher_rg6 launcher_rpg7")
 local dolls=index("armor_jacket armor_drifter armor_garrison armor_hazmat armor_raincoat armor_assault armor_exo")
-local faces:{[string]:number}={trader_yakov=0,giver_tavern=1,giver_medic=2,trader_lab=3,trader_garrison=4,giver_tower=5}
+local faces:{[string]:number}={trader_yakov=0,giver_tavern=1,giver_medic=2,trader_lab=3,trader_garrison=4,giver_tower=5,trader_skadovsk=7}
 local function cell(i:number,cols:number,size:Vector2):Vector2
 	return V(i%cols*size.X,math.floor(i/cols)*size.Y)
 end
@@ -61,9 +61,9 @@ end
 export type Region={name:string,x:number?,z:number?}
 Art.regions={
 	drifters_camp={name="Лагерь бродяг",x=0,z=-25},railway_station={name="Станция",x=0,z=-340},swamps={name="Болота",x=-395,z=-85},
-	vehicle_graveyard={name="Свалка техники",x=365,z=-265},abandoned_factory={name="Завод",x=440,z=-640},military_base={name="Военная база",x=-460,z=-560},
+	vehicle_graveyard={name="Свалка",x=450,z=-250},abandoned_factory={name="Завод",x=440,z=-640},military_base={name="Военная база",x=-460,z=-560},
 	dead_forest={name="Мёртвый лес",x=-140,z=-760},residential_district={name="Припять",x=250,z=-1060},central_zone={name="ЧАЭС",x=0,z=-1380},
-	bloodsucker_village={name="Деревня кровососов",x=-560,z=-795},radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},
+	dark_valley={name="Тёмная долина",x=645,z=-630},bloodsucker_village={name="Деревня кровососов",x=-560,z=-795},radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},
 	research_institute={name="НИИ «Колос»",x=-440,z=-320},industrial_corridor={name="Промзона",x=-140,z=-540},crossroads_hub={name="Привал «Перекрёсток»",x=140,z=-640},
 	underground_lab={name="Объект «Глубина»"},institute_collector={name="Подземный коллектор"},vault_beta={name="Бункер «Бета»"},vault_gamma={name="Узел «Гамма»"},
 	silent_reactor_interior={name="Тихий реактор"},choir_control={name="Пульт управления"},

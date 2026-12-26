@@ -19,6 +19,7 @@ local Factions = require(Shared.Factions)
 local Combat = require(ServerStorage.ZoneServer.Core.Combat)
 local Route = require(ServerStorage.ZoneServer.Core.Route)
 local Night = require(ServerStorage.ZoneServer.Core.Night)
+local Alarm = require(ServerStorage.ZoneServer.Core.Alarm)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 local NpcNames = require(ServerStorage.ZoneServer.Data.NpcNames)
 
@@ -150,6 +151,9 @@ export type Npc = {
 	huntUntil: number, -- гонится за игроком: мирный лагерь его не останавливает и не защищает
 	strikes: number, -- сколько раз замахнулся: по смене числа клиент показывает удар
 	aggro: { [Player]: number },
+	joinAt: { [Player]: number }, -- с какого момента вступает в бой с игроком, которого заметил товарищ
+	caller: Npc?, -- кто поднял тревогу
+	rouse: Vector3?, -- вот-вот вступит: остановился и повернулся на шум
 	spawner: Spawner?,
 	expiresAt: number?,
 	alive: boolean,
@@ -562,6 +566,9 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		huntUntil = 0,
 		strikes = 0,
 		aggro = {},
+		joinAt = {},
+		caller = nil,
+		rouse = nil,
 		spawner = o.spawner,
 		expiresAt = if o.lifetime then os.clock() + o.lifetime else nil,
 		alive = true,
@@ -682,6 +689,27 @@ local function showWound(npc: Npc, wound: Wound, killed: boolean)
 end
 
 -- Урон NPC. Возвращает (нанесённый урон, убит ли).
+-- Заметивший игрока поднимает своих: они вступают по одному, ближние раньше.
+local function raiseAlarm(npc: Npc, player: Player, now: number)
+	npc.joinAt[player] = now
+	npc.caller = nil
+	local mates: { Npc }, distances: { number } = {}, {}
+	for _, other in npcs do
+		if other ~= npc and other.alive and other.target ~= player and other.faction == npc.faction and other.archetype.kind == npc.archetype.kind then
+			local gap = (other.root.Position - npc.root.Position).Magnitude
+			if gap < A.AlarmRange and Alarm.stale(other.joinAt[player], now, A.AlarmMemory) then
+				table.insert(mates, other)
+				table.insert(distances, gap)
+			end
+		end
+	end
+	local pace = if npc.archetype.kind == "Human" then A.AlarmHuman else A.AlarmBeast
+	for i, delay in Alarm.queue(distances, pace, function() return rng:NextNumber() end) do
+		mates[i].joinAt[player] = now + delay
+		mates[i].caller = npc
+	end
+end
+
 function AIService.damage(npc: Npc, amount: number, damageType: string, attacker: Player?, penetration: number?, attackerNpc: Npc?): (number, boolean)
 	if not npc.alive then
 		return 0, false
@@ -710,6 +738,9 @@ function AIService.damage(npc: Npc, amount: number, damageType: string, attacker
 	if attacker then
 		npc.aggro[attacker] = os.clock()
 		if not npc.archetype.passive then
+			if npc.target ~= attacker then
+				raiseAlarm(npc, attacker, os.clock())
+			end
 			npc.target = attacker
 			npc.lastSeen = os.clock()
 			local char = attacker.Character
@@ -959,6 +990,24 @@ local function chooseTarget(npc: Npc, now: number): (Session?, boolean)
 			continue
 		end
 		local dist = (root.Position - npc.root.Position).Magnitude
+		-- товарищ уже поднял тревогу: ждать своей очереди, если игрок не подошёл вплотную
+		local joinAt = npc.joinAt[s.player]
+		if joinAt and npc.target ~= s.player and dist > A.AlarmClose then
+			if now < joinAt then
+				if joinAt - now < A.AlarmLook then
+					npc.rouse = root.Position
+				end
+				continue
+			end
+			local caller = npc.caller
+			if caller and caller.alive and caller.target == s.player and caller.lastKnown then
+				-- сам мог и не видеть: идёт туда, где игрока видел товарищ
+				npc.target = s.player
+				npc.lastKnown = caller.lastKnown
+				npc.lastSeen = now
+			end
+			npc.caller = nil
+		end
 		-- бойцов поста можно увести за собой: обиженные, они гонятся дальше и дольше
 		local tenacity = if npc.spawner and npc.spawner.post and wronged(npc, s.player) then A.PostTenacity else 1
 		local keep = npc.target == s.player
@@ -2029,6 +2078,7 @@ local function think(npc: Npc, now: number)
 		return
 	end
 
+	npc.rouse = nil
 	local s, perceived = chooseTarget(npc, now)
 	local wasOnFoe = npc.onFoe
 	-- игрок важнее, если враждебный NPC не стоит заметно ближе
@@ -2052,6 +2102,13 @@ local function think(npc: Npc, now: number)
 			return
 		end
 		npc.target = nil
+		local rouse = npc.rouse
+		if rouse and npc.seat == nil then
+			stop(npc)
+			face(npc, rouse)
+			setState(npc, "Alert")
+			return
+		end
 		if a.regen and foe == nil and npc.health < npc.maxHealth and now - npc.hurtAt > A.RegenDelay and now >= npc.nextRegenAt then
 			npc.nextRegenAt = now + 1
 			npc.health = math.min(npc.maxHealth, npc.health + npc.maxHealth * a.regen)
@@ -2076,6 +2133,9 @@ local function think(npc: Npc, now: number)
 	end
 
 	local root = s.root :: BasePart
+	if npc.target ~= s.player then
+		raiseAlarm(npc, s.player, now)
+	end
 	npc.target = s.player
 	npc.huntUntil = now + A.HuntTime
 	npc.huntedBy = s.player
@@ -2379,6 +2439,7 @@ function AIService.init()
 	VitalsService.Died:Connect(function(s: Session)
 		for _, npc in npcs do
 			npc.aggro[s.player] = nil
+			npc.joinAt[s.player] = nil
 			if npc.target == s.player then
 				npc.target = nil
 			end
@@ -2387,6 +2448,7 @@ function AIService.init()
 	Players.PlayerRemoving:Connect(function(player)
 		for _, npc in npcs do
 			npc.aggro[player] = nil
+			npc.joinAt[player] = nil
 			npc.ignored[player] = nil
 			if npc.target == player then
 				npc.target = nil

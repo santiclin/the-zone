@@ -85,6 +85,9 @@ return function(H)
 				end
 				if a.attack.weaponId then
 					mustItem(a.attack.weaponId, id)
+					if a.attack.rare then
+						mustItem(a.attack.rare.id, id)
+					end
 				end
 			end
 			for _, t in { "BlindDog", "Pseudodog", "Flesh", "Boar", "Snork", "Bloodsucker", "Controller", "Gnawer" } do

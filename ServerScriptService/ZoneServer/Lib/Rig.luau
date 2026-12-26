@@ -58,6 +58,22 @@ local HOLDS: { [string]: Hold } = {
 		aim = shouldered(1.08),
 		ready = LOW,
 	},
+	rifle_val = {
+		right = Vector3.new(0, -0.42, 0.18),
+		left = Vector3.new(0, -0.22, -0.92),
+		palm = true,
+		muzzle = Vector3.new(0, 0.03, -2.05),
+		aim = shouldered(1.1),
+		ready = LOW,
+	},
+	shotgun_chaser = {
+		right = Vector3.new(0, -0.42, 0.18),
+		left = Vector3.new(0, -0.23, -1.02),
+		palm = true,
+		muzzle = Vector3.new(0, 0.065, -2.16),
+		aim = shouldered(1.12),
+		ready = LOW,
+	},
 	dmr_lance = {
 		right = Vector3.new(0, -0.42, 0.22),
 		left = Vector3.new(0, -0.26, -0.93),

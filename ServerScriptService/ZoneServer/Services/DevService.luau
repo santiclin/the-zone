@@ -409,11 +409,23 @@ local function command(player: Player, text: string)
 			end
 		end
 		print(("[Zone] толпа: добавлено %d, всего NPC %d"):format(made, AIService.count()))
+	elseif cmd == "/npc" then
+		-- ряд одинаковых NPC перед игроком: посмотреть стойку, оружие, бой
+		local AIService = require(Services.AIService)
+		local a = require(ServerStorage.ZoneServer.Data.Npcs).get(args[2] or "")
+		local root = s.root
+		if a and root then
+			local count = math.clamp(tonumber(args[3]) or 1, 1, 20)
+			for i = 1, count do
+				local at = root.CFrame * CFrame.new((i - (count + 1) / 2) * 5, 0, -22)
+				AIService.spawn(a, at.Position, { radius = 6 })
+			end
+		end
 	elseif cmd == "/load" then
 		local l = require(Services.AIService).load()
 		print(("[Zone] нагрузка: NPC %d, шаг ИИ %.2f мс в среднем, %.2f мс худший, шагов %d"):format(l.npcs, l.average, l.worst, l.ticks))
 	elseif cmd == "/help" then
-		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id, /crowd n, /load", 10)
+		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id, /crowd n, /npc id n, /load", 10)
 	end
 end
 

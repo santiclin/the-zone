@@ -414,6 +414,12 @@ local function nameFor(a: Archetype, faction: string, model: Model): string
 	return name
 end
 
+-- Что у человека в руках: обычно оружие архетипа, изредка редкий ствол.
+local function heldWeapon(model: Model, a: Archetype): string?
+	local given = model:GetAttribute("ZoneWeapon")
+	return if type(given) == "string" then given else a.attack.weaponId
+end
+
 function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): Npc?
 	if AIService.count() >= A.MaxActiveNpcs then
 		return nil
@@ -438,7 +444,8 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	if asset then
 		prepareAsset(model, root)
 		if a.kind == "Human" then
-			Rig.giveWeapon(model, root, a.attack.weaponId)
+			local rare = a.attack.rare
+			Rig.giveWeapon(model, root, if rare and rng:NextNumber() < rare.chance then rare.id else a.attack.weaponId)
 		end
 	end
 	nextId += 1
@@ -670,7 +677,7 @@ local function die(npc: Npc, killer: Player?)
 		onSpawnerDeath(npc.spawner)
 	end
 	local held = npc.model:FindFirstChild("Weapon")
-	local weapon = LootService.carried(npc.archetype.attack.weaponId, if held and held:IsA("Model") then held else nil)
+	local weapon = LootService.carried(heldWeapon(npc.model, npc.archetype), if held and held:IsA("Model") then held else nil)
 	if npc.archetype.lootTable or weapon then
 		local drops, money = {}, 0
 		if npc.archetype.lootTable then
@@ -1512,7 +1519,7 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 			end
 		end
 		if atk.damageType == "Bullet" then
-			Net.sendAll("ShotFired", npc.model, Rig.muzzle(npc.model) or origin, endpoints, atk.weaponId or "")
+			Net.sendAll("ShotFired", npc.model, Rig.muzzle(npc.model) or origin, endpoints, heldWeapon(npc.model, npc.archetype) or "")
 		end
 		if total > 0 then
 			VitalsService.damage(s.player, total, atk.damageType, {
@@ -1675,7 +1682,7 @@ local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
 		end
 	end
 	if atk.damageType == "Bullet" and playerWithin(origin, 600) then
-		Net.sendAll("ShotFired", npc.model, Rig.muzzle(npc.model) or origin, endpoints, atk.weaponId or "")
+		Net.sendAll("ShotFired", npc.model, Rig.muzzle(npc.model) or origin, endpoints, heldWeapon(npc.model, npc.archetype) or "")
 	end
 	if total > 0 then
 		AIService.damage(foe, total, atk.damageType, nil, 0.1, npc)

@@ -57,6 +57,7 @@ local ELBOW_R = Vector3.new(0.95, -1.25, 0.75)
 local ELBOW_L = Vector3.new(-0.75, -1.45, 0.2)
 local OPEN = { 8, 10, 6, 6, 8, 5, 8, 10, 6, 12, 14, 8, 0, 4, 6, 0, 0 }
 local CLOSED = { 52, 62, 34, 58, 66, 38, 62, 70, 40, 64, 70, 40, 14, 22, 26, 0, 0 }
+local PUMP = { { t = 0.2, at = "pumpBack" }, { t = 0.42, at = "pumpFront" } }
 local ALONG = CFrame.Angles(0, math.pi / 2, 0) -- цилиндр Roblox лежит вдоль X
 
 -- Готовые сетки оружия и рук. CFrame каждой детали записан относительно начала координат оружия.
@@ -118,7 +119,7 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 		muzzle = spec.muzzle,
 		muzzleGroup = if spec.hinge then "barrel" else "body",
 		sight = spec.sight,
-		quiet = false,
+		quiet = spec.quiet == true,
 	}
 	local function add(look: string, size: Vector3, offset: CFrame, group: string, cylinder: boolean?)
 		local style = LOOKS[look]
@@ -341,6 +342,7 @@ local function new(cue: ((string, string?) -> ())?)
 	local idle, inspectAt = 0, 18
 	local slash = 0
 	local sinceShot = 9
+	local pumped = #PUMP -- сколько щелчков помпы уже прозвучало после выстрела
 	local flare = 0
 	local running, lowered = 0, 0
 	local lastLook: CFrame? = nil
@@ -536,6 +538,18 @@ local function new(cue: ((string, string?) -> ())?)
 		end
 		-- затвор: выстрел гонит его назад, на пустом магазине пистолет остаётся открытым
 		local rack = if spec.melee or calm == 0 then 0 else math.clamp(1 - math.abs(sinceShot - 0.035) / 0.035, 0, 1)
+		if spec.pump and calm > 0 then
+			-- после выстрела левая рука передёргивает цевьё
+			rack = math.clamp(math.min((sinceShot - 0.2) / 0.12, (0.56 - sinceShot) / 0.16), 0, 1)
+			for i, cue in PUMP do
+				if pumped < i and sinceShot >= cue.t then
+					pumped = i
+					if sinceShot < cue.t + 0.2 then
+						sound(cue.at, (key:match("^[^|]*")))
+					end
+				end
+			end
+		end
 		if spec.locks and view.ammo == 0 then
 			rack = 1
 		end
@@ -589,7 +603,7 @@ local function new(cue: ((string, string?) -> ())?)
 				if not grip then
 					return pouch, (hands.mag or hands.right).c
 				end
-				local base = if name == "grip" then barrel else groups[name]
+				local base = if name == "grip" then (if spec.pump then groups.bolt else barrel) else groups[name]
 				return base * Hands.palm(grip, "L"), grip.c
 			end
 			local from, to, k = "grip", "grip", 0
@@ -651,7 +665,7 @@ local function new(cue: ((string, string?) -> ())?)
 		-- Возвращает имя приглушённого звука, если стоит глушитель.
 		fire = function(bright: boolean): string?
 			local current = rig
-			sinceShot = 0
+			sinceShot, pumped = 0, 0
 			if not current then
 				return nil
 			end

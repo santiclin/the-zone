@@ -17,11 +17,17 @@ local LOOKS: { [string]: string } = {
 	rifle_kvr = "rifle",
 	dmr_lance = "rifle",
 	shotgun_hound = "shotgun",
+	shotgun_chaser = "shotgun",
+	rifle_val = "rifle",
 }
 Gunfire.looks = LOOKS
+local QUIET: { [string]: boolean } = { rifle_val = true } -- глушитель в стволе: издалека не слышно
 
 -- Громкость ближнего и дальнего звука и задержка на расстоянии distance.
-function Gunfire.levels(distance: number): (number, number, number)
+function Gunfire.levels(distance: number, quiet: boolean?): (number, number, number)
+	if quiet then
+		return 0.35 / (1 + distance / 25) * math.clamp((110 - distance) / 50, 0, 1), 0, 0
+	end
 	if distance >= Gunfire.RANGE then
 		return 0, 0, 0
 	end
@@ -84,7 +90,7 @@ function Gunfire.new(parent: Instance)
 			return
 		end
 		local ear = camera.CFrame.Position
-		local near, far, delay = Gunfire.levels((origin - ear).Magnitude)
+		local near, far, delay = Gunfire.levels((origin - ear).Magnitude, QUIET[weapon])
 		if near + far <= 0 then
 			return
 		end

@@ -68,6 +68,9 @@ local function collect(): Reachability.WorldInfo
 			loot(a.lootTable)
 			if a.attack.weaponId then
 				item(a.attack.weaponId) -- оружие забирают с тела
+				if a.attack.rare then
+					item(a.attack.rare.id)
+				end
 			end
 		end
 	end

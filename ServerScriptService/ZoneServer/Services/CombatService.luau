@@ -190,7 +190,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 	end
 
 	s.lastNoise = now
-	AIService.noise(originVec, C.NoiseRadiusShot * WeaponMods.noise(item.mods), player)
+	AIService.noise(originVec, C.NoiseRadiusShot * (weapon.noise or 1) * WeaponMods.noise(item.mods), player)
 	Net.send(player, "HitConfirm", shotId, hits)
 	Net.sendAllExcept(player, "ShotFired", s.character, originVec, endpoints, def.id)
 end

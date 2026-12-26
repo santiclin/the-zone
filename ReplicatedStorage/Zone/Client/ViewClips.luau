@@ -190,7 +190,49 @@ local double: Clip = {
 	sounds = { { t = 0.1, at = "open" }, { t = 0.19, at = "shellsOut" }, { t = 0.5, at = "shell1" }, { t = 0.57, at = "shell2" }, { t = 0.835, at = "close" } },
 }
 
+-- Помповый дробовик: ружьё набок, рука трижды подаёт патрон снизу. С пустым магазином в конце передёргивается цевьё.
+local function pump(empty: boolean): Clip
+	local clip: Clip = {
+		gun = { START, { 0.08, -0.08, 0.1, 0.03, 12, 9, -24 } },
+		mag = { START, { 0.05, 0, 0, 0, 0, 0, 0 } },
+		left = { { t = 0, at = "grip" }, { t = 0.02, at = "grip" }, { t = 0.09, at = "pouch" } },
+		sounds = {},
+	}
+	local gun, mag, left, sounds = clip.gun, clip.mag :: Keys, clip.left :: Stops, clip.sounds :: Stops
+	local first, step = 0.09, if empty then 0.235 else 0.27
+	for i = 0, 2 do
+		local t = first + i * step
+		table.insert(mag, { t, -0.2, -1.3, 0.3, 0, 0, 0 })
+		table.insert(mag, { t + step * 0.45, -0.02, -0.24, 0.2, 14, 0, 0 })
+		table.insert(mag, { t + step * 0.62, 0, -0.13, 0.12, 9, 0, 0 })
+		table.insert(mag, { t + step * 0.78, 0, 0, 0, 0, 0, 0 })
+		table.insert(left, { t = t + step * 0.1, at = "mag" })
+		table.insert(left, { t = t + step * 0.74, at = "mag" })
+		if i < 2 then
+			table.insert(left, { t = t + step, at = "pouch" })
+			table.insert(mag, { t + step * 0.88, 0, 0, 0, 0, 0, 0 })
+		end
+		table.insert(gun, { t + step * 0.5, -0.1, 0.11, 0.04, 13, 9, -29 })
+		table.insert(gun, { t + step * 0.72, -0.09, 0.15, 0.03, 16, 9, -26 })
+		table.insert(sounds, { t = t + step * 0.6, at = "shell1" })
+	end
+	table.insert(mag, REST)
+	if empty then
+		table.insert(left, { t = 0.87, at = "grip" })
+		table.insert(gun, { 0.88, -0.05, 0.05, 0.04, 7, 5, -10 })
+		table.insert(gun, { 0.93, -0.04, 0.07, 0.07, 9, 5, -8 })
+		clip.bolt = { { 0, 0 }, { 0.875, 0 }, { 0.915, 1 }, { 0.93, 1 }, { 0.965, 0 }, { 1, 0 } }
+		table.insert(sounds, { t = 0.875, at = "pumpBack" })
+		table.insert(sounds, { t = 0.935, at = "pumpFront" })
+	end
+	table.insert(gun, REST)
+	table.insert(left, { t = 0.98, at = "grip" })
+	return clip
+end
+
 ViewClips.reload = {
+	rifle_val = { long(false), long(true) },
+	shotgun_chaser = { pump(false), pump(true) },
 	rifle_kvr = { long(false), long(true) },
 	smg_kestrel = { long(false), long(true) },
 	dmr_lance = { long(false), long(true) },

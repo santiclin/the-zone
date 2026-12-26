@@ -103,6 +103,7 @@ tables.military_armory = {
 		e("ammo_545", 20, 45, 10),
 		e("ammo_762", 10, 20, 4),
 		e("rifle_kvr", 1, 1, 3, { 0.4, 0.9 }),
+		e("ammo_939", 10, 20, 2),
 		e("helmet_combat", 1, 1, 3, { 0.5, 1 }),
 		e("armor_garrison", 1, 1, 1, { 0.4, 0.8 }),
 		e("med_kit_army", 1, 1, 5),
@@ -114,6 +115,7 @@ tables.forest_hunter = {
 	money = { 20, 100 },
 	entries = {
 		e("ammo_12g", 6, 14, 8),
+		e("shotgun_chaser", 1, 1, 1, { 0.4, 0.8 }),
 		e("loot_hide", 1, 2, 6),
 		e("loot_tusk", 1, 1, 3),
 		e("food_canned", 1, 2, 6),
@@ -146,6 +148,7 @@ tables.lab_classified = {
 		e("art_moonglass", 1, 1, 2),
 		e("art_stormheart", 1, 1, 1),
 		e("ammo_762", 10, 20, 4),
+		e("ammo_939", 10, 25, 4),
 	},
 }
 
@@ -154,6 +157,8 @@ tables.central_legendary = {
 	money = { 500, 1500 },
 	entries = {
 		e("dmr_lance", 1, 1, 2, { 0.6, 1 }),
+		e("rifle_val", 1, 1, 2, { 0.6, 1 }),
+		e("ammo_939", 20, 40, 5),
 		e("armor_hazmat", 1, 1, 2, { 0.7, 1 }),
 		e("art_stormheart", 1, 1, 3),
 		e("art_moonglass", 1, 1, 3),
@@ -173,6 +178,8 @@ tables.locked_armory = {
 		e("grenade_burr", 2, 3, 1),
 	},
 	entries = {
+		e("rifle_val", 1, 1, 2, { 0.6, 0.9 }),
+		e("ammo_939", 20, 40, 3),
 		e("mod_sight", 1, 1, 3),
 		e("mod_drum", 1, 1, 3),
 		e("helmet_combat", 1, 1, 3, { 0.8, 1 }),

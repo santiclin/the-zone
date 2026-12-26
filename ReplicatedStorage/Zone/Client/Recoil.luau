@@ -10,6 +10,8 @@ Recoil.stats = {
 	smg_kestrel = { up = 0.62, side = 0.42, back = 0.6, roll = 0.45 },
 	rifle_kvr = { up = 0.95, side = 0.5, back = 0.6, roll = 0.6 },
 	dmr_lance = { up = 3.1, side = 0.7, back = 0.72, roll = 1.1 },
+	rifle_val = { up = 0.72, side = 0.36, back = 0.62, roll = 0.45 },
+	shotgun_chaser = { up = 4.2, side = 0.9, back = 0.82, roll = 1.5 },
 	shotgun_hound = { up = 4.8, side = 1.1, back = 0.8, roll = 1.8 },
 } :: { [string]: Stats }
 

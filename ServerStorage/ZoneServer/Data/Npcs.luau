@@ -10,6 +10,7 @@ export type AttackDef = {
 	accuracy: number?, -- 0..1 для дальнего боя
 	pellets: number?,
 	weaponId: string?, -- для визуала (ShotFired)
+	rare: { id: string, chance: number }?, -- изредка в руках другой ствол, он же остаётся на теле
 	windup: number?, -- задержка перед ударом
 	slam: number?, -- удар по земле: достаёт всех, кто стоит на ней в этом радиусе
 }
@@ -371,6 +372,7 @@ add({
 		cooldown = 1.2,
 		accuracy = 0.5,
 		weaponId = "shotgun_hound",
+		rare = { id = "shotgun_chaser", chance = 0.2 },
 	},
 	protection = { Bullet = 0.1 },
 	lootTable = "corpse_scavenger",
@@ -398,6 +400,7 @@ add({
 		cooldown = 0.3,
 		accuracy = 0.5,
 		weaponId = "rifle_kvr",
+		rare = { id = "rifle_val", chance = 0.1 },
 	},
 	protection = { Bullet = 0.25 },
 	lootTable = "corpse_military",

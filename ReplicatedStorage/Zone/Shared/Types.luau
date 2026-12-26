@@ -43,6 +43,7 @@ export type WeaponStats = {
 	conditionLossPerShot: number,
 	automatic: boolean,
 	staminaCost: number?, -- для ближнего боя
+	noise: number?, -- множитель слышимости: встроенный глушитель
 }
 
 export type AmmoStats = {

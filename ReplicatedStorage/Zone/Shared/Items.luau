@@ -173,6 +173,60 @@ add({
 	},
 })
 
+add({
+	id = "rifle_val",
+	name = "Автомат «Вал»",
+	description = "Глушитель здесь часть ствола. Тяжёлая дозвуковая пуля 9x39 берёт броню, а выстрел слышат только рядом. Вдаль бить не умеет.",
+	category = "Weapon",
+	rarity = "Epic",
+	weight = 2.6,
+	basePrice = 6200,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 30,
+		rpm = 720,
+		range = 260,
+		magazine = 20,
+		ammoTypes = { "ammo_939" },
+		reloadTime = 2.4,
+		spread = 1.3,
+		headshotMultiplier = 2.4,
+		conditionLossPerShot = 0.0016,
+		automatic = true,
+		noise = 0.3,
+	},
+})
+
+add({
+	id = "shotgun_chaser",
+	name = "Дробовик «Чейзер-13»",
+	description = "Помповое ружьё на шесть патронов. Бьёт дальше и кучнее обреза, но каждый выстрел надо передёрнуть.",
+	category = "Weapon",
+	rarity = "Uncommon",
+	weight = 3.3,
+	basePrice = 2600,
+	maxStack = 1,
+	hasCondition = true,
+	weapon = {
+		kind = "Firearm",
+		slot = "Primary",
+		damage = 12,
+		pellets = 8,
+		rpm = 78,
+		range = 115,
+		magazine = 6,
+		ammoTypes = { "ammo_12g" },
+		reloadTime = 3.8,
+		spread = 5.0,
+		headshotMultiplier = 1.5,
+		conditionLossPerShot = 0.003,
+		automatic = false,
+	},
+})
+
 -- ============================================================ Патроны
 
 add({
@@ -225,6 +279,19 @@ add({
 	maxStack = 80,
 	hasCondition = false,
 	ammo = { caliber = "7.62x54", damageMultiplier = 1.0, penetration = 0.45 },
+})
+
+add({
+	id = "ammo_939",
+	name = "Патроны 9x39",
+	description = "Тяжёлая дозвуковая пуля для бесшумного оружия. Хорошо берёт броню.",
+	category = "Ammo",
+	rarity = "Rare",
+	weight = 0.02,
+	basePrice = 12,
+	maxStack = 100,
+	hasCondition = false,
+	ammo = { caliber = "9x39", damageMultiplier = 1.0, penetration = 0.4 },
 })
 
 -- ============================================================ Броня
@@ -590,7 +657,7 @@ add({
 	basePrice = 900,
 	maxStack = 1,
 	hasCondition = false,
-	mod = { slot = "Sight", fits = { "smg_kestrel", "rifle_kvr", "dmr_lance" }, spread = 0.75 },
+	mod = { slot = "Sight", fits = { "smg_kestrel", "rifle_kvr", "dmr_lance", "rifle_val", "shotgun_chaser" }, spread = 0.75 },
 })
 
 add({

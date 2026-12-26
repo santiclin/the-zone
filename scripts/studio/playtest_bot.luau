@@ -539,6 +539,12 @@ function Bot.go(goal:Vector3,near:number?,peaceful:boolean?)
 			end
 			if again then break end
 		end
+		-- маршрут кончился, а до цели ещё шаг: дойти напрямую, иначе он пересчитывается без конца
+		if not again and hum() then
+			fails+=1
+			hum():MoveTo(goal)
+			task.wait(.5)
+		end
 		if fails>=6 then return "stuck" end
 	end
 end
@@ -656,7 +662,7 @@ end
 -- Окно закрывает сервер, когда игрок отходит: так интерфейс остаётся в порядке. Выйти на away.
 function Bot.bye(away:Vector3?)
 	talk=nil
-	if away then Bot.go(away,4) end
+	if away then Bot.go(away,2) end
 	task.wait(.3)
 end
 function Bot.accept(id:string) local r=call("AcceptQuest",id) say("взять "..id..": "..tostring(r.ok).." "..tostring(r.message)) return r.ok end
@@ -843,7 +849,8 @@ local function shop(who:string?)
 	if inv.equipment.Primary then
 		local it=nil
 		for _,x in inv.items do if x.uid==inv.equipment.Primary then it=x end end
-		if it and it.id=="shotgun_hound" then guns.ammo_12g=24 elseif it and it.id=="rifle_kvr" then guns.ammo_545=90 end
+		local types=if it then (Items.get(it.id).weapon or {}).ammoTypes or {} else {}
+		if table.find(types,"ammo_12g") then guns.ammo_12g=24 elseif table.find(types,"ammo_545") then guns.ammo_545=90 end
 	end
 	-- с деньгами в дальний поход берут больше
 	local rich=inv.money>3000
@@ -990,6 +997,54 @@ table.insert(Bot.story,{id="story_09_depth",giver=G.velts,work=function()
 		end
 	end
 end})
+-- Задание в подземелье: войти порталом, взять предмет, обыскать рядом, выйти
+local function under(id:string,way:Vector3,back:Vector3,thing:Vector3)
+	return function()
+		for _=1,4 do
+			if Bot.ready(id) then return end
+			Bot.alive()
+			Bot.care(true)
+			if portal(way) then
+				Bot.recover() -- рюкзак мог остаться внизу
+				Bot.care(true)
+				fetch0(thing)
+				if Bot.ready(id) then
+					Bot.loot(40,true)
+					portal(back)
+					return
+				end
+			end
+			Bot.alive()
+			Bot.recover()
+		end
+	end
+end
+Bot.under=under
+local tavern=function() Bot.shop("giver_tavern") end
+local lab=function() Bot.shop("trader_lab") end
+local rats={V(-100,14,-20),V(-140,18,-18),V(-44,15,-150),V(-44,15,-172)}
+-- Побочные задания лагеря и цепочка «Четыре рубильника», в порядке прохождения
+Bot.side={
+	{id="side_hides",giver=G.yakov,work=function() Bot.hunt("side_hides",rats,5) end},
+	{id="side_bunker_radio",giver=G.gena,work=function() fetch("side_bunker_radio",V(-49,-6,53)) end},
+	{id="side_scout_pda",giver=G.yakov,shop=shop,work=function() fetch("side_scout_pda",V(24,14,-172)) end},
+	{id="side_scout_notes",giver=G.nika,work=function() fetch("side_scout_notes",V(35,17,-50)) end},
+	{id="side_medkits",giver=G.nika,work=function()
+		if Bot.count("med_kit")<2 and Bot.visit("Trade",G.yakov.pos) then
+			Bot.buy("trader_yakov","med_kit",2-Bot.count("med_kit"))
+			Bot.bye(G.yakov.away)
+		end
+	end},
+	{id="side_tusker_hunt",giver=G.nika,work=function() Bot.hunt("side_tusker_hunt",{V(-122,16,-142),V(-105,16,-130)},5) end},
+	{id="side_scav_bounty",giver=G.yakov,shop=shop,work=function() Bot.hunt("side_scav_bounty",{V(50,17,-285),V(66,17,-300),V(80,17,-320),V(150,15,-30)},6) end},
+	{id="side_kolos_docs",giver=G.matvey,shop=tavern,work=function() fetch("side_kolos_docs",V(-440,21,-274)) end},
+	{id="side_kolos_pioneer",giver=G.matvey,shop=tavern,work=under("side_kolos_pioneer",V(-416,19,-344),V(-440,-73,-314),V(-420,-72,-362))},
+	{id="side_behemoth_hunt",giver=G.matvey,shop=tavern,work=function() Bot.hunt("side_behemoth_hunt",{V(-150,21,-575),V(-165,21,-590)},4) end},
+	{id="side_node_beta",giver=G.velts,shop=lab,work=under("side_node_beta",V(-428,9,-138),V(-380,-88,-74),V(-380,-86,-148))},
+	{id="side_lab_samples",giver=G.velts,shop=lab,work=function() Bot.hunt("side_lab_samples",{V(-505,8,-55),V(-520,9,20),V(-410,9,20)},4) end},
+	{id="side_node_gamma",giver=G.velts,shop=lab,work=under("side_node_gamma",V(-195,16,-802),V(-140,-88,-754),V(-140,-84,-860))},
+	{id="side_reactor_heart",giver=G.matvey,shop=tavern,work=under("side_reactor_heart",V(0,29,-1392),V(0,-93,-1372),V(0,-92,-1432))},
+}
 local function finale(id:string,giver)
 	return {id=id,giver=giver,work=function()
 		Bot.rest("crossroads")

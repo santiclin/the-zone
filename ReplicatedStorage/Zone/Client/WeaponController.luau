@@ -5,6 +5,7 @@ local Models = require(script.Parent.ViewModels)
 local Hands = require(script.Parent.ViewHands)
 local Clips = require(script.Parent.ViewClips)
 local Fx = require(script.Parent.Fx)
+local Scope = require(script.Parent.ScopeController)
 
 type Mods = { [string]: string }
 type Look = { color: Color3, material: Enum.Material, transparency: number? }
@@ -58,6 +59,8 @@ local ELBOW_L = Vector3.new(-0.75, -1.45, 0.2)
 local OPEN = { 8, 10, 6, 6, 8, 5, 8, 10, 6, 12, 14, 8, 0, 4, 6, 0, 0 }
 local CLOSED = { 52, 62, 34, 58, 66, 38, 62, 70, 40, 64, 70, 40, 14, 22, 26, 0, 0 }
 local PUMP = { { t = 0.2, at = "pumpBack" }, { t = 0.42, at = "pumpFront" } }
+local WARM = ColorSequence.new(Color3.fromRGB(255, 226, 168), Color3.fromRGB(255, 138, 52))
+local COLD = ColorSequence.new(Color3.fromRGB(214, 240, 255), Color3.fromRGB(70, 140, 255))
 local ALONG = CFrame.Angles(0, math.pi / 2, 0) -- цилиндр Roblox лежит вдоль X
 
 -- Готовые сетки оружия и рук. CFrame каждой детали записан относительно начала координат оружия.
@@ -281,7 +284,7 @@ local function new(cue: ((string, string?) -> ())?)
 	flash.Parent = model
 	local burst = Instance.new("ParticleEmitter")
 	burst.Texture = Fx.FLASH
-	burst.Color = ColorSequence.new(Color3.fromRGB(255, 226, 168), Color3.fromRGB(255, 138, 52))
+	burst.Color = WARM
 	burst.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(1, 0.5) })
 	burst.Transparency = NumberSequence.new(0.1, 1)
 	burst.Lifetime = NumberRange.new(0.04, 0.07)
@@ -344,6 +347,7 @@ local function new(cue: ((string, string?) -> ())?)
 	local sinceShot = 9
 	local pumped = #PUMP -- сколько щелчков помпы уже прозвучало после выстрела
 	local flare = 0
+	local turns, turned = 0, 0 -- барабан: сколько камор пройдено и сколько показано
 	local running, lowered = 0, 0
 	local lastLook: CFrame? = nil
 	local lagX, lagY = 0, 0
@@ -373,6 +377,10 @@ local function new(cue: ((string, string?) -> ())?)
 				end
 			end
 			rig = build(id, mods, model)
+			turns, turned = 0, 0
+			local cold = rig ~= nil and rig.spec.cold == true
+			burst.Color = if cold then COLD else WARM
+			light.Color = if cold then Color3.fromRGB(120, 190, 255) else Color3.fromRGB(255, 200, 120)
 		end
 		-- Насадку меняют в рюкзаке: заново доставать оружие нужно только при смене самого оружия.
 		if key:match("^[^|]*") == id then
@@ -460,6 +468,9 @@ local function new(cue: ((string, string?) -> ())?)
 
 		-- ствол отстаёт от взгляда и догоняет его
 		local look = camera.CFrame
+		if rig and rig.scope and view.aim > Scope.FROM then
+			look -= look.UpVector * 6 -- глаз у окуляра: оружие видно только через прицел, то есть не видно
+		end
 		if lastLook then
 			local pitch, yaw = lastLook:ToObjectSpace(look):ToOrientation()
 			lagX = math.clamp(lagX - yaw * 0.55, -0.16, 0.16)
@@ -556,7 +567,29 @@ local function new(cue: ((string, string?) -> ())?)
 		if playing and playing.bolt then
 			rack = Clips.sample(playing.bolt, t, c)[1]
 		end
+		-- крышка пулемёта и барабан гранатомёта
+		local cover, drum = frame, frame
+		if spec.cover then
+			local open = if playing and playing.cover then Clips.sample(playing.cover, t, b)[1] else 0
+			cover = frame * CFrame.new(spec.cover) * CFrame.Angles(-1.25 * open, 0, 0) * CFrame.new(-spec.cover)
+		end
+		if spec.drum then
+			turned += (turns - turned) * (1 - math.exp(-16 * dt))
+			local extra = if playing and playing.drum then Clips.sample(playing.drum, t, b)[1] else 0
+			drum = frame * CFrame.new(spec.drum) * CFrame.Angles(0, 0, (turned + extra) * math.pi / 3) * CFrame.new(-spec.drum)
+		end
+		if spec.loose then
+			-- выстрел виден, пока он в стволе или в руке
+			local gone = view.ammo == 0 and not (playing and playing.mag)
+			for _, item in current.built do
+				if item.group == "mag" then
+					item.part.LocalTransparencyModifier = if gone then 1 else 0
+				end
+			end
+		end
 		local groups: { [string]: CFrame } = {
+			cover = cover,
+			drum = drum,
 			body = frame,
 			barrel = barrel,
 			mag = barrel * offset(playing and playing.mag, t, d, spec.magTop),
@@ -599,7 +632,7 @@ local function new(cue: ((string, string?) -> ())?)
 				elseif name == "fling" then
 					return look * CFrame.new(-0.2, 0.02, -1.35) * CFrame.fromOrientation(-0.35, -0.15, 0.5), OPEN
 				end
-				local grip = if name == "mag" then current.magGrip or hands.mag elseif name == "bolt" then hands.bolt elseif name == "grip" then hands.grip else nil
+				local grip = if name == "mag" then current.magGrip or hands.mag elseif name == "bolt" then hands.bolt elseif name == "cover" then hands.cover elseif name == "grip" then hands.grip else nil
 				if not grip then
 					return pouch, (hands.mag or hands.right).c
 				end
@@ -666,6 +699,7 @@ local function new(cue: ((string, string?) -> ())?)
 		fire = function(bright: boolean): string?
 			local current = rig
 			sinceShot, pumped = 0, 0
+			turns += 1
 			if not current then
 				return nil
 			end
@@ -691,6 +725,18 @@ local function new(cue: ((string, string?) -> ())?)
 				smoke:Emit(1)
 			end
 			return if current.quiet then spec.muffled else nil
+		end,
+		-- Насколько прицел сужает взгляд, градусы.
+		zoom = function(): number
+			return if rig and rig.scope then rig.spec.zoom or 24 else 24
+		end,
+		-- Стоит ли на стволе родная оптика: тогда при прицеливании открывается вид через неё.
+		scoped = function(): boolean
+			return rig ~= nil and rig.scope ~= nil
+		end,
+		-- Дульный срез, если выстрел этого ствола оставляет светящийся след.
+		streak = function(): Vector3?
+			return if rig and rig.spec.cold then flash.Position else nil
 		end,
 		-- Для проверки в Studio: замереть на доле t набора.
 		freeze = function(next: Clips.Clip?, at: number)

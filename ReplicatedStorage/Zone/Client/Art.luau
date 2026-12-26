@@ -6,7 +6,7 @@ local Art={
 	plate=id("140155626014760"),recess=id("76073166183583"),strip=id("88506468078395"),slot=id("76149278283570"),
 	button=id("79087742940736"),tab=id("111553863852157"),weapon=id("114801239021191"),ring=id("121522729169488"),
 	glass=id("120119336235658"),grunge=id("99448988985436"),glyphs=id("117625580053646"),pda=id("103631109334280"),
-	icons=id("96898645661390"),guns=id("71558036057215"),dolls=id("92395183443677"),faces=id("116951384906273"),
+	icons=id("138048247743995"),guns=id("77721303283153"),dolls=id("92395183443677"),faces=id("116951384906273"),
 	-- Снимок местности: общий вид и шесть чётких листов 2×3 (Roblox ужимает картинки крупнее 1024 px).
 	map=id("76318375902370"),
 	sheets={id("106727124145617"),id("130851042067267"),id("139292996823513"),id("132790694684739"),id("118177214124691"),id("134666774140484")},
@@ -18,9 +18,9 @@ local function index(list:string):{[string]:number}
 	return out
 end
 -- Порядок совпадает с печатью scripts/ui/atlas.py и scripts/ui/glyphs.py.
-local icons=index("ammo_12g ammo_545 ammo_762 ammo_939 ammo_9x18 armor_assault armor_drifter armor_exo armor_garrison armor_hazmat armor_jacket armor_raincoat art_battery art_bubble art_cinder art_droplet art_goldfish art_lodestar art_moonglass art_nightstar art_shellstone art_soul art_stormheart art_twist art_veinroot backpack dmr_lance drink_energy drink_spirit drink_water food_bread food_canned grenade_burr helmet_combat helmet_gasmask key_decoder key_lab_access key_lab_safe key_mil_armory key_prip_store key_zaton_chest knife_field loot_hide loot_scrap loot_tusk med_antirad med_bandage med_kit med_kit_army mod_choke mod_damper mod_drum mod_sight pistol_vektor quest_datapad quest_radio_part rifle_kvr rifle_val shotgun_chaser shotgun_hound smg_kestrel tool_bolt tool_detector")
+local icons=index("ammo_12g ammo_45 ammo_545 ammo_556 ammo_762 ammo_939 ammo_9x18 ammo_gauss ammo_og7 ammo_vog armor_assault armor_drifter armor_exo armor_garrison armor_hazmat armor_jacket armor_raincoat art_battery art_bubble art_cinder art_droplet art_goldfish art_lodestar art_moonglass art_nightstar art_shellstone art_soul art_stormheart art_twist art_veinroot backpack dmr_lance drink_energy drink_spirit drink_water food_bread food_canned grenade_burr helmet_combat helmet_gasmask key_decoder key_lab_access key_lab_safe key_mil_armory key_prip_store key_zaton_chest knife_field launcher_rg6 launcher_rpg7 loot_hide loot_scrap loot_tusk med_antirad med_bandage med_kit med_kit_army mg_pkm mod_choke mod_damper mod_drum mod_sight pistol_hawk pistol_vektor quest_datapad quest_radio_part rifle_aks74u rifle_gauss rifle_kvr rifle_tr301 rifle_val rifle_vintar shotgun_chaser shotgun_hound smg_kestrel tool_bolt tool_detector")
 local glyphs=index("health blood radiation food water weight stamina crouch stand run arrow quest skull money stash shelter emission lock shield claw fire chemical electric bullet chat map journal info people grenade bolt wrench")
-local guns=index("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser")
+local guns=index("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser pistol_hawk rifle_aks74u rifle_tr301 rifle_vintar mg_pkm rifle_gauss launcher_rg6 launcher_rpg7")
 local dolls=index("armor_jacket armor_drifter armor_garrison armor_hazmat armor_raincoat armor_assault armor_exo")
 local faces:{[string]:number}={trader_yakov=0,giver_tavern=1,giver_medic=2,trader_lab=3,trader_garrison=4,giver_tower=5}
 local function cell(i:number,cols:number,size:Vector2):Vector2
@@ -32,16 +32,17 @@ local function set(target:ImageLabel|ImageButton,sheet:string,i:number,cols:numb
 	image.ImageRectOffset=cell(i,cols,size)
 	image.ImageRectSize=size
 end
+function Art.has(item:string):boolean return icons[item]~=nil end
 function Art.icon(image:ImageLabel|ImageButton,item:string?)
 	local i=icons[item or ""]
-	if i then set(image,Art.icons,i,8,V(128,128)) else Art.glyph(image,"stash") end
+	if i then set(image,Art.icons,i,9,V(112,112)) else Art.glyph(image,"stash") end
 end
 function Art.glyph(image:ImageLabel|ImageButton,name:string)
 	set(image,Art.glyphs,glyphs[name] or glyphs.info,8,V(128,128))
 end
 function Art.gun(image:ImageLabel,item:string):boolean
 	local i=guns[item]
-	if i then set(image,Art.guns,i,2,V(320,160)) end
+	if i then set(image,Art.guns,i,3,V(320,160)) end
 	return i~=nil
 end
 function Art.doll(image:ImageLabel,armor:string?)

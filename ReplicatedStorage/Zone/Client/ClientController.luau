@@ -5,11 +5,14 @@ local UIS=game:GetService("UserInputService")
 local Gui=game:GetService("GuiService")
 local Starter=game:GetService("StarterGui")
 local player=Players.LocalPlayer
+local Items=require(script.Parent.Parent.Shared.Items)
 local Rounds=require(script.Parent.Rounds)
 local Recoil=require(script.Parent.Recoil)
 local Data=require(script.Parent.MockData)
 local Weapon=require(script.Parent.WeaponController)
 local Feedback=require(script.Parent.FeedbackController)
+local Scope=require(script.Parent.ScopeController)
+local Shells=require(script.Parent.ShellController)
 local Interact=require(script.Parent.InteractionController)
 local Hud=require(script.Parent.HudController)
 local Panel=require(script.Parent.PanelController)
@@ -52,6 +55,8 @@ local function start(screen:ScreenGui)
 	local cinema=Cinema.new(root)
 	local music=Music.new()
 	local feedback=Feedback.new()
+	local scope=Scope.new()
+	Shells.start()
 	local gun=Weapon.new(function(name:string,id:string?) if s.options.sound then feedback.handle(name,id) end end)
 	Anomalies.start(s.options)
 	local voice=Voice.new(s.options)
@@ -231,7 +236,18 @@ local function start(screen:ScreenGui)
 		if (s.gunCondition or 1)<=0 then return "Оружие сломано: нужен ремонт" end
 		local char=player.Character
 		if char and char:GetAttribute("ZoneJammed")==true then return "Оружие заклинило: перезарядите" end
-		if rounds.left(tostring(s.equipped)..s.weapon,s.loaded or 0,os.clock())>0 then return nil end
+		if rounds.left(tostring(s.equipped)..s.weapon,s.loaded or 0,os.clock())>0 then
+			-- снаряд гранатомёта не взводится ближе восьми studs, сервер такой выстрел не примет
+			local cam=workspace.CurrentCamera
+			local def=Items.get(s.weapon)
+			if cam and def and def.weapon and def.weapon.launch then
+				local params=RaycastParams.new()
+				params.FilterDescendantsInstances={char,cam}
+				params.RespectCanCollide=true
+				if workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*8,params) then return "Слишком близко: посечёт самого" end
+			end
+			return nil
+		end
 		return if s.reserve>0 then "Магазин пуст: перезарядите" else "Патроны кончились"
 	end
 	local dry=false -- осечка уже прозвучала, пока спуск зажат
@@ -257,6 +273,8 @@ local function start(screen:ScreenGui)
 			return
 		end
 		if s.options.sound then feedback.report(s.weapon,muffled) end
+		local muzzle=gun.streak()
+		if muzzle and s.options.fx then feedback.streak(muzzle,cam.CFrame,player.Character) end
 		s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector,aimed(cam),ads)
 	end
 	local function press(name:string)
@@ -494,7 +512,7 @@ local function start(screen:ScreenGui)
 		steps.update(h,phase,moving,if pace then "Run" elseif crouch then "Crouch" else "Walk",s.options.sound==true)
 		local sway=math.sin(phase)*travel*.035*(1-aim)
 		local bob=math.sin(phase*2)*travel*.033*(1-aim)
-		local desired=if scene then scene elseif active then s.fov-aim*24+(if pace and not reduced then 6 else 0) else 70
+		local desired=if scene then scene elseif active then s.fov-aim*gun.zoom()+(if pace and not reduced then 6 else 0) else 70
 		if scene then cam.FieldOfView=scene else cam.FieldOfView+=(desired-cam.FieldOfView)*blend end
 		if active and cam.CameraType==Enum.CameraType.Custom then
 			source=cam
@@ -529,6 +547,7 @@ local function start(screen:ScreenGui)
 			active=active and s.equipped~=nil,aim=aim,phase=phase,travel=travel,sprint=pace and moving,
 			crouch=crouch,reduced=reduced,ammo=if s.magazine then s.loaded or 0 else 1,
 		},s.weapon,s.fitted)
+		scope.update(if active and gun.scoped() then aim else 0)
 		clock+=dt
 		if clock<.1 then return end
 		if h and not s.online then s.stats["Здоровье"]=100*h.Health/math.max(1,h.MaxHealth) end

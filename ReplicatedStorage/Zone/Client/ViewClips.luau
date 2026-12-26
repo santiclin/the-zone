@@ -1,7 +1,7 @@
 --!strict
 -- Движения оружия от первого лица: ключевые кадры и их чтение. Время каждого набора от 0 до 1.
 -- Кадр оружия, магазина и затвора: { время, x, y, z, тангаж, рысканье, крен }, studs и градусы.
--- left: за что левая рука держится к этому времени: grip, mag, bolt или pouch (подсумок ниже экрана).
+-- left: за что левая рука держится к этому времени: grip, mag, bolt, cover или pouch (подсумок ниже экрана).
 
 export type Keys = { { number } }
 export type Stops = { { t: number, at: string } }
@@ -10,6 +10,8 @@ export type Clip = {
 	mag: Keys?,
 	bolt: Keys?, -- { время, доля хода }
 	barrel: Keys?, -- { время, доля перелома }
+	cover: Keys?, -- { время, насколько открыта крышка приёмника }
+	drum: Keys?, -- { время, на сколько камор повёрнут барабан }
 	left: Stops?,
 	sounds: Stops?,
 }
@@ -230,7 +232,144 @@ local function pump(empty: boolean): Clip
 	return clip
 end
 
+-- Ленточный пулемёт: откинуть крышку, снять коробку, поставить новую с лентой, захлопнуть.
+local function belt(empty: boolean): Clip
+	local k = if empty then 0.84 else 1
+	local clip: Clip = {
+		gun = {
+			START,
+			{ 0.08 * k, -0.14, 0.02, 0.1, 8, 12, -8 },
+			{ 0.18 * k, -0.16, -0.02, 0.12, 6, 14, -12 },
+			{ 0.27 * k, -0.15, 0.06, 0.1, 13, 13, -24 },
+			{ 0.36 * k, -0.15, 0.02, 0.1, 9, 13, -20 },
+			{ 0.55 * k, -0.14, 0.07, 0.1, 14, 12, -26 },
+			{ 0.64 * k, -0.14, 0.12, 0.09, 16, 12, -22 },
+			{ 0.78 * k, -0.16, 0.0, 0.12, 6, 14, -10 },
+			{ 0.84 * k, -0.15, -0.05, 0.11, 2, 13, -8 },
+		},
+		mag = {
+			START,
+			{ 0.27 * k, 0, 0, 0, 0, 0, 0 },
+			{ 0.31 * k, 0.03, -0.12, 0, 0, 0, 6 },
+			{ 0.42 * k, -0.4, -1.7, 0.4, 24, 0, 20 },
+			{ 0.48 * k, -0.4, -1.7, 0.4, 24, 0, 20 },
+			{ 0.6 * k, 0.02, -0.26, 0, 6, 0, 6 },
+			{ 0.65 * k, 0, 0, 0, 0, 0, 0 },
+			REST,
+		},
+		cover = { { 0, 0 }, { 0.12 * k, 0 }, { 0.2 * k, 1 }, { 0.76 * k, 1 }, { 0.835 * k, 0 }, { 1, 0 } },
+		left = {
+			{ t = 0, at = "grip" },
+			{ t = 0.02, at = "grip" },
+			{ t = 0.11 * k, at = "cover" },
+			{ t = 0.18 * k, at = "cover" },
+			{ t = 0.26 * k, at = "mag" },
+			{ t = 0.67 * k, at = "mag" },
+			{ t = 0.76 * k, at = "cover" },
+			{ t = 0.84 * k, at = "cover" },
+		},
+		sounds = {
+			{ t = 0.12 * k, at = "open" },
+			{ t = 0.28 * k, at = "magOut" },
+			{ t = 0.63 * k, at = "magIn" },
+			{ t = 0.7 * k, at = "belt" },
+			{ t = 0.82 * k, at = "close" },
+		},
+	}
+	local left, sounds = clip.left :: Stops, clip.sounds :: Stops
+	if empty then
+		table.insert(clip.gun, { 0.8, -0.12, 0.05, 0.08, 8, 12, 14 })
+		table.insert(clip.gun, { 0.87, -0.12, 0.05, 0.16, 10, 12, 18 })
+		table.insert(clip.gun, { 0.91, -0.08, 0.04, 0.02, 5, 8, 12 })
+		clip.bolt = { { 0, 0 }, { 0.8, 0 }, { 0.87, 1 }, { 0.885, 1 }, { 0.91, 0 }, { 1, 0 } }
+		table.insert(left, { t = 0.79, at = "bolt" })
+		table.insert(left, { t = 0.885, at = "bolt" })
+		table.insert(sounds, { t = 0.83, at = "rack" })
+	end
+	table.insert(clip.gun, REST)
+	table.insert(left, { t = 0.98, at = "grip" })
+	return clip
+end
+
+-- Револьверный гранатомёт: ствол вверх и вбок, гранаты по одной вкладываются в барабан спереди.
+local function revolver(): Clip
+	local clip: Clip = {
+		gun = { START, { 0.1, -0.12, 0.04, 0.5, 24, 24, -26 } },
+		mag = { START, { 0.05, 0, 0, 0, 0, 0, 0 } },
+		drum = { { 0, 0 }, { 0.1, 0 } },
+		left = { { t = 0, at = "grip" }, { t = 0.02, at = "grip" }, { t = 0.1, at = "pouch" } },
+		sounds = { { t = 0.07, at = "open" } },
+	}
+	local gun, mag, left = clip.gun, clip.mag :: Keys, clip.left :: Stops
+	local drum, sounds = clip.drum :: Keys, clip.sounds :: Stops
+	local first, step = 0.11, 0.255
+	for i = 0, 2 do
+		local t = first + i * step
+		table.insert(mag, { t, -0.35, -1.3, 0.2, 0, 0, 0 })
+		table.insert(mag, { t + step * 0.4, -0.05, -0.1, -0.75, 0, 0, 0 })
+		table.insert(mag, { t + step * 0.52, 0, 0, -0.55, 0, 0, 0 })
+		table.insert(mag, { t + step * 0.7, 0, 0, 0, 0, 0, 0 })
+		table.insert(left, { t = t + step * 0.1, at = "mag" })
+		table.insert(left, { t = t + step * 0.6, at = "mag" })
+		if i < 2 then
+			table.insert(left, { t = t + step, at = "pouch" })
+			table.insert(mag, { t + step * 0.86, 0, 0, 0, 0, 0, 0 })
+		end
+		table.insert(gun, { t + step * 0.45, -0.13, 0.05, 0.5, 25, 25, -30 })
+		table.insert(gun, { t + step * 0.72, -0.12, 0.08, 0.54, 27, 25, -27 })
+		table.insert(drum, { t + step * 0.72, i })
+		table.insert(drum, { t + step * 0.92, i + 1 })
+		table.insert(sounds, { t = t + step * 0.55, at = "shell1" })
+	end
+	table.insert(mag, REST)
+	table.insert(drum, { 1, 3 })
+	table.insert(gun, { 0.92, -0.04, 0.06, 0.12, 9, 7, -8 })
+	table.insert(gun, REST)
+	table.insert(sounds, { t = 0.88, at = "close" })
+	table.insert(left, { t = 0.96, at = "grip" })
+	return clip
+end
+
+-- РПГ: труба опускается дулом к левой руке, выстрел входит в неё спереди до щелчка.
+local rocket: Clip = {
+	gun = {
+		START,
+		{ 0.16, -0.3, -0.12, 0.95, 16, 20, -10 },
+		{ 0.42, -0.32, -0.1, 0.98, 18, 22, -12 },
+		{ 0.62, -0.31, -0.08, 1.06, 17, 21, -11 },
+		{ 0.76, -0.3, -0.06, 1.1, 19, 20, -10 },
+		{ 0.88, -0.08, 0.06, 0.3, 9, 8, -5 },
+		REST,
+	},
+	mag = {
+		{ 0, -0.6, -2.2, 0.6, -20, 0, 0 },
+		{ 0.2, -0.6, -2.2, 0.6, -20, 0, 0 },
+		{ 0.42, -0.12, -0.3, -0.72, -6, 0, 0 },
+		{ 0.5, 0, 0, -0.62, 0, 0, 0 },
+		{ 0.72, 0, 0, -0.03, 0, 0, 0 },
+		{ 0.78, 0, 0, 0, 0, 0, 0 },
+		REST,
+	},
+	left = {
+		{ t = 0, at = "grip" },
+		{ t = 0.03, at = "grip" },
+		{ t = 0.16, at = "pouch" },
+		{ t = 0.24, at = "mag" },
+		{ t = 0.79, at = "mag" },
+		{ t = 0.95, at = "grip" },
+	},
+	sounds = { { t = 0.5, at = "slide" }, { t = 0.72, at = "lock" } },
+}
+
 ViewClips.reload = {
+	rifle_vintar = { long(false), long(true) },
+	rifle_aks74u = { long(false), long(true) },
+	rifle_tr301 = { long(false), long(true) },
+	rifle_gauss = { long(false), long(true) },
+	mg_pkm = { belt(false), belt(true) },
+	pistol_hawk = { pistol(false), pistol(true) },
+	launcher_rg6 = { revolver(), revolver() },
+	launcher_rpg7 = { rocket, rocket },
 	rifle_val = { long(false), long(true) },
 	shotgun_chaser = { pump(false), pump(true) },
 	rifle_kvr = { long(false), long(true) },

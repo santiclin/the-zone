@@ -149,6 +149,21 @@ local function new()
 			end
 		end
 	end
+	-- Голубой след своего выстрела из гаусс-пушки.
+	local function streak(muzzle:Vector3,look:CFrame,own:Instance?)
+		local params=RaycastParams.new()
+		params.FilterDescendantsInstances={own :: any,shots}
+		local hit=workspace:Raycast(look.Position,look.LookVector*900,params)
+		local tip=if hit then hit.Position else look.Position+look.LookVector*900
+		local path=tip-muzzle
+		if path.Magnitude<2 then return end
+		local frame=CFrame.lookAt(muzzle:Lerp(tip,.5),tip)
+		for i,width in {.05,.16} do
+			local beam=glow(Vector3.new(width,width,path.Magnitude),frame,if i==1 then .5 else .25)
+			beam.Color=if i==1 then Color3.fromRGB(214,238,255) else Color3.fromRGB(80,150,255)
+			beam.Transparency=if i==1 then .1 else .7
+		end
+	end
 	local function boom(position:Vector3,radius:number)
 		local cam=workspace.CurrentCamera
 		if not cam then return end
@@ -230,6 +245,6 @@ local function new()
 			if alarm then geiger:Play() else geiger:Stop() end
 		end
 	end
-	return {update=update,hit=hit,wound=wound,shot=shot,report=report,boom=boom,slam=slam,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,handle=handle,pain=pain,death=death}
+	return {update=update,hit=hit,wound=wound,shot=shot,streak=streak,report=report,boom=boom,slam=slam,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,handle=handle,pain=pain,death=death}
 end
 return {new=new}

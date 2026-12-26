@@ -19,9 +19,17 @@ local LOOKS: { [string]: string } = {
 	shotgun_hound = "shotgun",
 	shotgun_chaser = "shotgun",
 	rifle_val = "rifle",
+	rifle_vintar = "rifle",
+	rifle_aks74u = "rifle",
+	rifle_tr301 = "rifle",
+	rifle_gauss = "rifle",
+	mg_pkm = "rifle",
+	pistol_hawk = "pistol",
+	launcher_rg6 = "shotgun",
+	launcher_rpg7 = "shotgun",
 }
 Gunfire.looks = LOOKS
-local QUIET: { [string]: boolean } = { rifle_val = true } -- глушитель в стволе: издалека не слышно
+local QUIET: { [string]: boolean } = { rifle_val = true, rifle_vintar = true } -- глушитель в стволе: издалека не слышно
 
 -- Громкость ближнего и дальнего звука и задержка на расстоянии distance.
 function Gunfire.levels(distance: number, quiet: boolean?): (number, number, number)

@@ -22,6 +22,7 @@
 | WorldEventService | AIService, AnomalyService, EnvironmentService, LootService, PlayerService, QuestService, VitalsService | Night |
 | ALifeService | AIService, FactionService, PlayerService, TraderService, WorldEventService | ALife, War |
 | RespawnService | AIService, EnvironmentService, InventoryService, LootService, PlayerService, QuestService, VitalsService, WorldEventService | Inventory, Loot, Night |
+| MetricsService | AIService, EnvironmentService, PlayerService, VitalsService | — |
 | ReachabilityService | — | Reachability |
 
 `PlayerService.onBeforeSave` даёт сервисам дописать своё состояние перед записью.

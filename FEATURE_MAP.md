@@ -24,6 +24,7 @@
 | Ночь, сон, лампа | `Core/Night` | `RespawnService`, `VitalsService` | `Shared/Config` | `LampController` |
 | Смерть, костры, порталы | — | `RespawnService` | — | `CinemaController` |
 | Сохранение | `Core/Profile`, `Core/Lease` | `DataService`, `PlayerService` | — | `TitleScreen` |
+| Статистика | `Lib/Metrics` | `MetricsService` | — | — |
 | Экран загрузки | `ReplicatedFirst/ZoneLoading/Curtain` | — | — | `PanelController` (страница `Loading`), убирает `Boot.client` |
 | Проходимость карты | `Core/Reachability` | `ReachabilityService` | — | — |
 | Погода, свет, выброс в небе | `ServerScriptService.ZoneWorld` (в месте) | `Lib/WorldBridge` | — | `LightController`, `RainController`, `Fx` |

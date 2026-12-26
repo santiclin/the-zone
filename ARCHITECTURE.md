@@ -39,7 +39,8 @@ Workspace.ZoneWorld + ZoneWorld* мир (живёт в месте, не в git):
 | 16 | WorldEventService | Выброс (+ `ZoneWorldAPI.TriggerBlowout`), стаи, сбросы припасов |
 | 17 | ALifeService | Фоновые отряды (`Core/ALife`), война за точки (`Core/War`): offline-запись ↔ настоящие NPC рядом с игроком, радиоперехваты |
 | 18 | RespawnService | Смерть и возрождение, костры, порталы |
-| 19 | ReachabilityService | Отчёт в Output: какие задания и торговцы недоступны на текущей карте |
+| 19 | MetricsService | Статистика для Creator Hub (`Lib/Metrics`): только слушает остальных |
+| 20 | ReachabilityService | Отчёт в Output: какие задания и торговцы недоступны на текущей карте |
 
 Связь между сервисами: прямые `require` по направленному графу (порядок выше) и `Lib/Signal` для событий снизу вверх (`VitalsService.Died`, `AIService.NpcKilled`, `EnvironmentService.RegionEntered`). Циклов нет.
 

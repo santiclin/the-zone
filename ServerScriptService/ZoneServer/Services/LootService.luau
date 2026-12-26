@@ -234,7 +234,7 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 	end
 
 	if prompt then
-		prompt.Triggered:Connect(function(player)
+		Markers.triggered(prompt, function(player)
 			local s = PlayerService.alive(player)
 			if s == nil then
 				return
@@ -265,7 +265,7 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 		})
 		stash.weaponPrompt = pick
 		if pick then
-			pick.Triggered:Connect(function(player)
+			Markers.triggered(pick, function(player)
 				local s = PlayerService.alive(player)
 				if s == nil or stash.weapon == nil then
 					return
@@ -387,6 +387,16 @@ function LootService.init()
 	folder = f
 
 	Net.onInvoke("DropItem", dropItem)
+	-- новая игра: ящики снова полны и заперты
+	PlayerService.Reset:Connect(function()
+		for inst, c in containers do
+			c.contents = nil
+			c.money = 0
+			c.emptyUntil = 0
+			c.locked = Markers.bool(inst, "Locked", false)
+			inst:SetAttribute("ZoneEmpty", false)
+		end
+	end)
 
 	Markers.each(Tags.LootContainer, function(inst)
 		local tableName = Markers.str(inst, "LootTable", "village_basic") or "village_basic"
@@ -408,7 +418,7 @@ function LootService.init()
 			holdDuration = 0.6,
 		})
 		if prompt then
-			prompt.Triggered:Connect(function(player)
+			Markers.triggered(prompt, function(player)
 				searchContainer(c, player)
 			end)
 		end

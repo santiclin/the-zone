@@ -20,7 +20,6 @@ local Markers = require(Lib.Markers)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
 local VitalsService = require(script.Parent.VitalsService)
-local EnvironmentService = require(script.Parent.EnvironmentService)
 local AIService = require(script.Parent.AIService)
 local AnomalyService = require(script.Parent.AnomalyService)
 

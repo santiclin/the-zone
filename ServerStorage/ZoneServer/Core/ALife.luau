@@ -48,6 +48,7 @@ export type Conditions = {
 }
 
 export type World = {
+	fronts: { [string]: string }, -- регион -> группировка, которая держит в нём точку (Core/War)
 	graph: { [string]: RegionDef },
 	squads: { [string]: Squad },
 	order: { string },
@@ -100,7 +101,7 @@ function ALife.new(available: { [string]: boolean }, rng: () -> number, markets:
 			graph[id] = r
 		end
 	end
-	local world: World = { graph = graph, squads = {}, order = {}, rng = rng, markets = markets or {} }
+	local world: World = { fronts = {}, graph = graph, squads = {}, order = {}, rng = rng, markets = markets or {} }
 	for _, def in Squads do
 		if graph[def.home] then
 			world.squads[def.id] = freshSquad(def, rng)
@@ -150,6 +151,17 @@ function ALife.canTrade(world: World, sq: Squad, regionId: string): boolean
 	return false
 end
 
+-- Точку региона держит враг этого отряда.
+function ALife.contests(world: World, sq: Squad, regionId: string): boolean
+	local holder = world.fronts[regionId]
+	return holder ~= nil and not isMutant(sq) and not Config.War.Waits[sq.def.faction] and Factions.relation(sq.def.faction, holder) < 0
+end
+
+-- Хватает ли людей и припасов, чтобы наступать.
+function ALife.fit(sq: Squad): boolean
+	return not isMutant(sq) and sq.size * 3 >= sq.def.size * 2 and sq.supplies >= C.LowSupplies
+end
+
 -- Куда отряд пойдёт: с пустыми рюкзаками — к торговцу или домой, если они по соседству.
 local function choose(world: World, sq: Squad, gate: string?): string?
 	local options = ALife.destinations(world, sq)
@@ -175,6 +187,18 @@ local function choose(world: World, sq: Squad, gate: string?): string?
 	end
 	if #options == 0 then
 		return nil
+	end
+	-- отряд в силе идёт отбивать чужую точку
+	if ALife.fit(sq) and world.rng() < Config.War.Bias then
+		local targets: { string } = {}
+		for _, id in options do
+			if ALife.contests(world, sq, id) then
+				table.insert(targets, id)
+			end
+		end
+		if #targets > 0 then
+			options = targets
+		end
 	end
 	return options[math.min(#options, 1 + math.floor(world.rng() * #options))]
 end
@@ -202,8 +226,11 @@ local function provision(world: World, sq: Squad, dt: number, events: { Event })
 		end
 		return
 	end
-	if sq.region == sq.def.home then
+	if sq.region == sq.def.home or world.fronts[sq.region] == sq.def.faction then
 		sq.supplies = 1
+		if not sq.online and sq.size < sq.def.size and world.rng() < 1 - math.exp(-dt / Config.War.RecruitTime) then
+			sq.size += 1
+		end
 	end
 	if sq.state == "Patrol" and sq.finds < C.MaxFinds and world.rng() < 1 - math.exp(-dt / C.FindTime) then
 		sq.finds += 1
@@ -306,7 +333,8 @@ local function advance(world: World, sq: Squad, dt: number, cond: Conditions, ev
 	if sq.timer > 0 or resting then
 		return
 	end
-	local goal = choose(world, sq, cond.gate)
+	-- осаду не бросают, пока есть кем воевать
+	local goal = if ALife.fit(sq) and ALife.contests(world, sq, sq.region) then nil else choose(world, sq, cond.gate)
 	if goal == nil then
 		stay(world, sq, cond)
 		return
@@ -333,7 +361,7 @@ function ALife.lose(sq: Squad, count: number): boolean
 	return false
 end
 
-local function strength(sq: Squad): number
+function ALife.strength(sq: Squad): number
 	return sq.size * (C.Strength[sq.def.archetype] or 1) * (C.HungryStrength + (1 - C.HungryStrength) * sq.supplies)
 end
 
@@ -365,7 +393,7 @@ local function skirmishes(world: World, dt: number, events: { Event })
 			if world.rng() >= chance then
 				continue
 			end
-			local pa, pb = strength(a), strength(b)
+			local pa, pb = ALife.strength(a), ALife.strength(b)
 			local loser, winner = a, b
 			if world.rng() < pa / (pa + pb) then
 				loser, winner = b, a

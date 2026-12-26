@@ -466,7 +466,7 @@ function QuestService.init()
 			holdDuration = 1.2,
 		})
 		if prompt then
-			prompt.Triggered:Connect(function(player)
+			Markers.triggered(prompt, function(player)
 				local s = PlayerService.alive(player)
 				if s == nil then
 					return

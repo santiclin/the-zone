@@ -23,7 +23,7 @@ local defs: { SquadDef } = {
 	{ id = "choir_a", archetype = "veteran_drifter", faction = "Choir", size = 3, home = "central_zone", maxTier = 5, respawn = 1500 },
 	{ id = "gnawers_a", archetype = "mut_gnawer", faction = "Mutants", size = 5, home = "railway_station", maxTier = 3, respawn = 600 },
 	{ id = "tuskers_a", archetype = "mut_tusker", faction = "Mutants", size = 2, home = "swamps", maxTier = 3, respawn = 900 },
-	{ id = "howlers_a", archetype = "mut_howler", faction = "Mutants", size = 4, home = "dead_forest", maxTier = 5, nocturnal = true, respawn = 900 },
+	{ id = "howlers_a", archetype = "mut_howler", faction = "Mutants", size = 4, home = "radar", maxTier = 5, nocturnal = true, respawn = 900 },
 	{ id = "crawlers_a", archetype = "mut_crawler", faction = "Mutants", size = 3, home = "residential_district", maxTier = 5, nocturnal = true, respawn = 1200 },
 }
 

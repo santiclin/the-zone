@@ -84,6 +84,8 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 	local head = (s.head or s.root) :: BasePart
 	if (originVec - head.Position).Magnitude > C.MaxOriginOffset then
 		originVec = head.Position
+	elseif Markers.raycast(head.Position, originVec - head.Position, charactersToIgnore(s)) then
+		originVec = head.Position -- точка выстрела за стеной
 	end
 	if s.reloading or os.clock() < s.busyUntil then
 		return

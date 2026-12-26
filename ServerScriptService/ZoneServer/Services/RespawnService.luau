@@ -398,7 +398,7 @@ function RespawnService.init()
 				prompt.Parent = flame
 			end
 			table.insert(beds, prompt)
-			prompt.Triggered:Connect(function(player)
+			Markers.triggered(prompt, function(player)
 				rest(player, inst)
 			end)
 		end
@@ -411,7 +411,7 @@ function RespawnService.init()
 			holdDuration = 0.5,
 		})
 		if prompt then
-			prompt.Triggered:Connect(function(player)
+			Markers.triggered(prompt, function(player)
 				usePortal(player, inst)
 			end)
 		end

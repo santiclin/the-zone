@@ -132,6 +132,38 @@ export type PromptOptions = {
 	distance: number?,
 }
 
+-- Срабатывание подсказки. Движок верит клиенту, что тот рядом и держал кнопку, поэтому расстояние
+-- проверяем сами. Запас — на задержку сети и размер модели, к которой подсказка прикреплена.
+local PROMPT_SLACK = 10
+
+function Markers.triggered(prompt: ProximityPrompt, handler: (Player) -> ())
+	prompt.Triggered:Connect(function(player)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local holder = prompt.Parent
+		if root == nil or holder == nil or not root:IsA("BasePart") or not prompt.Enabled then
+			return
+		end
+		local at = if holder:IsA("Attachment") then holder.WorldPosition elseif holder:IsA("PVInstance") then holder:GetPivot().Position else nil
+		local reach = prompt.MaxActivationDistance + PROMPT_SLACK
+		if holder:IsA("BasePart") then
+			-- до поверхности, а не до середины: у ворот и столов она далеко
+			local inside = holder.CFrame:PointToObjectSpace(root.Position)
+			local half = holder.Size / 2
+			at = holder.CFrame * Vector3.new(
+				math.clamp(inside.X, -half.X, half.X),
+				math.clamp(inside.Y, -half.Y, half.Y),
+				math.clamp(inside.Z, -half.Z, half.Z)
+			)
+		elseif holder:IsA("Model") then
+			reach += holder:GetExtentsSize().Magnitude / 2
+		end
+		if at and (at - root.Position).Magnitude <= reach then
+			handler(player)
+		end
+	end)
+end
+
 function Markers.prompt(inst: Instance, opts: PromptOptions): ProximityPrompt?
 	local part = Markers.part(inst)
 	if part == nil then

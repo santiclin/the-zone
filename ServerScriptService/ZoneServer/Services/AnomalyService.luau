@@ -112,7 +112,7 @@ local function createPickup(itemId: string, position: Vector3, onTaken: () -> ()
 		distance = 8,
 	})
 	if prompt then
-		prompt.Triggered:Connect(function(player)
+		Markers.triggered(prompt, function(player)
 			local s = PlayerService.alive(player)
 			if s == nil or holder.Parent == nil then
 				return

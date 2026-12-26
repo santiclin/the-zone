@@ -8,11 +8,14 @@ local Lighting = game:GetService("Lighting")
 
 local Shared = ReplicatedStorage.Zone.Shared
 local Config = require(Shared.Config)
+local Types = require(Shared.Types)
 local Factions = require(Shared.Factions)
 local Tags = require(Shared.Tags)
 
 local ALife = require(ServerStorage.ZoneServer.Core.ALife)
+local War = require(ServerStorage.ZoneServer.Core.War)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
+local Points = require(ServerStorage.ZoneServer.Data.Points)
 
 local Lib = script.Parent.Parent.Lib
 local Markers = require(Lib.Markers)
@@ -44,8 +47,36 @@ local function nearestPlayer(position: Vector3): number
 	return best
 end
 
+-- Война за точки
+local points: { War.Point } = {}
+local garrisons: { [string]: AIService.Garrison } = {}
+
+local function pointAt(p: War.Point): Vector3
+	return Vector3.new(p.def.x, p.def.y, p.def.z)
+end
+
+-- Точка, у которой стоит отряд: своя или та, которую он отбивает.
+local function pointOf(sq: ALife.Squad): War.Point?
+	if sq.to ~= nil or sq.def.faction == "Mutants" then
+		return nil
+	end
+	for _, p in points do
+		if p.def.region == sq.region then
+			local own = p.owner == sq.def.faction
+			if own or (
+				sq.state == "Patrol"
+				and War.hostile(sq.def.faction, p.owner)
+				and (p.guard == 0 or not Config.War.Waits[sq.def.faction])
+			) then
+				return p
+			end
+		end
+	end
+	return nil
+end
+
 -- Костры карты. owner — фракция поста, который у костра уже сидит.
-type Camp = { region: string, fire: Instance, at: Vector3, owner: string? }
+type Camp = { region: string, fire: Instance, at: Vector3, owner: string?, point: string? }
 local camps: { Camp } = {}
 
 local function findCamps()
@@ -69,7 +100,13 @@ local function findCamps()
 					best, owner = d, post.faction
 				end
 			end
-			table.insert(camps, { region = region, fire = fire, at = at, owner = owner })
+			local point: string? = nil
+			for _, def in Points.all() do
+				if (Vector3.new(def.x, def.y, def.z) - at).Magnitude < 45 then
+					point = def.id
+				end
+			end
+			table.insert(camps, { region = region, fire = fire, at = at, owner = owner, point = point })
 		end
 	end
 end
@@ -84,12 +121,18 @@ local function campOf(w: ALife.World, sq: ALife.Squad): Vector3?
 	local best: Vector3? = nil
 	local bestDist = C.CampFireRange
 	for _, camp in camps do
+		local owner = camp.owner
+		for _, p in points do
+			if p.def.id == camp.point then
+				owner = p.owner
+			end
+		end
 		local d = Vector3.new(camp.at.X - x, 0, camp.at.Z - z).Magnitude
 		if
 			camp.region == sq.region
 			and d < bestDist
 			and camp.fire:GetAttribute("IsLit") ~= false
-			and (camp.owner == nil or Factions.relation(sq.def.faction, camp.owner) >= 0)
+			and (owner == nil or Factions.relation(sq.def.faction, owner) >= 0)
 		then
 			best, bestDist = camp.at, d
 		end
@@ -101,6 +144,10 @@ local function squadPosition(w: ALife.World, sq: ALife.Squad): Vector3
 	local camp = campOf(w, sq)
 	if camp then
 		return camp
+	end
+	local front = pointOf(sq)
+	if front then
+		return pointAt(front)
 	end
 	local x, y, z = ALife.position(w, sq)
 	return Vector3.new(x, y, z)
@@ -284,12 +331,87 @@ local function news(events: { ALife.Event }, deal: string?)
 	end
 end
 
+-- За кого стоит на точке игрок: за бродяг, пока они ему не враги.
+local function holders(): { [string]: string }
+	local out: { [string]: string } = {}
+	for player, s in PlayerService.all() do
+		local root = s.root
+		if root and PlayerService.alive(player) and not FactionService.isHostile(s, "Drifters") then
+			for _, p in points do
+				if (root.Position - pointAt(p)).Magnitude < Config.War.PlayerRadius then
+					out[p.def.id] = "Drifters"
+				end
+			end
+		end
+	end
+	return out
+end
+
+local function syncWar()
+	for _, s in PlayerService.all() do
+		PlayerService.markDirty(s, "War")
+	end
+end
+
+local function warTick(w: ALife.World, dt: number)
+	for _, p in points do
+		local garrison = garrisons[p.def.id]
+		p.guard = if garrison then garrison.count() else 0
+		p.live = garrison ~= nil and garrison.awake()
+	end
+	local held = holders()
+	local before: { [string]: string? } = {}
+	for _, p in points do
+		before[p.def.id] = p.taker
+	end
+	for _, e in War.step(points, w, dt, held) do
+		local def = Points.get(e.point)
+		local faction, from = Factions.get(e.faction), Factions.get(e.from)
+		if def == nil or faction == nil or from == nil then
+			continue
+		end
+		local garrison = garrisons[e.point]
+		if e.kind == "GuardLost" and garrison then
+			garrison.lose()
+		elseif e.kind == "Taking" and e.byPlayer then
+			for _, s in PlayerService.all() do
+				PlayerService.notify(s.player, "Info", ("%s: точка пуста. Удержите её %d секунд, и её займут бродяги"):format(def.name, Config.War.PlayerHold), 7)
+			end
+		elseif e.kind == "Captured" then
+			local archetype = Npcs.get(Points.troop(e.faction) or "")
+			if garrison and archetype then
+				garrison.take(e.faction, archetype)
+			end
+			if e.byPlayer then
+				for _, s in PlayerService.all() do
+					if held[e.point] then
+						FactionService.change(s, e.faction, Config.War.PlayerReputation)
+						PlayerService.notify(s.player, "Success", ("%s теперь за бродягами. Смена уже идёт"):format(def.name), 7)
+					end
+				end
+			else
+				tell(("Радиоперехват: «%s» выбили «%s» с точки: %s"):format(faction.name, from.name, def.name))
+			end
+		end
+	end
+	local fronts = War.fronts(points)
+	local changed = false
+	for _, p in points do
+		changed = changed or before[p.def.id] ~= p.taker or w.fronts[p.def.region] ~= p.owner
+	end
+	w.fronts = fronts
+	if changed then
+		syncWar()
+	end
+end
+
 local function tick(w: ALife.World, dt: number)
 	local events = ALife.step(w, dt, {
 		hour = Lighting.ClockTime,
 		emission = WorldEventService.emissionPhase(),
 		gate = AIService.gateKeeper(),
 	})
+	warTick(w, dt)
 	local statuses: { [string]: Status } = {}
 	local distances: { [string]: number } = {}
 	local links: { [string]: { [string]: boolean } } = {}
@@ -351,7 +473,17 @@ local function rebuild(s: PlayerService.Session?)
 		return rng:NextNumber()
 	end, TraderService.markets())
 	leftovers = if s then ALife.restore(w, s.profile.alife) else {}
+	points = War.new(available, if s then s.profile.points else nil)
+	for _, p in points do
+		local garrison: AIService.Garrison? = garrisons[p.def.id]
+		local archetype = Npcs.get(Points.troop(p.owner) or "")
+		if garrison and archetype then
+			garrison.restore(p.owner, archetype)
+		end
+	end
+	w.fronts = War.fronts(points)
 	world = w
+	syncWar()
 end
 
 local function claim(s: PlayerService.Session)
@@ -376,6 +508,9 @@ function ALifeService.describe(): string
 		local route = if sq.to then ("%s→%s %d%%"):format(sq.region, sq.to, sq.progress * 100) else sq.region
 		table.insert(lines, ("%s x%d %s %s припасы %d%% находок %d%s"):format(id, sq.size, sq.state, route, sq.supplies * 100, sq.finds, if sq.online then " [online]" else ""))
 	end
+	for _, p in points do
+		table.insert(lines, ("%s: %s, бойцов %d%s"):format(p.def.name, p.owner, p.guard, if p.taker then (", занимает %s %d%%"):format(p.taker, p.progress * 100) else ""))
+	end
 	return table.concat(lines, "\n")
 end
 
@@ -398,12 +533,31 @@ function ALifeService.place(id: string, region: string, finds: number, supplies:
 	return true
 end
 
+local function warSnapshot(): Types.WarSnapshot
+	local out: { Types.PointView } = {}
+	for _, p in points do
+		table.insert(out, { id = p.def.id, name = p.def.name, x = p.def.x, z = p.def.z, owner = p.owner, taker = p.taker })
+	end
+	return { points = out }
+end
+
 function ALifeService.init()
+	PlayerService.registerSnapshot("War", "WarSync", warSnapshot, 0.5)
 	PlayerService.Loaded:Connect(claim)
+	PlayerService.Reset:Connect(function(s)
+		if s == owner and world then
+			rebuild(s) -- новая игра: отряды и точки тоже с начала
+		end
+	end)
 	-- игра одиночная: Зона хранится в профиле игрока. Снимок берётся в момент сохранения.
 	PlayerService.onBeforeSave(function(s)
 		if world and s == owner then
 			s.profile.alife = ALife.merge(world, leftovers)
+			local kept: War.Saved = s.profile.points or {}
+			for id, holder in War.save(points) do
+				kept[id] = holder
+			end
+			s.profile.points = kept
 		end
 	end)
 end
@@ -419,6 +573,12 @@ function ALifeService.start()
 		end
 	end
 	findCamps()
+	for _, def in Points.all() do
+		local garrison = if available[def.region] then AIService.garrison(Vector3.new(def.x, def.y, def.z), Config.War.Radius) else nil
+		if garrison then
+			garrisons[def.id] = garrison
+		end
+	end
 	-- владелец мог войти раньше, чем построен граф
 	rebuild(owner)
 	local count = #(world :: ALife.World).order

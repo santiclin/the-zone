@@ -72,6 +72,7 @@ export type Session = {
 local PlayerService = {}
 
 PlayerService.Loaded = Signal.new() :: Signal.Signal<Session>
+PlayerService.Reset = Signal.new() :: Signal.Signal<Session> -- начата новая игра: профиль чистый
 PlayerService.CharacterSpawned = Signal.new() :: Signal.Signal<Session>
 PlayerService.Removing = Signal.new() :: Signal.Signal<Session>
 
@@ -352,6 +353,7 @@ function PlayerService.resetProfile(s: Session)
 	for key in builders do
 		s.dirty[key] = true
 	end
+	PlayerService.Reset:Fire(s)
 end
 
 local function newSession(player: Player): Session
@@ -463,6 +465,7 @@ function PlayerService.fullSync(s: Session): Types.FullSync
 		quests = PlayerService.buildSnapshot(s, "Quests"),
 		reputation = PlayerService.buildSnapshot(s, "Reputation"),
 		worldEvent = PlayerService.buildSnapshot(s, "WorldEvent"),
+		war = PlayerService.buildSnapshot(s, "War"),
 		serverTime = Workspace:GetServerTimeNow(),
 		contractVersion = Config.ContractVersion,
 	}

@@ -137,6 +137,16 @@ local function useItem(player: Player, uid: any)
 	return Net.ok(nil, "Использую: " .. def.name)
 end
 
+-- Снаряжение сменилось: перезарядка сорвана, клиент должен об этом узнать.
+local function cancelReload(s: Session)
+	s.reloadToken += 1
+	if s.reloading then
+		s.reloading = false
+		Net.send(s.player, "ReloadState", false, 0)
+		PlayerService.markDirty(s, "State")
+	end
+end
+
 local function equipItem(player: Player, uid: any, slot: any)
 	if not Net.isString(uid) or (slot ~= nil and not Net.isString(slot)) then
 		return Net.fail("INVALID_ARGS")
@@ -152,8 +162,7 @@ local function equipItem(player: Player, uid: any, slot: any)
 	if not ok then
 		return Net.fail(err or "NOT_EQUIPPABLE", InventoryService.errorText(err))
 	end
-	s.reloadToken += 1
-	s.reloading = false
+	cancelReload(s)
 	InventoryService.changed(s)
 	return Net.ok({ slot = equippedSlot }, "Надето")
 end
@@ -170,8 +179,7 @@ local function unequipItem(player: Player, slot: any)
 	if not ok then
 		return Net.fail(err or "NOT_FOUND", InventoryService.errorText(err))
 	end
-	s.reloadToken += 1
-	s.reloading = false
+	cancelReload(s)
 	InventoryService.changed(s)
 	return Net.ok(nil, "Снято")
 end

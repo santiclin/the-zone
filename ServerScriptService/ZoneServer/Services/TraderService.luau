@@ -485,7 +485,7 @@ local function registerTrader(inst: Instance)
 	traders[id] = t
 	local prompt = Markers.prompt(inst, { kind = "Trade", action = "Торговать", object = t.name, distance = 10 })
 	if prompt then
-		prompt.Triggered:Connect(function(player)
+		Markers.triggered(prompt, function(player)
 			openTrader(player, t)
 		end)
 	end
@@ -507,7 +507,7 @@ local function registerGiver(inst: Instance)
 	givers[id] = g
 	local prompt = Markers.prompt(inst, { kind = "Talk", action = "Поговорить", object = g.name, distance = 10 })
 	if prompt then
-		prompt.Triggered:Connect(function(player)
+		Markers.triggered(prompt, function(player)
 			openGiver(player, g)
 		end)
 	end
@@ -565,6 +565,11 @@ function TraderService.init()
 	Net.onInvoke("Buy", buy)
 	Net.onInvoke("Sell", sell)
 	Net.onInvoke("Repair", repair)
+	PlayerService.Reset:Connect(function()
+		for _, t in traders do
+			t.restockAt = 0 -- новая игра: прилавок с начала
+		end
+	end)
 	Net.onInvoke("Upgrade", upgrade)
 	Net.onEvent("CloseInteraction", 5, 5, function(player: Player)
 		local s = PlayerService.get(player)

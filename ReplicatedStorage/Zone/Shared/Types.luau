@@ -229,6 +229,7 @@ export type ProfileData = {
 	createdAt: number,
 	ending: string?, -- достигнутая концовка
 	alife: { [string]: SavedSquad }?, -- состояние отрядов Зоны
+	points: { [string]: string }?, -- id точки -> группировка, которая её держит
 }
 
 -- ============================================================ Снимки для клиента (S->C)
@@ -287,6 +288,10 @@ export type QuestSnapshot = {
 export type ReputationSnapshot = {
 	[string]: { value: number, attitude: "Hostile" | "Neutral" | "Friendly" },
 }
+
+-- Точки, за которые воюют группировки. taker — кто занимает точку прямо сейчас.
+export type PointView = { id: string, name: string, x: number, z: number, owner: string, taker: string? }
+export type WarSnapshot = { points: { PointView } }
 
 export type TraderStockEntry = {
 	id: string,
@@ -382,6 +387,7 @@ export type FullSync = {
 	quests: QuestSnapshot,
 	reputation: ReputationSnapshot,
 	worldEvent: WorldEventSnapshot,
+	war: WarSnapshot,
 	serverTime: number,
 	contractVersion: number,
 }

@@ -16,6 +16,7 @@ Remotes.ServerEvents = {
 	InventorySync = "InventorySync", -- (InventorySnapshot)
 	QuestSync = "QuestSync", -- (QuestSnapshot)
 	ReputationSync = "ReputationSync", -- (ReputationSnapshot)
+	WarSync = "WarSync", -- (WarSnapshot)
 	WorldEvent = "WorldEvent", -- (WorldEventSnapshot)
 	Notify = "Notify", -- (Notification)
 	HitConfirm = "HitConfirm", -- (shotId: number, hits: {HitInfo})

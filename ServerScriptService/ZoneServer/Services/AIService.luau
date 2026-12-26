@@ -2402,6 +2402,106 @@ local function updateSpawners(now: number)
 	end
 end
 
+-- ============================================================ гарнизоны точек
+
+export type Garrison = {
+	count: () -> number, -- живых сейчас
+	awake: () -> boolean, -- бойцы настоящие, а не запись
+	lose: () -> (), -- минус один в фоновом бою
+	take: (faction: string, archetype: Archetype) -> (), -- точка сменила хозяина: новые бойцы подходят по одному
+	restore: (faction: string, archetype: Archetype) -> (), -- хозяин из сохранения: гарнизон полный
+}
+
+-- Точки спавна людей не дальше radius от места — один гарнизон. nil: на карте там никого нет.
+function AIService.garrison(at: Vector3, radius: number): Garrison?
+	local mine: { Spawner } = {}
+	for _, sp in spawners do
+		local pos = Markers.position(sp.marker)
+		if pos and sp.archetype.kind == "Human" and (pos - at).Magnitude <= radius then
+			table.insert(mine, sp)
+		end
+	end
+	if #mine == 0 then
+		return nil
+	end
+	local natives: { [Spawner]: { faction: string, archetype: Archetype } } = {}
+	for _, sp in mine do
+		natives[sp] = { faction = sp.faction, archetype = sp.archetype }
+	end
+	local function hand(sp: Spawner, faction: string, archetype: Archetype)
+		local native = natives[sp]
+		sp.faction = faction
+		sp.archetype = if faction == native.faction then native.archetype else archetype
+		-- по маркеру хозяина узнают задания и костры
+		sp.marker:SetAttribute("Faction", faction)
+		sp.marker:SetAttribute("NpcArchetype", sp.archetype.id)
+		sp.pending = {}
+	end
+	return {
+		restore = function(faction, archetype)
+			for _, sp in mine do
+				if sp.faction == faction then
+					if not sp.awake then
+						sp.reserve = sp.count
+						sp.pending = {}
+					end
+					continue
+				end
+				local old: { Npc } = {}
+				for _, npc in npcs do
+					if npc.spawner == sp then
+						table.insert(old, npc)
+					end
+				end
+				for _, npc in old do
+					npc.spawner = nil
+					despawn(npc)
+				end
+				hand(sp, faction, archetype)
+				sp.alive = 0
+				sp.awake = false -- проснётся сама, если игрок рядом
+				sp.reserve = sp.count
+			end
+		end,
+		count = function()
+			local n = 0
+			for _, sp in mine do
+				n += if sp.awake then sp.alive else sp.reserve
+			end
+			return n
+		end,
+		awake = function()
+			for _, sp in mine do
+				if sp.awake then
+					return true
+				end
+			end
+			return false
+		end,
+		lose = function()
+			for _, sp in mine do
+				if not sp.awake and sp.reserve > 0 then
+					sp.reserve -= 1
+					local due = os.clock() + sp.respawn
+					table.insert(sp.pending, { due = due, soon = due })
+					return
+				end
+			end
+		end,
+		take = function(faction, archetype)
+			for _, sp in mine do
+				-- прежние бойцы больше не вернутся, новые подходят по одному
+				hand(sp, faction, archetype)
+				sp.reserve = 0
+				for i = sp.alive + 1, sp.count do
+					local due = os.clock() + (i - 1) * Config.War.Reinforce
+					table.insert(sp.pending, { due = due, soon = due })
+				end
+			end
+		end,
+	}
+end
+
 -- Фракция, которая сейчас держит проход (точки с GuardPost = "Gate"). nil: пост перебит, проход открыт.
 function AIService.gateKeeper(): string?
 	for _, sp in spawners do

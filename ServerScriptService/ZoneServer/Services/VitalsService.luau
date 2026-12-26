@@ -117,7 +117,14 @@ local function updateMovement(s: Session)
 		and not s.reloading
 		and Survival.canSprint(s.profile.stats, overweight)
 	-- спринт продолжается, пока есть выносливость (порог нужен только для старта)
-	if s.sprinting and s.sprintRequested and not s.crouching and not overweight and not busy and s.profile.stats.stamina > 0 then
+	if
+		s.sprinting
+		and s.sprintRequested
+		and not s.crouching
+		and not overweight
+		and not busy
+		and s.profile.stats.stamina > 0
+	then
 		canSprint = true
 	end
 	if InventoryCore.noSprint(inv) then
@@ -146,7 +153,9 @@ local function updateMovement(s: Session)
 		humanoid.WalkSpeed = speed
 	end
 	-- из приседа не прыгают: клиент сначала встаёт (SetCrouch false)
-	local jump = if s.profile.stats.stamina >= S.StaminaMinToJump and weight <= hardW and not s.crouching
+	local jump = if s.profile.stats.stamina >= S.StaminaMinToJump
+			and weight <= hardW
+			and not s.crouching
 		then M.JumpHeight
 		else 0
 	if humanoid.JumpHeight ~= jump then

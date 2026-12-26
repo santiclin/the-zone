@@ -422,7 +422,9 @@ local function onPlayerAdded(player: Player)
 	if Profile.isNewer(raw) then
 		sessions[player] = nil
 		DataService.release(player.UserId)
-		player:Kick("Сохранение создано более новой версией игры. Зайдите на обновлённый сервер.")
+		player:Kick(
+			"Сохранение создано более новой версией игры. Зайдите на обновлённый сервер."
+		)
 		return
 	end
 	if raw == nil then
@@ -479,7 +481,9 @@ function PlayerService.init()
 		if player and s and s.leaseToken == token then
 			s.loaded = false -- все обработчики запросов сразу отказывают
 			player:SetAttribute("ZoneLoaded", false)
-			player:Kick("Ваше сохранение открыто на другом сервере. Зайдите в игру ещё раз.")
+			player:Kick(
+				"Ваше сохранение открыто на другом сервере. Зайдите в игру ещё раз."
+			)
 		end
 	end
 	PlayerService.registerSnapshot("State", "StateSync", stateSnapshot, 0.1)

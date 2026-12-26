@@ -146,24 +146,44 @@ function DevService.buildTestMap()
 	CollectionService:AddTag(f, Tags.Dev)
 
 	-- земля и дорога к депо
-	part({ Name = "Ground", Size = Vector3.new(600, 2, 600), Position = at(0, -1, 0), Color = Color3.fromRGB(78, 84, 62), Material = Enum.Material.Grass })
-	part({ Name = "Road", Size = Vector3.new(16, 0.2, 260), Position = at(0, 0.1, -150), Color = Color3.fromRGB(90, 80, 70), Material = Enum.Material.Ground })
+	part({
+		Name = "Ground",
+		Size = Vector3.new(600, 2, 600),
+		Position = at(0, -1, 0),
+		Color = Color3.fromRGB(78, 84, 62),
+		Material = Enum.Material.Grass,
+	})
+	part({
+		Name = "Road",
+		Size = Vector3.new(16, 0.2, 260),
+		Position = at(0, 0.1, -150),
+		Color = Color3.fromRGB(90, 80, 70),
+		Material = Enum.Material.Ground,
+	})
 
 	-- лагерь
-	tag(volume("SafeZone_Village", at(0, 10, 0), Vector3.new(90, 30, 90), Color3.fromRGB(80, 200, 120), false), Tags.SafeZone, {
-		ZoneId = "safe_dev_village",
-		RegionId = "drifters_camp",
-		DisplayName = "Лагерь бродяг",
-		HealPerSec = 0.5,
-		RadClearPerSec = 3,
-		DisableCombat = true,
-		BlowoutShelter = false,
-	})
-	tag(volume("Region_Village", at(0, 20, 0), Vector3.new(160, 60, 160), Color3.new(1, 1, 1), false), Tags.RegionVolume, {
-		RegionId = "drifters_camp",
-		DisplayName = "Лагерь бродяг",
-		DangerTier = 0,
-	})
+	tag(
+		volume("SafeZone_Village", at(0, 10, 0), Vector3.new(90, 30, 90), Color3.fromRGB(80, 200, 120), false),
+		Tags.SafeZone,
+		{
+			ZoneId = "safe_dev_village",
+			RegionId = "drifters_camp",
+			DisplayName = "Лагерь бродяг",
+			HealPerSec = 0.5,
+			RadClearPerSec = 3,
+			DisableCombat = true,
+			BlowoutShelter = false,
+		}
+	)
+	tag(
+		volume("Region_Village", at(0, 20, 0), Vector3.new(160, 60, 160), Color3.new(1, 1, 1), false),
+		Tags.RegionVolume,
+		{
+			RegionId = "drifters_camp",
+			DisplayName = "Лагерь бродяг",
+			DangerTier = 0,
+		}
+	)
 	tag(marker("Spawn_Village", at(0, 1, 10)), Tags.PlayerSpawn, {
 		SpawnId = "dev_village",
 		RegionId = "drifters_camp",
@@ -182,13 +202,23 @@ function DevService.buildTestMap()
 	wall("BunkerWallW", Vector3.new(1, 9, 20), at(-42, 4.5, 20))
 	wall("BunkerWallE1", Vector3.new(1, 9, 7), at(-18, 4.5, 13.5))
 	wall("BunkerWallE2", Vector3.new(1, 9, 7), at(-18, 4.5, 26.5))
-	tag(volume("Shelter_Bunker", at(-30, 4.5, 20), Vector3.new(22, 8, 18), Color3.fromRGB(80, 120, 220), true), Tags.BlowoutShelter, {
-		ShelterId = "dev_bunker",
-		DisplayName = "Бункер",
-	})
+	tag(
+		volume("Shelter_Bunker", at(-30, 4.5, 20), Vector3.new(22, 8, 18), Color3.fromRGB(80, 120, 220), true),
+		Tags.BlowoutShelter,
+		{
+			ShelterId = "dev_bunker",
+			DisplayName = "Бункер",
+		}
+	)
 
 	-- костёр
-	local fire = part({ Name = "Campfire", Size = Vector3.new(3, 0.6, 3), Position = at(8, 0.3, -4), Color = Color3.fromRGB(80, 50, 30), Material = Enum.Material.Wood })
+	local fire = part({
+		Name = "Campfire",
+		Size = Vector3.new(3, 0.6, 3),
+		Position = at(8, 0.3, -4),
+		Color = Color3.fromRGB(80, 50, 30),
+		Material = Enum.Material.Wood,
+	})
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 150, 60)
 	light.Range = 18
@@ -208,34 +238,66 @@ function DevService.buildTestMap()
 		Faction = "Researchers",
 		InventoryPool = "research_lab",
 	})
-	tag(npcDummy("Фельдшер Ника", at(14, 0, 12), Color3.fromRGB(200, 200, 200)), Tags.QuestGiver, { GiverId = "giver_medic" })
-	tag(npcDummy("Связист Гена", at(20, 0, -14), Color3.fromRGB(90, 110, 90)), Tags.QuestGiver, { GiverId = "giver_tower" })
+	tag(
+		npcDummy("Фельдшер Ника", at(14, 0, 12), Color3.fromRGB(200, 200, 200)),
+		Tags.QuestGiver,
+		{ GiverId = "giver_medic" }
+	)
+	tag(
+		npcDummy("Связист Гена", at(20, 0, -14), Color3.fromRGB(90, 110, 90)),
+		Tags.QuestGiver,
+		{ GiverId = "giver_tower" }
+	)
 
 	-- контейнеры
-	tag(part({ Name = "Crate1", Size = Vector3.new(3, 2, 2), Position = at(26, 1, 26), Color = Color3.fromRGB(120, 95, 60), Material = Enum.Material.WoodPlanks }), Tags.LootContainer, {
-		ContainerId = "dev_crate_1",
-		DisplayName = "Ящик",
-		LootTable = "village_basic",
-		RespawnSeconds = 120,
-	})
-	tag(part({ Name = "MedBox", Size = Vector3.new(2, 1.5, 1), Position = at(16, 0.75, 16), Color = Color3.fromRGB(200, 60, 60), Material = Enum.Material.Metal }), Tags.LootContainer, {
-		ContainerId = "dev_med",
-		DisplayName = "Аптечный шкаф",
-		LootTable = "medical_box",
-		RespawnSeconds = 180,
-	})
+	tag(
+		part({
+			Name = "Crate1",
+			Size = Vector3.new(3, 2, 2),
+			Position = at(26, 1, 26),
+			Color = Color3.fromRGB(120, 95, 60),
+			Material = Enum.Material.WoodPlanks,
+		}),
+		Tags.LootContainer,
+		{
+			ContainerId = "dev_crate_1",
+			DisplayName = "Ящик",
+			LootTable = "village_basic",
+			RespawnSeconds = 120,
+		}
+	)
+	tag(
+		part({
+			Name = "MedBox",
+			Size = Vector3.new(2, 1.5, 1),
+			Position = at(16, 0.75, 16),
+			Color = Color3.fromRGB(200, 60, 60),
+			Material = Enum.Material.Metal,
+		}),
+		Tags.LootContainer,
+		{
+			ContainerId = "dev_med",
+			DisplayName = "Аптечный шкаф",
+			LootTable = "medical_box",
+			RespawnSeconds = 180,
+		}
+	)
 
 	-- аномалии к северо-западу
 	anomaly("Thermal_1", "Thermal", at(-80, 1.5, -60), Color3.fromRGB(255, 120, 40), 6, 0.9)
 	anomaly("Arc_1", "Arc", at(-100, 1.5, -80), Color3.fromRGB(90, 180, 255), 7, 0.6)
 	anomaly("Gravity_1", "Gravity", at(-70, 1.5, -100), Color3.fromRGB(120, 90, 160), 8, 0.6)
 	anomaly("Acid_1", "Acid", at(-110, 0.5, -50), Color3.fromRGB(120, 255, 80), 6, 0.6)
-	tag(volume("RadSpot_1", at(-140, 5, -90), Vector3.new(30, 10, 30), Color3.fromRGB(200, 220, 60), true), Tags.RadiationZone, {
-		ZoneId = "dev_rad",
-		RadPerSec = 20,
-		FalloffRadius = 15,
-		DangerTier = 2,
-	})
+	tag(
+		volume("RadSpot_1", at(-140, 5, -90), Vector3.new(30, 10, 30), Color3.fromRGB(200, 220, 60), true),
+		Tags.RadiationZone,
+		{
+			ZoneId = "dev_rad",
+			RadPerSec = 20,
+			FalloffRadius = 15,
+			DangerTier = 2,
+		}
+	)
 	tag(marker("ArtifactSpawn_1", at(-140, 1, -90)), Tags.ArtifactSpawn, {
 		SpawnId = "dev_art_1",
 		AnomalyType = "Gravity",
@@ -260,11 +322,15 @@ function DevService.buildTestMap()
 	})
 
 	-- «депо» с падальщиками на юге
-	tag(volume("Region_Depot", at(0, 20, -250), Vector3.new(140, 60, 100), Color3.new(1, 1, 1), false), Tags.RegionVolume, {
-		RegionId = "railway_station",
-		DisplayName = "Старое депо",
-		DangerTier = 1,
-	})
+	tag(
+		volume("Region_Depot", at(0, 20, -250), Vector3.new(140, 60, 100), Color3.new(1, 1, 1), false),
+		Tags.RegionVolume,
+		{
+			RegionId = "railway_station",
+			DisplayName = "Старое депо",
+			DangerTier = 1,
+		}
+	)
 	for i = 1, 3 do
 		part({
 			Name = "Wagon" .. i,
@@ -282,28 +348,56 @@ function DevService.buildTestMap()
 		RespawnSeconds = 180,
 		PatrolRadius = 30,
 	})
-	tag(part({ Name = "ArmoryCrate", Size = Vector3.new(4, 2, 2), Position = at(10, 1, -275), Color = Color3.fromRGB(70, 80, 60), Material = Enum.Material.Metal }), Tags.LootContainer, {
-		ContainerId = "dev_armory",
-		DisplayName = "Армейский ящик",
-		LootTable = "military_armory",
-		RespawnSeconds = 600,
-	})
+	tag(
+		part({
+			Name = "ArmoryCrate",
+			Size = Vector3.new(4, 2, 2),
+			Position = at(10, 1, -275),
+			Color = Color3.fromRGB(70, 80, 60),
+			Material = Enum.Material.Metal,
+		}),
+		Tags.LootContainer,
+		{
+			ContainerId = "dev_armory",
+			DisplayName = "Армейский ящик",
+			LootTable = "military_armory",
+			RespawnSeconds = 600,
+		}
+	)
 
 	-- вышка с ретранслятором
-	part({ Name = "TowerLeg", Size = Vector3.new(2, 40, 2), Position = at(160, 20, -120), Color = Color3.fromRGB(140, 60, 50), Material = Enum.Material.Metal })
-	tag(part({ Name = "RelayBox", Size = Vector3.new(2, 2, 1), Position = at(158, 1, -120), Color = Color3.fromRGB(60, 60, 60), Material = Enum.Material.Metal }), Tags.QuestObject, {
-		QuestId = "story_05_signal",
-		ObjectiveId = "tower_relay",
-		ObjectType = "Radio",
-		DisplayName = "Ретранслятор",
-		InteractionText = "Починить",
+	part({
+		Name = "TowerLeg",
+		Size = Vector3.new(2, 40, 2),
+		Position = at(160, 20, -120),
+		Color = Color3.fromRGB(140, 60, 50),
+		Material = Enum.Material.Metal,
 	})
+	tag(
+		part({
+			Name = "RelayBox",
+			Size = Vector3.new(2, 2, 1),
+			Position = at(158, 1, -120),
+			Color = Color3.fromRGB(60, 60, 60),
+			Material = Enum.Material.Metal,
+		}),
+		Tags.QuestObject,
+		{
+			QuestId = "story_05_signal",
+			ObjectiveId = "tower_relay",
+			ObjectType = "Radio",
+			DisplayName = "Ретранслятор",
+			InteractionText = "Починить",
+		}
+	)
 
 	-- точки событий
 	tag(marker("EventPoint_1", at(80, 1, -80)), Tags.EventPoint, { EventPointId = "dev_ev_1" })
 	tag(marker("EventPoint_2", at(-60, 1, 90)), Tags.EventPoint, { EventPointId = "dev_ev_2" })
 
-	print("[Zone] Отладочный полигон построен в Workspace.ZoneDev (на карте нет Zone_PlayerSpawn)")
+	print(
+		"[Zone] Отладочный полигон построен в Workspace.ZoneDev (на карте нет Zone_PlayerSpawn)"
+	)
 end
 
 -- ============================================================ чат-команды (Studio)
@@ -324,7 +418,11 @@ local function command(player: Player, text: string)
 		if Items.exists(id) then
 			local InventoryService = require(Services.InventoryService)
 			local ok, err = InventoryService.give(s, id, n, { force = true })
-			PlayerService.notify(player, "Info", if ok then "Выдано: " .. id else "Ошибка: " .. tostring(err))
+			PlayerService.notify(
+				player,
+				"Info",
+				if ok then "Выдано: " .. id else "Ошибка: " .. tostring(err)
+			)
 		else
 			PlayerService.notify(player, "Warning", "Нет предмета " .. id)
 		end
@@ -344,10 +442,14 @@ local function command(player: Player, text: string)
 		require(Services.WorldEventService).nightHunt(s)
 	elseif cmd == "/pack" then
 		local root = s.root
-		require(Services.WorldEventService).mutantPack(if root then root.Position + root.CFrame.LookVector * 60 else nil)
+		require(Services.WorldEventService).mutantPack(
+			if root then root.Position + root.CFrame.LookVector * 60 else nil
+		)
 	elseif cmd == "/drop" then
 		local root = s.root
-		require(Services.WorldEventService).supplyDrop(if root then root.Position + root.CFrame.LookVector * 20 else nil)
+		require(Services.WorldEventService).supplyDrop(
+			if root then root.Position + root.CFrame.LookVector * 20 else nil
+		)
 	elseif cmd == "/kill" then
 		require(Services.VitalsService).kill(s, "Bleeding", "отладка")
 	elseif cmd == "/rep" then
@@ -355,7 +457,11 @@ local function command(player: Player, text: string)
 	elseif cmd == "/save" then
 		task.spawn(function()
 			local ok = PlayerService.save(s, false)
-			PlayerService.notify(player, "Info", if ok then "Сохранено" else "Сохранение не удалось")
+			PlayerService.notify(
+				player,
+				"Info",
+				if ok then "Сохранено" else "Сохранение не удалось"
+			)
 		end)
 	elseif cmd == "/quest" then
 		-- /quest reset — начать сюжет заново; /quest id — закрыть всё, что требуется для задания
@@ -383,14 +489,29 @@ local function command(player: Player, text: string)
 		-- взять задание, не подходя к заказчику
 		local def = require(ServerStorage.ZoneServer.Data.Quests).get(args[2] or "")
 		if def then
-			require(ServerStorage.ZoneServer.Core.QuestLogic).accept(s.profile.quests, def, s.profile.reputation, os.time())
+			require(ServerStorage.ZoneServer.Core.QuestLogic).accept(
+				s.profile.quests,
+				def,
+				s.profile.reputation,
+				os.time()
+			)
 			PlayerService.markDirty(s, "Quests")
 		end
 	elseif cmd == "/alife" then
 		print("[Zone] отряды:\n" .. require(Services.ALifeService).describe())
 	elseif cmd == "/squad" then
-		local ok = require(Services.ALifeService).place(args[2] or "", args[3] or "", tonumber(args[4]) or 0, tonumber(args[5]) or 1)
-		PlayerService.notify(player, if ok then "Info" else "Warning", if ok then "Отряд переставлен" else "Нет такого отряда или региона", 4)
+		local ok = require(Services.ALifeService).place(
+			args[2] or "",
+			args[3] or "",
+			tonumber(args[4]) or 0,
+			tonumber(args[5]) or 1
+		)
+		PlayerService.notify(
+			player,
+			if ok then "Info" else "Warning",
+			if ok then "Отряд переставлен" else "Нет такого отряда или региона",
+			4
+		)
 	elseif cmd == "/crowd" then
 		-- толпа вокруг игрока до предела MaxActiveNpcs: проверка нагрузки
 		local AIService = require(Services.AIService)
@@ -401,7 +522,15 @@ local function command(player: Player, text: string)
 		for i = 1, tonumber(args[2]) or 50 do
 			local a = Npcs.get(kinds[i % #kinds + 1])
 			local angle, far = i * 2.4, 40 + (i * 37) % 160
-			if root and a and AIService.spawn(a, root.Position + Vector3.new(math.cos(angle) * far, 0, math.sin(angle) * far), { radius = 40, fromSky = true }) then
+			if
+				root
+				and a
+				and AIService.spawn(
+					a,
+					root.Position + Vector3.new(math.cos(angle) * far, 0, math.sin(angle) * far),
+					{ radius = 40, fromSky = true }
+				)
+			then
 				made += 1
 			end
 			if i % 5 == 0 then
@@ -423,9 +552,21 @@ local function command(player: Player, text: string)
 		end
 	elseif cmd == "/load" then
 		local l = require(Services.AIService).load()
-		print(("[Zone] нагрузка: NPC %d, шаг ИИ %.2f мс в среднем, %.2f мс худший, шагов %d"):format(l.npcs, l.average, l.worst, l.ticks))
+		print(
+			("[Zone] нагрузка: NPC %d, шаг ИИ %.2f мс в среднем, %.2f мс худший, шагов %d"):format(
+				l.npcs,
+				l.average,
+				l.worst,
+				l.ticks
+			)
+		)
 	elseif cmd == "/help" then
-		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id, /crowd n, /npc id n, /load", 10)
+		PlayerService.notify(
+			player,
+			"Info",
+			"/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id, /crowd n, /npc id n, /load",
+			10
+		)
 	end
 end
 

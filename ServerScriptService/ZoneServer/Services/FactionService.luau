@@ -58,7 +58,11 @@ function FactionService.onKill(s: Session, victimFaction: string)
 		local after = FactionService.attitude(s, id)
 		if after ~= before[id] and after == "Hostile" then
 			local def = Factions.get(id)
-			PlayerService.notify(s.player, "Danger", (if def then def.name else id) .. " теперь враждебны к вам")
+			PlayerService.notify(
+				s.player,
+				"Danger",
+				(if def then def.name else id) .. " теперь враждебны к вам"
+			)
 		end
 	end
 end

@@ -26,7 +26,10 @@ local function boxes(): { Reachability.Box }
 	local out: { Reachability.Box } = {}
 	for _, inst in Markers.all(Tags.LootContainer) do
 		local locked = Markers.bool(inst, "Locked", false)
-		table.insert(out, { id = Markers.str(inst, "ContainerId", "") or "", needs = if locked then Markers.str(inst, "RequiredKeyId") else nil })
+		table.insert(out, {
+			id = Markers.str(inst, "ContainerId", "") or "",
+			needs = if locked then Markers.str(inst, "RequiredKeyId") else nil,
+		})
 	end
 	return out
 end
@@ -61,7 +64,7 @@ local function collect(): Reachability.WorldInfo
 			end
 		end
 	end
-	local function spawner(inst: Instance, a: Npcs.Archetype?, faction: string?)
+	local function spawner(_inst: Instance, a: Npcs.Archetype?, faction: string?)
 		if a then
 			world.kills[a.id] = true
 			world.kills["faction:" .. (faction or a.faction)] = true
@@ -170,11 +173,21 @@ function ReachabilityService.report()
 		local target = Markers.str(inst, "TargetPortalId", "") or ""
 		if target == "" or not portalIds[target] then
 			count += 1
-			warn(("[Zone] портал %s ведёт в никуда: TargetPortalId=%s"):format(inst:GetFullName(), target))
+			warn(
+				("[Zone] портал %s ведёт в никуда: TargetPortalId=%s"):format(
+					inst:GetFullName(),
+					target
+				)
+			)
 		end
 		if key and not world.items[key] then
 			count += 1
-			warn(("[Zone] портал %s закрыт: ключ %s негде добыть"):format(inst:GetFullName(), key))
+			warn(
+				("[Zone] портал %s закрыт: ключ %s негде добыть"):format(
+					inst:GetFullName(),
+					key
+				)
+			)
 		end
 	end
 
@@ -183,7 +196,12 @@ function ReachabilityService.report()
 		present[box.id] = true
 		if box.needs and not world.items[box.needs] then
 			count += 1
-			warn(("[Zone] контейнер %s заперт: ключ %s негде добыть"):format(box.id, box.needs))
+			warn(
+				("[Zone] контейнер %s заперт: ключ %s негде добыть"):format(
+					box.id,
+					box.needs
+				)
+			)
 		end
 	end
 	for id, key in Keys.containers do

@@ -22,7 +22,9 @@ local Reachability = {}
 
 local function objectiveProblem(kind: string, target: string, world: WorldInfo): string?
 	if kind == "Kill" then
-		return if target == "any" or world.kills[target] then nil else "нет точки спавна для цели " .. target
+		return if target == "any" or world.kills[target]
+			then nil
+			else "нет точки спавна для цели " .. target
 	elseif kind == "Collect" then
 		return if world.items[target] then nil else "негде добыть " .. target
 	elseif kind == "Reach" then

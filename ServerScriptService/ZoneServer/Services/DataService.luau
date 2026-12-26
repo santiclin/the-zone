@@ -40,7 +40,11 @@ function DataService.init()
 		end)
 		if not probeOk then
 			if RunService:IsStudio() then
-				warn("[Zone] DataStore недоступен в Studio (" .. tostring(err) .. "). Профили хранятся в памяти.")
+				warn(
+					"[Zone] DataStore недоступен в Studio ("
+						.. tostring(err)
+						.. "). Профили хранятся в памяти."
+				)
 				mock = true
 			else
 				warn("[Zone] DataStore probe failed: " .. tostring(err))

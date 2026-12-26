@@ -81,7 +81,8 @@ function EnvironmentService.sheltersNear(position: Vector3, range: number): { Ve
 	for _, index in Shelter.ranked(places, position.X, position.Y, position.Z, range, 25) do
 		-- разные NPC встают в разных местах, чтобы не толкаться в одной точке
 		local part = parts[index]
-		local offset = Vector3.new((math.random() - 0.5) * part.Size.X * 0.5, 0, (math.random() - 0.5) * part.Size.Z * 0.5)
+		local offset =
+			Vector3.new((math.random() - 0.5) * part.Size.X * 0.5, 0, (math.random() - 0.5) * part.Size.Z * 0.5)
 		table.insert(spots, Markers.floor((part.CFrame * CFrame.new(offset)).Position))
 	end
 	return spots

@@ -175,11 +175,12 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 	end
 
 	for id, acc in perNpc do
-		local applied, killed = AIService.shoot(acc.npc, acc.damage, "Bullet", player, if ammo then ammo.penetration else 0, {
-			position = acc.position,
-			direction = dirVec,
-			headshot = acc.headshot,
-		})
+		local applied, killed =
+			AIService.shoot(acc.npc, acc.damage, "Bullet", player, if ammo then ammo.penetration else 0, {
+				position = acc.position,
+				direction = dirVec,
+				headshot = acc.headshot,
+			})
 		table.insert(hits, {
 			position = acc.position,
 			targetId = id,

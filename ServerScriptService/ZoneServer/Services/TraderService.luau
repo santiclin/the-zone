@@ -106,7 +106,12 @@ local function firstNode(s: Session, npcId: string): string?
 end
 
 -- Что этот мастер может сделать с предметом.
-local function upgradesFor(t: Trader, item: Types.ItemInstance, def: Types.ItemDef, attitude: Economy.Attitude): { Types.UpgradeOffer }
+local function upgradesFor(
+	t: Trader,
+	item: Types.ItemInstance,
+	def: Types.ItemDef,
+	attitude: Economy.Attitude
+): { Types.UpgradeOffer }
 	local out: { Types.UpgradeOffer } = {}
 	local skill = t.workshop[def.category] or 0
 	if skill <= 0 then
@@ -156,7 +161,10 @@ local function traderView(s: Session, t: Trader): Types.TraderView
 	for uid, item in s.profile.inventory.items do
 		local def = Items.get(item.id)
 		if def then
-			if table.find(t.buysCategories, def.category) and InventoryCore.equippedSlotOf(s.profile.inventory, uid) == nil then
+			if
+				table.find(t.buysCategories, def.category)
+				and InventoryCore.equippedSlotOf(s.profile.inventory, uid) == nil
+			then
 				local price = sellUnit(t, item, def, attitude)
 				if price > 0 then
 					sellPrices[uid] = price
@@ -264,7 +272,10 @@ local function openTrader(player: Player, t: Trader)
 		return
 	end
 	if os.clock() >= t.restockAt then
-		restock(t, Markers.str(t.inst, "InventoryPool", nil) or (Traders.get(t.id) or { pool = "village_starter" }).pool)
+		restock(
+			t,
+			Markers.str(t.inst, "InventoryPool", nil) or (Traders.get(t.id) or { pool = "village_starter" }).pool
+		)
 	end
 	s.interaction = { kind = "Trader", id = t.id, position = anchorPosition(t.inst), node = firstNode(s, t.id) }
 	QuestService.talked(s, t.id)
@@ -336,7 +347,10 @@ local function buy(player: Player, traderId: any, itemId: any, count: any)
 	slot.count -= count
 	InventoryService.changed(s)
 	refresh(s)
-	return Net.ok(nil, ("Куплено: %s%s за %d руб."):format(def.name, if count > 1 then " ×" .. count else "", price))
+	return Net.ok(
+		nil,
+		("Куплено: %s%s за %d руб."):format(def.name, if count > 1 then " ×" .. count else "", price)
+	)
 end
 
 local function sell(player: Player, traderId: any, uid: any, count: any)
@@ -447,12 +461,20 @@ local function upgrade(player: Player, traderId: any, uid: any, upgradeId: any)
 			end
 			local ok, err = InventoryCore.upgrade(inv, uid, offer.id, offer.price)
 			if not ok then
-				return Net.fail(err or "INVALID_ARGS", if err == "NOT_ENOUGH_MONEY" then "Недостаточно денег" else "Не получилось")
+				return Net.fail(
+					err or "INVALID_ARGS",
+					if err == "NOT_ENOUGH_MONEY"
+						then "Недостаточно денег"
+						else "Не получилось"
+				)
 			end
 			Metrics.money(player, -offer.price, inv.money, "Shop", "upgrade_" .. offer.id)
 			InventoryService.changed(s)
 			refresh(s)
-			return Net.ok({ cost = offer.price }, ("%s: %s, ступень %d"):format(def.name, offer.name, offer.level + 1))
+			return Net.ok(
+				{ cost = offer.price },
+				("%s: %s, ступень %d"):format(def.name, offer.name, offer.level + 1)
+			)
 		end
 	end
 	return Net.fail("NOT_ACCEPTED", "Мастер за такое не берётся")
@@ -488,7 +510,8 @@ local function registerTrader(inst: Instance)
 	t.sellMultiplier = math.min(t.sellMultiplier, t.buyMultiplier * 0.9)
 	restock(t, poolId)
 	traders[id] = t
-	local prompt = Markers.prompt(inst, { kind = "Trade", action = "Торговать", object = t.name, distance = 10 })
+	local prompt =
+		Markers.prompt(inst, { kind = "Trade", action = "Торговать", object = t.name, distance = 10 })
 	if prompt then
 		Markers.triggered(prompt, function(player)
 			openTrader(player, t)
@@ -510,7 +533,8 @@ local function registerGiver(inst: Instance)
 		inst = inst,
 	}
 	givers[id] = g
-	local prompt = Markers.prompt(inst, { kind = "Talk", action = "Поговорить", object = g.name, distance = 10 })
+	local prompt =
+		Markers.prompt(inst, { kind = "Talk", action = "Поговорить", object = g.name, distance = 10 })
 	if prompt then
 		Markers.triggered(prompt, function(player)
 			openGiver(player, g)
@@ -519,7 +543,12 @@ local function registerGiver(inst: Instance)
 end
 
 -- Отряд симуляции торгует в регионе. Возвращает имя торговца и его тело, чтобы бойцу было куда подойти.
-function TraderService.squadVisit(regionId: string, faction: string, finds: number, size: number): (string?, PVInstance?)
+function TraderService.squadVisit(
+	regionId: string,
+	faction: string,
+	finds: number,
+	size: number
+): (string?, PVInstance?)
 	for _, t in traders do
 		if Markers.str(t.inst, "RegionId") == regionId and Factions.relation(faction, t.faction) >= 0 then
 			Barter.visit(t.stock, t.order, t.buysCategories, finds, size, function()

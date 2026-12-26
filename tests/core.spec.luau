@@ -101,11 +101,15 @@ return function(H)
 	describe("Alarm", function()
 		local Alarm = H.module("ServerStorage.ZoneServer.Core.Alarm")
 		it("mates join one by one, the nearest first", function()
-			local delays = Alarm.queue({ 40, 10, 25 }, { first = 1, min = 2, max = 4 }, function() return 0.5 end)
+			local delays = Alarm.queue({ 40, 10, 25 }, { first = 1, min = 2, max = 4 }, function()
+				return 0.5
+			end)
 			expect(delays[2]).toBe(4)
 			expect(delays[3]).toBe(7)
 			expect(delays[1]).toBe(10)
-			expect(#Alarm.queue({}, { first = 1, min = 2, max = 4 }, function() return 0 end)).toBe(0)
+			expect(#Alarm.queue({}, { first = 1, min = 2, max = 4 }, function()
+				return 0
+			end)).toBe(0)
 		end)
 		it("an old alarm does not hold anyone back", function()
 			expect(Alarm.stale(nil, 100, 25)).toBe(true)
@@ -235,7 +239,10 @@ return function(H)
 			end
 		end)
 		it("condition ranges respected", function()
-			local tbl = { rolls = { 20, 20 }, entries = { { id = "rifle_kvr", min = 1, max = 1, weight = 1, condition = { 0.4, 0.6 } } } }
+			local tbl = {
+				rolls = { 20, 20 },
+				entries = { { id = "rifle_kvr", min = 1, max = 1, weight = 1, condition = { 0.4, 0.6 } } },
+			}
 			local drops = Loot.roll(tbl, H.rng(7))
 			expect(#drops).toBe(20)
 			for _, d in drops do

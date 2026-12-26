@@ -117,7 +117,13 @@ function War.step(points: { Point }, world: ALife.World, dt: number, players: { 
 			p.progress = 0
 			if not defended and not p.live then
 				for _, sq in rivals do
-					if p.guard > 0 and sq.size > 0 and not sq.online and sq.state ~= "Rest" and not C.Waits[sq.def.faction] then
+					if
+						p.guard > 0
+						and sq.size > 0
+						and not sq.online
+						and sq.state ~= "Rest"
+						and not C.Waits[sq.def.faction]
+					then
 						siege(world, p, sq, dt, events)
 					end
 				end
@@ -138,7 +144,10 @@ function War.step(points: { Point }, world: ALife.World, dt: number, players: { 
 		if p.taker ~= taker then
 			p.taker = taker
 			p.progress = 0
-			table.insert(events, { kind = "Taking", point = p.def.id, faction = taker :: string, from = p.owner, byPlayer = byPlayer })
+			table.insert(
+				events,
+				{ kind = "Taking", point = p.def.id, faction = taker :: string, from = p.owner, byPlayer = byPlayer }
+			)
 		end
 		p.progress += dt / (if byPlayer then C.PlayerHold else C.SquadHold)
 		if p.progress >= 1 then
@@ -146,7 +155,10 @@ function War.step(points: { Point }, world: ALife.World, dt: number, players: { 
 			p.owner = taker :: string
 			p.taker = nil
 			p.progress = 0
-			table.insert(events, { kind = "Captured", point = p.def.id, faction = p.owner, from = from, byPlayer = byPlayer })
+			table.insert(
+				events,
+				{ kind = "Captured", point = p.def.id, faction = p.owner, from = from, byPlayer = byPlayer }
+			)
 		end
 	end
 	return events

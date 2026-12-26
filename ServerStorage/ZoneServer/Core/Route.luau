@@ -64,7 +64,14 @@ end
 -- Куда шагнуть, чтобы обойти аномалии по дороге из a в b. nil — путь свободен.
 -- Стоящего внутри круга выводит наружу. К цели внутри круга ведёт только до его края.
 -- Третье значение — выбранная сторона обхода; её возвращают в keep, чтобы NPC не передумывал на полпути.
-function Route.skirt(ax: number, az: number, bx: number, bz: number, circles: { Circle }, keep: number?): (number?, number?, number?)
+function Route.skirt(
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	circles: { Circle },
+	keep: number?
+): (number?, number?, number?)
 	for _, c in circles do
 		local d = flat(ax, az, c.x, c.z)
 		if d < c.radius then

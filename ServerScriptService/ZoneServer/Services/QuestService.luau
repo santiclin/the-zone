@@ -229,7 +229,10 @@ local function notifyProgress(s: Session, changed: { string })
 			PlayerService.notify(
 				s.player,
 				"Quest",
-				("%s: всё готово, вас ждёт %s"):format(if def.title:find("«", 1, true) then def.title else "«" .. def.title .. "»", Traders.displayName(def.giver))
+				("%s: всё готово, вас ждёт %s"):format(
+					if def.title:find("«", 1, true) then def.title else "«" .. def.title .. "»",
+					Traders.displayName(def.giver)
+				)
 			)
 		end
 	end
@@ -293,7 +296,10 @@ local function accept(player: Player, questId: any)
 		return Net.fail("NOT_FOUND", "Задание не найдено")
 	end
 	if not atGiver(s, def.giver) then
-		return Net.fail("TOO_FAR", "Подойдите ближе. Собеседник: " .. Traders.displayName(def.giver))
+		return Net.fail(
+			"TOO_FAR",
+			"Подойдите ближе. Собеседник: " .. Traders.displayName(def.giver)
+		)
 	end
 	local ok, reason = QuestLogic.accept(s.profile.quests, def, s.profile.reputation, os.time())
 	if not ok then
@@ -343,7 +349,10 @@ local function turnIn(player: Player, questId: any)
 		return Net.fail("NOT_FOUND", "Задание не взято")
 	end
 	if not atGiver(s, def.giver) then
-		return Net.fail("TOO_FAR", "Подойдите ближе. Собеседник: " .. Traders.displayName(def.giver))
+		return Net.fail(
+			"TOO_FAR",
+			"Подойдите ближе. Собеседник: " .. Traders.displayName(def.giver)
+		)
 	end
 	local count = countFn(s)
 	if not QuestLogic.isComplete(def, progress, count) then
@@ -392,7 +401,10 @@ local function turnIn(player: Player, questId: any)
 		local ok = InventoryCore.add(inv, r.id, r.count, { force = true })
 		if ok then
 			local itemDef = Items.get(r.id)
-			table.insert(gained, (if itemDef then itemDef.name else r.id) .. (if r.count > 1 then " ×" .. r.count else ""))
+			table.insert(
+				gained,
+				(if itemDef then itemDef.name else r.id) .. (if r.count > 1 then " ×" .. r.count else "")
+			)
 		end
 	end
 	for faction, delta in rewardRep do
@@ -430,7 +442,12 @@ local function abandon(player: Player, questId: any)
 	end
 	local ok, err = QuestLogic.abandon(s.profile.quests, def)
 	if not ok then
-		return Net.fail(err or "LOCKED", if err == "LOCKED" then "Сюжетное задание нельзя бросить" else "Задание не взято")
+		return Net.fail(
+			err or "LOCKED",
+			if err == "LOCKED"
+				then "Сюжетное задание нельзя бросить"
+				else "Задание не взято"
+		)
 	end
 	PlayerService.markDirty(s, "Quests")
 	return Net.ok(nil, "Задание отменено")

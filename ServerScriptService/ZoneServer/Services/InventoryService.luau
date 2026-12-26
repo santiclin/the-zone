@@ -60,7 +60,11 @@ function InventoryService.grantKey(s: Session, id: string): boolean
 	end
 	local ok = InventoryService.give(s, id, 1, { force = true })
 	if not ok then
-		PlayerService.notify(s.player, "Warning", "Для ключа нет места в рюкзаке. Освободите ячейку")
+		PlayerService.notify(
+			s.player,
+			"Warning",
+			"Для ключа нет места в рюкзаке. Освободите ячейку"
+		)
 	end
 	return ok
 end

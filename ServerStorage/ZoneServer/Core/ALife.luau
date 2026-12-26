@@ -154,7 +154,10 @@ end
 -- Точку региона держит враг этого отряда.
 function ALife.contests(world: World, sq: Squad, regionId: string): boolean
 	local holder = world.fronts[regionId]
-	return holder ~= nil and not isMutant(sq) and not Config.War.Waits[sq.def.faction] and Factions.relation(sq.def.faction, holder) < 0
+	return holder ~= nil
+		and not isMutant(sq)
+		and not Config.War.Waits[sq.def.faction]
+		and Factions.relation(sq.def.faction, holder) < 0
 end
 
 -- Хватает ли людей и припасов, чтобы наступать.

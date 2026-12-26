@@ -131,7 +131,12 @@ function Rig.giveWeapon(model: Model, root: BasePart, weaponId: string?)
 		CFrame.new(spec.left * SCALE)
 			* (
 				if spec.palm
-					then CFrame.fromMatrix(Vector3.zero, Vector3.yAxis, Vector3.new(-0.87, 0, -0.5), Vector3.new(-0.5, 0, 0.87))
+					then CFrame.fromMatrix(
+						Vector3.zero,
+						Vector3.yAxis,
+						Vector3.new(-0.87, 0, -0.5),
+						Vector3.new(-0.5, 0, 0.87)
+					)
 					else CFrame.Angles(math.rad(22), math.rad(-32), 0)
 			)
 	)

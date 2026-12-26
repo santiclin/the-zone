@@ -50,7 +50,14 @@ local function pick(rng: () -> number, buys: { string }): Find?
 end
 
 -- stock и order — прилавок торговца, buys — категории, которые он берёт. Возвращает id принесённого.
-function Barter.visit(stock: Stock, order: { string }, buys: { string }, finds: number, size: number, rng: () -> number): { string }
+function Barter.visit(
+	stock: Stock,
+	order: { string },
+	buys: { string },
+	finds: number,
+	size: number,
+	rng: () -> number
+): { string }
 	local brought: { string } = {}
 	for _ = 1, finds do
 		local f = pick(rng, buys)

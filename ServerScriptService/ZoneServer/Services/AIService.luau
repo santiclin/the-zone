@@ -179,7 +179,8 @@ local noises: { Noise } = {}
 -- Сколько занимает один шаг ИИ (для проверки нагрузки): среднее и худшее с прошлого вопроса, мс.
 local spent, worst, ticks = 0, 0, 0
 function AIService.load(): { npcs: number, average: number, worst: number, ticks: number }
-	local out = { npcs = AIService.count(), average = spent / math.max(1, ticks) * 1000, worst = worst * 1000, ticks = ticks }
+	local out =
+		{ npcs = AIService.count(), average = spent / math.max(1, ticks) * 1000, worst = worst * 1000, ticks = ticks }
 	spent, worst, ticks = 0, 0, 0
 	return out
 end
@@ -230,7 +231,12 @@ local function findAsset(names: { string? }): Model?
 			for _, name in names do
 				if name then
 					local m = f:FindFirstChild(name)
-					if m and m:IsA("Model") and m:FindFirstChildOfClass("Humanoid") and m:FindFirstChild("HumanoidRootPart") then
+					if
+						m
+						and m:IsA("Model")
+						and m:FindFirstChildOfClass("Humanoid")
+						and m:FindFirstChild("HumanoidRootPart")
+					then
 						return m
 					end
 				end
@@ -366,7 +372,13 @@ local SEATED = 0.67
 
 -- Сесть или встать плавно: резкая смена высоты подбрасывала тело.
 local function settle(npc: Npc, height: number)
-	TweenService:Create(npc.humanoid, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { HipHeight = height }):Play()
+	TweenService
+		:Create(
+			npc.humanoid,
+			TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+			{ HipHeight = height }
+		)
+		:Play()
 end
 
 local function setState(npc: Npc, state: NpcState)
@@ -467,7 +479,10 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	model:SetAttribute("Look", look)
 	model:SetAttribute("Archetype", a.id)
 	model:SetAttribute("Faction", faction)
-	model:SetAttribute("DisplayName", name .. (if factionDef and a.kind == "Human" then " (" .. factionDef.name .. ")" else ""))
+	model:SetAttribute(
+		"DisplayName",
+		name .. (if factionDef and a.kind == "Human" then " (" .. factionDef.name .. ")" else "")
+	)
 	model:SetAttribute("ZoneHealth", a.health)
 	model:SetAttribute("ZoneMaxHealth", a.health)
 	model:SetAttribute("ZoneState", "Idle")
@@ -479,7 +494,10 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		-- два тела в одном месте физика расталкивает с огромной скоростью
 		for _, other in npcs do
 			local need = 1.5 + (width + math.max(other.root.Size.X, other.root.Size.Z)) / 2
-			if (other.root.Position - at).Magnitude < need + 4 and ((other.root.Position - at) * Vector3.new(1, 0, 1)).Magnitude < need then
+			if
+				(other.root.Position - at).Magnitude < need + 4
+				and ((other.root.Position - at) * Vector3.new(1, 0, 1)).Magnitude < need
+			then
 				return true
 			end
 		end
@@ -677,7 +695,8 @@ local function die(npc: Npc, killer: Player?)
 		onSpawnerDeath(npc.spawner)
 	end
 	local held = npc.model:FindFirstChild("Weapon")
-	local weapon = LootService.carried(heldWeapon(npc.model, npc.archetype), if held and held:IsA("Model") then held else nil)
+	local weapon =
+		LootService.carried(heldWeapon(npc.model, npc.archetype), if held and held:IsA("Model") then held else nil)
 	if npc.archetype.lootTable or weapon then
 		local drops, money = {}, 0
 		if npc.archetype.lootTable then
@@ -723,7 +742,13 @@ local function raiseAlarm(npc: Npc, player: Player, now: number)
 	npc.caller = nil
 	local mates: { Npc }, distances: { number } = {}, {}
 	for _, other in npcs do
-		if other ~= npc and other.alive and other.target ~= player and other.faction == npc.faction and other.archetype.kind == npc.archetype.kind then
+		if
+			other ~= npc
+			and other.alive
+			and other.target ~= player
+			and other.faction == npc.faction
+			and other.archetype.kind == npc.archetype.kind
+		then
 			local gap = (other.root.Position - npc.root.Position).Magnitude
 			if gap < A.AlarmRange and Alarm.stale(other.joinAt[player], now, A.AlarmMemory) then
 				table.insert(mates, other)
@@ -732,13 +757,24 @@ local function raiseAlarm(npc: Npc, player: Player, now: number)
 		end
 	end
 	local pace = if npc.archetype.kind == "Human" then A.AlarmHuman else A.AlarmBeast
-	for i, delay in Alarm.queue(distances, pace, function() return rng:NextNumber() end) do
+	for i, delay in
+		Alarm.queue(distances, pace, function()
+			return rng:NextNumber()
+		end)
+	do
 		mates[i].joinAt[player] = now + delay
 		mates[i].caller = npc
 	end
 end
 
-function AIService.damage(npc: Npc, amount: number, damageType: string, attacker: Player?, penetration: number?, attackerNpc: Npc?): (number, boolean)
+function AIService.damage(
+	npc: Npc,
+	amount: number,
+	damageType: string,
+	attacker: Player?,
+	penetration: number?,
+	attackerNpc: Npc?
+): (number, boolean)
 	if not npc.alive then
 		return 0, false
 	end
@@ -752,7 +788,11 @@ function AIService.damage(npc: Npc, amount: number, damageType: string, attacker
 	if attackerNpc then
 		local from = (npc.root.Position - attackerNpc.root.Position) * Vector3.new(1, 0, 1)
 		local dir = if from.Magnitude > 0.1 then from.Unit else npc.root.CFrame.LookVector
-		npc.wound = { position = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.2, 0), direction = dir, headshot = false }
+		npc.wound = {
+			position = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.2, 0),
+			direction = dir,
+			headshot = false,
+		}
 		if playerWithin(npc.root.Position, 200) then
 			showWound(npc, npc.wound :: Wound, npc.health <= 0)
 		end
@@ -794,7 +834,14 @@ function AIService.damage(npc: Npc, amount: number, damageType: string, attacker
 end
 
 -- Попадание игрока: урон не меньше того, при котором хватает archetype.hits попаданий.
-function AIService.shoot(npc: Npc, amount: number, damageType: string, attacker: Player, penetration: number, wound: Wound): (number, boolean)
+function AIService.shoot(
+	npc: Npc,
+	amount: number,
+	damageType: string,
+	attacker: Player,
+	penetration: number,
+	wound: Wound
+): (number, boolean)
 	if not npc.alive then
 		return 0, false
 	end
@@ -815,7 +862,13 @@ end
 
 -- Враг, который был под прицелом у клиента, и расстояние до него. nil, если клиент ошибся:
 -- враг мёртв, слишком далеко от линии выстрела или за стеной.
-function AIService.aimed(part: any, origin: Vector3, direction: Vector3, range: number, ignore: { Instance }): (Npc?, number)
+function AIService.aimed(
+	part: any,
+	origin: Vector3,
+	direction: Vector3,
+	range: number,
+	ignore: { Instance }
+): (Npc?, number)
 	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not part:IsDescendantOf(folder) then
 		return nil, 0
 	end
@@ -916,7 +969,11 @@ local function updateDark(now: number)
 		end
 		for _, fire in CollectionService:GetTagged(Tags.Campfire) do
 			local at = Markers.position(fire)
-			if at and fire:GetAttribute("IsLit") ~= false and (at - s.root.Position).Magnitude < Config.Night.FireLight then
+			if
+				at
+				and fire:GetAttribute("IsLit") ~= false
+				and (at - s.root.Position).Magnitude < Config.Night.FireLight
+			then
 				lit[s.player] = true
 				break
 			end
@@ -1086,7 +1143,9 @@ local function requestPath(npc: Npc, dest: Vector3, now: number)
 		local size = npc.root.Size
 		local path = PathfindingService:CreatePath({
 			-- в укрытие ведут узкие двери: там запас от стен минимальный
-			AgentRadius = if npc.needPath then math.max(size.X, size.Z) / 2 + 0.1 else math.max(2, math.max(size.X, size.Z) / 2 + 0.5),
+			AgentRadius = if npc.needPath
+				then math.max(size.X, size.Z) / 2 + 0.1
+				else math.max(2, math.max(size.X, size.Z) / 2 + 0.5),
 			AgentHeight = 5,
 			AgentCanJump = true,
 		})
@@ -1109,7 +1168,10 @@ local function requestPath(npc: Npc, dest: Vector3, now: number)
 		end
 		local points: { Route.Point } = {}
 		for _, w in path:GetWaypoints() do
-			table.insert(points, { x = w.Position.X, z = w.Position.Z, jump = w.Action == Enum.PathWaypointAction.Jump })
+			table.insert(
+				points,
+				{ x = w.Position.X, z = w.Position.Z, jump = w.Action == Enum.PathWaypointAction.Jump }
+			)
 		end
 		npc.route = points
 		npc.routeIndex = 1
@@ -1144,7 +1206,9 @@ local function pressure(npc: Npc): Vector3
 			local flat = Vector3.new(gap.X, 0, gap.Z)
 			if math.abs(gap.Y) < 5 and flat.Magnitude < need then
 				-- оба в одной точке: расходятся в разные стороны
-				local away = if flat.Magnitude > 0.2 then flat.Unit else Vector3.new(if npc.id < id then 1 else -1, 0, 0.3).Unit
+				local away = if flat.Magnitude > 0.2
+					then flat.Unit
+					else Vector3.new(if npc.id < id then 1 else -1, 0, 0.3).Unit
 				sum += away * (1 - flat.Magnitude / need)
 			end
 		end
@@ -1519,7 +1583,13 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 			end
 		end
 		if atk.damageType == "Bullet" then
-			Net.sendAll("ShotFired", npc.model, Rig.muzzle(npc.model) or origin, endpoints, heldWeapon(npc.model, npc.archetype) or "")
+			Net.sendAll(
+				"ShotFired",
+				npc.model,
+				Rig.muzzle(npc.model) or origin,
+				endpoints,
+				heldWeapon(npc.model, npc.archetype) or ""
+			)
 		end
 		if total > 0 then
 			VitalsService.damage(s.player, total, atk.damageType, {
@@ -1592,7 +1662,11 @@ local function scanFoe(npc: Npc, now: number): Npc?
 	for _, other in npcs do
 		if other ~= npc and other.alive and Factions.relation(npc.faction, other.faction) < 0 then
 			local d = (other.root.Position - npc.root.Position).Magnitude
-			if d < math.min(npc.archetype.detectRange, nearer) and not isIgnored(npc, other, now) and not truce(npc, other) then
+			if
+				d < math.min(npc.archetype.detectRange, nearer)
+				and not isIgnored(npc, other, now)
+				and not truce(npc, other)
+			then
 				table.insert(candidates, { npc = other, dist = d })
 			end
 		end
@@ -1630,12 +1704,23 @@ function slam(npc: Npc, radius: number)
 		local grounded = humanoid == nil or humanoid.FloorMaterial ~= Enum.Material.Air
 		local dmg = Combat.slamDamage(atk.damage, (root.Position - center).Magnitude, radius, grounded)
 		if dmg > 0 then
-			VitalsService.damage(s.player, dmg, atk.damageType, { source = npc.name, sourcePosition = npc.root.Position })
+			VitalsService.damage(
+				s.player,
+				dmg,
+				atk.damageType,
+				{ source = npc.name, sourcePosition = npc.root.Position }
+			)
 		end
 	end
 	-- список копируется: убитый удаляется из него прямо в цикле
 	for _, foe in table.clone(npcs) do
-		if foe ~= npc and foe.alive and Factions.relation(npc.faction, foe.faction) < 0 and not truce(npc, foe) and clearLine(npc, foe) then
+		if
+			foe ~= npc
+			and foe.alive
+			and Factions.relation(npc.faction, foe.faction) < 0
+			and not truce(npc, foe)
+			and clearLine(npc, foe)
+		then
 			local dmg = Combat.slamDamage(atk.damage, (foe.root.Position - center).Magnitude, radius, true)
 			if dmg > 0 then
 				AIService.damage(foe, dmg, atk.damageType, nil, nil, npc)
@@ -1682,7 +1767,13 @@ local function attackFoe(npc: Npc, foe: Npc, dist: number, now: number)
 		end
 	end
 	if atk.damageType == "Bullet" and playerWithin(origin, 600) then
-		Net.sendAll("ShotFired", npc.model, Rig.muzzle(npc.model) or origin, endpoints, heldWeapon(npc.model, npc.archetype) or "")
+		Net.sendAll(
+			"ShotFired",
+			npc.model,
+			Rig.muzzle(npc.model) or origin,
+			endpoints,
+			heldWeapon(npc.model, npc.archetype) or ""
+		)
 	end
 	if total > 0 then
 		AIService.damage(foe, total, atk.damageType, nil, 0.1, npc)
@@ -1785,7 +1876,11 @@ local FIRE_RADIUS = 3.6
 local function awayFromFire(from: Vector3, to: Vector3): boolean
 	for _, fire in CollectionService:GetTagged(Tags.Campfire) do
 		local at = Markers.position(fire)
-		if at and math.abs(at.Y - from.Y) < 12 and not Route.avoids(from.X, from.Z, to.X, to.Z, at.X, at.Z, FIRE_RADIUS) then
+		if
+			at
+			and math.abs(at.Y - from.Y) < 12
+			and not Route.avoids(from.X, from.Z, to.X, to.Z, at.X, at.Z, FIRE_RADIUS)
+		then
 			return false
 		end
 	end
@@ -1830,7 +1925,8 @@ local function findSeat(npc: Npc): Seat?
 				Vector3.new(at.X + math.cos(angle) * radius, hearth.Y + 2, at.Z + math.sin(angle) * radius),
 				{ folder }
 			)
-			local free = math.abs(spot.Y - hearth.Y) < 1.2 and Markers.isClear(spot, if radius == SEAT_RADIUS then 1.8 else 1, 4, { folder })
+			local free = math.abs(spot.Y - hearth.Y) < 1.2
+				and Markers.isClear(spot, if radius == SEAT_RADIUS then 1.8 else 1, 4, { folder })
 			for _, other in npcs do
 				local taken = other.seat
 				if taken and other ~= npc and (taken.at - spot).Magnitude < 2.5 then
@@ -1997,7 +2093,11 @@ function AIService.scorch(dt: number)
 	for _, npc in table.clone(npcs) do
 		if npc.alive and exposed(npc) then
 			npc.wound = nil
-			AIService.damage(npc, npc.maxHealth * dt / Config.Emission.MutantLethalTime * rng:NextNumber(0.4, 1.6), "Emission")
+			AIService.damage(
+				npc,
+				npc.maxHealth * dt / Config.Emission.MutantLethalTime * rng:NextNumber(0.4, 1.6),
+				"Emission"
+			)
 		end
 	end
 end
@@ -2137,7 +2237,13 @@ local function think(npc: Npc, now: number)
 			setState(npc, "Alert")
 			return
 		end
-		if a.regen and foe == nil and npc.health < npc.maxHealth and now - npc.hurtAt > A.RegenDelay and now >= npc.nextRegenAt then
+		if
+			a.regen
+			and foe == nil
+			and npc.health < npc.maxHealth
+			and now - npc.hurtAt > A.RegenDelay
+			and now >= npc.nextRegenAt
+		then
 			npc.nextRegenAt = now + 1
 			npc.health = math.min(npc.maxHealth, npc.health + npc.maxHealth * a.regen)
 			npc.humanoid.Health = npc.health
@@ -2198,7 +2304,15 @@ local function think(npc: Npc, now: number)
 		if visible then
 			npc.clearAt = now
 		end
-		if not Combat.holdsPosition(held, dist, atk.range * npc.reach, atk.range, if visible then 0 else now - npc.clearAt) then
+		if
+			not Combat.holdsPosition(
+				held,
+				dist,
+				atk.range * npc.reach,
+				atk.range,
+				if visible then 0 else now - npc.clearAt
+			)
+		then
 			local waited = npc.waitGoal
 			if waited and (goal - waited).Magnitude > 6 then
 				npc.waitGoal = nil

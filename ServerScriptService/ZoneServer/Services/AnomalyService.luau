@@ -124,7 +124,11 @@ local function createPickup(itemId: string, position: Vector3, onTaken: () -> ()
 				PlayerService.notify(player, "Warning", InventoryService.errorText(err))
 				return
 			end
-			PlayerService.notify(player, "Success", "Найден артефакт: " .. (if def then def.name else itemId))
+			PlayerService.notify(
+				player,
+				"Success",
+				"Найден артефакт: " .. (if def then def.name else itemId)
+			)
 			holder:Destroy()
 			onTaken()
 		end)
@@ -269,7 +273,12 @@ end
 
 local function trigger(a: Anomaly, s: Session, root: BasePart, center: Vector3)
 	release(a, a.cooldown)
-	VitalsService.damage(s.player, a.damage, a.def.damageType, { source = a.def.name, sourcePosition = center, bleed = 0 })
+	VitalsService.damage(
+		s.player,
+		a.damage,
+		a.def.damageType,
+		{ source = a.def.name, sourcePosition = center, bleed = 0 }
+	)
 	if a.def.impulse then
 		-- Толчок по горизонтали, подъём ограничен: иначе приземление само наносит урон от падения.
 		local away = (root.Position - center) * Vector3.new(1, 0, 1)

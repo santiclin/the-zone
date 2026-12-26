@@ -81,7 +81,10 @@ return function(H)
 						for level = 1, u.max do
 							local cost = Economy.upgradePrice(Upgrades.cost(def, u, level), "Friendly")
 							local before = Upgrades.value(def, { [u.id] = level - 1 })
-							local gain = Economy.upgradeResale(Upgrades.value(def, { [u.id] = level }) - before, trader.sellMultiplier)
+							local gain = Economy.upgradeResale(
+								Upgrades.value(def, { [u.id] = level }) - before,
+								trader.sellMultiplier
+							)
 							if gain >= cost then
 								error(u.id .. " pays off on " .. def.id)
 							end

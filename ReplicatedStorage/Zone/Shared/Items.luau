@@ -352,7 +352,15 @@ add({
 	maxStack = 1,
 	hasCondition = true,
 	armor = {
-		protection = { Bullet = 0.45, Claw = 0.4, Melee = 0.4, Fire = 0.1, Electric = 0.1, Chemical = 0.1, Radiation = 0.1 },
+		protection = {
+			Bullet = 0.45,
+			Claw = 0.4,
+			Melee = 0.4,
+			Fire = 0.1,
+			Electric = 0.1,
+			Chemical = 0.1,
+			Radiation = 0.1,
+		},
 		conditionLossPerHit = 0.006,
 		artifactSlots = 1,
 		speedMultiplier = 0.9,
@@ -399,7 +407,15 @@ add({
 	maxStack = 1,
 	hasCondition = true,
 	armor = {
-		protection = { Bullet = 0.08, Claw = 0.18, Melee = 0.15, Fire = 0.1, Electric = 0.15, Chemical = 0.3, Radiation = 0.2 },
+		protection = {
+			Bullet = 0.08,
+			Claw = 0.18,
+			Melee = 0.15,
+			Fire = 0.1,
+			Electric = 0.15,
+			Chemical = 0.3,
+			Radiation = 0.2,
+		},
 		conditionLossPerHit = 0.009,
 		artifactSlots = 1,
 		speedMultiplier = 1.0,
@@ -417,7 +433,16 @@ add({
 	maxStack = 1,
 	hasCondition = true,
 	armor = {
-		protection = { Bullet = 0.38, Claw = 0.42, Melee = 0.4, Explosion = 0.2, Fire = 0.25, Electric = 0.2, Chemical = 0.2, Radiation = 0.2 },
+		protection = {
+			Bullet = 0.38,
+			Claw = 0.42,
+			Melee = 0.4,
+			Explosion = 0.2,
+			Fire = 0.25,
+			Electric = 0.2,
+			Chemical = 0.2,
+			Radiation = 0.2,
+		},
 		conditionLossPerHit = 0.006,
 		artifactSlots = 2,
 		speedMultiplier = 0.94,
@@ -435,7 +460,16 @@ add({
 	maxStack = 1,
 	hasCondition = true,
 	armor = {
-		protection = { Bullet = 0.6, Claw = 0.6, Melee = 0.6, Explosion = 0.4, Fire = 0.3, Electric = 0.1, Chemical = 0.3, Radiation = 0.3 },
+		protection = {
+			Bullet = 0.6,
+			Claw = 0.6,
+			Melee = 0.6,
+			Explosion = 0.4,
+			Fire = 0.3,
+			Electric = 0.1,
+			Chemical = 0.3,
+			Radiation = 0.3,
+		},
 		conditionLossPerHit = 0.004,
 		artifactSlots = 1,
 		speedMultiplier = 0.92,
@@ -804,7 +838,11 @@ add({
 	basePrice = 900,
 	maxStack = 1,
 	hasCondition = false,
-	mod = { slot = "Sight", fits = { "smg_kestrel", "rifle_kvr", "dmr_lance", "rifle_val", "shotgun_chaser" }, spread = 0.75 },
+	mod = {
+		slot = "Sight",
+		fits = { "smg_kestrel", "rifle_kvr", "dmr_lance", "rifle_val", "shotgun_chaser" },
+		spread = 0.75,
+	},
 })
 
 add({

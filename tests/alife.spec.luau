@@ -333,7 +333,10 @@ return function(H)
 
 	describe("ALife hand-off", function()
 		it("squads linked by a fight share the smallest distance", function()
-			local d = ALife.groupDistances({ a = 470, b = 490, c = 600, d = 900 }, { a = { b = true }, c = { b = true } })
+			local d = ALife.groupDistances(
+				{ a = 470, b = 490, c = 600, d = 900 },
+				{ a = { b = true }, c = { b = true } }
+			)
 			expect(d.a).toBe(470)
 			expect(d.b).toBe(470)
 			expect(d.c).toBe(470)
@@ -381,7 +384,9 @@ return function(H)
 		end)
 
 		it("a missing destination does not erase the route", function()
-			local saved = { drifters_a = { size = 2, region = "drifters_camp", to = "railway_station", progress = 0.7, timer = 0 } }
+			local saved = {
+				drifters_a = { size = 2, region = "drifters_camp", to = "railway_station", progress = 0.7, timer = 0 },
+			}
 			local partial = ALife.new({ drifters_camp = true, swamps = true }, H.rng(5))
 			local leftover = ALife.restore(partial, ALife.sanitize(saved))
 			ALife.step(partial, 1, DAY)

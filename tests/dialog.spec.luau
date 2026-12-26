@@ -15,37 +15,56 @@ return function(H)
 			local Lines = H.module("ReplicatedStorage.Zone.Client.VoiceLines")
 			local function voiced(who, text)
 				local clip = Lines.talk[who] and Lines.talk[who][text]
-				if clip == nil then error(who .. " has no voice (run scripts/audio/voices.py): " .. text) end
-				if not (clip.to > clip.from) then error(who .. ": empty clip") end
+				if clip == nil then
+					error(who .. " has no voice (run scripts/audio/voices.py): " .. text)
+				end
+				if not (clip.to > clip.from) then
+					error(who .. ": empty clip")
+				end
 			end
 			for npc, tree in Dialogs.all() do
-				for _, node in tree do voiced(npc, node.text) end
+				for _, node in tree do
+					voiced(npc, node.text)
+				end
 				voiced(npc, (Traders.get(npc) or Traders.giver(npc)).greeting)
 			end
 		end)
 		it("every link, quest and speaker exists and every node can be reached", function()
 			for npc, tree in Dialogs.all() do
-				if Traders.get(npc) == nil and Traders.giver(npc) == nil then error("unknown speaker " .. npc) end
+				if Traders.get(npc) == nil and Traders.giver(npc) == nil then
+					error("unknown speaker " .. npc)
+				end
 				local seen, queue = { root = true }, { "root" }
 				if tree.intro then
 					seen.intro = true
 					table.insert(queue, "intro")
 					for _, q in tree.intro.when do
-						if Quests.get(q) == nil then error(npc .. ": missing quest " .. q) end
+						if Quests.get(q) == nil then
+							error(npc .. ": missing quest " .. q)
+						end
 					end
 				end
 				while #queue > 0 do
 					local id = table.remove(queue)
 					for _, o in tree[id].options or {} do
-						if tree[o.to] == nil then error(npc .. ": missing node " .. o.to) end
-						for _, q in o.when or {} do
-							if Quests.get(q) == nil then error(npc .. ": missing quest " .. q) end
+						if tree[o.to] == nil then
+							error(npc .. ": missing node " .. o.to)
 						end
-						if not seen[o.to] then seen[o.to] = true table.insert(queue, o.to) end
+						for _, q in o.when or {} do
+							if Quests.get(q) == nil then
+								error(npc .. ": missing quest " .. q)
+							end
+						end
+						if not seen[o.to] then
+							seen[o.to] = true
+							table.insert(queue, o.to)
+						end
 					end
 				end
 				for id in tree do
-					if not seen[id] then error(npc .. ": unreachable node " .. id) end
+					if not seen[id] then
+						error(npc .. ": unreachable node " .. id)
+					end
 				end
 			end
 		end)
@@ -54,7 +73,11 @@ return function(H)
 			local tree = Dialogs.get("trader_yakov")
 			local function has(l, text)
 				local _, choices = Dialog.view(tree, "root", l)
-				for _, c in choices do if c.text:find(text, 1, true) then return true end end
+				for _, c in choices do
+					if c.text:find(text, 1, true) then
+						return true
+					end
+				end
 				return false
 			end
 			expect(has(log(), "новичку")).toBe(true)

@@ -116,7 +116,12 @@ return function(H)
 		end)
 
 		it("survives a save, broken data does not", function()
-			local saved = War.sanitize({ point_scrap = "Drifters", point_zaton = "Mutants", nowhere = "Choir", point_factory = 5 })
+			local saved = War.sanitize({
+				point_scrap = "Drifters",
+				point_zaton = "Mutants",
+				nowhere = "Choir",
+				point_factory = 5,
+			})
 			expect(saved.point_scrap).toBe("Drifters")
 			expect(saved.point_zaton).toBe(nil)
 			expect(saved.nowhere).toBe(nil)

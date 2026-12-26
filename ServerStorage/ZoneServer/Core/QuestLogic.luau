@@ -39,7 +39,9 @@ function QuestLogic.sanitize(raw: any, getDef: (string) -> QuestDef?): QuestLog
 				local progress: { number } = {}
 				for i = 1, #def.objectives do
 					local v = if type(p.progress) == "table" then p.progress[i] else nil
-					progress[i] = if type(v) == "number" then math.clamp(math.floor(v), 0, def.objectives[i].count) else 0
+					progress[i] = if type(v) == "number"
+						then math.clamp(math.floor(v), 0, def.objectives[i].count)
+						else 0
 				end
 				log.active[id] = {
 					id = id,

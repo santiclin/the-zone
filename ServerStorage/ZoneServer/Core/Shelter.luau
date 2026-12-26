@@ -7,7 +7,14 @@ local Shelter = {}
 
 -- Индексы укрытий в пределах range, от ближнего к дальнему. Укрытия дальше maxHeight
 -- по высоте (подземелья, куда ведёт только портал) не подходят.
-function Shelter.ranked(places: { Place }, x: number, y: number, z: number, range: number, maxHeight: number): { number }
+function Shelter.ranked(
+	places: { Place },
+	x: number,
+	y: number,
+	z: number,
+	range: number,
+	maxHeight: number
+): { number }
 	local distance: { [number]: number } = {}
 	local out: { number } = {}
 	for i, p in places do

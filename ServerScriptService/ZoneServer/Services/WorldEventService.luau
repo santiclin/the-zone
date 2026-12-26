@@ -119,7 +119,12 @@ local function runEmission()
 	WorldBridge.triggerBlowout(E.WarningDuration, E.ActiveDuration)
 	for _, s in PlayerService.all() do
 		if s.loaded then
-			PlayerService.notify(s.player, "Danger", "Приближается выброс! Срочно найдите укрытие", 8)
+			PlayerService.notify(
+				s.player,
+				"Danger",
+				"Приближается выброс! Срочно найдите укрытие",
+				8
+			)
 		end
 	end
 	task.wait(E.WarningDuration)
@@ -144,7 +149,12 @@ local function runEmission()
 		local s = PlayerService.alive(player)
 		if s then
 			QuestService.recordEvent(s, "EmissionSurvived")
-			PlayerService.notify(player, "Success", "Вы пережили выброс. Аномалии породили новые артефакты", 6)
+			PlayerService.notify(
+				player,
+				"Success",
+				"Вы пережили выброс. Аномалии породили новые артефакты",
+				6
+			)
 		end
 	end
 	survivors = {}
@@ -200,7 +210,11 @@ function WorldEventService.mutantPack(position: Vector3?)
 	local n = rng:NextInteger(3, 5)
 	for _ = 1, n do
 		local offset = Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6))
-		local npc = AIService.spawn(a, pos + offset, { lifetime = Config.Events.MutantPackLifetime, radius = 40, fromSky = true })
+		local npc = AIService.spawn(
+			a,
+			pos + offset,
+			{ lifetime = Config.Events.MutantPackLifetime, radius = 40, fromSky = true }
+		)
 		if npc then
 			-- стая сразу идёт на шум ближайшего игрока
 			local nearest: Session? = nil
@@ -265,7 +279,11 @@ function WorldEventService.nightHunt(s: Session): number
 		local a = Npcs.get(id)
 		for _ = 1, if a then count else 0 do
 			local offset = Vector3.new(rng:NextNumber(-7, 7), 0, rng:NextNumber(-7, 7))
-			local npc = AIService.spawn(a :: Npcs.Archetype, at + offset, { lifetime = N.HuntLifetime, radius = 40, anchor = at })
+			local npc = AIService.spawn(
+				a :: Npcs.Archetype,
+				at + offset,
+				{ lifetime = N.HuntLifetime, radius = 40, anchor = at }
+			)
 			if npc then
 				-- стая идёт по следу, хотя ещё не видит игрока
 				npc.home = root.Position
@@ -290,7 +308,12 @@ local function prowl(dt: number)
 		if not s.loaded or s.dead or root == nil then
 			continue
 		end
-		if s.profile.quests.completed[N.HuntAfterQuest] == nil or root.Position.Y < -30 or s.inShelter or s.inSafeZone then
+		if
+			s.profile.quests.completed[N.HuntAfterQuest] == nil
+			or root.Position.Y < -30
+			or s.inShelter
+			or s.inSafeZone
+		then
 			continue -- под крышей и в лагере след остывает не сразу, но время не идёт
 		end
 		local t = (outside[s.player] or (N.HuntEvery - N.HuntFirst)) + dt
@@ -312,14 +335,18 @@ function WorldEventService.supplyDrop(position: Vector3?)
 		label = "Сброшенный контейнер",
 		lifetime = Config.Events.SupplyDropLifetime,
 	})
-	broadcast({
-		kind = "SupplyDrop",
-		phase = "Active",
-		startedAt = now(),
-		endsAt = now() + Config.Events.SupplyDropLifetime,
-		position = pos,
-		message = "Перехвачен сигнал: сброшен контейнер с припасами",
-	}, "Info", "Перехвачен сигнал: сброшен контейнер с припасами. Координаты в КПК")
+	broadcast(
+		{
+			kind = "SupplyDrop",
+			phase = "Active",
+			startedAt = now(),
+			endsAt = now() + Config.Events.SupplyDropLifetime,
+			position = pos,
+			message = "Перехвачен сигнал: сброшен контейнер с припасами",
+		},
+		"Info",
+		"Перехвачен сигнал: сброшен контейнер с припасами. Координаты в КПК"
+	)
 end
 
 function WorldEventService.init()
@@ -363,7 +390,9 @@ function WorldEventService.start()
 			while true do
 				task.wait(rng:NextNumber(Config.Events.IntervalMin, Config.Events.IntervalMax))
 				if emission.phase == "Calm" then
-					local ok, err = (pcall :: any)(if rng:NextNumber() < 0.5 then WorldEventService.mutantPack else WorldEventService.supplyDrop)
+					local ok, err = (pcall :: any)(
+						if rng:NextNumber() < 0.5 then WorldEventService.mutantPack else WorldEventService.supplyDrop
+					)
 					if not ok then
 						warn("[Zone] world event error: " .. tostring(err))
 					end

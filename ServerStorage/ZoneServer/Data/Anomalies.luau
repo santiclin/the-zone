@@ -38,7 +38,10 @@ local defs: { [string]: AnomalyDef } = {
 		damage = 40,
 		radius = 7,
 		cooldown = 4,
-		artifacts = { { id = "art_battery", minTier = 1, weight = 5 }, { id = "art_stormheart", minTier = 2, weight = 3 } },
+		artifacts = {
+			{ id = "art_battery", minTier = 1, weight = 5 },
+			{ id = "art_stormheart", minTier = 2, weight = 3 },
+		},
 	},
 	Gravity = {
 		id = "Gravity",
@@ -64,7 +67,10 @@ local defs: { [string]: AnomalyDef } = {
 		radius = 6,
 		cooldown = 3,
 		impulse = 110,
-		artifacts = { { id = "art_shellstone", minTier = 1, weight = 2 }, { id = "art_nightstar", minTier = 2, weight = 3 } },
+		artifacts = {
+			{ id = "art_shellstone", minTier = 1, weight = 2 },
+			{ id = "art_nightstar", minTier = 2, weight = 3 },
+		},
 	},
 	Acid = {
 		id = "Acid",

@@ -163,7 +163,15 @@ return function(H)
 				money = 120.7,
 				nextUid = 3,
 				items = {
-					{ uid = "i1", id = "pistol_vektor", count = 1, slot = 1, condition = 5, loaded = 99, loadedAmmo = "ammo_9x18" },
+					{
+						uid = "i1",
+						id = "pistol_vektor",
+						count = 1,
+						slot = 1,
+						condition = 5,
+						loaded = 99,
+						loadedAmmo = "ammo_9x18",
+					},
 					{ uid = "i2", id = "unknown_thing", count = 1, slot = 2 },
 					{ uid = "i7", id = "food_bread", count = 50, slot = 1 },
 				},

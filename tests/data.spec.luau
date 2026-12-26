@@ -55,20 +55,22 @@ return function(H)
 		end)
 
 		it("all CONTRACTS §2.6 loot table names resolve", function()
-			for _, name in {
-				"village_basic",
-				"village_stash",
-				"railway_cargo",
-				"swamp_cache",
-				"scrap_tech",
-				"factory_industrial",
-				"military_armory",
-				"forest_hunter",
-				"pripyat_apartment",
-				"lab_classified",
-				"central_legendary",
-				"medical_box",
-			} do
+			for _, name in
+				{
+					"village_basic",
+					"village_stash",
+					"railway_cargo",
+					"swamp_cache",
+					"scrap_tech",
+					"factory_industrial",
+					"military_armory",
+					"forest_hunter",
+					"pripyat_apartment",
+					"lab_classified",
+					"central_legendary",
+					"medical_box",
+				}
+			do
 				if LootTables.get(name) == nil then
 					error("missing loot table " .. name)
 				end
@@ -98,13 +100,32 @@ return function(H)
 		end)
 
 		it("old map archetypes resolve to the renamed ones", function()
-			for old, new in { rookie_stalker = "rookie_drifter", veteran_stalker = "veteran_drifter", campfire_stalker = "campfire_drifter" } do
+			for old, new in
+				{
+					rookie_stalker = "rookie_drifter",
+					veteran_stalker = "veteran_drifter",
+					campfire_stalker = "campfire_drifter",
+				}
+			do
 				expect(Npcs.resolve(old).id).toBe(new)
 			end
 		end)
 
 		it("map faction values resolve", function()
-			for _, f in { "Loners", "Ecologists", "Duty", "Freedom", "Bandits", "Military", "Monolith", "Ward", "Bulwark", "Drifters" } do
+			for _, f in
+				{
+					"Loners",
+					"Ecologists",
+					"Duty",
+					"Freedom",
+					"Bandits",
+					"Military",
+					"Monolith",
+					"Ward",
+					"Bulwark",
+					"Drifters",
+				}
+			do
 				if Factions.resolve(f) == nil then
 					error("faction not resolvable " .. f)
 				end

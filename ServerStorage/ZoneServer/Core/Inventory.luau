@@ -228,7 +228,12 @@ function Inventory.capacityFor(inv: Inventory, id: string, ignoreWeight: boolean
 end
 
 -- Добавить предметы. Возвращает (ok, err, uids, added).
-function Inventory.add(inv: Inventory, id: string, count: number, opts: AddOptions?): (boolean, string?, { string }, number)
+function Inventory.add(
+	inv: Inventory,
+	id: string,
+	count: number,
+	opts: AddOptions?
+): (boolean, string?, { string }, number)
 	local def = Items.get(id)
 	if def == nil or count < 1 or count ~= math.floor(count) then
 		return false, "INVALID_ARGS", {}, 0

@@ -66,7 +66,12 @@ function Combat.holdsPosition(held: boolean, dist: number, near: number, far: nu
 end
 
 -- Снижение урона защитой. penetration снижает эффективность пулевой защиты.
-function Combat.mitigate(damage: number, damageType: string, protection: Types.Protection?, penetration: number?): number
+function Combat.mitigate(
+	damage: number,
+	damageType: string,
+	protection: Types.Protection?,
+	penetration: number?
+): number
 	if protection == nil then
 		return damage
 	end
@@ -86,7 +91,12 @@ function Combat.slamDamage(damage: number, distance: number, radius: number, gro
 end
 
 -- Урон по NPC от игрока: не меньше доли здоровья, при которой хватает hits попаданий.
-function Combat.playerDamage(damage: number, maxHealth: number, hits: { body: number, head: number? }, headshot: boolean): number
+function Combat.playerDamage(
+	damage: number,
+	maxHealth: number,
+	hits: { body: number, head: number? },
+	headshot: boolean
+): number
 	local needed = if headshot and hits.head then hits.head else hits.body
 	return math.max(damage, maxHealth / math.max(1, needed) + 0.01)
 end

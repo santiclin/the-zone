@@ -16,8 +16,26 @@ return function(H)
 
 	local function fullWorld()
 		return {
-			npcs = set({ "trader_yakov", "trader_lab", "trader_garrison", "giver_medic", "giver_tower", "giver_tavern" }),
-			regions = set({ "research_institute", "institute_collector", "vault_beta", "vault_gamma", "silent_reactor_interior", "choir_control", "railway_station", "dead_forest", "underground_lab", "central_zone" }),
+			npcs = set({
+				"trader_yakov",
+				"trader_lab",
+				"trader_garrison",
+				"giver_medic",
+				"giver_tower",
+				"giver_tavern",
+			}),
+			regions = set({
+				"research_institute",
+				"institute_collector",
+				"vault_beta",
+				"vault_gamma",
+				"silent_reactor_interior",
+				"choir_control",
+				"railway_station",
+				"dead_forest",
+				"underground_lab",
+				"central_zone",
+			}),
 			objectives = set({
 				"steal_institute_docs",
 				"find_pioneer_flashdrive",
@@ -77,7 +95,12 @@ return function(H)
 		it("a blocked quest blocks everything after it", function()
 			local w = fullWorld()
 			w.regions.railway_station = nil
-			expect(blocked(w)).toBe("side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer," .. NODES .. ",story_02_depot,story_03_first_artifact,story_04_the_storm," .. AFTER_SIGNAL)
+			expect(blocked(w)).toBe(
+				"side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer,"
+					.. NODES
+					.. ",story_02_depot,story_03_first_artifact,story_04_the_storm,"
+					.. AFTER_SIGNAL
+			)
 		end)
 
 		it("emission quest needs a shelter", function()
@@ -88,7 +111,8 @@ return function(H)
 
 		it("keys come from quests and from boxes that can be opened", function()
 			local inside = { crate = "key_lab_safe", safe = "key_mil_armory" }
-			local open = Reachability.keys(Quests.all(), { { id = "safe", needs = "key_lab_safe" }, { id = "crate" } }, inside)
+			local open =
+				Reachability.keys(Quests.all(), { { id = "safe", needs = "key_lab_safe" }, { id = "crate" } }, inside)
 			expect(open.key_lab_access and open.key_decoder and open.key_lab_safe and open.key_mil_armory).toBeTruthy()
 			-- ключ от ящика лежит в нём самом: взять его нельзя
 			local stuck = Reachability.keys({}, { { id = "safe", needs = "key_mil_armory" } }, inside)

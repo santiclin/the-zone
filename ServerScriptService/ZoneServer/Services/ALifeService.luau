@@ -63,11 +63,14 @@ local function pointOf(sq: ALife.Squad): War.Point?
 	for _, p in points do
 		if p.def.region == sq.region then
 			local own = p.owner == sq.def.faction
-			if own or (
-				sq.state == "Patrol"
-				and War.hostile(sq.def.faction, p.owner)
-				and (p.guard == 0 or not Config.War.Waits[sq.def.faction])
-			) then
+			if
+				own
+				or (
+					sq.state == "Patrol"
+					and War.hostile(sq.def.faction, p.owner)
+					and (p.guard == 0 or not Config.War.Waits[sq.def.faction])
+				)
+			then
 				return p
 			end
 		end
@@ -161,7 +164,12 @@ local function onlineCount(): number
 	return n
 end
 
-local function spawnMember(sq: ALife.Squad, list: { AIService.Npc }, archetype: Npcs.Archetype, center: Vector3): boolean
+local function spawnMember(
+	sq: ALife.Squad,
+	list: { AIService.Npc },
+	archetype: Npcs.Archetype,
+	center: Vector3
+): boolean
 	-- у костра отряд появляется вокруг огня, а не в нём
 	local angle = rng:NextNumber() * math.pi * 2
 	local offset = if sq.to == nil
@@ -375,7 +383,15 @@ local function warTick(w: ALife.World, dt: number)
 			garrison.lose()
 		elseif e.kind == "Taking" and e.byPlayer then
 			for _, s in PlayerService.all() do
-				PlayerService.notify(s.player, "Info", ("%s: точка пуста. Удержите её %d секунд, и её займут бродяги"):format(def.name, Config.War.PlayerHold), 7)
+				PlayerService.notify(
+					s.player,
+					"Info",
+					("%s: точка пуста. Удержите её %d секунд, и её займут бродяги"):format(
+						def.name,
+						Config.War.PlayerHold
+					),
+					7
+				)
 			end
 		elseif e.kind == "Captured" then
 			local archetype = Npcs.get(Points.troop(e.faction) or "")
@@ -386,11 +402,22 @@ local function warTick(w: ALife.World, dt: number)
 				for _, s in PlayerService.all() do
 					if held[e.point] then
 						FactionService.change(s, e.faction, Config.War.PlayerReputation)
-						PlayerService.notify(s.player, "Success", ("%s теперь за бродягами. Смена уже идёт"):format(def.name), 7)
+						PlayerService.notify(
+							s.player,
+							"Success",
+							("%s теперь за бродягами. Смена уже идёт"):format(def.name),
+							7
+						)
 					end
 				end
 			else
-				tell(("Радиоперехват: «%s» выбили «%s» с точки: %s"):format(faction.name, from.name, def.name))
+				tell(
+					("Радиоперехват: «%s» выбили «%s» с точки: %s"):format(
+						faction.name,
+						from.name,
+						def.name
+					)
+				)
 			end
 		end
 	end
@@ -450,7 +477,11 @@ local function tick(w: ALife.World, dt: number)
 			local name = trade(w, e)
 			local faction, region = Factions.get(e.faction), w.graph[e.region]
 			if name and faction and region and (e.finds or 0) > 0 then
-				deal = ("Радиоперехват: %s — отряд «%s» сдал находки. Торговец: %s"):format(region.name, faction.name, name)
+				deal = ("Радиоперехват: %s — отряд «%s» сдал находки. Торговец: %s"):format(
+					region.name,
+					faction.name,
+					name
+				)
 			end
 		end
 	end
@@ -506,10 +537,29 @@ function ALifeService.describe(): string
 	for _, id in w.order do
 		local sq = w.squads[id]
 		local route = if sq.to then ("%s→%s %d%%"):format(sq.region, sq.to, sq.progress * 100) else sq.region
-		table.insert(lines, ("%s x%d %s %s припасы %d%% находок %d%s"):format(id, sq.size, sq.state, route, sq.supplies * 100, sq.finds, if sq.online then " [online]" else ""))
+		table.insert(
+			lines,
+			("%s x%d %s %s припасы %d%% находок %d%s"):format(
+				id,
+				sq.size,
+				sq.state,
+				route,
+				sq.supplies * 100,
+				sq.finds,
+				if sq.online then " [online]" else ""
+			)
+		)
 	end
 	for _, p in points do
-		table.insert(lines, ("%s: %s, бойцов %d%s"):format(p.def.name, p.owner, p.guard, if p.taker then (", занимает %s %d%%"):format(p.taker, p.progress * 100) else ""))
+		table.insert(
+			lines,
+			("%s: %s, бойцов %d%s"):format(
+				p.def.name,
+				p.owner,
+				p.guard,
+				if p.taker then (", занимает %s %d%%"):format(p.taker, p.progress * 100) else ""
+			)
+		)
 	end
 	return table.concat(lines, "\n")
 end
@@ -536,7 +586,10 @@ end
 local function warSnapshot(): Types.WarSnapshot
 	local out: { Types.PointView } = {}
 	for _, p in points do
-		table.insert(out, { id = p.def.id, name = p.def.name, x = p.def.x, z = p.def.z, owner = p.owner, taker = p.taker })
+		table.insert(
+			out,
+			{ id = p.def.id, name = p.def.name, x = p.def.x, z = p.def.z, owner = p.owner, taker = p.taker }
+		)
 	end
 	return { points = out }
 end
@@ -574,7 +627,9 @@ function ALifeService.start()
 	end
 	findCamps()
 	for _, def in Points.all() do
-		local garrison = if available[def.region] then AIService.garrison(Vector3.new(def.x, def.y, def.z), Config.War.Radius) else nil
+		local garrison = if available[def.region]
+			then AIService.garrison(Vector3.new(def.x, def.y, def.z), Config.War.Radius)
+			else nil
 		if garrison then
 			garrisons[def.id] = garrison
 		end

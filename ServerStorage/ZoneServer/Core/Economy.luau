@@ -57,7 +57,10 @@ end
 
 -- Цена работы мастера: друзьям дешевле, чужим дороже.
 function Economy.upgradePrice(cost: number, attitude: Attitude): number
-	local mult = if attitude == "Friendly" then 1 - E.FriendlyDiscount elseif attitude == "Hostile" then 1 + E.HostilePenalty else 1
+	local mult = if attitude == "Friendly"
+		then 1 - E.FriendlyDiscount
+		elseif attitude == "Hostile" then 1 + E.HostilePenalty
+		else 1
 	return math.ceil(cost * mult)
 end
 

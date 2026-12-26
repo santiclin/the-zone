@@ -144,17 +144,21 @@ function Markers.triggered(prompt: ProximityPrompt, handler: (Player) -> ())
 		if root == nil or holder == nil or not root:IsA("BasePart") or not prompt.Enabled then
 			return
 		end
-		local at = if holder:IsA("Attachment") then holder.WorldPosition elseif holder:IsA("PVInstance") then holder:GetPivot().Position else nil
+		local at = if holder:IsA("Attachment")
+			then holder.WorldPosition
+			elseif holder:IsA("PVInstance") then holder:GetPivot().Position
+			else nil
 		local reach = prompt.MaxActivationDistance + PROMPT_SLACK
 		if holder:IsA("BasePart") then
 			-- до поверхности, а не до середины: у ворот и столов она далеко
 			local inside = holder.CFrame:PointToObjectSpace(root.Position)
 			local half = holder.Size / 2
-			at = holder.CFrame * Vector3.new(
-				math.clamp(inside.X, -half.X, half.X),
-				math.clamp(inside.Y, -half.Y, half.Y),
-				math.clamp(inside.Z, -half.Z, half.Z)
-			)
+			at = holder.CFrame
+				* Vector3.new(
+					math.clamp(inside.X, -half.X, half.X),
+					math.clamp(inside.Y, -half.Y, half.Y),
+					math.clamp(inside.Z, -half.Z, half.Z)
+				)
 		elseif holder:IsA("Model") then
 			reach += holder:GetExtentsSize().Magnitude / 2
 		end

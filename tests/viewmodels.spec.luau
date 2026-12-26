@@ -120,7 +120,21 @@ return function(H)
 			for _, look in Pain.looks do
 				expect(look.set == nil or #Arsenal.hurt[look.set] > 0).toBe(true)
 			end
-			for _, kind in { "Bullet", "Melee", "Claw", "Fire", "Electric", "Chemical", "Gravity", "Psi", "Fall", "Bleeding", "Emission" } do
+			for _, kind in
+				{
+					"Bullet",
+					"Melee",
+					"Claw",
+					"Fire",
+					"Electric",
+					"Chemical",
+					"Gravity",
+					"Psi",
+					"Fall",
+					"Bleeding",
+					"Emission",
+				}
+			do
 				expect(Pain.looks[kind].set).toBeTruthy()
 			end
 			expect(Pain.volume(2) < Pain.volume(25)).toBe(true)

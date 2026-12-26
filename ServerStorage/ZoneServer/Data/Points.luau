@@ -13,12 +13,52 @@ export type PointDef = {
 }
 
 local defs: { PointDef } = {
-	{ id = "point_scrap", name = "Свалка техники", region = "vehicle_graveyard", x = 335, y = 15, z = -312, owner = "Scavengers" },
-	{ id = "point_factory", name = "Завод", region = "abandoned_factory", x = 428, y = 18, z = -626, owner = "Scavengers" },
-	{ id = "point_industrial", name = "Промзона", region = "industrial_corridor", x = -112, y = 17, z = -524, owner = "Scavengers" },
-	{ id = "point_forest", name = "Мёртвый лес", region = "dead_forest", x = -126, y = 15, z = -750, owner = "Bulwark" },
+	{
+		id = "point_scrap",
+		name = "Свалка техники",
+		region = "vehicle_graveyard",
+		x = 335,
+		y = 15,
+		z = -312,
+		owner = "Scavengers",
+	},
+	{
+		id = "point_factory",
+		name = "Завод",
+		region = "abandoned_factory",
+		x = 428,
+		y = 18,
+		z = -626,
+		owner = "Scavengers",
+	},
+	{
+		id = "point_industrial",
+		name = "Промзона",
+		region = "industrial_corridor",
+		x = -112,
+		y = 17,
+		z = -524,
+		owner = "Scavengers",
+	},
+	{
+		id = "point_forest",
+		name = "Мёртвый лес",
+		region = "dead_forest",
+		x = -126,
+		y = 15,
+		z = -750,
+		owner = "Bulwark",
+	},
 	{ id = "point_zaton", name = "Затон", region = "zaton", x = 325, y = 9, z = -1387, owner = "Drifters" },
-	{ id = "point_institute", name = "НИИ «Колос»", region = "research_institute", x = -440, y = 17, z = -300, owner = "Garrison" },
+	{
+		id = "point_institute",
+		name = "НИИ «Колос»",
+		region = "research_institute",
+		x = -440,
+		y = 17,
+		z = -300,
+		owner = "Garrison",
+	},
 }
 
 local Points = {}

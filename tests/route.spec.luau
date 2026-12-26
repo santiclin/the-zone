@@ -2,7 +2,9 @@
 return function(H)
 	local Route = H.module("ServerStorage.ZoneServer.Core.Route")
 	local describe, it, expect = H.describe, H.it, H.expect
-	local function p(x, z) return { x = x, z = z, jump = false } end
+	local function p(x, z)
+		return { x = x, z = z, jump = false }
+	end
 
 	describe("Route", function()
 		local corner = { p(0, 0), p(10, 0), p(10, 10) }
@@ -65,12 +67,14 @@ return function(H)
 		end)
 
 		it("walks around one anomaly and around a pair of them", function()
-			for _, circles in {
-				{ { x = 20, z = 0, radius = 10 } },
-				{ { x = 20, z = 3, radius = 10 } },
-				{ { x = 20, z = -4, radius = 10 }, { x = 45, z = 5, radius = 8 } },
-				{ { x = 20, z = -7, radius = 9 }, { x = 20, z = 8, radius = 9 } },
-			} do
+			for _, circles in
+				{
+					{ { x = 20, z = 0, radius = 10 } },
+					{ { x = 20, z = 3, radius = 10 } },
+					{ { x = 20, z = -4, radius = 10 }, { x = 45, z = 5, radius = 8 } },
+					{ { x = 20, z = -7, radius = 9 }, { x = 20, z = 8, radius = 9 } },
+				}
+			do
 				local x, z, closest = walk(0, 0, 70, 0, circles)
 				expect(math.abs(x - 70) < 1 and math.abs(z) < 1).toBe(true)
 				expect(closest > -0.6).toBe(true)

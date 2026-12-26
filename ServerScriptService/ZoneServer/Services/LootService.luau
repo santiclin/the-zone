@@ -120,7 +120,11 @@ local function describeResult(s: Session, text: string, blocked: boolean)
 		PlayerService.notify(s.player, "Success", "Получено: " .. text)
 	end
 	if blocked then
-		PlayerService.notify(s.player, "Warning", "Не всё влезло — рюкзак полон или слишком тяжёл")
+		PlayerService.notify(
+			s.player,
+			"Warning",
+			"Не всё влезло — рюкзак полон или слишком тяжёл"
+		)
 	elseif text == "" then
 		PlayerService.notify(s.player, "Info", "Пусто")
 	end
@@ -310,7 +314,12 @@ local function searchContainer(c: Container, player: Player)
 	local now = os.clock()
 	if c.locked and c.keyId then
 		if InventoryCore.countOf(s.profile.inventory, c.keyId) <= 0 then
-			PlayerService.notify(player, "Warning", ("Заперто. Нужен %s. %s"):format(quoted(c.keyId), Keys.hint(c.keyId)), 6)
+			PlayerService.notify(
+				player,
+				"Warning",
+				("Заперто. Нужен %s. %s"):format(quoted(c.keyId), Keys.hint(c.keyId)),
+				6
+			)
 			return
 		end
 	end
@@ -361,7 +370,8 @@ local function dropItem(player: Player, uid: any, count: any)
 		return Net.fail("LOCKED", "Это ещё пригодится")
 	end
 	local n = if count then math.min(count, item.count) else item.count
-	local drop: LootDrop = { id = item.id, count = n, condition = item.condition, mods = item.mods, upgrades = item.upgrades }
+	local drop: LootDrop =
+		{ id = item.id, count = n, condition = item.condition, mods = item.mods, upgrades = item.upgrades }
 	local loaded, loadedAmmo = item.loaded or 0, item.loadedAmmo
 	InventoryCore.remove(inv, uid, n)
 	local drops: { LootDrop } = { drop }

@@ -75,7 +75,8 @@ function RespawnService.spawnPoint(s: Session): CFrame
 		if p then
 			local d = (p - origin).Magnitude
 			-- в мирной зоне враги первыми не нападают: прохожий над бункером точку не занимает
-			local calm = EnvironmentService.isCombatDisabled(p) or AIService.hostilesNear(s, p, D.RespawnClearRadius) == 0
+			local calm = EnvironmentService.isCombatDisabled(p)
+				or AIService.hostilesNear(s, p, D.RespawnClearRadius) == 0
 			if d < bestDist and calm then
 				best = inst
 				bestDist = d
@@ -131,7 +132,13 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 		for uid, item in inv.items do
 			local def = Items.get(item.id)
 			if def and def.category ~= "Quest" and InventoryCore.equippedSlotOf(inv, uid) == nil then
-				table.insert(drops, { id = item.id, count = item.count, condition = item.condition, mods = item.mods, upgrades = item.upgrades })
+				table.insert(drops, {
+					id = item.id,
+					count = item.count,
+					condition = item.condition,
+					mods = item.mods,
+					upgrades = item.upgrades,
+				})
 				table.insert(toRemove, uid)
 			end
 		end
@@ -161,7 +168,9 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 		stashPosition = stashPos,
 	}
 	Net.send(s.player, "Death", info)
-	local text = "Причина смерти: " .. (CAUSE_TEXT[cause] or "неизвестна") .. (if killer then " (" .. killer .. ")" else "")
+	local text = "Причина смерти: "
+		.. (CAUSE_TEXT[cause] or "неизвестна")
+		.. (if killer then " (" .. killer .. ")" else "")
 	PlayerService.notify(s.player, "Danger", text, D.RespawnDelay)
 
 	task.delay(D.RespawnDelay, function()
@@ -193,7 +202,11 @@ local function lendKit(s: Session)
 	end
 	if #given > 0 then
 		InventoryService.changed(s)
-		PlayerService.notify(s.player, "Info", "Вас подобрали и дали на дорогу: " .. table.concat(given, ", "))
+		PlayerService.notify(
+			s.player,
+			"Info",
+			"Вас подобрали и дали на дорогу: " .. table.concat(given, ", ")
+		)
 	end
 end
 
@@ -294,7 +307,13 @@ local function rest(player: Player, campfire: Instance)
 	local spawnId = campSpawn(s, pos)
 	VitalsService.heal(s, 15)
 	s.profile.stats.stamina = Config.Survival.MaxStamina
-	PlayerService.notify(player, "Success", if spawnId then "Вы отдохнули у костра. Точка возрождения сохранена" else "Вы отдохнули у костра")
+	PlayerService.notify(
+		player,
+		"Success",
+		if spawnId
+			then "Вы отдохнули у костра. Точка возрождения сохранена"
+			else "Вы отдохнули у костра"
+	)
 end
 
 local function usePortal(player: Player, portal: Instance)
@@ -306,7 +325,14 @@ local function usePortal(player: Player, portal: Instance)
 	if keyId and not QuestService.hasKey(s, keyId) then
 		local def = Items.get(keyId)
 		local hint = Keys.hint(keyId)
-		PlayerService.notify(player, "Warning", if hint ~= "" then "Закрыто. " .. hint else "Нужен ключ: " .. (if def then def.name else keyId), 6)
+		PlayerService.notify(
+			player,
+			"Warning",
+			if hint ~= ""
+				then "Закрыто. " .. hint
+				else "Нужен ключ: " .. (if def then def.name else keyId),
+			6
+		)
 		return
 	end
 	local targetId = Markers.str(portal, "TargetPortalId")
@@ -391,7 +417,10 @@ function RespawnService.init()
 	end)
 
 	Markers.each(Tags.Campfire, function(inst)
-		local prompt = Markers.prompt(inst, { kind = "Rest", action = "Отдохнуть", object = "Костёр", holdDuration = 1.5 })
+		local prompt = Markers.prompt(
+			inst,
+			{ kind = "Rest", action = "Отдохнуть", object = "Костёр", holdDuration = 1.5 }
+		)
 		if prompt then
 			-- у земли подсказка уходила за нижний край экрана, стоило подойти к огню
 			local part = prompt.Parent

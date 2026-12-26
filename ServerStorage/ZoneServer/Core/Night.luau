@@ -42,7 +42,8 @@ function Night.sleepHours(hour: number): number
 	return if Night.is(hour) then (C.WakeAt - hour) % 24 else 0
 end
 
-export type Needs = { health: number, maxHealth: number, food: number, water: number, stamina: number, radiation: number }
+export type Needs =
+	{ health: number, maxHealth: number, food: number, water: number, stamina: number, radiation: number }
 
 -- Сон меняет состояние: раны заживают, голод и жажда растут медленнее, чем наяву, но не до нуля.
 function Night.sleep(stats: Needs, hours: number)

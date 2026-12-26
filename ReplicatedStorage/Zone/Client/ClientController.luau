@@ -87,7 +87,7 @@ local function start(screen:ScreenGui)
 	unlock.Modal=true
 	unlock.Visible=true
 	unlock.Parent=screen
-	local open:(string)->()=function() end
+	local open:(string)->()=function(_:string) end
 	-- Pages opened from the title keep its camera flight behind them.
 	local nested:{[string]:boolean}={Settings=true,Save=true,Controls=true,NewGame=true}
 	local panels=Panel.new(root,s,click,voice,function(page:string)

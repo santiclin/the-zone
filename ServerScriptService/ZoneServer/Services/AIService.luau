@@ -411,7 +411,19 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		return nil
 	end
 	local o: SpawnOptions = opts or {}
-	local asset = findAsset({ o.assetHint, a.model, Npcs.legacyModel(a.model) })
+	local worn: { [string]: number } = {}
+	if a.looks then
+		for _, other in npcs do
+			local look = other.model:GetAttribute("Look")
+			if other.alive and type(look) == "string" then
+				worn[look] = (worn[look] or 0) + 1
+			end
+		end
+	end
+	local look = Npcs.pickLook(a.looks, worn, function(n)
+		return rng:NextInteger(1, n)
+	end)
+	local asset = findAsset({ o.assetHint, look, a.model, Npcs.legacyModel(a.model) })
 	local model: Model = if asset then asset:Clone() else buildFallback(a)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
@@ -437,6 +449,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	model:SetAttribute("NpcId", id)
+	model:SetAttribute("Look", look)
 	model:SetAttribute("Archetype", a.id)
 	model:SetAttribute("Faction", faction)
 	model:SetAttribute("DisplayName", name .. (if factionDef and a.kind == "Human" then " (" .. factionDef.name .. ")" else ""))

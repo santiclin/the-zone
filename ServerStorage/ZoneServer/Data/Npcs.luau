@@ -38,10 +38,15 @@ export type Archetype = {
 	passive: boolean?, -- не нападает первым даже на врагов
 	regen: number?, -- доля здоровья в секунду, когда его давно не трогали
 	model: string?, -- имя модели в ServerStorage.ZoneWorldAssets
+	looks: { string }?, -- варианты облика вместо model; model остаётся запасной
 	body: { size: Vector3, color: Color3, quadruped: boolean },
 }
 
 local Npcs = {}
+
+-- Бродяги выглядят по-разному: новичкам куртки и плащи, опытным броня и маски.
+local ROOKIE_LOOKS = { "Drifter_Leather", "Drifter_Green", "Drifter_Balaclava", "Drifter_Grey", "Drifter_Raincoat" }
+local VETERAN_LOOKS = { "Drifter_Gasmask", "Drifter_Armor", "Drifter_Glasses", "Drifter_Vest" }
 
 local defs: { [string]: Archetype } = {}
 
@@ -231,6 +236,7 @@ add({
 	lootTable = "corpse_drifter",
 	fleeHealth = 0.25,
 	model = "Drifter_Rookie",
+	looks = ROOKIE_LOOKS,
 	body = humanBody(Color3.fromRGB(120, 110, 90)),
 })
 
@@ -258,6 +264,7 @@ add({
 	protection = { Bullet = 0.2 },
 	lootTable = "corpse_drifter_rich",
 	model = "Drifter_Veteran",
+	looks = VETERAN_LOOKS,
 	body = humanBody(Color3.fromRGB(100, 110, 80)),
 })
 
@@ -284,6 +291,7 @@ add({
 	},
 	lootTable = "corpse_drifter",
 	model = "Drifter_Rookie",
+	looks = ROOKIE_LOOKS,
 	body = humanBody(Color3.fromRGB(130, 115, 95)),
 })
 
@@ -311,6 +319,7 @@ add({
 	protection = { Bullet = 0.3 },
 	lootTable = "corpse_drifter_rich",
 	model = "Drifter_Veteran",
+	looks = VETERAN_LOOKS,
 	body = humanBody(Color3.fromRGB(90, 100, 75)),
 })
 
@@ -453,6 +462,26 @@ local legacyModels: { [string]: string } = {
 
 function Npcs.legacyModel(name: string?): string?
 	return if name then legacyModels[name] else nil
+end
+
+-- Облик, который сейчас реже всего встречается. used: сколько живых носит каждый. roll(n): число от 1 до n.
+function Npcs.pickLook(looks: { string }?, used: { [string]: number }, roll: (number) -> number): string?
+	if looks == nil or #looks == 0 then
+		return nil
+	end
+	local least = math.huge
+	local rare: { string } = {}
+	for _, look in looks do
+		local n = used[look] or 0
+		if n < least then
+			least = n
+			table.clear(rare)
+		end
+		if n == least then
+			table.insert(rare, look)
+		end
+	end
+	return rare[roll(#rare)]
 end
 
 function Npcs.get(id: string): Archetype?

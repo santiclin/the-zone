@@ -4,6 +4,21 @@ return function(H)
 	local Factions = H.module("ReplicatedStorage.Zone.Shared.Factions")
 	local describe, it, expect = H.describe, H.it, H.expect
 
+	describe("NPC looks", function()
+		local Npcs = H.module("ServerStorage.ZoneServer.Data.Npcs")
+		it("gives the rarest look and never repeats one while another is free", function()
+			local looks = Npcs.get("rookie_drifter").looks
+			local used = {}
+			for _ = 1, #looks do
+				local look = Npcs.pickLook(looks, used, function(n) return n end)
+				expect(used[look]).toBeFalsy()
+				used[look] = 1
+			end
+			expect(Npcs.pickLook(looks, used, function() return 1 end) ~= nil).toBe(true)
+			expect(Npcs.pickLook(nil, used, function() return 1 end)).toBe(nil)
+		end)
+	end)
+
 	describe("NPC names", function()
 		it("every human faction has names, mutants have none", function()
 			for id in Factions.all() do

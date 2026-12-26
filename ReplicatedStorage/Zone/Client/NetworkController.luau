@@ -22,7 +22,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.weight,s.maxWeight,s.hardWeight=v.weight,v.maxWeight,v.hardWeight
 		s.liveSprint=v.sprinting
 		s.crouched=v.crouching
-		if v.dead and current()~="Death" then effects.death(); show("Death") end
+		if v.dead and current()~="Death" then show("Death") end
 	end
 	local repairs:{[string]:number}={}
 	local prices:{[string]:number}={}
@@ -290,6 +290,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.respawnAt=info.respawnAt
 		s.stash=info.stashPosition
 		s.useEnds=0
+		effects.death() -- здесь, а не у экрана: его могут открыть раньше Humanoid.Died или StateSync
 		show("Death")
 	end)
 	Net.event(E.Respawned).OnClientEvent:Connect(function()

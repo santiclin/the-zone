@@ -139,7 +139,7 @@ end
 local function yaw(deg: number): CFrame return A(0, rad(deg), 0) end
 
 -- 2. Дома. Оси пола: +Z вход
-local BLUE, GREEN, OCHRE = RGB(255, 255, 255), RGB(190, 230, 150), RGB(255, 206, 140)
+local BLUE, GREEN, OCHRE = RGB(232, 226, 212), RGB(214, 196, 128), RGB(235, 184, 124)
 local HOUSES = {
 	Cottage_ScoutShack = { paint = GREEN, live = true, stools = { { 7.4, -0.8, 14 } } },
 	Cottage_CellarNorthW = { paint = BLUE, live = true, stools = { { 9.6, -5.6, 4 } } },
@@ -208,22 +208,7 @@ for _, d in village.Props:GetChildren() do
 		if math.abs(math.abs(p.X) - 22) < 4 and p.Z > -78 and p.Z < 8 then retire(d) end
 	end
 end
-do
-	local f = folder(village.Props, "StreetFence")
-	for _, r in { { -17.6, -34, -2, -18.1 }, { -17.6, -74, -42, -55.9 }, { 17.6, -28, 4, -13.3 }, { 17.6, -72, -38, -58.7 } } do
-		local x, z0, z1, gate = r[1], r[2], r[3], r[4]
-		for _, run in { { z0, gate - 3 }, { gate + 3, z1 } } do
-			local len = run[2] - run[1]
-			local n = math.max(1, math.round(len / 7.8))
-			local step = len / n
-			for i = 1, n do
-				local at = CF(x, 0, run[1] + (i - 0.5) * step) * yaw(if x < 0 then -90 else 90)
-				local id = if rng:NextNumber() < 0.3 then "PicketOld" else "Picket"
-				put(f, id, at + V3(0, low(at, step, 0.4), 0), { scale = V3(step / 7.8, 1, 1), tint = { Paint = if x < 0 then BLUE else GREEN } })
-			end
-		end
-	end
-end
+-- Заборы улицы ставит autumn_look.luau.
 
 -- 4. Дворы между домами
 local over = OverlapParams.new()

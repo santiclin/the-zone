@@ -274,6 +274,26 @@ def Picket(k): picket(k, 0)     # секция штакетника 7.8, 0 на 
 def PicketOld(k): picket(k, 1)
 
 
+def board_fence(k, old):
+    """Глухой забор 8 x 4.8: доски вразнобой внахлёст, две лаги сзади, столб слева. Лицо = -Y."""
+    trunk(k, (-3.95, .22, -.9), (-3.95 + rng.uniform(-.08, .08), .22, 5.0), .2, .17, "Wood", n=9, parts=4, seed=60 + old, lap=1)
+    for z in (1.1, 3.7): plank(k, (0, .16, z), (8.1, .13, .3), (0, rng.uniform(-.015, .015), 0), cuts=5)
+    x, i = -4.0, 0
+    while x < 3.9:
+        w = min(rng.uniform(.5, .78), 4.02 - x); h = 4.75 - rng.uniform(0, .5) ** 1.2 - (rng.uniform(.6, 1.7) if old and i % 5 == 1 else 0); gone = old and i in (4, 5, 9)
+        if not gone: plank(k, (x + w / 2, rng.choice((-.02, .05)), h / 2 + .06), (w + .02, .1, h), (rng.uniform(-.015, .015), rng.uniform(-.018, .018) + (.13 if old and i == 6 else 0), 0), cuts=4)
+        x += w; i += 1
+    if old: plank(k, (1.2, -.7, .16), (3.6, .1, .6), (.05, 0, .35), cuts=3)
+
+
+@item
+def BoardFence(k): board_fence(k, 0)     # секция глухого забора 8, 0 на земле, лицо = -Y
+
+
+@item
+def BoardFenceOld(k): board_fence(k, 1)
+
+
 @item
 def Washing(k):   # бельё на верёвке 9 длиной
     for s in (-1, 1): trunk(k, (s * 4.5, 0, -.5), (s * 4.62, 0, 6.2), .16, .13, "Wood", n=8, parts=5, seed=s * 3, lap=1); plank(k, (s * 4.6, 0, 5.9), (.16, 1.5, .16), cuts=2)
@@ -326,6 +346,7 @@ for name, make in ITEMS.items():
     if ONLY and name not in ONLY: continue
     k = K(name); make(k); k.done(.6)
 if not ONLY: export("village", objs, "JPEG")
+elif len(ONLY) > 1: export("village_more", objs, "JPEG")
 groups = {}
 for o in objs: groups.setdefault(o.name.split("__")[0], []).append(o)
 print("TRIS", {n: sum(tris(o) for o in g) for n, g in groups.items()})

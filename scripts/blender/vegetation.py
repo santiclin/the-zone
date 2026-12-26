@@ -359,6 +359,58 @@ def tuft(seed, n, S):
     return m
 
 
+def twig_bare():
+    """Голая ветка тополя: частые прутья вверх и редкие бурые листья."""
+    reset(); rng = random.Random(61); wood, leaves = Mesh(), [Mesh(), Mesh()]
+    def run(pts, r):
+        for a, b in zip(pts, pts[1:]): stick(wood, a, b, r, r * .82); r *= .86
+    main = curve(rng, (0, 0, 0), 0, .95, 10, .07); run(main, .0085)
+    for i, p in enumerate(main[1:-1]):
+        for s in (-1, 1):
+            sub = curve(rng, p, s * rng.uniform(.35, .7), (.5 - i * .035) * rng.uniform(.7, 1.1), 6, .12, -s * .04); run(sub, .0046)
+            for q in sub[1:6]:
+                for _ in range(2):
+                    tw = curve(rng, q, s * rng.uniform(-.5, .95), rng.uniform(.07, .19), 3, .2); run(tw, .0024)
+                    if rng.random() < .22: leaf(rng.choice(leaves), tw[-1], rng.uniform(-3, 3), rng.uniform(.02, .036), rng, .8)
+    wood.build("w", flat("w", (66, 58, 52)), merge=False)
+    for m, c in zip(leaves, ((112, 74, 38), (134, 94, 46))): m.build("l", flat("l", c, .8), merge=False)
+    render_card("twig_bare")
+
+
+def weed_card():
+    """Рыжий бурьян: сухие зонтики и метёлки на ломаных стеблях."""
+    reset(); rng = random.Random(62); cols = ((120, 74, 38), (150, 98, 50), (92, 60, 38), (168, 122, 72)); ms = [Mesh() for _ in cols]
+    for _ in range(46):
+        m = rng.choice(ms); x = rng.gauss(0, .17); pts = curve(rng, (x, 0, rng.uniform(0, .2)), x * 1.1 + rng.uniform(-.2, .2), rng.uniform(.4, .93) * (1 - abs(x) * .7), 7, .1)
+        for a, b in zip(pts, pts[1:]): stick(m, a, b, .0036, .003, 4)
+        for p in pts[2:]:
+            for _k in range(5):
+                q = curve(rng, p, rng.uniform(-1.1, 1.1), rng.uniform(.04, .15), 3, .25)
+                for a, b in zip(q, q[1:]): stick(m, a, b, .0019, .0015, 3)
+                for _j in range(5): e = q[-1] + Vector((rng.uniform(-.02, .02), rng.uniform(-.012, .022), .01)); leaf(rng.choice(ms), e, rng.uniform(-3, 3), rng.uniform(.012, .028), rng, .7)
+    for m, c in zip(ms, cols): m.build("g", flat("g", c, .9), merge=False)
+    render_card("weed_rust")
+
+
+def poplar(seed, H):
+    """Старый голый тополь: толстый ствол, от него почти вертикальные сучья, на концах прутья."""
+    rng = random.Random(seed); wood, twigs = Mesh(), Mesh(); seg = 11
+    trunk = [Vector((0, 0, -1.5))] + grow(rng, (0, 0, 0), (rng.uniform(-.06, .06), rng.uniform(-.06, .06), 1), H, seg, .05, .05); r0 = H * .024
+    tube(wood, trunk, [r0 * 1.7] + [max(.05, r0 * (1.25 if i == 0 else 1) * (1 - i / seg * .95) ** .8) for i in range(seg + 1)], 10, 1.8); trunk = trunk[1:]
+    def ends(b, n, S):
+        for _ in range(n):
+            q, d = at(b, rng.uniform(.35, 1)); card(twigs, q, d + Vector((rng.gauss(0, .4), rng.gauss(0, .4), .45)), Vector((rng.gauss(0, 1), rng.gauss(0, 1), .1)), S * rng.uniform(.8, 1.15), S * .8, .06)
+    for i in range(19):
+        t = .2 + i / 19 * .76; p, _d = at(trunk, t); a = i * 2.399 + rng.uniform(-.4, .4); L = H * rng.uniform(.24, .36) * (1.2 - t * .75); r = r0 * .46 * (1.15 - t * .75)
+        b = grow(rng, p, (math.cos(a), math.sin(a), rng.uniform(.9, 1.5)), L, 5, .1, .16); tube(wood, b, [r, r * .8, r * .6, r * .42, r * .25, .03], 5, 1.8); ends(b, 6, H * .16)
+        for _ in range(2):
+            q, d = at(b, rng.uniform(.3, .75)); c = grow(rng, q, d + Vector((rng.gauss(0, .5), rng.gauss(0, .5), .3)), L * .5, 4, .12, .14); tube(wood, c, [r * .4, r * .3, r * .22, r * .14, .02], 3, 1.8); ends(c, 3, H * .14)
+    ends(trunk[-4:], 6, H * .15)
+    return wood, twigs
+
+
+if "rust" in ARGS:
+    twig_bare(); weed_card()
 if "pine" in ARGS:
     twig_pine()
 if "textures" in ARGS:
@@ -378,8 +430,8 @@ def soften(ob, c, up=.45):
     me.normals_split_custom_set_from_vertices([tuple(n) for n in ns])
 
 
-F = {k: material("M_" + k, load(k), alpha=True) for k in ("twig_pine", "twig_birch", "twig_bush", "grass_dry")}
-sets = {"pine": [], "birch": [], "dead": [], "brush": []}
+F = {k: material("M_" + k, load(k), alpha=True) for k in ("twig_pine", "twig_birch", "twig_bush", "grass_dry", "twig_bare", "weed_rust") if os.path.exists(os.path.join(TEX, k + ".png"))}
+sets = {"pine": [], "birch": [], "dead": [], "brush": [], "rust": []}
 def put(kind, name, wood, leaves, bm, fm):
     if wood: sets[kind].append(wood.build(name + "_Wood", B[bm]))
     if leaves:
@@ -392,7 +444,11 @@ for i, (s, h, d) in enumerate(((21, 25, .8), (22, 21, .6), (23, 28, .42)), 1): p
 for i, (s, h, b) in enumerate(((31, 20, False), (32, 15, True), (33, 23, False)), 1): put("dead", f"Dead{i}", dead(s, h, b), None, "dead", None)
 for i, (s, r, c) in enumerate(((41, 3.6, 4), (42, 2.6, 5)), 1): put("brush", f"Bush{i}", *bush(s, r, c), "dead", "twig_bush")
 for i, (s, n, z) in enumerate(((51, 4, 2.6), (52, 5, 3.4)), 1): put("brush", f"Tuft{i}", None, tuft(s, n, z), None, "grass_dry")
-for k, obs in sets.items(): export("veg_" + k, obs)
+if "weed_rust" in F:
+    for i, (s, h) in enumerate(((71, 44), (72, 36)), 1): put("rust", f"Poplar{i}", *poplar(s, h), "dead", "twig_bare")
+    for i, (s, n, z) in enumerate(((73, 4, 3.3), (74, 5, 4.4)), 1): put("rust", f"Weed{i}", None, tuft(s, n, z), None, "weed_rust")
+for k, obs in sets.items():
+    if obs and ("rust" not in ARGS or k == "rust"): export("veg_" + k, obs)
 if "preview" in ARGS:
     x = -100; allo = []
     for k, step in (("pine", 16), ("birch", 15), ("dead", 14), ("brush", 7)):
@@ -404,3 +460,9 @@ if "preview" in ARGS:
     g = Mesh(); g.face([(-300, -200, 0), (300, -200, 0), (300, 200, 0), (-300, 200, 0)], [(0, 0)] * 4); g.build("ground", flat("gr", (70, 68, 52)))
     preview("veg", allo, (1800, 700), dist=175, target=(-18, 0, 14), yaw=0, pitch=5)
     preview("veg_close", allo, (1100, 900), target=(-28, 0, 13), dist=42, yaw=20, pitch=-4)
+if "rust" in ARGS:
+    for o, x in zip(sets["rust"], (-14, -14, 14, 14, -3, 4)): o.location.x = x
+    g = Mesh(); g.face([(-300, -200, 0), (300, -200, 0), (300, 200, 0), (-300, 200, 0)], [(0, 0)] * 4); g.build("ground", flat("gr", (90, 70, 50)))
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o not in sets["rust"] and o.name != "ground": o.hide_render = True
+    preview("veg_rust", sets["rust"], (1300, 1000), dist=78, target=(0, 0, 21), yaw=0, pitch=3)

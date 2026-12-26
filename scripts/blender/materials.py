@@ -1,5 +1,5 @@
 """Бесшовные материалы мира. Цвет нейтральный: оттенок задаёт Color детали или террейна.
-blender -b --factory-startup --python scripts/blender/materials.py -- <группа>   (build | detail | ground | soil), группы можно запускать одновременно"""
+blender -b --factory-startup --python scripts/blender/materials.py -- <группа>   (build | detail | ground | soil | rest | rest2), группы можно запускать одновременно"""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from zonelib import *
@@ -255,12 +255,71 @@ def sand():
     debris(253, 420, (2.5, 7), STONE, 0, col, h, .2, 1.25); out("Sand", col, h, 4, .9 + .06 * fine)
 
 
+def ballast():
+    """Щебень и галька: крупные камни вплотную, между ними грязь."""
+    f1, f2 = worley(N, N, 900, 401, .55); d1, d2 = worley(N, N, 3600, 402, .5)
+    edge = smooth(f2 - f1, .02, .3); small = smooth(d2 - d1, .03, .3); fine = noise(N, N, 90, 403, 3, .65); tone = noise(N, N, 34, 404, 2, .4)
+    big = edge * (.55 + .45 * tone); h = np.maximum(big, small * .42) + fine * .06
+    col = ramp(tone * .75 + fine * .25, (0, g(.4) * [1.02, 1, .95]), (.5, g(.6) * [1.02, 1, .95]), (1, g(.78)))
+    col = mix(rgb(70, 62, 52) * (.8 + .4 * fine[..., None]), col, np.maximum(edge, small * .75)); col = mix(col, rgb(104, 70, 46), smooth(noise(N, N, 5, 405, 6), .62, .85) * .4)
+    out("Pebble", col, h, 7, .9 + .08 * fine, light=.58)
+
+
+def cobble():
+    """Булыжная мостовая рядами со сбитой кладкой."""
+    y, x = np.mgrid[0:N, 0:N] / N; ny, nx = 9, 9; w = (noise(N, N, 9, 411, 3) - .5) * .35; row = np.floor(y * ny + w).astype(int); px = x * nx + (row % 2) * .5 + (noise(N, N, 9, 412, 3) - .5) * .35; py = y * ny + w
+    cx, cy = np.floor(px), np.floor(py); dx, dy = np.abs(px - cx - .5) * 2, np.abs(py - cy - .5) * 2; r = (dx ** 3.4 + dy ** 3.4) ** (1 / 3.4); stone = 1 - smooth(r, .74, .95); dome = np.sqrt(np.clip(1 - (r * .95) ** 2, 0, 1))
+    seed = ((cx.astype(int) % nx) * 7 + (cy.astype(int) % ny) * 13) % 17 / 16.0; fine = noise(N, N, 70, 413, 4, .6); f1, _ = worley(N, N, 9000, 414, .5); pit = 1 - smooth(f1, .1, .32)
+    col = ramp(seed * .5 + fine * .5, (0, g(.44)), (1, g(.72))); col = mix(rgb(66, 62, 48) * (.7 + .6 * fine[..., None]), col, stone); col = mix(col, rgb(78, 86, 56), (1 - stone) * smooth(noise(N, N, 6, 415), .45, .7) * .7); col = col * (1 - pit * .18)[..., None]
+    out("Cobblestone", col, stone * (.35 + dome * .5) + fine * .1 - pit * .05, 6, .8 + .14 * fine)
+
+
+def slabs():
+    """Тротуарная плита 4x4 с трещинами и травой в швах."""
+    k = 4; y, x = np.mgrid[0:N, 0:N] / N * k; fx, fy = x % 1, y % 1; w = (noise(N, N, 40, 421, 3) - .5) * .012; d = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy)) + w; slab = smooth(d, .012, .03)
+    ix, iy = x.astype(int), y.astype(int); tone = np.random.default_rng(422).random((k, k))[iy, ix]; tilt = (np.random.default_rng(423).random((k, k))[iy, ix] - .5) * (fx - .5) * .3
+    fine = noise(N, N, 80, 424, 4, .62); big = noise(N, N, 4, 425); cr = cracks(10, 426, .014, .5) * smooth(noise(N, N, 3, 427), .48, .62); chip = smooth(noise(N, N, 12, 428, 5), .7, .76)
+    col = ramp(tone * .35 + fine * .35 + big * .3, (0, g(.46)), (1, g(.74))); col = mix(col, rgb(96, 90, 76), chip * .5); col = mix(rgb(62, 66, 40) * (.6 + .8 * fine[..., None]), col, slab); col = mix(col, rgb(48, 46, 42), cr * .85)
+    out("Pavement", col, slab * .5 + tilt * slab + fine * .1 - cr * .4 - chip * .15, 6, .88 + .08 * fine)
+
+
+def rubber():
+    """Старая резина: мелкая сетка трещин, белёсый налёт, пыль."""
+    fine = noise(N, N, 120, 431, 3, .6); net = cracks(900, 432, .06, .8) * smooth(noise(N, N, 6, 433), .4, .65); bloom = smooth(noise(N, N, 5, 434, 6), .5, .85); st = streaks(435)
+    col = ramp(fine, (0, g(.56)), (1, g(.68))); col = mix(col, rgb(196, 190, 176), bloom * .3); col = mix(col, rgb(40, 38, 36), net * .7); col = mix(col, rgb(120, 104, 82), st * .25)
+    out("Rubber", col, fine * .12 - net * .3, 4, .78 + .14 * bloom, light=.6)
+
+
+def cardboard():
+    """Гофрокартон: рёбра, замятые углы, пятна сырости."""
+    y = np.mgrid[0:N, 0:N][0] / N; rib = .5 + .5 * np.sin(y * 2 * np.pi * 64); fibre = noise(N, N, 60, 441, 4, .6, stretch=(1, 5)); big = noise(N, N, 4, 442); fold = cracks(6, 443, .012, .2); wet = smooth(noise(N, N, 3, 444, 6), .6, .64); rim = smooth(noise(N, N, 3, 444, 6), .57, .6) - wet
+    col = ramp(fibre * .6 + big * .4, (0, rgb(140, 116, 86)), (1, rgb(190, 164, 128))); col = col * (1 - .06 * rib)[..., None]; col = mix(col, rgb(96, 76, 54), wet * .4 + rim * .6); col = mix(col, rgb(214, 196, 166), fold * .5)
+    out("Cardboard", col, rib * .1 + fibre * .08 - fold * .3, 4, .9 + .06 * fibre)
+
+
+def smooth_plastic():
+    """Гладкая крашеная пластмасса: потёртости и царапины, без рисунка."""
+    fine = noise(N, N, 150, 451, 2, .6); big = noise(N, N, 3, 452); scr = smooth(noise(N, N, 40, 453, 3, .55, stretch=(.6, 14)), .76, .8) * .5; dust = smooth(noise(N, N, 6, 454, 6), .55, .9)
+    col = ramp(big * .6 + fine * .4, (0, g(.62)), (1, g(.7))); col = mix(col, g(.82), scr * .5); col = mix(col, rgb(134, 124, 104), dust * .16)
+    out("SmoothPlastic", col, fine * .03 - scr * .1, 2, .5 + .25 * dust + .15 * scr, light=.66)
+
+
+def tiles():
+    """Кафель со сколами: общая карта для плитки, мрамора и гладкого камня."""
+    k = 6; y, x = np.mgrid[0:N, 0:N] / N * k; fx, fy = x % 1, y % 1; d = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy)); t = smooth(d, .012, .028); tone = np.random.default_rng(461).random((k, k))[y.astype(int), x.astype(int)]
+    fine = noise(N, N, 60, 462, 4); craq = cracks(260, 463, .02, .3) * smooth(noise(N, N, 5, 464), .5, .7); chip = smooth(noise(N, N, 9, 465, 6), .72, .75); st = streaks(466)
+    col = ramp(tone * .5 + fine * .5, (0, g(.64)), (1, g(.78))); col = mix(rgb(88, 82, 70), col, t); col = mix(col, rgb(116, 104, 88), chip); col = mix(col, rgb(90, 76, 56), craq * .45 + st * .3)
+    out("CeramicTiles", col, t * .4 - chip * .35 - craq * .05 + fine * .02, 5, .34 + .5 * chip + .3 * st + .4 * (1 - t))
+
+
 {"concrete": lambda: (concrete(),),
  "plaster": lambda: (plaster(),),
  "build": lambda: (concrete(), plaster(), brick(), planks(), wood(), rust()),
  "detail": lambda: (metal(), plate(), fabric(), leather(), painted()),
  "ground": lambda: (rock("Rock", 301, 12, (1, 1)), rock("Slate", 311, 26, (1, 3)), asphalt(), sand()),
- "soil": lambda: (grass(), litter(), mud(), ground())}[GROUP]()
+ "soil": lambda: (grass(), litter(), mud(), ground()),
+ "rest": lambda: (ballast(), cobble(), slabs(), rubber()),
+ "rest2": lambda: (cardboard(), smooth_plastic(), tiles())}[GROUP]()
 
 # Носитель: по плоскости на материал. Импортёр Roblox создаёт из него готовые картинки.
 reset_done = [(n, c.filepath_raw, nn.filepath_raw, o.filepath_raw) for n, c, nn, o in DONE]

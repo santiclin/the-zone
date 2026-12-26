@@ -1,3 +1,4 @@
+-- УСТАРЕЛ 26.12.2026: бункер перенесён в холм (bunker_hill.luau). Не запускать: координаты прежние.
 -- Свет в бункере Якова: три лампы вместе пересвечивали комнату до белого.
 -- Запуск: Studio, режим Edit, Command Bar или execute_luau. Повторный запуск безопасен. После запуска сохранить место.
 local bunker = workspace.ZoneWorld.Regions.DriftersCamp.Architecture.TraderBunker_Yakov

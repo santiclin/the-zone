@@ -1,3 +1,4 @@
+-- УСТАРЕЛ 26.12.2026: бункер перенесён в холм (bunker_hill.luau). Не запускать: координаты прежние.
 -- Земля вплотную к стенам бункера торговца и бетонная площадка перед лестницей. Повторный запуск безопасен.
 -- Запуск: Studio, режим Edit, execute_luau или Command Bar. После запуска сохранить место.
 local bunker = workspace.ZoneWorld.Regions.DriftersCamp.Architecture.TraderBunker_Yakov

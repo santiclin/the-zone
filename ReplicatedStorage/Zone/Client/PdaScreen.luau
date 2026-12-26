@@ -76,6 +76,17 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		local drop=s.eventName=="SupplyDrop"
 		table.insert(list,{text=if drop then "Сброс припасов" else "Стая мутантов",glyph=if drop then "stash" else "skull",color=W.red,at=Art.project(s.eventPoint.X,s.eventPoint.Z)})
 	end
+	-- точки группировок: цвет щита — хозяин
+	for _,point in s.points do
+		local p=Art.project(point.at.X,point.at.Z)
+		local flag=W.frame(pins,"Point",U(p.X,0,p.Y,18),O(22,22),point.color:Lerp(rgb(20,22,18),.25))
+		flag.AnchorPoint=V(.5,.5)
+		flag.BackgroundTransparency=0
+		Instance.new("UICorner",flag).CornerRadius=UDim.new(0,4)
+		W.stroke(flag,if point.taker then rgb(255,90,60) else rgb(14,16,12),if point.taker then 2.5 else 1.5)
+		W.glyph(flag,"shield",O(3,3),16,W.paper)
+		flag.ZIndex=4
+	end
 	-- где выполняются взятые задания: ближайшие три места
 	if at then
 		for _,q in s.quests do
@@ -253,6 +264,7 @@ local articles={
 	{"Голод и жажда","food","Значок еды или воды желтеет, когда пора подкрепиться, и краснеет, когда организм уже сдаёт. Держите при себе хотя бы одну банку и флягу."},
 	{"Добыча","money","С убитых можно снять вещи: подойдите к телу и удерживайте кнопку «Обыскать». С мутантов берут шкуры и клыки, с людей — патроны, еду и оружие. У крысы шкура есть всегда. Тела исчезают через три минуты."},
 	{"Подмога","people","Бандиты на блокпосту и в автопарке ждут вас, а не чужие отряды: пока они на своём месте, бродяги с ними не связываются. Тяжело одному — раньте бандита и отступайте в лагерь. Он побежит следом, а там его встретит охрана. Такое убийство засчитается вам."},
+	{"Война за точки","shield","Группировки воюют за шесть точек: свалку, завод, промзону, Мёртвый лес, Затон и НИИ. На карте точка отмечена щитом цвета хозяина, красная рамка — её прямо сейчас занимают. Перебейте охрану врагов бродяг, подождите рядом сорок пять секунд, и точка перейдёт к бродягам: смена придёт сама."},
 	{"Ночь","chemical","Ночью мутанты видят и слышат дальше, а люди хуже: от патруля в темноте уйти проще, от стаи труднее. Фонарь [L] освещает дорогу, но с ним люди видят вас как днём. Кто долго бродит в поле, того находят псы. У горящего костра можно поспать до утра: раны затянутся, но есть и пить захочется сильнее. Не уснёте, если рядом враги, течёт кровь или идёт выброс."},
 	{"Зверь и Зона","skull","Люди обходят аномалии стороной, а зверь в погоне дороги не разбирает: заманите его в разряд. Выброс убивает мутантов под открытым небом, и после него на земле остаются туши."},
 	{"Вес","weight","До 50 кг вы идёте свободно, дальше шаг становится тяжёлым, а потом вы едва плетётесь. Лишнее продайте. Некоторые костюмы и артефакты прибавляют запас веса."},
@@ -284,7 +296,12 @@ local function drawPeople(area:Frame,c:Types.Ctx,w:number,h:number)
 	local tops={0,0}
 	for i,f in s.factions do
 		local col=(i-1)%cols+1
-		local note=W.tall(f.note,13,cw-26)
+		local held:{string}={}
+		for _,p in s.points do
+			if p.owner==f.id then table.insert(held,p.name..(if p.taker then " (идёт бой)" else "")) end
+		end
+		local about=if #held>0 then f.note.."\nДержат: "..table.concat(held,", ") else f.note
+		local note=W.tall(about,13,cw-26)
 		local high=58+note
 		local card=W.frame(page,f.id,O((col-1)*(cw+10),tops[col]),O(cw,high),rgb(24,30,23))
 		card.BackgroundTransparency=.25
@@ -298,7 +315,7 @@ local function drawPeople(area:Frame,c:Types.Ctx,w:number,h:number)
 		local part=math.clamp(f.value/1000,-1,1)/2
 		W.frame(track,"Level",U(if part<0 then .5+part else .5,0,0,0),U(math.abs(part),0,1,0),if part<0 then W.red else W.sage)
 		W.frame(track,"Zero",U(.5,0,0,-2),O(1,9),W.dim)
-		W.label(card,f.note,O(14,46),O(cw-26,note),13,W.dim).TextYAlignment=Enum.TextYAlignment.Top
+		W.label(card,about,O(14,46),O(cw-26,note),13,W.dim).TextYAlignment=Enum.TextYAlignment.Top
 		tops[col]+=high+8
 	end
 	if #s.factions==0 then W.label(page,"Сведений пока нет.",O(0,0),O(room,24),15,W.dim) end

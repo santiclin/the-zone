@@ -18,6 +18,7 @@ export type State = {
 	send:(string,...any)->(), invoke:((string,number,number?)->string)?, online:boolean,
 	offers:{{id:string,label:string,turn:boolean}},trader:string,ammo:string,rpm:number,melee:boolean,automatic:boolean,liveSprint:boolean,crouched:boolean,sideQuests:{{id:string,title:string}},
 	capacity:number,options:{[string]:boolean},fov:number,message:string,npc:string,greeting:string,
+	points:{{name:string,at:Vector3,owner:string,color:Color3,taker:string?}}, -- за что воюют группировки
 	quests:{Quest},finished:number,factions:{Faction},attitude:string,artifactSlots:number,
 	loaded:number?,magazine:number?,reserve:number,gunCondition:number?,preview:boolean, bag:{[number]:Item}, shop:{Item}, equipped:number?,
 	cash:number, stats:{[string]:number}, accepted:boolean, known:boolean,
@@ -28,7 +29,7 @@ end
 local function new(preview:boolean):State
 	local s:State={speaker="",choices={},weapon="",recoil=1,fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
 		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
-		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",quests={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
+		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",points={},quests={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
 		cash=0, stats={},accepted=false,known=false}
 	if not s.preview then s.npc=""; s.greeting="" end
 	if s.preview then

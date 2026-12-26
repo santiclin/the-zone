@@ -142,6 +142,14 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		table.sort(s.factions,function(a,b) return a.value>b.value end)
 		if current()=="PDA" then refresh() end
 	end
+	local function war(v:T.WarSnapshot)
+		s.points={}
+		for _,p in v.points do
+			local owner,taker=Factions.get(p.owner),if p.taker then Factions.get(p.taker) else nil
+			table.insert(s.points,{name=p.name,at=Vector3.new(p.x,0,p.z),owner=p.owner,color=if owner then owner.color else Color3.new(1,1,1),taker=if taker then taker.name else nil})
+		end
+		if current()=="PDA" then refresh() end
+	end
 	local function offers(list:{T.QuestView},turns:{string})
 		s.offers={}
 		for _,id in turns do table.insert(s.offers,{id=id,label="Задание выполнено: "..(questTitles[id] or id),turn=true}) end
@@ -288,6 +296,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.InventorySync).OnClientEvent:Connect(inventory)
 	Net.event(E.QuestSync).OnClientEvent:Connect(quests)
 	Net.event(E.ReputationSync).OnClientEvent:Connect(reputation)
+	Net.event(E.WarSync).OnClientEvent:Connect(war)
 	Net.event(E.TraderOpen).OnClientEvent:Connect(trader)
 	Net.event(E.DialogOpen).OnClientEvent:Connect(dialog)
 	Net.event(E.InteractionClosed).OnClientEvent:Connect(function()
@@ -327,6 +336,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			inventory(full.inventory)
 			quests(full.quests)
 			reputation(full.reputation)
+			war(full.war)
 			s.online=true
 			s.message=""
 			s.send=function(name:string,...:any)

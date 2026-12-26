@@ -42,9 +42,10 @@ function Bot.serve()
 	for _,z in CS:GetTagged("Zone_RadiationZone") do
 		if z:IsDescendantOf(workspace) and z:IsA("BasePart") then volume(z.CFrame,z.Size,"Rad") end
 	end
-	-- через низкие бортики лестницы бункера маршрутизатор прыгает, человек выходит прямо
+	-- через низкие бортики лестницы бункера и заборы лагеря маршрутизатор прыгает, человек обходит
 	for _,w in workspace.ZoneWorld:GetDescendants() do
-		if w:IsA("BasePart") and (w.Name=="StairWallN" or w.Name=="StairWallS") then volume(w.CFrame,w.Size+Vector3.new(0,12,.6),"Wall") end
+		local board=w.Name=="Stop" and w.Parent and string.find(w.Parent.Name,"^BoardFence")~=nil
+		if w:IsA("BasePart") and (board or w.Name=="StairWallN" or w.Name=="StairWallS") then volume(w.CFrame,w.Size+Vector3.new(0,12,.6),"Wall") end
 	end
 	local f=Instance.new("RemoteFunction")
 	f.Name="PlaytestPath"
@@ -741,16 +742,16 @@ function Bot.artifact(where:Vector3,range:number)
 	if not best then return "нет" end
 	local pos=at(best.Parent)
 	say(("артефакт в %s, в опасном месте: %s"):format(tostring(pos),tostring(deadly(pos))))
-	-- подсказка достаёт на 10 studs: встаём снаружи, с той стороны, где артефакт ближе к краю
+	-- подсказка достаёт на 8 studs: встаём снаружи, с той стороны, где артефакт ближе к краю
 	local stand=pos
 	for _,a in CS:GetTagged("Zone_Anomaly") do
 		if a:IsDescendantOf(workspace) and (at(a)-pos).Magnitude<(a:GetAttribute("Radius") or 10)+3 then
 			local out=(pos-at(a))*Vector3.new(1,0,1)
 			out=if out.Magnitude>.5 then out.Unit else Vector3.xAxis
-			stand=at(a)+out*((a:GetAttribute("Radius") or 10)+1.2)
+			stand=at(a)+out*((a:GetAttribute("Radius") or 10)+.4)
 		end
 	end
-	local res=Bot.go(stand,3)
+	local res=Bot.go(stand,1.5)
 	if res~=true then return res end
 	hum():MoveTo(stand)
 	task.wait(.5)
@@ -817,7 +818,7 @@ function Bot.me() return state,inv,quests end
 -- ============================================================ сюжет
 local V=Vector3.new
 Bot.givers={
-	yakov={kind="Trade",pos=V(-55,4,37),away=V(-18,15,38.6)},
+	yakov={kind="Trade",pos=V(-51,-7,51.5),away=V(-18,15,38.6)},
 	gena={kind="Talk",pos=V(-13,14,-90),away=V(-4,15,-60)},
 	velts={kind="Trade",pos=V(-365,9,-71),away=V(-345,9,-60)},
 	somov={kind="Trade",pos=V(-490,26,-590),away=V(-470,25,-570)},

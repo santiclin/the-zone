@@ -163,7 +163,7 @@ local function spawnAt(tag: string, name: string, x: number, z: number, attrs: {
 	attrs.RegionId = ID
 	mark(H, tag, name, CF(x, ground(x, z) + 2, z), V3(2, 1, 2), attrs)
 end
-spawnAt("Zone_NpcSpawn", "NpcSpawn_RadarChoir", -495, -1240, { SpawnId = "radar_choir_01", Faction = "Choir", NpcArchetype = "military_patrol", Count = 4, RespawnSeconds = 420, PatrolRadius = 50, PatrolRouteId = "", DangerTier = 4 })
+spawnAt("Zone_NpcSpawn", "NpcSpawn_RadarChoir", -495, -1240, { SpawnId = "radar_choir_01", Faction = "Choir", NpcArchetype = "military_patrol", Count = 3, RespawnSeconds = 420, PatrolRadius = 40, PatrolRouteId = "", DangerTier = 4 })
 spawnAt("Zone_MutantSpawn", "MutantSpawn_RadarHowlers", -440, -1090, { SpawnId = "radar_howlers_01", MutantType = "Howler", Count = 4, RespawnSeconds = 300, TerritoryRadius = 60, DangerTier = 3 })
 spawnAt("Zone_MutantSpawn", "MutantSpawn_RadarPuppeteer", -600, -1120, { SpawnId = "radar_puppeteer_01", MutantType = "Puppeteer", Count = 1, RespawnSeconds = 900, TerritoryRadius = 30, DangerTier = 4 })
 mark(H, "Zone_EventPoint", "EventPoint_ep_radar_yard", CF(-495, Y + 1.5, -1215), V3(6, 2, 6), { EventPointId = "ep_radar_yard", RegionId = ID })

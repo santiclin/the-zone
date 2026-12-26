@@ -130,10 +130,11 @@ local function spawnAt(tag: string, name: string, x: number, z: number, attrs: {
 end
 local fire = outside(6, 18, 0).Position
 spawnAt("Zone_NpcSpawn", "NpcSpawn_ScrapDiggers", fire.X, fire.Z, { SpawnId = "scrap_diggers_01", Faction = "Scavengers", NpcArchetype = "bandit_scout", Count = 3, RespawnSeconds = 600, PatrolRadius = 16, PatrolRouteId = "", DangerTier = 2 })
-do -- секачи жили у самой стоянки и выгрызали копателей: теперь держатся за холмами
+do -- секачи жили у самой стоянки и выгрызали копателей: теперь держатся за дальним холмом, вне слуха от тайников
 	local boars = R.GameplayHooks.MutantSpawn_ScrapDogs
-	boars.CFrame = CF(588, ground(588, -184) + 2, -184)
-	boars:SetAttribute("TerritoryRadius", 26)
+	boars.CFrame = CF(645, ground(645, -195) + 2, -195)
+	boars:SetAttribute("TerritoryRadius", 14)
+	boars:SetAttribute("Count", 2) -- трое убивали игрока с обрезом раньше, чем он успевал перезарядиться
 end
 spawnAt("Zone_MutantSpawn", "MutantSpawn_ScrapHillRats", 552, -352, { SpawnId = "scrap_hill_rats", MutantType = "Gnawer", Count = 4, RespawnSeconds = 300, TerritoryRadius = 35, DangerTier = 1 })
 mark(WORLD.WorldMarkers, "Zone_RegionVolume", "Region_VehicleGraveyard", CF(440, 55, -246), V3(410, 140, 306), { RegionId = ID, DisplayName = "Свалка" })

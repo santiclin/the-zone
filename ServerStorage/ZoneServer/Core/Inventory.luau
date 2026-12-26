@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local Upgrades = require(Shared.Upgrades)
 local WeaponMods = require(script.Parent.WeaponMods)
 
 type Inventory = Types.Inventory
@@ -28,6 +29,7 @@ export type AddOptions = {
 	force: boolean?, -- игнорировать ограничение веса (награды квестов)
 	partial: boolean?, -- добавить сколько влезет
 	mods: { [string]: string }?, -- модификации поднятого оружия
+	upgrades: { [string]: number }?, -- улучшения поднятого предмета
 	loaded: number?, -- патронов в магазине поднятого оружия
 	loadedAmmo: string?,
 }
@@ -100,6 +102,15 @@ function Inventory.activeWeapon(inv: Inventory): (ItemInstance?, ItemDef?)
 	return Inventory.equippedItem(inv, slot)
 end
 
+-- Характеристики надетого костюма или шлема вместе с улучшениями.
+local function wornArmor(inv: Inventory, slot: string): (Types.ArmorStats?, ItemInstance?)
+	local item, def = Inventory.equippedItem(inv, slot)
+	if item == nil or def == nil or def.armor == nil then
+		return nil, nil
+	end
+	return Upgrades.armor(def.armor, item.upgrades), item
+end
+
 -- ============================================================ вес и слоты
 
 function Inventory.weight(inv: Inventory): number
@@ -114,10 +125,10 @@ function Inventory.weight(inv: Inventory): number
 end
 
 function Inventory.artifactSlots(inv: Inventory): number
-	local _, armorDef = Inventory.equippedItem(inv, "Armor")
+	local suit = wornArmor(inv, "Armor")
 	local slots = Config.Inventory.DefaultArtifactSlots
-	if armorDef and armorDef.armor and armorDef.armor.artifactSlots then
-		slots = armorDef.armor.artifactSlots
+	if suit and suit.artifactSlots then
+		slots = suit.artifactSlots
 	end
 	return math.clamp(slots, 0, Config.Inventory.MaxArtifactSlots)
 end
@@ -153,9 +164,9 @@ end
 
 function Inventory.maxWeight(inv: Inventory): number
 	local w = Config.Inventory.BaseCarryWeight
-	local _, armorDef = Inventory.equippedItem(inv, "Armor")
-	if armorDef and armorDef.armor and armorDef.armor.carryBonus then
-		w += armorDef.armor.carryBonus
+	local suit = wornArmor(inv, "Armor")
+	if suit and suit.carryBonus then
+		w += suit.carryBonus
 	end
 	w += Inventory.artifactEffects(inv).carryWeight
 	return math.max(10, w)
@@ -268,6 +279,7 @@ function Inventory.add(inv: Inventory, id: string, count: number, opts: AddOptio
 		if def.hasCondition then
 			item.condition = math.clamp(options.condition or 1, 0, 1)
 		end
+		item.upgrades = Upgrades.sanitize(options.upgrades, def)
 		if def.weapon and def.weapon.kind == "Firearm" then
 			item.loaded = 0
 			item.mods = WeaponMods.sanitize(options.mods, id)
@@ -584,9 +596,9 @@ function Inventory.protection(inv: Inventory): Protection
 		end
 	end
 	for _, slot in { "Armor", "Helmet" } do
-		local item, def = Inventory.equippedItem(inv, slot)
-		if item and def and def.armor then
-			addProt(def.armor.protection, conditionFactor(item.condition))
+		local suit, item = wornArmor(inv, slot)
+		if suit and item then
+			addProt(suit.protection, conditionFactor(item.condition))
 		end
 	end
 	addProt(Inventory.artifactEffects(inv).protection, 1)
@@ -671,6 +683,30 @@ function Inventory.detachMod(inv: Inventory, weaponUid: string, slot: string): (
 	return true, nil
 end
 
+-- ============================================================ улучшения
+
+-- Поднять улучшение предмета на ступень и списать деньги. price — цена, которую назвал мастер.
+function Inventory.upgrade(inv: Inventory, uid: string, upgradeId: string, price: number): (boolean, string?)
+	local item = inv.items[uid]
+	local def = item and Items.get(item.id)
+	local u = Upgrades.get(upgradeId)
+	if item == nil or def == nil or u == nil or not Upgrades.fits(def, u) then
+		return false, "NOT_FOUND"
+	end
+	local levels: { [string]: number } = if item.upgrades then table.clone(item.upgrades) else {}
+	local level = (levels[u.id] or 0) + 1
+	if level > u.max then
+		return false, "INVALID_ARGS"
+	end
+	if inv.money < price then
+		return false, "NOT_ENOUGH_MONEY"
+	end
+	inv.money -= price
+	levels[u.id] = level
+	item.upgrades = levels
+	return true, nil
+end
+
 -- ============================================================ снимок и санитизация
 
 function Inventory.snapshot(inv: Inventory): Types.InventorySnapshot
@@ -730,6 +766,7 @@ function Inventory.sanitize(raw: any): Inventory
 		if def.hasCondition then
 			item.condition = if type(it.condition) == "number" then math.clamp(it.condition, 0, 1) else 1
 		end
+		item.upgrades = Upgrades.sanitize(it.upgrades, def)
 		if def.weapon and def.weapon.kind == "Firearm" then
 			local loaded = if type(it.loaded) == "number" then math.floor(it.loaded) else 0
 			item.mods = WeaponMods.sanitize(it.mods, it.id)

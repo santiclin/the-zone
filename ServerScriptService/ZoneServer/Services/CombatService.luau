@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local Upgrades = require(Shared.Upgrades)
 
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local Combat = require(ServerStorage.ZoneServer.Core.Combat)
@@ -92,7 +93,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 	if item == nil or def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
 		return
 	end
-	local weapon = WeaponMods.effective(def.weapon, item.mods)
+	local weapon = WeaponMods.effective(def.weapon, item.mods, item.upgrades)
 	local now = os.clock()
 	if not Combat.canFire(s.lastShot, now, weapon.rpm) then
 		return
@@ -109,7 +110,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 		return
 	end
 	s.lastShot = now
-	if rng:NextNumber() < Combat.jamChance(item.condition) then
+	if rng:NextNumber() < Combat.jamChance(item.condition) * Upgrades.jam(item.upgrades) then
 		s.jammed[item.uid] = true
 		notifyThrottled(s, "jam", "Warning", "Оружие заклинило — перезарядитесь (R)")
 		InventoryService.changed(s)
@@ -291,7 +292,7 @@ local function reload(player: Player)
 	if item == nil or def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
 		return
 	end
-	local weapon = WeaponMods.effective(def.weapon, item.mods)
+	local weapon = WeaponMods.effective(def.weapon, item.mods, item.upgrades)
 	local magazine = weapon.magazine or 0
 	local jammed = s.jammed[item.uid] == true
 	if (item.loaded or 0) >= magazine and not jammed then

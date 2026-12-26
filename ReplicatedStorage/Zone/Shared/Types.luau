@@ -129,6 +129,7 @@ export type ItemInstance = {
 	loaded: number?, -- патронов в магазине
 	loadedAmmo: string?, -- id патронов в магазине
 	mods: { [string]: string }?, -- ModSlot -> id модификации
+	upgrades: { [string]: number }?, -- id улучшения (Shared/Upgrades) -> ступень
 }
 
 export type Inventory = {
@@ -297,6 +298,16 @@ export type TraderStockEntry = {
 -- Реплика игрока в разговоре. index 0 — вернуться к началу.
 export type DialogChoice = { index: number, text: string }
 
+export type UpgradeOffer = {
+	id: string,
+	name: string,
+	note: string, -- что даёт ступень
+	level: number, -- сделано ступеней
+	max: number,
+	price: number?, -- цена следующей ступени; nil — всё сделано или мастер не умеет
+	locked: string?, -- почему мастер не берётся
+}
+
 export type TraderView = {
 	traderId: string,
 	name: string,
@@ -306,6 +317,7 @@ export type TraderView = {
 	buysCategories: { ItemCategory },
 	sellPrices: { [string]: number }, -- uid -> цена, за которую торговец купит предмет игрока
 	repairPrices: { [string]: number }, -- uid -> цена ремонта (только если торговец чинит)
+	upgrades: { [string]: { UpgradeOffer } }, -- uid -> что мастер может улучшить
 	greeting: string, -- текущая реплика собеседника
 	choices: { DialogChoice },
 	questOffers: { QuestView },

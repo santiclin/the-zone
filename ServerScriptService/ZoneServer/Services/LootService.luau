@@ -90,6 +90,7 @@ function LootService.transfer(s: Session, drops: { LootDrop }, money: number): (
 		local ok, err, added = InventoryService.give(s, d.id, d.count, {
 			condition = d.condition,
 			mods = d.mods,
+			upgrades = d.upgrades,
 			loaded = d.loaded,
 			loadedAmmo = d.loadedAmmo,
 			partial = true,
@@ -358,7 +359,7 @@ local function dropItem(player: Player, uid: any, count: any)
 		return Net.fail("LOCKED", "Это ещё пригодится")
 	end
 	local n = if count then math.min(count, item.count) else item.count
-	local drop: LootDrop = { id = item.id, count = n, condition = item.condition, mods = item.mods }
+	local drop: LootDrop = { id = item.id, count = n, condition = item.condition, mods = item.mods, upgrades = item.upgrades }
 	local loaded, loadedAmmo = item.loaded or 0, item.loadedAmmo
 	InventoryCore.remove(inv, uid, n)
 	local drops: { LootDrop } = { drop }

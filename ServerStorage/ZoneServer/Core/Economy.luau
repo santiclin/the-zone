@@ -55,4 +55,15 @@ function Economy.repairCost(def: Types.ItemDef, condition: number?): number
 	return math.max(1, math.ceil(def.basePrice * E.RepairCostRatio * missing))
 end
 
+-- Цена работы мастера: друзьям дешевле, чужим дороже.
+function Economy.upgradePrice(cost: number, attitude: Attitude): number
+	local mult = if attitude == "Friendly" then 1 - E.FriendlyDiscount elseif attitude == "Hostile" then 1 + E.HostilePenalty else 1
+	return math.ceil(cost * mult)
+end
+
+-- Прибавка к цене продажи за сделанные улучшения: работа окупается только частью.
+function Economy.upgradeResale(value: number, sellMultiplier: number): number
+	return math.floor(value * sellMultiplier * 0.5)
+end
+
 return Economy

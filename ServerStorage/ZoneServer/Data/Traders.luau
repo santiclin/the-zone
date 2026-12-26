@@ -19,6 +19,7 @@ export type TraderDef = {
 	buyMultiplier: number,
 	sellMultiplier: number,
 	canRepair: boolean,
+	workshop: { [string]: number }?, -- категория предмета -> какую ступень улучшений умеет делать
 }
 
 export type GiverDef = {
@@ -120,6 +121,7 @@ local traders: { [string]: TraderDef } = {
 		buyMultiplier = 1.0,
 		sellMultiplier = 0.5,
 		canRepair = true,
+		workshop = { Weapon = 1, Armor = 1, Helmet = 1 },
 	},
 	trader_garrison = {
 		id = "trader_garrison",
@@ -130,6 +132,7 @@ local traders: { [string]: TraderDef } = {
 		buyMultiplier = 1.15,
 		sellMultiplier = 0.4,
 		canRepair = true,
+		workshop = { Weapon = 2, Armor = 1, Helmet = 2 },
 	},
 	-- Раньше только давал задания, поэтому id остался прежним: он записан в сохранениях.
 	giver_tavern = {
@@ -151,6 +154,7 @@ local traders: { [string]: TraderDef } = {
 		buyMultiplier = 1.05,
 		sellMultiplier = 0.6,
 		canRepair = false,
+		workshop = { Armor = 2, Helmet = 1 },
 	},
 }
 
@@ -185,6 +189,17 @@ function Traders.get(id: string?): TraderDef?
 		return nil
 	end
 	return traders[id] or traders[traderAliases[id] or ""]
+end
+
+-- Кто делает ступень tier для предметов этой категории (для подсказки «сходите к …»).
+function Traders.masterFor(category: string, tier: number): string?
+	local best: string? = nil
+	for _, def in traders do
+		if def.workshop and (def.workshop[category] or 0) >= tier and (best == nil or def.name < best) then
+			best = def.name
+		end
+	end
+	return best
 end
 
 function Traders.canonicalId(id: string): string

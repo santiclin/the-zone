@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Items = require(Shared.Items)
+local Upgrades = require(Shared.Upgrades)
 
 export type Mods = { [string]: string } -- слот -> id модификации
 
@@ -26,8 +27,9 @@ local function each(mods: Mods?, fn: (Types.ModStats) -> ())
 	end
 end
 
--- Характеристики оружия с учётом модификаций. Без них возвращает исходную таблицу.
-function WeaponMods.effective(weapon: Types.WeaponStats, mods: Mods?): Types.WeaponStats
+-- Характеристики оружия с учётом улучшений и модификаций. Без них возвращает исходную таблицу.
+function WeaponMods.effective(base: Types.WeaponStats, mods: Mods?, upgrades: Upgrades.Levels?): Types.WeaponStats
+	local weapon = Upgrades.weapon(base, upgrades)
 	if mods == nil or next(mods) == nil then
 		return weapon
 	end

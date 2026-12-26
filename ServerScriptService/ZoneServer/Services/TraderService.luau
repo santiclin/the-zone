@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Tags = require(Shared.Tags)
 local Items = require(Shared.Items)
+local Upgrades = require(Shared.Upgrades)
 local Config = require(Shared.Config)
 local Factions = require(Shared.Factions)
 
@@ -41,6 +42,7 @@ type Trader = {
 	buyMultiplier: number,
 	sellMultiplier: number,
 	canRepair: boolean,
+	workshop: { [string]: number },
 	buysCategories: { string },
 	stock: { [string]: StockSlot },
 	order: { string },
@@ -102,6 +104,36 @@ local function firstNode(s: Session, npcId: string): string?
 	return if tree then Dialog.start(tree, s.profile.quests) else nil
 end
 
+-- Что этот мастер может сделать с предметом.
+local function upgradesFor(t: Trader, item: Types.ItemInstance, def: Types.ItemDef, attitude: Economy.Attitude): { Types.UpgradeOffer }
+	local out: { Types.UpgradeOffer } = {}
+	local skill = t.workshop[def.category] or 0
+	if skill <= 0 then
+		return out
+	end
+	for _, u in Upgrades.forItem(def) do
+		local level = if item.upgrades then item.upgrades[u.id] or 0 else 0
+		local offer: Types.UpgradeOffer = { id = u.id, name = u.name, note = u.note, level = level, max = u.max }
+		if level < u.max then
+			local tier = Upgrades.tierFor(u, level + 1)
+			if tier <= skill then
+				offer.price = Economy.upgradePrice(Upgrades.cost(def, u, level + 1), attitude)
+			else
+				local master = Traders.masterFor(def.category, tier)
+				offer.locked = if master then "Делает " .. master else "Никто не возьмётся"
+			end
+		end
+		table.insert(out, offer)
+	end
+	return out
+end
+
+-- Сколько торговец заплатит за предмет игрока вместе с улучшениями.
+local function sellUnit(t: Trader, item: Types.ItemInstance, def: Types.ItemDef, attitude: Economy.Attitude): number
+	local price = Economy.sellPrice(def, item.condition, t.sellMultiplier, attitude)
+	return if price > 0 then price + Economy.upgradeResale(Upgrades.value(def, item.upgrades), t.sellMultiplier) else 0
+end
+
 local function traderView(s: Session, t: Trader): Types.TraderView
 	local attitude: Economy.Attitude = attitudeOf(s, t.faction)
 	local stock: { Types.TraderStockEntry } = {}
@@ -119,11 +151,12 @@ local function traderView(s: Session, t: Trader): Types.TraderView
 	end
 	local sellPrices: { [string]: number } = {}
 	local repairPrices: { [string]: number } = {}
+	local upgrades: { [string]: { Types.UpgradeOffer } } = {}
 	for uid, item in s.profile.inventory.items do
 		local def = Items.get(item.id)
 		if def then
 			if table.find(t.buysCategories, def.category) and InventoryCore.equippedSlotOf(s.profile.inventory, uid) == nil then
-				local price = Economy.sellPrice(def, item.condition, t.sellMultiplier, attitude)
+				local price = sellUnit(t, item, def, attitude)
 				if price > 0 then
 					sellPrices[uid] = price
 				end
@@ -133,6 +166,10 @@ local function traderView(s: Session, t: Trader): Types.TraderView
 				if cost > 0 then
 					repairPrices[uid] = cost
 				end
+			end
+			local offers = upgradesFor(t, item, def, attitude)
+			if #offers > 0 then
+				upgrades[uid] = offers
 			end
 		end
 	end
@@ -147,6 +184,7 @@ local function traderView(s: Session, t: Trader): Types.TraderView
 		buysCategories = t.buysCategories :: any,
 		sellPrices = sellPrices,
 		repairPrices = repairPrices,
+		upgrades = upgrades,
 		greeting = text,
 		choices = choices,
 		questOffers = offers,
@@ -322,7 +360,7 @@ local function sell(player: Player, traderId: any, uid: any, count: any)
 	if def == nil or not table.find(t.buysCategories, def.category) then
 		return Net.fail("NOT_ACCEPTED", "Торговец такое не берёт")
 	end
-	local unit = Economy.sellPrice(def, item.condition, t.sellMultiplier, attitudeOf(s, t.faction))
+	local unit = sellUnit(t, item, def, attitudeOf(s, t.faction))
 	if unit <= 0 then
 		return Net.fail("NOT_ACCEPTED", "Это не продаётся")
 	end
@@ -381,6 +419,40 @@ local function repair(player: Player, traderId: any, uid: any)
 	return Net.ok({ cost = cost }, ("Отремонтировано: %s за %d руб."):format(def.name, cost))
 end
 
+local function upgrade(player: Player, traderId: any, uid: any, upgradeId: any)
+	if not Net.isString(uid) or not Net.isString(upgradeId) then
+		return Net.fail("INVALID_ARGS")
+	end
+	local s, t, fail = tradeGuard(player, traderId)
+	if s == nil or t == nil then
+		return fail
+	end
+	local inv = s.profile.inventory
+	local item = InventoryCore.get(inv, uid)
+	local def = item and Items.get(item.id)
+	if item == nil or def == nil then
+		return Net.fail("NOT_FOUND", "Предмет не найден")
+	end
+	if s.reloading or os.clock() < s.busyUntil then
+		return Net.fail("BUSY", InventoryService.errorText("BUSY"))
+	end
+	for _, offer in upgradesFor(t, item, def, attitudeOf(s, t.faction)) do
+		if offer.id == upgradeId then
+			if offer.price == nil then
+				return Net.fail("NOT_ACCEPTED", offer.locked or "Больше тут ничего не сделать")
+			end
+			local ok, err = InventoryCore.upgrade(inv, uid, offer.id, offer.price)
+			if not ok then
+				return Net.fail(err or "INVALID_ARGS", if err == "NOT_ENOUGH_MONEY" then "Недостаточно денег" else "Не получилось")
+			end
+			InventoryService.changed(s)
+			refresh(s)
+			return Net.ok({ cost = offer.price }, ("%s: %s, ступень %d"):format(def.name, offer.name, offer.level + 1))
+		end
+	end
+	return Net.fail("NOT_ACCEPTED", "Мастер за такое не берётся")
+end
+
 -- ============================================================ маркеры
 
 local function registerTrader(inst: Instance)
@@ -400,6 +472,7 @@ local function registerTrader(inst: Instance)
 		buyMultiplier = Markers.num(inst, "BuyMultiplier", if def then def.buyMultiplier else 1),
 		sellMultiplier = Markers.num(inst, "SellMultiplier", if def then def.sellMultiplier else 0.5),
 		canRepair = Markers.bool(inst, "CanRepair", if def then def.canRepair else false),
+		workshop = if def then def.workshop or {} else {},
 		buysCategories = {},
 		stock = {},
 		order = {},
@@ -492,6 +565,7 @@ function TraderService.init()
 	Net.onInvoke("Buy", buy)
 	Net.onInvoke("Sell", sell)
 	Net.onInvoke("Repair", repair)
+	Net.onInvoke("Upgrade", upgrade)
 	Net.onEvent("CloseInteraction", 5, 5, function(player: Player)
 		local s = PlayerService.get(player)
 		if s then

@@ -24,6 +24,7 @@ export type LootDrop = {
 	count: number,
 	condition: number?,
 	mods: { [string]: string }?,
+	upgrades: { [string]: number }?,
 	loaded: number?, -- патронов в магазине
 	loadedAmmo: string?,
 }

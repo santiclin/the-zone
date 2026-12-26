@@ -66,6 +66,7 @@ Remotes.Functions = {
 	Buy = "Buy", -- (traderId: string, itemId: string, count: number)
 	Sell = "Sell", -- (traderId: string, uid: string, count: number)
 	Repair = "Repair", -- (traderId: string, uid: string)
+	Upgrade = "Upgrade", -- (traderId: string, uid: string, upgradeId: string)
 	AcceptQuest = "AcceptQuest", -- (questId: string)
 	TurnInQuest = "TurnInQuest", -- (questId: string)
 	AbandonQuest = "AbandonQuest", -- (questId: string)

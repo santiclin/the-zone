@@ -179,7 +179,7 @@ local ok, err = pcall(function()
 
 	if not find("Zone_Trader", "TraderId", "trader_lab") then
 		local spot = spotFor(find("Zone_Campfire", "RegionId", "swamps"), Vector3.new(7, 0, 0), Vector3.new(-380, 6, -80))
-		local model = npc("Trader_Lab", { "Drifter_Rookie", "Stalker_Rookie" }, spot, regionFolder("Swamps"))
+		local model = npc("Trader_Lab", { "Drifter_Leather", "Drifter_Rookie" }, spot, regionFolder("Swamps"))
 		apply(model, "Zone_Trader", {
 			TraderId = "trader_lab",
 			DisplayName = "Доктор Вельц",

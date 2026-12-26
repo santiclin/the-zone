@@ -7,7 +7,7 @@ local CAST = {
 	Trader_Lab = { "Researcher_Scientist", "Researcher_Medic" },
 	Trader_Garrison = { "Military_Trooper" },
 	QuestGiver_giver_medic = { "Drifter_Medic", "Researcher_Medic" },
-	QuestGiver_giver_tower = { "Drifter_Veteran" },
+	QuestGiver_giver_tower = { "Drifter_Vest", "Drifter_Veteran" },
 	QuestGiver_TavernKeeper = { "Tavern_Keeper", "Trader_Yakov" },
 }
 local out = {}

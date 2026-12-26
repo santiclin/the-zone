@@ -200,10 +200,10 @@ local function mark(p: BasePart)
 	if flat.UpVector.Y < 0 then flat *= CFrame.Angles(math.pi, 0, 0) end
 	p.Transparency = 1
 	if acid then
-		local m = put(p.Parent :: Instance, flat, Vector3.new(p.Size.Y, 0.22, p.Size.Z), "Puddle", { Slate = C(74, 104, 38) })
+		local m = put(p.Parent :: Instance, flat, Vector3.new(p.Size.Y, 0.22, p.Size.Z), "Puddle", { Slate = C(48, 60, 24) })
 		for _, k in m:GetChildren() do
 			local b = k :: BasePart
-			b.Material, b.Transparency, b.Reflectance = M.Glass, 0.18, 0.12
+			b.Material, b.Transparency, b.Reflectance = M.Glass, 0.12, 0.04
 			b.CastShadow = false
 		end
 	else

@@ -1,7 +1,7 @@
 --!strict
 -- Съёмочная площадка для иконок, фигур и портретов интерфейса (Edit). Модели игры не меняет, снимает копии.
 -- build(лист) ставит сетку, backdrop(true/false) меняет фон, clear() убирает площадку и возвращает свет.
--- Два кадра (чёрный и белый фон) сводит scripts/ui/cutout.py.
+-- Два кадра (чёрный и белый фон) сводит scripts/ui/atlas.py.
 local Lighting = game:GetService("Lighting")
 local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Zone"):FindFirstChild("WorldAssets") :: any
 local store = (game:GetService("ServerStorage") :: any).ZoneWorldAssets
@@ -25,10 +25,10 @@ local function kit(name: string): { Instance }
 	return list
 end
 local function art(id: string): Cell return { src = { assets.Artifacts[id] }, turn = three } end
-local BACK = { Drifter_Rookie = true, Drifter_Veteran = true } -- эти модели смотрят в другую сторону
+-- бродяги, кроме Ники, смотрят в другую сторону: у их генератора другая ось модели
 local function npc(name: string, head: boolean): Cell
-	local yaw = (if head then 200 else 194) + (if BACK[name] then 180 else 0)
-	return { src = { store.NPCModels[name] }, turn = A(0, rad(yaw), 0), head = head, arms = true }
+	local yaw = (if head then 200 else 194) + (if name:match("^Drifter_") and name ~= "Drifter_Medic" then 180 else 0)
+	return { src = { store.NPCModels:FindFirstChild(name) }, turn = A(0, rad(yaw), 0), head = head, arms = true }
 end
 local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 	guns = { cols = 3, rows = 2, cells = {
@@ -41,10 +41,10 @@ local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 		{ src = { Q.Equip_GeigerDetector }, turn = three }, { src = { Q.Equip_GasMask }, turn = three }, { src = { Q.Equip_Backpack }, turn = three }, { src = { G.Grenade_F1 }, turn = three }, { src = { G.Bolt_Throw }, turn = three },
 		{ src = kit("PDA"), turn = three }, { src = kit("Radio"), turn = three }, { src = kit("Pills"), turn = three }, { src = kit("Can"), turn = three }, { src = kit("Case"), turn = three },
 	} },
-	dolls = { cols = 4, rows = 1, cells = { npc("Drifter_Rookie", false), npc("Drifter_Veteran", false), npc("Military_Trooper", false), npc("Researcher_Scientist", false) } },
+	dolls = { cols = 4, rows = 1, cells = { npc("Drifter_Leather", false), npc("Drifter_Glasses", false), npc("Military_Trooper", false), npc("Researcher_Scientist", false) } },
 	faces = { cols = 4, rows = 2, cells = {
 		npc("Trader_Yakov", true), npc("Tavern_Keeper", true), npc("Drifter_Medic", true), npc("Researcher_Scientist", true),
-		npc("Military_Trooper", true), npc("Drifter_Veteran", true), npc("Drifter_Rookie", true), npc("Bandit_Scout", true),
+		npc("Military_Trooper", true), npc("Drifter_Vest", true), npc("Drifter_Green", true), npc("Bandit_Scout", true),
 	} },
 }
 
@@ -111,7 +111,7 @@ function M.build(name: string): string
 		for _, d in holder:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
-				local hide = d.Transparency >= 0.95 or cell.head and not (d.Name == "Head" or d.Name == "UpperTorso" or d.Name:match("UpperArm$"))
+				local hide = d.Transparency >= 0.95 or cell.head and not (d.Name == "Head" or d.Name == "Hair" or (d.Parent :: Instance).Name == "Headgear" or d.Name == "UpperTorso" or d.Name:match("UpperArm$"))
 				if hide then d.Transparency = 1 else table.insert(parts, d) end
 			end
 		end

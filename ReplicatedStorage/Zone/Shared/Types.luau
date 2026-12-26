@@ -58,6 +58,7 @@ export type ArmorStats = {
 	artifactSlots: number?,
 	speedMultiplier: number?,
 	carryBonus: number?,
+	noSprint: boolean?, -- в этом костюме не бегают
 }
 
 export type ConsumableStats = {

@@ -608,6 +608,12 @@ function Inventory.protection(inv: Inventory): Protection
 	return result
 end
 
+-- Костюм, в котором бегать нельзя (экзоскелет).
+function Inventory.noSprint(inv: Inventory): boolean
+	local _, def = Inventory.equippedItem(inv, "Armor")
+	return def ~= nil and def.armor ~= nil and def.armor.noSprint == true
+end
+
 function Inventory.speedMultiplier(inv: Inventory): number
 	local _, def = Inventory.equippedItem(inv, "Armor")
 	if def and def.armor and def.armor.speedMultiplier then

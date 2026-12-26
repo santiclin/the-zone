@@ -50,6 +50,7 @@ local pools: { [string]: Pool } = {
 			{ id = "shotgun_hound", count = 1, condition = 0.9 },
 			{ id = "smg_kestrel", count = 1, condition = 0.85 },
 			{ id = "armor_jacket", count = 2, condition = 1 },
+			{ id = "armor_raincoat", count = 1, condition = 0.95 },
 			{ id = "armor_drifter", count = 1, condition = 0.9 },
 			{ id = "helmet_gasmask", count = 2, condition = 1 },
 			{ id = "tool_bolt", count = 100 },
@@ -77,6 +78,7 @@ local pools: { [string]: Pool } = {
 			{ id = "ammo_545", count = 240 },
 			{ id = "ammo_939", count = 60 },
 			{ id = "shotgun_chaser", count = 1, condition = 0.9 },
+			{ id = "armor_assault", count = 1, condition = 0.95 },
 			{ id = "tool_bolt", count = 60 },
 			{ id = "grenade_burr", count = 4 },
 		},
@@ -99,6 +101,7 @@ local pools: { [string]: Pool } = {
 			{ id = "mod_drum", count = 2 },
 			{ id = "mod_damper", count = 1 },
 			{ id = "armor_garrison", count = 1, condition = 1 },
+			{ id = "armor_exo", count = 1, condition = 0.9 },
 		},
 	},
 	research_lab = {

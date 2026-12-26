@@ -408,6 +408,34 @@ add({
 	body = humanBody(Color3.fromRGB(85, 100, 70)),
 })
 
+-- Старший у ЧАЭС: медленный, не бегает, держит много пуль. Голова под шлемом выдерживает одно попадание.
+add({
+	id = "choir_exo",
+	name = "Боец в экзоскелете",
+	faction = "Choir",
+	kind = "Human",
+	health = 280,
+	hits = { body = 11, head = 2 },
+	walkSpeed = 4.6,
+	runSpeed = 11,
+	detectRange = 115,
+	fov = 150,
+	hearingRange = 110,
+	attack = {
+		kind = "Ranged",
+		damage = 10,
+		damageType = "Bullet",
+		range = 200,
+		cooldown = 0.3,
+		accuracy = 0.5,
+		weaponId = "rifle_val",
+	},
+	protection = { Bullet = 0.4 },
+	lootTable = "corpse_exo",
+	model = "Military_Exo",
+	body = humanBody(Color3.fromRGB(70, 74, 60)),
+})
+
 add({
 	id = "scientist",
 	name = "Исследователь",

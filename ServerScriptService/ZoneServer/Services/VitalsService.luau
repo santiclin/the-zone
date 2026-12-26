@@ -120,6 +120,9 @@ local function updateMovement(s: Session)
 	if s.sprinting and s.sprintRequested and not s.crouching and not overweight and not busy and s.profile.stats.stamina > 0 then
 		canSprint = true
 	end
+	if InventoryCore.noSprint(inv) then
+		canSprint = false
+	end
 	s.sprinting = canSprint
 
 	local speed: number

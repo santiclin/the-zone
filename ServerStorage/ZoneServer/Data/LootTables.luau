@@ -160,6 +160,7 @@ tables.central_legendary = {
 		e("rifle_val", 1, 1, 2, { 0.6, 1 }),
 		e("ammo_939", 20, 40, 5),
 		e("armor_hazmat", 1, 1, 2, { 0.7, 1 }),
+		e("armor_exo", 1, 1, 1, { 0.4, 0.7 }),
 		e("art_stormheart", 1, 1, 3),
 		e("art_moonglass", 1, 1, 3),
 		e("art_shellstone", 1, 1, 3),
@@ -331,6 +332,19 @@ tables.corpse_military = {
 		e("ammo_545", 15, 30, 10),
 		e("med_kit_army", 1, 1, 3),
 		e("helmet_combat", 1, 1, 1, { 0.3, 0.7 }),
+	},
+}
+
+tables.corpse_exo = {
+	rolls = { 2, 3 },
+	money = { 200, 600 },
+	entries = {
+		e("ammo_939", 15, 30, 8),
+		e("med_kit_army", 1, 2, 6),
+		e("med_antirad", 1, 1, 3),
+		e("drink_energy", 1, 2, 4),
+		e("art_nightstar", 1, 1, 1),
+		e("armor_exo", 1, 1, 1, { 0.15, 0.35 }),
 	},
 }
 

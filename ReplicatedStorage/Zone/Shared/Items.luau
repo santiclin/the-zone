@@ -389,6 +389,62 @@ add({
 })
 
 add({
+	id = "armor_raincoat",
+	name = "Плащ бродяги",
+	description = "Прорезиненный плащ с капюшоном. От пули не спасёт, зато кислота и пыль стекают.",
+	category = "Armor",
+	rarity = "Uncommon",
+	weight = 3.5,
+	basePrice = 950,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = { Bullet = 0.08, Claw = 0.18, Melee = 0.15, Fire = 0.1, Electric = 0.15, Chemical = 0.3, Radiation = 0.2 },
+		conditionLossPerHit = 0.009,
+		artifactSlots = 1,
+		speedMultiplier = 1.0,
+	},
+})
+
+add({
+	id = "armor_assault",
+	name = "Бронекостюм ПСЗ-9д",
+	description = "Чёрно-красная броня для тех, кто идёт первым. Держит пули и когти, на поясе два контейнера.",
+	category = "Armor",
+	rarity = "Rare",
+	weight = 8.0,
+	basePrice = 6900,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = { Bullet = 0.38, Claw = 0.42, Melee = 0.4, Explosion = 0.2, Fire = 0.25, Electric = 0.2, Chemical = 0.2, Radiation = 0.2 },
+		conditionLossPerHit = 0.006,
+		artifactSlots = 2,
+		speedMultiplier = 0.94,
+	},
+})
+
+add({
+	id = "armor_exo",
+	name = "Экзоскелет",
+	description = "Каркас на приводах поверх армейской брони. Несёт груз за хозяина, но бегать в нём нельзя.",
+	category = "Armor",
+	rarity = "Legendary",
+	weight = 15.0,
+	basePrice = 26000,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = { Bullet = 0.6, Claw = 0.6, Melee = 0.6, Explosion = 0.4, Fire = 0.3, Electric = 0.1, Chemical = 0.3, Radiation = 0.3 },
+		conditionLossPerHit = 0.004,
+		artifactSlots = 1,
+		speedMultiplier = 0.92,
+		carryBonus = 30,
+		noSprint = true,
+	},
+})
+
+add({
 	id = "helmet_gasmask",
 	name = "Противогаз",
 	description = "Фильтрующая маска. Защищает от радиоактивной пыли и газа.",

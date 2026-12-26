@@ -160,7 +160,7 @@ tables.central_legendary = {
 		e("rifle_val", 1, 1, 2, { 0.6, 1 }),
 		e("ammo_939", 20, 40, 5),
 		e("armor_hazmat", 1, 1, 2, { 0.7, 1 }),
-		e("armor_exo", 1, 1, 1, { 0.4, 0.7 }),
+		e("armor_exo", 1, 1, 0.3, { 0.4, 0.7 }), -- около 4 % на ящик
 		e("art_stormheart", 1, 1, 3),
 		e("art_moonglass", 1, 1, 3),
 		e("art_shellstone", 1, 1, 3),

@@ -132,7 +132,7 @@ Searchable crates, wooden boxes, metal lockers, medboxes, and hidden drifter sta
   - `ContainerId: string` (unique persistent ID)
   - `RegionId: string`
   - `DisplayName: string` (e.g. `"Ящик бродяги"`, `"Скрытый тайник"`, `"Армейский контейнер"`)
-  - `LootTable: string` (`"village_basic" | "village_stash" | "railway_cargo" | "swamp_cache" | "scrap_tech" | "factory_industrial" | "military_armory" | "forest_hunter" | "residential_apartment" | "lab_classified" | "central_legendary" | "medical_box"`)
+  - `LootTable: string` (`"village_basic" | "village_stash" | "railway_cargo" | "swamp_cache" | "scrap_tech" | "factory_industrial" | "military_armory" | "forest_hunter" | "residential_apartment" | "lab_classified" | "central_legendary" | "medical_box" | "locked_armory" | "locked_store" | "locked_ship" | "locked_lab"`)
   - `Tier: number` (`1..5`)
   - `RespawnSeconds: number` (e.g. `600..1800`)
   - `IsHiddenStash: boolean`
@@ -220,7 +220,7 @@ Potential artifact spawn point linked to an anomaly cluster.
   - `RespawnSeconds: number`
 
 ### 2.14 `Zone_Portal`
-Vertical hatch/stairway transitions (used primarily for Underground Lab entry/exit; `RequiresKeyId = ""` so lab remains accessible).
+Vertical hatch/stairway transitions . Two entries are locked (`scripts/studio/locks.luau`): `portal_factory_lab_entry` needs `key_lab_access`, `portal_reactor_control_entry` needs `key_decoder`. Exits are never locked.
 - **Instance Type**: `Model` or `BasePart`
 - **Attributes**:
   - `PortalId: string` (`"portal_factory_lab_entry"` <-> `"portal_lab_factory_exit"`)
@@ -288,6 +288,7 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
   - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
+- **2026-12-26, замки** (`scripts/studio/locks.luau`): `RequiredKeyId` и свои таблицы `locked_*` у `mil_armory_02`, `lab_safe_01`, `prip_store_01`, `zaton_ship_01`; `RequiresKeyId` у `portal_factory_lab_entry` (`key_lab_access`) и `portal_reactor_control_entry` (`key_decoder`). Обратные проходы открыты. Где лежат ключи: `ServerStorage/ZoneServer/Data/Keys` (`ContainerId` → ключ), карту доступа даёт цель `find_lab_access`, декодер — награда `story_08_decoder`. Id ключа начинается с `key_` (`Items.isKey`): его нельзя выбросить, продать и потерять при смерти.
 - **2026-12-25**: `MutantType = "Behemoth"`, маркер `MutantSpawn_IndBehemoth` (`scripts/studio/behemoth_den.luau`). В подземельях есть торцевые стены `<Комната>_Gap<n>`: их ставит и пересобирает `scripts/studio/underground_gaps.luau`, руками не править.
 - **2026-12-25, карта 1600×2200**: рельеф от (−800, −1800) до (800, 400), граница — невидимые стены за гребнем гряды (`ZoneWorld.Wilds.Border`). Новые регионы `radar` и `zaton` с метками всех видов, новые точки в `residential_district` и `central_zone`. `DisplayName` этих регионов: «Припять» и «ЧАЭС», id прежние. Скрипты: `scripts/studio/world_kit.luau` (общая часть, ставится впереди остальных), `terrain_expand`, `pripyat`, `npp`, `radar`, `zaton`, `wild_forest`.
 - **2026-12-25**: у `Zone_Anomaly` больше нет `IdleVFX`, `DischargeVFX`, `AnomalyLight`, `AmbientAudio`, `SpatialEmitter` и `Wire` (`scripts/studio/clean_anomalies.luau`). Вид и звук ведёт клиент (`Client/AnomalyController`) по `AnomalyType`, `Radius`, `IsActive` и `LastTriggeredAt`; скрипт мира аномалии не трогает.

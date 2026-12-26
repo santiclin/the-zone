@@ -19,6 +19,7 @@ local Keys = require(ServerStorage.ZoneServer.Data.Keys)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
+local Metrics = require(Lib.Metrics)
 local Markers = require(Lib.Markers)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -140,6 +141,7 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 	end
 	local lostMoney = math.floor(inv.money * D.MoneyLossRatio)
 	inv.money -= lostMoney
+	Metrics.money(s.player, -lostMoney, inv.money, "Gameplay", "death")
 	local stashPos: Vector3? = nil
 	if #drops > 0 or lostMoney > 0 then
 		local stash = LootService.createStash(position, drops, lostMoney, {
@@ -367,6 +369,9 @@ end
 local function introDone(player: Player)
 	local s = PlayerService.ready(player)
 	if s then
+		if not s.profile.introSeen then
+			Metrics.onboarding(player, "IntroDone")
+		end
 		s.profile.introSeen = true
 		player:SetAttribute("ZoneNewGame", false)
 	end

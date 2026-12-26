@@ -477,6 +477,9 @@ function DevService.init()
 				region = s.region,
 			}
 		end
+		if action == "metrics" then
+			return require(Services.Parent.Lib.Metrics).recent()
+		end
 		return "unknown action"
 	end
 	bindable.Parent = game:GetService("ServerStorage")

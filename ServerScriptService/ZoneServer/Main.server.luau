@@ -25,6 +25,7 @@ local order: { ModuleScript } = {
 	Services.WorldEventService,
 	Services.ALifeService,
 	Services.RespawnService,
+	Services.MetricsService, -- только слушает остальных
 	Services.ReachabilityService, -- последним: только отчёт в Output
 }
 

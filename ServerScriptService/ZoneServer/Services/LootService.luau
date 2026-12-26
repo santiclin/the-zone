@@ -17,6 +17,7 @@ local Keys = require(ServerStorage.ZoneServer.Data.Keys)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
+local Metrics = require(Lib.Metrics)
 local Markers = require(Lib.Markers)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -108,6 +109,7 @@ function LootService.transfer(s: Session, drops: { LootDrop }, money: number): (
 	end
 	if money > 0 then
 		InventoryService.addMoney(s, money)
+		Metrics.money(s.player, money, s.profile.inventory.money, "Gameplay", "loot")
 		table.insert(got, tostring(money) .. " руб.")
 	end
 	return remaining, table.concat(got, ", "), blocked

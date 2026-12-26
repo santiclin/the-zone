@@ -21,6 +21,7 @@ local Dialog = require(ServerStorage.ZoneServer.Core.Dialog)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
+local Metrics = require(Lib.Metrics)
 local Markers = require(Lib.Markers)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -331,6 +332,7 @@ local function buy(player: Player, traderId: any, itemId: any, count: any)
 		return Net.fail(err or "NO_SPACE", InventoryService.errorText(err))
 	end
 	inv.money -= price
+	Metrics.money(player, -price, inv.money, "Shop", itemId)
 	slot.count -= count
 	InventoryService.changed(s)
 	refresh(s)
@@ -374,6 +376,7 @@ local function sell(player: Player, traderId: any, uid: any, count: any)
 	end
 	InventoryCore.remove(inv, uid, count)
 	inv.money += earned
+	Metrics.money(player, earned, inv.money, "Shop", itemId)
 	-- проданное попадает в ассортимент торговца
 	local slot = t.stock[itemId]
 	if slot then
@@ -412,6 +415,7 @@ local function repair(player: Player, traderId: any, uid: any)
 		return Net.fail("NOT_ENOUGH_MONEY", "Недостаточно денег")
 	end
 	inv.money -= cost
+	Metrics.money(player, -cost, inv.money, "Shop", "repair_" .. item.id)
 	item.condition = 1
 	s.jammed[uid] = nil
 	InventoryService.changed(s)
@@ -445,6 +449,7 @@ local function upgrade(player: Player, traderId: any, uid: any, upgradeId: any)
 			if not ok then
 				return Net.fail(err or "INVALID_ARGS", if err == "NOT_ENOUGH_MONEY" then "Недостаточно денег" else "Не получилось")
 			end
+			Metrics.money(player, -offer.price, inv.money, "Shop", "upgrade_" .. offer.id)
 			InventoryService.changed(s)
 			refresh(s)
 			return Net.ok({ cost = offer.price }, ("%s: %s, ступень %d"):format(def.name, offer.name, offer.level + 1))

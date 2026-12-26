@@ -19,6 +19,7 @@ local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
+local Metrics = require(Lib.Metrics)
 local Markers = require(Lib.Markers)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -30,6 +31,8 @@ type Session = PlayerService.Session
 type QuestDef = Types.QuestDef
 
 local QuestService = {}
+
+local FIRST_QUESTS = { "story_01_first_steps", "story_02_depot", "story_03_first_artifact" }
 
 local function countFn(s: Session): QuestLogic.CountFn
 	local inv = s.profile.inventory
@@ -297,6 +300,9 @@ local function accept(player: Player, questId: any)
 		return Net.fail("QUEST_UNAVAILABLE", reason)
 	end
 	PlayerService.markDirty(s, "Quests")
+	if def.id == FIRST_QUESTS[1] then
+		Metrics.onboarding(player, "FirstQuestTaken")
+	end
 	PlayerService.notify(player, "Quest", "Новое задание: " .. def.title)
 	-- игрок уже стоит в нужном регионе: RegionEntered второй раз не придёт
 	if s.region then
@@ -306,6 +312,21 @@ local function accept(player: Player, questId: any)
 		QuestService.onOffersChanged(s)
 	end
 	return Net.ok(nil, "Задание принято: " .. def.title)
+end
+
+local FIRST_DONE = { "FirstQuestDone", "SecondQuestDone", "ThirdQuestDone" }
+
+-- Сюжетные задания идут в воронку по номеру главы, остальные простым счётчиком.
+local function report(s: Session, id: string)
+	local chapter = tonumber(string.match(id, "^story_(%d+)"))
+	if chapter then
+		Metrics.story(s.player, tostring(s.profile.createdAt), chapter, "Chapter" .. chapter)
+	end
+	local first = table.find(FIRST_QUESTS, id)
+	if first then
+		Metrics.onboarding(s.player, FIRST_DONE[first])
+	end
+	Metrics.event(s.player, "QuestDone", 1, id)
 end
 
 local function turnIn(player: Player, questId: any)
@@ -360,9 +381,11 @@ local function turnIn(player: Player, questId: any)
 	end
 
 	QuestLogic.finish(s.profile.quests, def)
+	report(s, def.id)
 	local gained: { string } = {}
 	if rewards.money and rewards.money > 0 then
 		inv.money += rewards.money
+		Metrics.money(player, rewards.money, inv.money, "Gameplay", def.id)
 		table.insert(gained, tostring(rewards.money) .. " руб.")
 	end
 	for _, r in rewardItems do

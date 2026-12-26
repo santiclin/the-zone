@@ -1288,6 +1288,18 @@ add({
 })
 
 add({
+	id = "key_prip_stadium",
+	name = "Ключ от спортинвентаря",
+	description = "Ключ с латунным жетоном «12». Открывает оружейный ящик под трибуной стадиона в Припяти.",
+	category = "Quest",
+	rarity = "Epic",
+	weight = 0.1,
+	basePrice = 0,
+	maxStack = 1,
+	hasCondition = false,
+})
+
+add({
 	id = "key_zaton_chest",
 	name = "Ключ боцмана",
 	description = "Старый ключ, весь в речной ржавчине. Подходит к судовому рундуку на Затоне.",

@@ -27,4 +27,4 @@
 
 `PlayerService.onBeforeSave` даёт сервисам дописать своё состояние перед записью.
 
-Инструменты (`.tools/`, не в git): Rojo, luau-lsp, Lune. Модели и запекание: Blender 5.3. Обработка картинок: Python с numpy и Pillow.
+Инструменты (`.tools/`, не в git): Rojo, luau-lsp, Lune, selene 0.33.0, StyLua 2.7.0. Модели и запекание: Blender 5.3. Обработка картинок: Python с numpy и Pillow.

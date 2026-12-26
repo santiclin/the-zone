@@ -1,0 +1,4 @@
+# Клиент написан в плотном стиле, scripts/studio запускаются вставкой в Studio
+ReplicatedStorage/Zone/Client/
+StarterPlayer/
+scripts/

@@ -1,0 +1,10 @@
+std = "roblox"
+
+[lints]
+# Клиентский код намеренно плотный: несколько команд в строке.
+multiple_statements = "allow"
+shadowing = "allow"
+# Соседние ветки с одинаковым телом нужны анализатору типов: IsA("X") or IsA("Y") он не сужает.
+if_same_then_else = "allow"
+# Линтер не знает Lerp и Cross у готовых констант и assert с одним аргументом; это проверяет luau-lsp.
+incorrect_standard_library_use = "allow"

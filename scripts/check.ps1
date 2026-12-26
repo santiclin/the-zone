@@ -1,4 +1,4 @@
-# Полная проверка: sourcemap -> параллельно типы сервера, типы клиента, юнит-тесты, сборка .rbxl
+# Полная проверка: sourcemap -> параллельно типы сервера, типы клиента, юнит-тесты, сборка .rbxl, линтер, форматтер
 # Запуск из корня репозитория:  powershell -File scripts/check.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -17,6 +17,14 @@ $jobs = @(
     @{ Name = 'tests'; Exe = 'lune.exe'; Args = @('run', 'tests/run.luau') },
     @{ Name = 'build'; Exe = 'rojo.exe'; Args = @('build', 'default.project.json', '--output', 'build/TheZone.rbxl') }
 )
+# Линтер и форматтер ставятся вручную: https://github.com/Kampfkarren/selene, https://github.com/JohnnyMorganz/StyLua
+$extra = @(
+    @{ Name = 'lint'; Exe = 'selene.exe'; Args = @('--display-style', 'quiet', 'ServerScriptService', 'ServerStorage', 'ReplicatedStorage', 'ReplicatedFirst', 'StarterPlayer') },
+    @{ Name = 'format'; Exe = 'stylua.exe'; Args = @('--check', '--output-format', 'Summary', 'ServerScriptService/ZoneServer', 'ServerStorage/ZoneServer', 'ReplicatedStorage/Zone/Shared', 'ReplicatedFirst', 'tests') }
+)
+foreach ($j in $extra) {
+    if (Test-Path (Join-Path $tools $j.Exe)) { $jobs += $j } else { Write-Host "== $($j.Name): нет .tools/$($j.Exe), пропущено" -ForegroundColor Yellow }
+}
 foreach ($j in $jobs) {
     $j.Out = Join-Path $logs "$($j.Name).out.log"
     $j.Err = Join-Path $logs "$($j.Name).err.log"

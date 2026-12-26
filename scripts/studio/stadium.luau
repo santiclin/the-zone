@@ -8,25 +8,7 @@ local rng = Random.new(1986)
 local Y = 12
 local X0, X1, Z0, Z1, EDGE = 466, 610, -1238, -1078, 22
 
--- 0. Сетки в библиотеку
-do
-	local model = game:GetService("InsertService"):LoadAsset(ASSET)
-	for _, p in model:GetDescendants() do
-		if p:IsA("MeshPart") and CEN[p.Name] then
-			local old = town:FindFirstChild(p.Name)
-			if old then old:Destroy() end
-			local c = p:Clone()
-			c:ClearAllChildren()
-			c.PivotOffset = CFrame.identity
-			c.CFrame = CF(CEN[p.Name]) * CFrame.Angles(0, math.pi, 0)
-			c.Anchored, c.CanCollide, c.CanTouch, c.CanQuery = true, false, false, false
-			c.CollisionFidelity = Enum.CollisionFidelity.Box
-			if p.Name == "Stand__Metal" or p.Name:find("^FloodMast") then c.RenderFidelity = Enum.RenderFidelity.Precise end -- упрощённая сетка теряет листы навеса
-			c.Parent = town
-		end
-	end
-end
-
+library(ASSET, { "Stand__Metal", "FloodMast" }) -- упрощённая сетка теряет листы навеса
 local A = fresh(R.Architecture.Town, "Stadium")
 
 -- 1. Земля: площадка на Y, склоны сглажены. Растения на площадке убираются, на склонах садятся на новую землю.

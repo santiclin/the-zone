@@ -2389,6 +2389,22 @@ local function wantedNear(sp: Spawner, position: Vector3): boolean
 	return false
 end
 
+local SPAWN_GAP = 2.5 -- от середины тела до стены, studs
+
+local function spawnWalls(): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	local skip: { Instance } = { folder }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(skip, p.Character)
+		end
+	end
+	params.FilterDescendantsInstances = skip
+	return params
+end
+
 local function spawnFrom(sp: Spawner)
 	-- место для отрядов фоновой симуляции точки карты не занимают
 	if AIService.count() >= A.MaxActiveNpcs - Config.ALife.MaxOnlineNpcs then
@@ -2401,7 +2417,12 @@ local function spawnFrom(sp: Spawner)
 	end
 	local angle = rng:NextNumber() * math.pi * 2
 	local r = rng:NextNumber() * math.min(sp.radius, 8)
-	local pos = center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+	local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local wall = Workspace:Raycast(center, dir * (r + SPAWN_GAP), spawnWalls())
+	if wall then -- метка в комнате: за стену не выносить
+		r = math.max(0, wall.Distance - SPAWN_GAP)
+	end
+	local pos = center + dir * r
 	local npc = AIService.spawn(sp.archetype, pos, {
 		faction = sp.faction,
 		spawner = sp,

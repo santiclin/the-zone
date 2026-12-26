@@ -1,6 +1,6 @@
 """Припять и ЧАЭС: здания, вывески, парк, электростанция. Каждая сетка: <Предмет>__<Материал>.
 Перед здания смотрит в -Y, основание на z = 0. Стены с проёмами, столкновения ставит Studio (scripts/studio/pripyat.luau, npp.luau).
-blender -b --factory-startup --python scripts/blender/town.py -- city|park|npp|wild"""
+blender -b --factory-startup --python scripts/blender/town.py -- city|park|npp|wild|stadium"""
 import sys, os, random
 sys.path.insert(0, os.path.dirname(__file__))
 from zonelib import *
@@ -511,6 +511,108 @@ if PART == "wild":
         for x in (-2.4, 2.4): bar(g, A(x, a), A(x, b_), .5); bar(g, A(x, a) + up * (1 - a * .6), A(x, b_) + up * (1 - b_ * .6), .4); bar(g, A(x, a), A(x, b_) + up * (1 - b_ * .6), .25)
         bar(g, A(-2.4, a), A(2.4, b_), .25); bar(g, A(2.4, b_), A(-2.4, b_), .25)
     bar(g, (0, 8, 40), (0, 8, 56), .9); bar(g, (0, 8, 56), A(0, .95), .2); tip = A(0, 1); bar(k("Rubber"), tip, tip - Vector((0, 0, 40)), .16); box(g, tip - Vector((0, 0, 41)), (2.4, 2.4, 3)); k.done()
+
+if PART == "stadium":
+    # трибуна 104 x 24, поле перед -Y; под рядами у задней стены раздевалки (пол на 0.6, открыты со стороны +Y)
+    rng = random.Random(77); k = K("Stand"); c = k("Concrete"); r_ = k("CorrodedMetal"); L, T0, RISE, STEP, ROWS = 104, 3.4, 1.2, 2, 10; AISLE = (-39, -13, 13, 39)
+    fw = Wall(k, (-L / 2, -12, 0), *FRONT, L, T0); fw.done()
+    m = c; m.face([Vector((-L / 2, -12, T0)), Vector((L / 2, -12, T0)), Vector((L / 2, -8, T0)), Vector((-L / 2, -8, T0))], Q)
+    for i in range(ROWS):
+        y, z = -8 + i * STEP, T0 + (i + 1) * RISE
+        m.face([Vector((-L / 2, y, z - RISE)), Vector((L / 2, y, z - RISE)), Vector((L / 2, y, z)), Vector((-L / 2, y, z))], Q)
+        m.face([Vector((-L / 2, y, z)), Vector((L / 2, y, z)), Vector((L / 2, y + STEP, z)), Vector((-L / 2, y + STEP, z))], Q)
+        xs = [-L / 2 + .6] + [v for a in AISLE for v in (a - 2, a + 2)] + [L / 2 - .6]
+        for a, b in zip(xs[::2], xs[1::2]):   # лавки: по две доски, часть сгнила
+            n = max(1, round((b - a) / 7.6)); w = (b - a) / n
+            for j in range(n):
+                x = a + w * (j + .5)
+                for q in (-.28, .28):
+                    if rng.random() < .8: box(k("WoodPlanks"), (x + rng.uniform(-.1, .1), y + 1.35 + q, z + .92 - (rng.random() < .1) * .5), (w - .3, .48, .16), (rng.uniform(-.05, .05), rng.uniform(-.02, .02), rng.uniform(-.02, .02)))
+                box(r_, (a + w * j + .5, y + 1.35, z + .42), (.18, .9, .84), skip=(0,))
+        for a in AISLE: box(c, (a, y - .5, z - RISE + .3), (3.6, 1, .6), skip=(0,))
+    zt = T0 + ROWS * RISE; m.face([Vector((-L / 2, 12, zt)), Vector((L / 2, 12, zt)), Vector((L / 2, 12, zt)) + Vector((0, 0, .02)), Vector((-L / 2, 12, zt)) + Vector((0, 0, .02))], Q)
+    for sx in (-1, 1):   # боковины ступенями
+        for i in range(-2, ROWS):
+            y0, y1, z = (-12, -8, T0) if i == -2 else (-8 + i * STEP, -8 + (i + 1) * STEP, T0 + (i + 1) * RISE)
+            if i == -1: continue
+            P = [Vector((sx * L / 2, y0, 0)), Vector((sx * L / 2, y1, 0)), Vector((sx * L / 2, y1, z)), Vector((sx * L / 2, y0, z))]; m.face(P if sx > 0 else P[::-1], Q)
+        for i in range(ROWS): box(c, (sx * (L / 2 - .2), -7 + i * STEP, T0 + (i + 1) * RISE + 1.1), (.7, 2, 2.4))
+    bk = Wall(k, (L / 2, 12, 0), *BACK, L, zt + 3.4)
+    for x in (22, 52, 82): bk.hole(x, 4.9, 5.2, 8.6, "open", 1)
+    for x in (6, 13, 31, 38, 45, 59, 66, 73, 91, 98): bk.hole(x, 6.6, 4.4, 3.4, "window", .8)
+    for x in range(7, 104, 9): bk.hole(x, 13.4, 5.6, 1.6, "open", .8)
+    bk.done(); seams(k, bk, [i * 8 for i in range(1, 13)], (10.6,)); iw = Wall(k, (-L / 2, 11.4, zt), *FRONT, L, 3.4); iw.done(); box(c, (0, 11.7, zt + 3.5), (L + .6, 1.4, .4))
+    for i in range(14):   # стойки и фермы навеса
+        x = -L / 2 + 1 + i * (L - 2) / 13; box(c, (x, 12.6, 15), (1, 1.2, 30)); A, B = Vector((x, 12.4, 29.4)), Vector((x, -10, 32.6)); up = Vector((0, 0, 2.4)); bar(r_, A, B, .34); bar(r_, A - up, B, .3); bar(r_, Vector((x, 12.2, 20)), Vector((x, 4, 28)), .3)
+        for j in range(6): t, u = j / 6, (j + 1) / 6; lo = lambda q: (A - up).lerp(B, q); bar(r_, A.lerp(B, t), lo(u), .16); bar(r_, A.lerp(B, u), lo(u), .16)
+    for y in (12, 7.6, 3.2, -1.2, -5.6, -10): z = 29.6 + (12.4 - y) / 22.4 * 3.2; bar(r_, (-L / 2, y, z), (L / 2, y, z), .26)
+    for i in range(26):
+        for j in range(5):
+            if rng.random() < .82: y = 10 - j * 4.4; box(k("Metal"), (-L / 2 + 2 + i * 4, y, 29.95 + (12.4 - y) / 22.4 * 3.2 + rng.uniform(0, .08)), (3.96, 4.5, .1), (-.142 + rng.uniform(-.02, .02), rng.choice((0, 0, .05, -.04)), 0))
+    box(k("Plaster"), (0, -10.6, 32.8), (60, .4, 3.4)); letters(k, "Metal", "АВАНГАРД", (0, -11, 31.5), 2.6, .3, 40)
+    for x in (-L / 2 + .3, *[v for a in AISLE for v in (a - 2, a + 2)], L / 2 - .3): bar(r_, (x, -11.8, T0), (x, -11.8, T0 + 2.6), .16)
+    xs = [-L / 2 + .3] + [v for a in AISLE for v in (a - 2, a + 2)] + [L / 2 - .3]
+    for a, b in zip(xs[::2], xs[1::2]):
+        for z in (1.4, 2.6): bar(r_, (a, -11.8, T0 + z), (b, -11.8, T0 + z), .14)
+    k.done()
+    k = K("Bleacher"); c = k("Concrete"); L = 40   # низкие ряды без навеса
+    for i in range(4):
+        y, z = -4 + i * 2, 1.4 + i * 1.1; box(c, (0, y + 1, z / 2), (L, 2, z), skip=(0,))
+        for j in range(5):
+            for q in (-.28, .28):
+                if rng.random() < .75: box(k("WoodPlanks"), (-L / 2 + 4 + j * 8, y + 1.2 + q, z + .8), (7.7, .48, .16), (rng.uniform(-.06, .06), rng.uniform(-.03, .03), 0))
+            for x in (.6, 7.4): box(k("CorrodedMetal"), (-L / 2 + j * 8 + x, y + 1.2, z + .36), (.18, .9, .72), skip=(0,))
+    k.done()
+    k = K("Goal"); g = k("Metal")   # ворота с рваной сеткой, поле в -Y
+    for x in (-10.5, 10.5): cyl(g, (x, 0, -.3), (x, 0, 7.2), .22, 10); bar(k("CorrodedMetal"), (x, 0, 7.1), (x, 2.4, 6.8), .12); bar(k("CorrodedMetal"), (x, 2.4, 6.8), (x, 6, 0), .12)
+    cyl(g, (-10.7, 0, 7.2), (10.7, 0, 7.2), .22, 10); bar(k("CorrodedMetal"), (-10.5, 2.4, 6.8), (10.5, 2.4, 6.8), .12); bar(k("CorrodedMetal"), (-10.5, 6, .1), (10.5, 6, .1), .12); n = k("Plaster")
+    pt = lambda x, t: Vector((x, 2.4 + 3.6 * t, 6.8 * (1 - t))) + Vector((0, -.5 * math.sin(t * 3.14), -.35 * math.sin(t * 3.14)))
+    torn = lambda x, t: (abs(x + 4) / 3.4) ** 2 + ((t - .55) / .3) ** 2 < 1
+    for i in range(29):
+        x = -10.5 + i * .75
+        for j in range(9):
+            if not torn(x, (j + .5) / 9): bar(n, pt(x, j / 9), pt(x, (j + 1) / 9), .05)
+    for j in range(1, 9):
+        for i in range(14):
+            if not torn(-9.75 + i * 1.5, j / 9): bar(n, pt(-10.5 + i * 1.5, j / 9), pt(-9 + i * 1.5, j / 9), .05)
+    k.done()
+    k = K("FloodMast"); g = k("CorrodedMetal"); HM = 62; w = lambda z: 3.4 - 2.2 * z / HM   # прожекторная мачта, лампы в -Y
+    for sx in (-1, 1):
+        for sy in (-1, 1): bar(g, (sx * w(0), sy * w(0), 0), (sx * w(HM), sy * w(HM), HM), .5); box(k("Concrete"), (sx * w(0), sy * w(0), .4), (1.8, 1.8, 1.4))
+    for i in range(9):
+        a, b = i / 9 * HM, (i + 1) / 9 * HM
+        for q in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))):
+            (x0, y0), (x1, y1) = q; bar(g, (x0 * w(a), y0 * w(a), a), (x1 * w(b), y1 * w(b), b), .2); bar(g, (x0 * w(b), y0 * w(b), b), (x1 * w(b), y1 * w(b), b), .2)
+    for z in range(1, HM, 2): bar(g, (-.7, w(z) + .25, z), (.7, w(z) + .25, z), .12)
+    for x in (-.7, .7): bar(g, (x, w(0) + .25, 0), (x, w(HM) + .25, HM), .14)
+    box(g, (0, 0, HM), (13, 4, .4)); [bar(g, (-6.4, -1.8, HM + z), (6.4, -1.8, HM + z), .24) for z in (1, 4, 7, 10)]; [bar(g, (x, -1.8, HM), (x, -1.8, HM + 11), .24) for x in (-6.4, 0, 6.4)]
+    for i in range(5):
+        for j in range(3):
+            if rng.random() < .86: p = Vector((-5.2 + i * 2.6, -2.3, HM + 2 + j * 3)); lathe(k("Metal"), p, p + Vector((0, -1.1, -.4)), ((0, .5), (1, 1.15)), 10); lathe(k("Glass"), p + Vector((0, -1.05, -.38)), p + Vector((0, -1.12, -.4)), ((0, 1.05), (1, 1.05)), 10)
+    k.done()
+    k = K("Scoreboard"); g = k("CorrodedMetal")
+    for x in (-13, 13): bar(g, (x, .8, 0), (x, .8, 21), 1); bar(g, (x, 7, 0), (x, .8, 17), .5)
+    box(k("Slate"), (0, 0, 15.5), (32, 1, 12)); [box(g, (0, -.1, z), (32.8, 1.4, .6)) for z in (9.4, 21.6)]; [box(g, (x, -.1, 15.5), (.6, 1.4, 12.6)) for x in (-16.2, 16.2)]
+    letters(k, "Plaster", "АВАНГАРД", (-7.6, -.6, 17.4), 1.7, .1, 13); letters(k, "Plaster", "ГОСТИ", (8.6, -.6, 17.4), 1.7, .1, 9); letters(k, "Plaster", "0", (-7.6, -.6, 11), 4.4, .1, 5); letters(k, "Plaster", "0", (8.6, -.6, 11), 4.4, .1, 5); letters(k, "Plaster", ":", (0, -.6, 11.4), 3.4, .1, 3); k.done()
+    k = K("StadiumGate"); c = k("Concrete"); r_ = k("CorrodedMetal")   # вход: пилоны, арка с буквами, кассы
+    for s_ in (-1, 1):
+        box(c, (s_ * 13, 0, 8.4), (3, 3.4, 16.8)); box(c, (s_ * 13, 0, 17), (3.8, 4.2, .6)); q = s_ * 21; w_ = Wall(k, (q - 6, -4, 0), *FRONT, 12, 9, "Plaster"); w_.hole(6, 5, 4.4, 3, "window", .5); w_.done()
+        Wall(k, (q + 6, 4, 0), *BACK, 12, 9, "Plaster").done(); Wall(k, (q - 6, 4, 0), *LEFT, 8, 9, "Plaster").done(); Wall(k, (q + 6, -4, 0), *RIGHT, 8, 9, "Plaster").done(); box(c, (q, 0, 9.4), (13.4, 9.6, .8)); letters(k, "Metal", "КАССА", (q, -4.2, 7.1), 1.1, .16, 8)
+        x = s_ * 11.2; lf = Matrix.Rotation(-s_ * (1.9 if s_ < 0 else .5), 3, "Z"); P = lambda a, z: Vector((x, 0, 0)) + lf @ Vector((-s_ * a, 0, z))   # створки
+        for z in (.6, 5, 9): bar(r_, P(0, z), P(10, z), .3)
+        for i in range(11): bar(r_, P(i, .6), P(i, 9 + math.sin(i / 10 * 3.14) * 1), .2)
+    for z in (14.4, 17.4): bar(r_, (-12, -.6, z), (12, -.6, z), .4)
+    for i in range(12): bar(r_, (-12 + i * 2, -.6, 14.4 if i % 2 else 17.4), (-10 + i * 2, -.6, 17.4 if i % 2 else 14.4), .2)
+    letters(k, "Metal", "СТАДИОН", (0, -1, 17.8), 3, .4, 22); letters(k, "Metal", "АВАНГАРД", (0, -1, 14.6), 2.4, .4, 21); k.done()
+    k = K("Dugout"); r_ = k("CorrodedMetal")   # скамейка запасных под навесом
+    P = [(3, 0), (3.1, 4), (2.4, 6.4), (.6, 7.8), (-1.6, 8)]
+    for i in range(9): x = -10 + i * 2.5; [bar(r_, (x, a[0], a[1]), (x, b[0], b[1]), .2) for a, b in zip(P, P[1:])]
+    for i in range(8):
+        for a, b in zip(P, P[1:]):
+            if rng.random() < .8: x = -10 + i * 2.5; q = k("Metal"); V = [Vector((x, a[0], a[1])), Vector((x + 2.5, a[0], a[1])), Vector((x + 2.5, b[0], b[1])), Vector((x, b[0], b[1]))]; q.face(V, Q); q.face([v + Vector((0, .06, .06)) for v in V[::-1]], Q)
+    for i in range(3): box(k("WoodPlanks"), (0, .9 + i * .55, 1.7), (19.4, .48, .18))
+    for x in (-8, 0, 8): box(r_, (x, 1.4, .8), (.3, 1.6, 1.6))
+    k.done()
 
 objs = [o for L in items.values() for o in L]; big = 0
 for o in objs:

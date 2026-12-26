@@ -222,5 +222,5 @@ mark(H, "Zone_MutantSpawn", "MutantSpawn_ResidentialSchool", CF(130, Y + 2, -100
 mark(H, "Zone_EventPoint", "EventPoint_ep_residential_square", CF(345, Y + 1.5, -1130), V3(6, 2, 6), { EventPointId = "ep_residential_square", RegionId = "residential_district" })
 local v = WORLD.WorldMarkers.Region_ResidentialDistrict
 v:SetAttribute("DisplayName", "Припять")
-v.Size, v.CFrame = V3(410, 180, 400), CF(255, 75, -1062)
+v.Size, v.CFrame = V3(570, 180, 400), CF(335, 75, -1062) -- вместе со стадионом (stadium.luau)
 return "Припять: растений " .. count .. ", деталей " .. #A:GetDescendants()

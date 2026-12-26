@@ -7,6 +7,7 @@ local BOXES = {
 	mil_armory_02 = { key = "key_mil_armory", loot = "locked_armory" },
 	lab_safe_01 = { key = "key_lab_safe", loot = "locked_lab" },
 	prip_store_01 = { key = "key_prip_store", loot = "locked_store" },
+	prip_stadium_01 = { key = "key_prip_stadium", loot = "locked_stadium" },
 	zaton_ship_01 = { key = "key_zaton_chest", loot = "locked_ship" },
 }
 local DOORS = {

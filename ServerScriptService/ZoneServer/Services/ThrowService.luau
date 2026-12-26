@@ -1,10 +1,11 @@
 --!strict
--- Метательные предметы: болт разряжает аномалию, граната взрывается по таймеру.
+-- Метательные предметы: болт разряжает аномалию, граната взрывается по таймеру. Здесь же летят снаряды гранатомётов.
 -- Клиент присылает только предмет и направление; полёт, взрыв и урон считает сервер.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Zone.Shared
 local Config = require(Shared.Config)
@@ -28,8 +29,14 @@ local ThrowService = {}
 local T = Config.Throwing
 local folder: Folder
 
-local function blast(player: Player, position: Vector3, stats: Types.ThrowableStats)
-	local damage, radius = stats.damage or 0, stats.radius or 0
+local function blast(
+	player: Player,
+	position: Vector3,
+	damage: number,
+	radius: number,
+	penetration: number,
+	source: string
+)
 	-- центр чуть выше земли, чтобы неровность пола не закрывала цель
 	local center = position + Vector3.new(0, 1, 0)
 	local npcFolder = Workspace:FindFirstChild("ZoneNpcs")
@@ -57,7 +64,7 @@ local function blast(player: Player, position: Vector3, stats: Types.ThrowableSt
 		local at = npc.root.Position
 		if reaches(at) then
 			local amount = damage * Throwing.blastFactor((at - center).Magnitude, radius)
-			local applied, killed = AIService.damage(npc, amount, "Bullet", attacker, T.BlastPenetration)
+			local applied, killed = AIService.damage(npc, amount, "Bullet", attacker, penetration)
 			table.insert(hits, {
 				position = at,
 				targetId = npc.id,
@@ -73,9 +80,9 @@ local function blast(player: Player, position: Vector3, stats: Types.ThrowableSt
 			local factor = Throwing.blastFactor((at - center).Magnitude, radius)
 			if factor > 0 and reaches(at) then
 				VitalsService.damage(s.player, damage * factor, "Bullet", {
-					source = "Граната",
+					source = source,
 					sourcePosition = center,
-					penetration = T.BlastPenetration,
+					penetration = penetration,
 				})
 			end
 		end
@@ -139,7 +146,135 @@ local function launch(player: Player, id: string, origin: Vector3, direction: Ve
 		local at = if part.Parent then part.Position else nil
 		part:Destroy()
 		if at and stats.kind == "Grenade" then
-			blast(player, at, stats)
+			blast(player, at, stats.damage or 0, stats.radius or 0, T.BlastPenetration, "Граната")
+		end
+	end)
+end
+
+-- Дым и огонь за ракетой. Картинки те же, что в Client/Fx.
+local function exhaust(part: BasePart)
+	local tail = Instance.new("Attachment")
+	tail.Position = Vector3.new(0, 0, part.Size.Z / 2)
+	tail.Orientation = Vector3.new(90, 0, 0)
+	tail.Parent = part
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxassetid://92007036909249"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(196, 190, 180), Color3.fromRGB(120, 118, 112))
+	smoke.Size = NumberSequence.new(0.7, 3.4)
+	smoke.Transparency = NumberSequence.new(0.35, 1)
+	smoke.Lifetime = NumberRange.new(0.7, 1.3)
+	smoke.Rate = 90
+	smoke.Speed = NumberRange.new(2, 5)
+	smoke.SpreadAngle = Vector2.new(14, 14)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.Parent = tail
+	local flame = Instance.new("ParticleEmitter")
+	flame.Texture = "rbxassetid://130758610459516"
+	flame.Color = ColorSequence.new(Color3.fromRGB(255, 232, 180), Color3.fromRGB(255, 130, 50))
+	flame.Size = NumberSequence.new(1.1, 0.2)
+	flame.Transparency = NumberSequence.new(0.1, 1)
+	flame.Lifetime = NumberRange.new(0.05, 0.09)
+	flame.Rate = 70
+	flame.LightEmission = 1
+	flame.LockedToPart = true
+	flame.Parent = tail
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 180, 100)
+	light.Range = 18
+	light.Brightness = 3
+	light.Parent = part
+end
+
+ThrowService.ARM = 8 -- ближе снаряд не взводится, поэтому в упор не стреляют
+local FLIGHT = 6 -- секунд, потом снаряд рвётся сам
+
+-- Мешает ли что-то сразу перед стволом.
+function ThrowService.blocked(origin: Vector3, direction: Vector3, ignore: { Instance }): boolean
+	local hit = Markers.raycast(origin, direction * ThrowService.ARM, ignore)
+	return hit ~= nil
+end
+
+-- Выстрел гранатомёта: видимое тело летит физикой, попадание сервер ищет лучом между кадрами.
+function ThrowService.fire(
+	player: Player,
+	weaponId: string,
+	name: string,
+	damage: number,
+	launch: Types.LaunchStats,
+	origin: Vector3,
+	direction: Vector3,
+	ignore: { Instance }
+)
+	local part = Instance.new("Part")
+	part.Name = "Shell_" .. launch.kind
+	part.Size = if launch.kind == "Rocket" then Vector3.new(0.29, 0.29, 1.4) else Vector3.new(0.14, 0.14, 0.3)
+	part.Color = Color3.fromRGB(70, 80, 55)
+	part.Material = Enum.Material.Metal
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CFrame = CFrame.lookAt(origin, origin + direction)
+	part:SetAttribute("Speed", launch.speed) -- по ним клиент сам ведёт видимый снаряд
+	part:SetAttribute("Gravity", launch.gravity)
+	-- вид снаряда: сетка магазина самого гранатомёта
+	local weapons = ReplicatedStorage.Zone:FindFirstChild("WorldAssets")
+	weapons = weapons and weapons:FindFirstChild("ViewWeapons")
+	local gun = weapons and weapons:FindFirstChild(weaponId)
+	local round = gun and gun:FindFirstChild("mag")
+	if round and round:IsA("BasePart") then
+		part.Transparency = 1
+		local look = round:Clone()
+		look.CFrame = part.CFrame * round.CFrame.Rotation
+		look.Anchored = false
+		look.Massless = true
+		look.Parent = part
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = part
+		weld.Part1 = look
+		weld.Parent = look
+	end
+	local center = Instance.new("Attachment")
+	center.Parent = part
+	local lift = Instance.new("VectorForce")
+	lift.Attachment0 = center
+	lift.RelativeTo = Enum.ActuatorRelativeTo.World
+	lift.ApplyAtCenterOfMass = true
+	lift.Parent = part
+	if launch.kind == "Rocket" then
+		exhaust(part)
+	end
+	part.Parent = folder
+	lift.Force = Vector3.yAxis * part.AssemblyMass * Workspace.Gravity * (1 - launch.gravity)
+	part:SetNetworkOwner(nil)
+	part.AssemblyLinearVelocity = direction * launch.speed
+
+	local skip = table.clone(ignore)
+	table.insert(skip, folder)
+	local last, deadline = origin, os.clock() + FLIGHT
+	local flying: RBXScriptConnection
+	flying = RunService.PostSimulation:Connect(function()
+		local alive = part.Parent ~= nil
+		local now = if alive then part.Position else last
+		local path = now - last
+		local hit = if path.Magnitude > 0.01 then Markers.raycast(last, path, skip) else nil
+		if hit or not alive or os.clock() > deadline then
+			flying:Disconnect()
+			part:Destroy()
+			blast(
+				player,
+				if hit then hit.Position + hit.Normal * 0.4 else now,
+				damage,
+				launch.radius,
+				launch.penetration,
+				name
+			)
+			return
+		end
+		last = now
+		-- нос смотрит по дуге
+		local velocity = part.AssemblyLinearVelocity
+		if velocity.Magnitude > 1 then
+			part.AssemblyAngularVelocity = part.CFrame.LookVector:Cross(velocity.Unit) * 20
 		end
 	end)
 end

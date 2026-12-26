@@ -95,9 +95,12 @@ return function(H)
 				end
 				if a.attack.weaponId then
 					mustItem(a.attack.weaponId, id)
-					if a.attack.rare then
-						mustItem(a.attack.rare.id, id)
+					local total = 0
+					for _, other in a.attack.rare or {} do
+						mustItem(other.id, id)
+						total += other.chance
 					end
+					expect(total < 0.6).toBe(true) -- чаще всего в руках обычный ствол
 				end
 			end
 			for _, t in { "BlindDog", "Pseudodog", "Flesh", "Boar", "Snork", "Bloodsucker", "Controller", "Gnawer" } do
@@ -218,6 +221,24 @@ return function(H)
 					if not Factions.exists(f) then
 						error("quest " .. id .. " bad reward faction " .. f)
 					end
+				end
+			end
+		end)
+
+		it("rare guns are drawn by their own chances", function()
+			local attack =
+				{ weaponId = "smg_kestrel", rare = { { id = "a", chance = 0.2 }, { id = "b", chance = 0.1 } } }
+			expect(Npcs.pickWeapon(attack, 0.1)).toBe("a")
+			expect(Npcs.pickWeapon(attack, 0.25)).toBe("b")
+			expect(Npcs.pickWeapon(attack, 0.31)).toBe("smg_kestrel")
+			expect(Npcs.pickWeapon({}, 0)).toBe(nil)
+		end)
+
+		it("every item has a picture in the atlas", function()
+			local Art = H.module("ReplicatedStorage.Zone.Client.Art")
+			for id in Items.all() do
+				if not Art.has(id) then
+					error("no icon for " .. id)
 				end
 			end
 		end)

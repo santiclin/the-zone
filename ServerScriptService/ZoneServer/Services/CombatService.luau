@@ -23,6 +23,7 @@ local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
 local VitalsService = require(script.Parent.VitalsService)
 local AIService = require(script.Parent.AIService)
+local ThrowService = require(script.Parent.ThrowService)
 
 type Session = PlayerService.Session
 
@@ -111,6 +112,11 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 		notifyThrottled(s, "broken", "Danger", "Оружие сломано — нужен ремонт")
 		return
 	end
+	local launch = weapon.launch
+	if launch and ThrowService.blocked(originVec, dirVec, charactersToIgnore(s)) then
+		notifyThrottled(s, "close", "Warning", "Слишком близко: посечёт самого")
+		return
+	end
 	s.lastShot = now
 	if rng:NextNumber() < Combat.jamChance(item.condition) * Upgrades.jam(item.upgrades) then
 		s.jammed[item.uid] = true
@@ -130,6 +136,17 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 		spread *= Config.Movement.CrouchSpreadMultiplier
 	end
 	local ignore = charactersToIgnore(s)
+	if launch then
+		local dir = spreadDirection(dirVec, spread)
+		local damage = weapon.damage
+			* (if ammo then ammo.damageMultiplier else 1)
+			* Combat.conditionDamageFactor(item.condition)
+		s.lastNoise = now
+		AIService.noise(originVec, C.NoiseRadiusShot * (weapon.noise or 1), player)
+		Net.sendAllExcept(player, "ShotFired", s.character, originVec, {}, def.id)
+		ThrowService.fire(player, def.id, def.name, damage, launch, originVec, dir, ignore)
+		return
+	end
 	local hits: { Types.HitInfo } = {}
 	local endpoints: { Vector3 } = {}
 	local pellets = weapon.pellets or 1

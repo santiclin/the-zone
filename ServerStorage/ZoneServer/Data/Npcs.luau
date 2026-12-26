@@ -1,6 +1,8 @@
 --!strict
 -- Архетипы NPC и мутантов. Все существа оригинальные.
 
+export type RareGun = { id: string, chance: number }
+
 export type AttackDef = {
 	kind: "Melee" | "Ranged",
 	damage: number,
@@ -10,7 +12,7 @@ export type AttackDef = {
 	accuracy: number?, -- 0..1 для дальнего боя
 	pellets: number?,
 	weaponId: string?, -- для визуала (ShotFired)
-	rare: { id: string, chance: number }?, -- изредка в руках другой ствол, он же остаётся на теле
+	rare: { RareGun }?, -- изредка в руках другой ствол, он же остаётся на теле
 	windup: number?, -- задержка перед ударом
 	slam: number?, -- удар по земле: достаёт всех, кто стоит на ней в этом радиусе
 }
@@ -246,6 +248,7 @@ add({
 		cooldown = 0.35,
 		accuracy = 0.55,
 		weaponId = "rifle_kvr",
+		rare = { { id = "rifle_tr301", chance = 0.15 }, { id = "rifle_vintar", chance = 0.05 } },
 	},
 	protection = { Bullet = 0.2 },
 	lootTable = "corpse_drifter_rich",
@@ -326,6 +329,7 @@ add({
 		cooldown = 0.55,
 		accuracy = 0.32,
 		weaponId = "pistol_vektor",
+		rare = { { id = "pistol_hawk", chance = 0.08 }, { id = "rifle_aks74u", chance = 0.06 } },
 	},
 	lootTable = "corpse_scavenger",
 	fleeHealth = 0.2,
@@ -353,7 +357,7 @@ add({
 		cooldown = 1.2,
 		accuracy = 0.5,
 		weaponId = "shotgun_hound",
-		rare = { id = "shotgun_chaser", chance = 0.2 },
+		rare = { { id = "shotgun_chaser", chance = 0.2 }, { id = "rifle_aks74u", chance = 0.15 } },
 	},
 	protection = { Bullet = 0.1 },
 	lootTable = "corpse_scavenger",
@@ -380,7 +384,11 @@ add({
 		cooldown = 0.3,
 		accuracy = 0.5,
 		weaponId = "rifle_kvr",
-		rare = { id = "rifle_val", chance = 0.1 },
+		rare = {
+			{ id = "rifle_val", chance = 0.1 },
+			{ id = "mg_pkm", chance = 0.08 },
+			{ id = "rifle_tr301", chance = 0.12 },
+		},
 	},
 	protection = { Bullet = 0.25 },
 	lootTable = "corpse_military",
@@ -408,6 +416,7 @@ add({
 		cooldown = 0.3,
 		accuracy = 0.5,
 		weaponId = "rifle_val",
+		rare = { { id = "mg_pkm", chance = 0.25 }, { id = "rifle_vintar", chance = 0.15 } },
 	},
 	protection = { Bullet = 0.4 },
 	lootTable = "corpse_exo",
@@ -491,6 +500,17 @@ function Npcs.pickLook(looks: { string }?, used: { [string]: number }, roll: (nu
 		end
 	end
 	return rare[roll(#rare)]
+end
+
+-- Ствол для нового NPC. roll от 0 до 1: сначала редкие по своим шансам, иначе обычный.
+function Npcs.pickWeapon(attack: AttackDef, roll: number): string?
+	for _, other in (attack.rare or {}) :: { RareGun } do
+		if roll < other.chance then
+			return other.id
+		end
+		roll -= other.chance
+	end
+	return attack.weaponId
 end
 
 function Npcs.get(id: string): Archetype?

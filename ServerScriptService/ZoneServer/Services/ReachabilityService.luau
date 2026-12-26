@@ -71,8 +71,8 @@ local function collect(): Reachability.WorldInfo
 			loot(a.lootTable)
 			if a.attack.weaponId then
 				item(a.attack.weaponId) -- оружие забирают с тела
-				if a.attack.rare then
-					item(a.attack.rare.id)
+				for _, other in (a.attack.rare or {}) :: { Npcs.RareGun } do
+					item(other.id)
 				end
 			end
 		end

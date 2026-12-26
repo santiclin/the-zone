@@ -456,8 +456,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	if asset then
 		prepareAsset(model, root)
 		if a.kind == "Human" then
-			local rare = a.attack.rare
-			Rig.giveWeapon(model, root, if rare and rng:NextNumber() < rare.chance then rare.id else a.attack.weaponId)
+			Rig.giveWeapon(model, root, Npcs.pickWeapon(a.attack, rng:NextNumber()))
 		end
 	end
 	nextId += 1

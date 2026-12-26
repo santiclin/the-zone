@@ -87,6 +87,8 @@ tables.factory_industrial = {
 		e("loot_scrap", 2, 4, 8),
 		e("ammo_545", 15, 30, 6),
 		e("smg_kestrel", 1, 1, 2, { 0.3, 0.8 }),
+		e("rifle_aks74u", 1, 1, 1, { 0.3, 0.7 }),
+		e("ammo_45", 8, 16, 2),
 		e("helmet_gasmask", 1, 1, 3, { 0.5, 0.9 }),
 		e("med_kit", 1, 1, 4),
 	},
@@ -99,6 +101,9 @@ tables.military_armory = {
 		e("ammo_762", 10, 20, 4),
 		e("rifle_kvr", 1, 1, 3, { 0.4, 0.9 }),
 		e("ammo_939", 10, 20, 2),
+		e("ammo_556", 20, 40, 4),
+		e("rifle_aks74u", 1, 1, 2, { 0.4, 0.9 }),
+		e("ammo_vog", 1, 3, 2),
 		e("helmet_combat", 1, 1, 3, { 0.5, 1 }),
 		e("armor_garrison", 1, 1, 1, { 0.4, 0.8 }),
 		e("med_kit_army", 1, 1, 5),
@@ -127,6 +132,7 @@ tables.residential_apartment = {
 		e("med_kit", 1, 1, 4),
 		e("med_antirad", 1, 1, 4),
 		e("ammo_9x18", 10, 20, 4),
+		e("ammo_45", 8, 16, 2),
 		e("loot_scrap", 1, 2, 5),
 	},
 }
@@ -141,6 +147,7 @@ tables.lab_classified = {
 		e("art_stormheart", 1, 1, 1),
 		e("ammo_762", 10, 20, 4),
 		e("ammo_939", 10, 25, 4),
+		e("ammo_gauss", 2, 4, 1),
 	},
 }
 
@@ -149,6 +156,13 @@ tables.central_legendary = {
 	entries = {
 		e("dmr_lance", 1, 1, 2, { 0.6, 1 }),
 		e("rifle_val", 1, 1, 2, { 0.6, 1 }),
+		e("rifle_gauss", 1, 1, 0.6, { 0.4, 0.8 }),
+		e("rifle_vintar", 1, 1, 1.5, { 0.6, 1 }),
+		e("launcher_rg6", 1, 1, 1, { 0.6, 1 }),
+		e("ammo_gauss", 3, 8, 3),
+		e("ammo_vog", 2, 5, 3),
+		e("ammo_og7", 1, 2, 2),
+		e("ammo_556", 30, 60, 3),
 		e("ammo_939", 20, 40, 5),
 		e("armor_hazmat", 1, 1, 2, { 0.7, 1 }),
 		e("armor_exo", 1, 1, 0.3, { 0.4, 0.7 }), -- около 4 % на ящик
@@ -172,6 +186,9 @@ tables.locked_armory = {
 	},
 	entries = {
 		e("rifle_val", 1, 1, 2, { 0.6, 0.9 }),
+		e("mg_pkm", 1, 1, 1.5, { 0.6, 0.9 }),
+		e("launcher_rg6", 1, 1, 1, { 0.6, 0.9 }),
+		e("ammo_vog", 3, 6, 3),
 		e("ammo_939", 20, 40, 3),
 		e("mod_sight", 1, 1, 3),
 		e("mod_drum", 1, 1, 3),
@@ -224,6 +241,23 @@ tables.locked_lab = {
 	},
 }
 
+-- Схрон под трибунами стадиона: туда идут за гаусс-пушкой.
+tables.locked_stadium = {
+	rolls = { 2, 3 },
+	guaranteed = {
+		e("rifle_gauss", 1, 1, 1, { 0.7, 0.9 }),
+		e("ammo_gauss", 8, 12, 1),
+		e("med_kit_army", 1, 2, 1),
+	},
+	entries = {
+		e("ammo_vog", 3, 6, 3),
+		e("ammo_og7", 1, 2, 2),
+		e("ammo_762", 30, 60, 3),
+		e("art_nightstar", 1, 1, 1),
+		e("med_antirad", 2, 3, 3),
+	},
+}
+
 tables.medical_box = {
 	rolls = { 1, 3 },
 	entries = {
@@ -247,6 +281,9 @@ tables.supply_drop = {
 	entries = {
 		e("ammo_545", 30, 60, 8),
 		e("ammo_762", 10, 20, 5),
+		e("ammo_556", 30, 60, 5),
+		e("ammo_vog", 2, 4, 3),
+		e("ammo_og7", 1, 1, 1),
 		e("med_antirad", 1, 2, 8),
 		e("food_canned", 2, 3, 6),
 		e("drink_water", 2, 3, 6),
@@ -295,7 +332,13 @@ tables.corpse_drifter = {
 
 tables.corpse_drifter_rich = {
 	rolls = { 1, 3 },
-	entries = { e("ammo_545", 10, 25, 8), e("med_kit", 1, 1, 4), e("food_canned", 1, 1, 4), e("med_antirad", 1, 1, 2) },
+	entries = {
+		e("ammo_545", 10, 25, 8),
+		e("ammo_556", 10, 25, 3),
+		e("med_kit", 1, 1, 4),
+		e("food_canned", 1, 1, 4),
+		e("med_antirad", 1, 1, 2),
+	},
 }
 
 tables.corpse_scavenger = {
@@ -303,6 +346,7 @@ tables.corpse_scavenger = {
 	entries = {
 		e("ammo_9x18", 6, 18, 8),
 		e("ammo_12g", 3, 8, 5),
+		e("ammo_45", 5, 10, 1),
 		e("drink_spirit", 1, 1, 4),
 		e("loot_scrap", 1, 2, 3),
 	},
@@ -312,6 +356,7 @@ tables.corpse_military = {
 	rolls = { 1, 3 },
 	entries = {
 		e("ammo_545", 15, 30, 10),
+		e("ammo_556", 10, 20, 3),
 		e("med_kit_army", 1, 1, 3),
 		e("helmet_combat", 1, 1, 1, { 0.3, 0.7 }),
 	},
@@ -321,6 +366,7 @@ tables.corpse_exo = {
 	rolls = { 2, 3 },
 	entries = {
 		e("ammo_939", 15, 30, 8),
+		e("ammo_762", 15, 30, 3),
 		e("med_kit_army", 1, 2, 6),
 		e("med_antirad", 1, 1, 3),
 		e("drink_energy", 1, 2, 4),

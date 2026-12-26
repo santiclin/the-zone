@@ -20,6 +20,24 @@ return function(H)
 			expect(Throwing.signal(0, 60)).toBe(1)
 		end)
 
+		it("launchers fire one shell that the server can fly and blast", function()
+			local seen = 0
+			for id, def in Items.all() do
+				local w = def.weapon
+				if w and w.launch then
+					seen += 1
+					local l = w.launch
+					if not (l.speed > 0 and l.radius > 0 and l.gravity >= 0 and w.damage > 0 and w.magazine > 0) then
+						error("bad launcher " .. id)
+					end
+					if w.automatic or w.pellets then
+						error("launcher must fire single shells " .. id)
+					end
+				end
+			end
+			expect(seen).toBe(2)
+		end)
+
 		it("throwable items are complete", function()
 			local kinds = {}
 			for id, def in Items.all() do

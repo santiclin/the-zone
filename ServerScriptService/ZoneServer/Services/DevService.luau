@@ -391,8 +391,29 @@ local function command(player: Player, text: string)
 	elseif cmd == "/squad" then
 		local ok = require(Services.ALifeService).place(args[2] or "", args[3] or "", tonumber(args[4]) or 0, tonumber(args[5]) or 1)
 		PlayerService.notify(player, if ok then "Info" else "Warning", if ok then "Отряд переставлен" else "Нет такого отряда или региона", 4)
+	elseif cmd == "/crowd" then
+		-- толпа вокруг игрока до предела MaxActiveNpcs: проверка нагрузки
+		local AIService = require(Services.AIService)
+		local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
+		local kinds = { "mut_gnawer", "bandit_scout", "rookie_drifter", "mut_gnawer", "veteran_drifter" }
+		local root = s.root
+		local made = 0
+		for i = 1, tonumber(args[2]) or 50 do
+			local a = Npcs.get(kinds[i % #kinds + 1])
+			local angle, far = i * 2.4, 40 + (i * 37) % 160
+			if root and a and AIService.spawn(a, root.Position + Vector3.new(math.cos(angle) * far, 0, math.sin(angle) * far), { radius = 40, fromSky = true }) then
+				made += 1
+			end
+			if i % 5 == 0 then
+				task.wait()
+			end
+		end
+		print(("[Zone] толпа: добавлено %d, всего NPC %d"):format(made, AIService.count()))
+	elseif cmd == "/load" then
+		local l = require(Services.AIService).load()
+		print(("[Zone] нагрузка: NPC %d, шаг ИИ %.2f мс в среднем, %.2f мс худший, шагов %d"):format(l.npcs, l.average, l.worst, l.ticks))
 	elseif cmd == "/help" then
-		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id", 10)
+		PlayerService.notify(player, "Info", "/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id, /crowd n, /load", 10)
 	end
 end
 

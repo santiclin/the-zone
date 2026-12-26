@@ -90,6 +90,7 @@ return function(H)
 			end
 		end)
 
+		local p0 = Profile.new(0)
 		it("detects a profile from a newer build and migrates the old one", function()
 			local p = Profile.new(0)
 			expect(Profile.isNewer(p)).toBe(false)
@@ -97,6 +98,30 @@ return function(H)
 			expect(Profile.isNewer(p)).toBe(true)
 			expect(Profile.isNewer(nil)).toBe(false)
 			expect(Profile.sanitize({ version = 1, playTime = 7 }, Quests.get, 1).playTime).toBe(7)
+		end)
+
+		it("every older version loads without losses", function()
+			for version = 1, p0.version - 1 do
+				local raw: any = Profile.new(0)
+				raw.version = version
+				raw.points = nil
+				raw.inventory.money = 1234
+				raw.quests.completed.story_01_first_steps = 1
+				raw.kills = { rookie_stalker = 2, rookie_drifter = 1 }
+				local count = 0
+				for _ in raw.inventory.items do
+					count += 1
+				end
+				local p = Profile.sanitize(raw, Quests.get, 1)
+				expect(p.version).toBe(p0.version)
+				expect(p.inventory.money).toBe(1234)
+				expect(p.kills.rookie_drifter).toBe(3)
+				for _ in p.inventory.items do
+					count -= 1
+				end
+				expect(count).toBe(0)
+				expect(p.inventory.equipment.Secondary ~= nil).toBe(true)
+			end
 		end)
 
 		it("ending and squads survive a save, junk does not", function()

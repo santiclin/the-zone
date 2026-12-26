@@ -75,6 +75,10 @@ local migrations: { [number]: (any) -> any } = {
 	[2] = function(raw)
 		return raw
 	end,
+	-- 3 → 4: необязательные upgrades у предметов и points. Без них всё как прежде
+	[3] = function(raw)
+		return raw
+	end,
 }
 
 -- Прежние id архетипов в счётчике убийств.

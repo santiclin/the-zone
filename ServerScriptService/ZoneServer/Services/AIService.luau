@@ -176,6 +176,14 @@ local rng = Random.new()
 type Noise = { position: Vector3, radius: number, player: Player, time: number }
 local noises: { Noise } = {}
 
+-- Сколько занимает один шаг ИИ (для проверки нагрузки): среднее и худшее с прошлого вопроса, мс.
+local spent, worst, ticks = 0, 0, 0
+function AIService.load(): { npcs: number, average: number, worst: number, ticks: number }
+	local out = { npcs = AIService.count(), average = spent / math.max(1, ticks) * 1000, worst = worst * 1000, ticks = ticks }
+	spent, worst, ticks = 0, 0, 0
+	return out
+end
+
 function AIService.count(): number
 	local n = 0
 	for _ in npcs do
@@ -2618,6 +2626,10 @@ function AIService.start()
 			end
 			updateSleep()
 			updateSpawners(now)
+			local took = os.clock() - now
+			spent += took
+			worst = math.max(worst, took)
+			ticks += 1
 		end
 	end)
 end

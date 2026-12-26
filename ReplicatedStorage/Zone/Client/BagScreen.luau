@@ -4,6 +4,7 @@ local W=require(script.Parent.Widgets)
 local Art=require(script.Parent.Art)
 local Card=require(script.Parent.ItemCard)
 local Data=require(script.Parent.MockData)
+local Items=require(script.Parent.Parent.Shared.Items)
 local Types=require(script.Parent.ScreenTypes)
 local O=UDim2.fromOffset
 local lastTap=0
@@ -30,7 +31,7 @@ local function actions(c:Types.Ctx,k:number,item:Data.Item):{Types.Action}
 			local half=math.floor(count/2)
 			table.insert(out,{text="Отделить "..half,fn=function() c.request("split",k,half) end})
 		end
-		if not item.worn then
+		if not item.worn and not Items.isKey(item.id or "") then
 			local token="drop:"..item.uid
 			local sure=c.asked(token)
 			table.insert(out,{text=if sure then "Точно выбросить?" else "Выбросить 1 шт.",primary=sure,fn=function()

@@ -1,5 +1,5 @@
 """Карта КПК из шести кадров сверху: art/ui/map/t0..t5.jpg -> art/ui/map.png, art/ui/map/0..5.png, art/ui/map/all.png
-Съёмка (Studio, Edit, без тумана и облаков, 13:00): камера на y=3114, FOV 13.82, смотрит вниз, верх кадра к +Z;
+Съёмка (Studio, Edit, без тумана, облаков и эффектов кадра, 13:00): камера на y=3114, FOV 13.82, смотрит вниз, верх кадра к +Z;
 центры x = -400, 400; z = -1433.3, -700, 33.3. Кадр по высоте 750 stud. Нужны numpy и Pillow."""
 import numpy as np
 from PIL import Image, ImageFilter
@@ -27,10 +27,10 @@ for i in range(6):
     box = ((im.width - w) / 2, (im.height - h) / 2, (im.width + w) / 2, (im.height + h) / 2)
     full.paste(im.resize((TW, TH), Image.LANCZOS, box=box), (i % 2 * TW, i // 2 * TH))
 m = np.asarray(full).astype(float) / 255
-water = (m[..., 2] > m[..., 0] + 0.03) & (m[..., 2] > 0.25) & (m[..., 1] > m[..., 0] + 0.02)
+water = (m[..., 1] > m[..., 0] + 0.03) & (m[..., 1] > m[..., 2] + 0.02) & (m.mean(2) < 0.36)
 water = blur(water.astype(float), 5) > 0.75
 lum = m.mean(2); paper = np.array((0.60, 0.565, 0.43)); ink = np.array((0.15, 0.16, 0.12))
-t = np.clip((lum - 0.16) / 0.36, 0, 1) ** 0.85; base = ink + (paper - ink) * t[..., None]; base = base * 0.72 + m * 0.42
+t = np.clip((lum - 0.16) / 0.36, 0, 1) ** 0.85; base = ink + (paper - ink) * t[..., None]; base = base * 0.72 + (lum[..., None] + (m - lum[..., None]) * 0.4) * 0.42
 rng = np.random.default_rng(3)
 n1 = blur(rng.normal(0, 1, (H, W)), 22); n1 /= n1.std(); n2 = blur(rng.normal(0, 1, (H, W)), 1); n2 /= n2.std()
 base *= (1 + 0.05 * n1 + 0.03 * n2)[..., None]

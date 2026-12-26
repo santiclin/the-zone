@@ -62,6 +62,8 @@ end
 
 -- ============================================================ артефакты
 
+local HOVER = 0.8 -- высота артефакта над полом
+
 local function createPickup(itemId: string, position: Vector3, onTaken: () -> ()): Instance
 	local def = Items.get(itemId)
 	local holder: Instance
@@ -145,7 +147,8 @@ local function spawnAtPoint(p: ArtifactPoint, multiplier: number)
 	local itemId = Anomalies.rollArtifact(def, p.tier, rand)
 	local pos = Markers.position(p.inst)
 	if itemId and pos then
-		p.artifact = createPickup(itemId, pos, function()
+		-- метки стоят на разной высоте: ставим на пол под ними
+		p.artifact = createPickup(itemId, Markers.floor(pos, { folder }) + Vector3.new(0, HOVER, 0), function()
 			p.artifact = nil
 			p.nextRoll = os.clock() + p.respawn
 		end)
@@ -170,7 +173,7 @@ local function spawnAtAnomaly(a: Anomaly, multiplier: number)
 	local angle = rand() * math.pi * 2
 	local r = a.radius * (0.3 + 0.4 * rand())
 	local pos = Markers.floor(center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r), { folder })
-	a.artifact = createPickup(itemId, pos + Vector3.new(0, 0.8, 0), function()
+	a.artifact = createPickup(itemId, pos + Vector3.new(0, HOVER, 0), function()
 		a.artifact = nil
 		a.nextArtifactRoll = os.clock() + 600
 	end)

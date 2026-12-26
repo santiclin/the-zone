@@ -24,7 +24,11 @@ local defs: { [string]: AnomalyDef } = {
 		damage = 30,
 		radius = 6,
 		cooldown = 3,
-		artifacts = { { id = "art_cinder", minTier = 1, weight = 6 }, { id = "art_shellstone", minTier = 3, weight = 2 } },
+		artifacts = {
+			{ id = "art_cinder", minTier = 1, weight = 6 },
+			{ id = "art_droplet", minTier = 2, weight = 4 },
+			{ id = "art_shellstone", minTier = 3, weight = 2 },
+		},
 	},
 	Arc = {
 		id = "Arc",
@@ -34,7 +38,7 @@ local defs: { [string]: AnomalyDef } = {
 		damage = 40,
 		radius = 7,
 		cooldown = 4,
-		artifacts = { { id = "art_stormheart", minTier = 2, weight = 3 }, { id = "art_cinder", minTier = 1, weight = 2 } },
+		artifacts = { { id = "art_battery", minTier = 1, weight = 5 }, { id = "art_stormheart", minTier = 2, weight = 3 } },
 	},
 	Gravity = {
 		id = "Gravity",
@@ -45,7 +49,11 @@ local defs: { [string]: AnomalyDef } = {
 		radius = 8,
 		cooldown = 5,
 		impulse = -70,
-		artifacts = { { id = "art_shellstone", minTier = 1, weight = 4 }, { id = "art_moonglass", minTier = 3, weight = 2 } },
+		artifacts = {
+			{ id = "art_twist", minTier = 1, weight = 5 },
+			{ id = "art_shellstone", minTier = 1, weight = 3 },
+			{ id = "art_goldfish", minTier = 3, weight = 2 },
+		},
 	},
 	Shockwave = {
 		id = "Shockwave",
@@ -56,7 +64,7 @@ local defs: { [string]: AnomalyDef } = {
 		radius = 6,
 		cooldown = 3,
 		impulse = 110,
-		artifacts = { { id = "art_shellstone", minTier = 1, weight = 1 } },
+		artifacts = { { id = "art_shellstone", minTier = 1, weight = 2 }, { id = "art_nightstar", minTier = 2, weight = 3 } },
 	},
 	Acid = {
 		id = "Acid",
@@ -66,7 +74,7 @@ local defs: { [string]: AnomalyDef } = {
 		damage = 9,
 		radius = 6,
 		cooldown = 0,
-		artifacts = { { id = "art_veinroot", minTier = 1, weight = 5 } },
+		artifacts = { { id = "art_veinroot", minTier = 1, weight = 5 }, { id = "art_bubble", minTier = 2, weight = 2 } },
 	},
 	Psi = {
 		id = "Psi",
@@ -77,7 +85,7 @@ local defs: { [string]: AnomalyDef } = {
 		radius = 14,
 		cooldown = 0,
 		staminaDrain = 6,
-		artifacts = { { id = "art_moonglass", minTier = 1, weight = 3 } },
+		artifacts = { { id = "art_moonglass", minTier = 1, weight = 5 }, { id = "art_soul", minTier = 4, weight = 2 } },
 	},
 	Radiation = {
 		id = "Radiation",

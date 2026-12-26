@@ -59,6 +59,20 @@ return function(H)
 			expect(r.damage.Radiation).toBeGreaterThan(3)
 		end)
 
+		it("worn artifacts stop natural decay until something absorbs their radiation", function()
+			local function worn(rad)
+				local s = Survival.newStats()
+				s.radiation = 50
+				local art = table.clone(ctx().artifacts)
+				art.radiationPerSecond = rad
+				Survival.tick(s, 10, ctx({ artifacts = art }))
+				return s.radiation
+			end
+			expect(worn(0.3)).toBeNear(53, 1e-6)
+			expect(worn(0)).toBeNear(50 - 10 * Config.Survival.RadiationDecayPerSecond, 1e-6)
+			expect(worn(-0.1)).toBeNear(50 - 10 * (Config.Survival.RadiationDecayPerSecond + 0.1), 1e-6)
+		end)
+
 		it("bleeding damages and decays; consumables stop it", function()
 			local s = Survival.newStats()
 			s.bleeding = 4
@@ -163,6 +177,7 @@ return function(H)
 			expect(Combat.mitigate(100, "Bullet", { Bullet = 0.5 }, 0)).toBeNear(50, 1e-6)
 			expect(Combat.mitigate(100, "Bullet", { Bullet = 0.5 }, 0.5)).toBeNear(75, 1e-6)
 			expect(Combat.mitigate(100, "Fire", { Bullet = 0.5 }, 0)).toBeNear(100, 1e-6)
+			expect(Combat.mitigate(100, "Electric", { Electric = -0.1 }, 0)).toBeNear(110, 1e-6)
 		end)
 		it("fire rate and jams", function()
 			expect(Combat.canFire(0, 0.05, 600)).toBeFalsy()

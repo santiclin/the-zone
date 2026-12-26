@@ -74,7 +74,7 @@ function Combat.mitigate(damage: number, damageType: string, protection: Types.P
 	if damageType == "Bullet" then
 		p *= 1 - math.clamp(penetration or 0, 0, 1)
 	end
-	return damage * (1 - math.clamp(p, 0, 0.95))
+	return damage * (1 - math.clamp(p, -0.5, 0.95)) -- ниже нуля: артефакт делает хуже
 end
 
 -- Удар по земле: рядом в полную силу, к краю слабее. Кто в воздухе, того не задевает.

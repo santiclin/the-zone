@@ -163,6 +163,8 @@ tables.central_legendary = {
 		e("art_stormheart", 1, 1, 3),
 		e("art_moonglass", 1, 1, 3),
 		e("art_shellstone", 1, 1, 3),
+		e("art_soul", 1, 1, 1),
+		e("art_goldfish", 1, 1, 1),
 		e("ammo_762", 20, 40, 6),
 		e("med_kit_army", 2, 3, 6),
 	},

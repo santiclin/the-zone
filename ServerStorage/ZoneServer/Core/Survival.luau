@@ -100,7 +100,9 @@ function Survival.tick(stats: SurvivalStats, dt: number, ctx: Context): TickResu
 
 	-- радиация
 	local incoming = ctx.environmentRadiation * (1 - math.clamp(ctx.radiationProtection, 0, 1))
-	local delta = incoming + art.radiationPerSecond - S.RadiationDecayPerSecond - ctx.safeRadClear
+	-- пока надетые артефакты в сумме излучают, доза сама не выходит: нужен артефакт-поглотитель или антирад
+	local decay = if art.radiationPerSecond > 0 then 0 else S.RadiationDecayPerSecond
+	local delta = incoming + art.radiationPerSecond - decay - ctx.safeRadClear
 	stats.radiation = math.clamp(stats.radiation + delta * dt, 0, S.MaxRadiation)
 	if stats.radiation > S.RadiationDamageThreshold then
 		local severity = (stats.radiation - S.RadiationDamageThreshold) / (S.MaxRadiation - S.RadiationDamageThreshold)

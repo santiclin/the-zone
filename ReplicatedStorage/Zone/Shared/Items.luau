@@ -551,7 +551,7 @@ add({
 	basePrice = 1500,
 	maxStack = 1,
 	hasCondition = false,
-	artifact = { healthPerSecond = 0.15, radiationPerSecond = 0.6, protection = { Fire = 0.1 } },
+	artifact = { healthPerSecond = 0.15, radiationPerSecond = 0.3, protection = { Fire = 0.1 } },
 })
 
 add({
@@ -564,7 +564,7 @@ add({
 	basePrice = 3200,
 	maxStack = 1,
 	hasCondition = false,
-	artifact = { protection = { Bullet = 0.12, Claw = 0.1 }, carryWeight = -3, radiationPerSecond = 0.4 },
+	artifact = { protection = { Bullet = 0.12, Claw = 0.1 }, carryWeight = -3, radiationPerSecond = 0.25 },
 })
 
 add({
@@ -590,7 +590,7 @@ add({
 	basePrice = 1800,
 	maxStack = 1,
 	hasCondition = false,
-	artifact = { bleedingResist = 0.4, radiationPerSecond = 0.3 },
+	artifact = { bleedingResist = 0.4, radiationPerSecond = 0.2 },
 })
 
 add({
@@ -603,7 +603,7 @@ add({
 	basePrice = 6500,
 	maxStack = 1,
 	hasCondition = false,
-	artifact = { staminaRegen = 0.6, carryWeight = 8, protection = { Electric = 0.2 }, radiationPerSecond = 0.8 },
+	artifact = { staminaRegen = 0.6, carryWeight = 8, protection = { Electric = 0.2 }, radiationPerSecond = 0.5 },
 })
 
 add({
@@ -616,7 +616,98 @@ add({
 	basePrice = 14000,
 	maxStack = 1,
 	hasCondition = false,
-	artifact = { radiationPerSecond = 2.0, healthPerSecond = 0.5, staminaRegen = 0.3, carryWeight = 10 },
+	artifact = { radiationPerSecond = 1.2, healthPerSecond = 0.5, staminaRegen = 0.3, carryWeight = 10 },
+})
+
+add({
+	id = "art_battery",
+	name = "Батарейка",
+	description = "Спёкшиеся кольца, между ними не гаснет разряд. Усталость проходит быстрее, но от чужого тока с ней только хуже.",
+	category = "Artifact",
+	rarity = "Uncommon",
+	weight = 0.5,
+	basePrice = 1700,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { staminaRegen = 0.35, radiationPerSecond = 0.3, protection = { Electric = -0.1 } },
+})
+
+add({
+	id = "art_droplet",
+	name = "Капля",
+	description = "Слеза из горнила, застывшая на лету. Понемногу вытягивает радиацию, а вместе с ней и силы.",
+	category = "Artifact",
+	rarity = "Uncommon",
+	weight = 0.6,
+	basePrice = 2200,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { radiationPerSecond = -0.4, staminaRegen = -0.2 },
+})
+
+add({
+	id = "art_twist",
+	name = "Выверт",
+	description = "Камень, завязанный узлом. Гасит удары когтей и челюстей.",
+	category = "Artifact",
+	rarity = "Uncommon",
+	weight = 0.9,
+	basePrice = 1600,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { protection = { Claw = 0.1, Melee = 0.1 }, radiationPerSecond = 0.2 },
+})
+
+add({
+	id = "art_nightstar",
+	name = "Ночная звезда",
+	description = "Колючая и почти невесомая. С ней легче весь рюкзак, а пули иногда уходят вбок.",
+	category = "Artifact",
+	rarity = "Rare",
+	weight = 0.3,
+	basePrice = 3800,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { carryWeight = 5, protection = { Bullet = 0.06 }, radiationPerSecond = 0.35 },
+})
+
+add({
+	id = "art_bubble",
+	name = "Пузырь",
+	description = "Гроздь пустых пузырей на живой слизи. Лучшее средство от радиации, какое можно носить на поясе.",
+	category = "Artifact",
+	rarity = "Epic",
+	weight = 0.5,
+	basePrice = 7200,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { radiationPerSecond = -1.6, carryWeight = -4 },
+})
+
+add({
+	id = "art_goldfish",
+	name = "Золотая рыбка",
+	description = "Редкая добыча сильных тягунов. Тяжёлая в руке, но вес остальных вещей почти не чувствуется.",
+	category = "Artifact",
+	rarity = "Epic",
+	weight = 1.2,
+	basePrice = 7800,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { carryWeight = 14, radiationPerSecond = 0.6 },
+})
+
+add({
+	id = "art_soul",
+	name = "Душа",
+	description = "Тёплый янтарный сгусток. Раны с ней затягиваются на глазах.",
+	category = "Artifact",
+	rarity = "Epic",
+	weight = 0.5,
+	basePrice = 8500,
+	maxStack = 1,
+	hasCondition = false,
+	artifact = { healthPerSecond = 0.4, protection = { Psi = 0.1 }, radiationPerSecond = 0.5 },
 })
 
 -- ============================================================ Модификации оружия

@@ -120,6 +120,12 @@ return function(H)
 	end)
 
 	describe("Combat", function()
+		it("less than one point of health left is a kill", function()
+			expect(Combat.remaining(110, 109.6)).toBe(0)
+			expect(Combat.remaining(110, 200)).toBe(0)
+			expect(Combat.remaining(110, 109)).toBe(1)
+			expect(Combat.remaining(110, 10)).toBe(100)
+		end)
 		it("a ground slam fades with distance and misses whoever is in the air", function()
 			expect(Combat.slamDamage(45, 3, 15, true)).toBe(45)
 			expect(math.abs(Combat.slamDamage(45, 15, 15, true) - 18) < 0.01).toBe(true)
@@ -329,6 +335,18 @@ return function(H)
 			expect(QL.wants(log, Quests.get, "Reach", keys)).toBeFalsy()
 			QL.record(log, Quests.get, "Kill", keys, 3)
 			expect(QL.wants(log, Quests.get, "Kill", keys)).toBeFalsy()
+		end)
+		it("wants: a carcass needed for a Collect objective counts as a kill target", function()
+			local log = QL.newLog()
+			QL.accept(log, Quests.get("side_lab_samples"), Rep.new(), 0)
+			local tusks = 0
+			local function countOf(itemId: string): number
+				return if itemId == "loot_tusk" then tusks else 0
+			end
+			expect(QL.wants(log, Quests.get, "Kill", { "mut_tusker", "faction:Mutants" }, countOf)).toBeTruthy()
+			expect(QL.wants(log, Quests.get, "Kill", { "mut_gnawer", "faction:Mutants" }, countOf)).toBeFalsy()
+			tusks = 2
+			expect(QL.wants(log, Quests.get, "Kill", { "mut_tusker", "faction:Mutants" }, countOf)).toBeFalsy()
 		end)
 		it("story quests cannot be abandoned", function()
 			local log = QL.newLog()

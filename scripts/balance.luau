@@ -50,7 +50,7 @@ local function kill(gun, ammo, npc, headshot)
 	local w = gun.weapon
 	local dmg = Combat.firearmDamage(w, ammo.ammo, 1, DISTANCE, headshot) * (w.pellets or 1)
 	local real = Combat.mitigate(dmg, "Bullet", npc.protection, ammo.ammo.penetration)
-	local shots = math.ceil(npc.health / real)
+	local shots = math.max(1, math.ceil((npc.health - 1) / real + 1e-6)) -- остаток меньше единицы — смерть
 	local reloads = math.floor((shots - 1) / w.magazine)
 	return shots, (shots - 1) * 60 / w.rpm + reloads * w.reloadTime
 end

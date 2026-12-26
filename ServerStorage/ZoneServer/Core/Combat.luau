@@ -82,6 +82,12 @@ function Combat.mitigate(
 	return damage * (1 - math.clamp(p, -0.5, 0.95)) -- ниже нуля: артефакт делает хуже
 end
 
+-- Здоровье NPC после урона. Остаток меньше единицы — смерть: на 0,4 здоровья не нужен ещё один патрон.
+function Combat.remaining(health: number, damage: number): number
+	local left = health - damage
+	return if left < 1 then 0 else left
+end
+
 -- Удар по земле: рядом в полную силу, к краю слабее. Кто в воздухе, того не задевает.
 function Combat.slamDamage(damage: number, distance: number, radius: number, grounded: boolean): number
 	if not grounded or distance > radius then

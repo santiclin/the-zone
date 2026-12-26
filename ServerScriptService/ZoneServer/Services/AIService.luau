@@ -792,7 +792,10 @@ function AIService.damage(
 		return 0, false
 	end
 	local dmg = Combat.mitigate(amount, damageType, npc.archetype.protection, penetration)
-	npc.health = math.max(0, npc.health - dmg)
+	if attackerNpc then
+		dmg *= npc.archetype.npcDamage or 1
+	end
+	npc.health = Combat.remaining(npc.health, dmg)
 	npc.humanoid.Health = math.max(npc.health, 0.01)
 	npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
 	if attacker or attackerNpc then

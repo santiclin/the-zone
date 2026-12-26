@@ -35,6 +35,7 @@ export type Archetype = {
 	stealth: boolean?, -- прозрачен, пока не атакует
 	passive: boolean?, -- не нападает первым даже на врагов
 	regen: number?, -- доля здоровья в секунду, когда его давно не трогали
+	npcDamage: number?, -- доля урона, которую он получает от других NPC: зверя из задания убивает игрок
 	model: string?, -- имя модели в ServerStorage.ZoneWorldAssets
 	looks: { string }?, -- варианты облика вместо model; model остаётся запасной
 	body: { size: Vector3, color: Color3, quadruped: boolean },
@@ -190,7 +191,8 @@ add({
 	attack = { kind = "Melee", damage = 45, damageType = "Melee", range = 7, cooldown = 2.8, windup = 0.9, slam = 15 },
 	protection = { Bullet = 0.35 },
 	lootTable = "corpse_behemoth",
-	regen = 0.01, -- иначе стычки с бандитами добивают его раньше игрока
+	regen = 0.01,
+	npcDamage = 0.1, -- отряды с «Промзоны» стреляют в него часами, игроку доставался полумёртвый
 	model = "Behemoth",
 	body = { size = Vector3.new(6, 7, 4), color = Color3.fromRGB(120, 105, 95), quadruped = false },
 })

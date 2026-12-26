@@ -485,7 +485,13 @@ function QuestService.init()
 	end)
 
 	AIService.wanted = function(s, archetypeId, faction)
-		return QuestLogic.wants(s.profile.quests, Quests.get, "Kill", { archetypeId, "faction:" .. faction })
+		return QuestLogic.wants(
+			s.profile.quests,
+			Quests.get,
+			"Kill",
+			{ archetypeId, "faction:" .. faction },
+			countFn(s)
+		)
 	end
 
 	-- на границе места название не повторяется с каждым шагом туда-обратно

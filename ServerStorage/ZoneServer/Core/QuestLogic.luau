@@ -190,11 +190,13 @@ function QuestLogic.record(
 end
 
 -- Есть ли незакрытая цель, которую сдвинуло бы такое событие. Ключи те же, что у record.
+-- Для "Kill" считается и добыча с туши (Collect с source): без countOf она нужна, пока задание не сдано.
 function QuestLogic.wants(
 	log: QuestLog,
 	getDef: (string) -> QuestDef?,
 	kind: Types.QuestObjectiveKind,
-	keys: { string }
+	keys: { string },
+	countOf: CountFn?
 ): boolean
 	for id, progress in log.active do
 		local def = getDef(id)
@@ -204,6 +206,15 @@ function QuestLogic.wants(
 					obj.kind == kind
 					and (progress.progress[i] or 0) < obj.count
 					and table.find(keys, obj.target) ~= nil
+				then
+					return true
+				end
+				if
+					kind == "Kill"
+					and obj.kind == "Collect"
+					and obj.source ~= nil
+					and table.find(keys, obj.source) ~= nil
+					and (countOf == nil or countOf(obj.target) < obj.count)
 				then
 					return true
 				end

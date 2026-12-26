@@ -1,7 +1,7 @@
 --!strict
 -- Свет, небо, дымка и цвет кадра. Сервер ведёт только часы и погоду (WorldAssets.WorldState),
 -- картинку по ним собирает клиент: ключи по часам + поправка погоды + привыкание глаз под крышей.
--- Снаружи свет «как в Сталкере»: блёклый и туманный. В бункере Якова и в подземельях вид реалистичный,
+-- Снаружи свет «как в Сталкере»: холодное небо и низкое тёплое солнце. В бункере Якова и в подземельях вид реалистичный,
 -- с чистыми цветами и чёткими тенями; он не зависит от часа и погоды.
 local Lighting=game:GetService("Lighting")
 local Run=game:GetService("RunService")
@@ -36,7 +36,7 @@ local function painted(base:Weather,amount:number,air:Color3,decay:Color3):Weath
 	return base
 end
 
-local OUTSIDE:Finish={tone=Enum.TonemapperPreset.Retro,softness=.8,diffuse=.7,specular=.35,bloomSize=32,bloomFrom=1.1,blur=.12}
+local OUTSIDE:Finish={tone=Enum.TonemapperPreset.Retro,softness=.45,diffuse=.6,specular=.35,bloomSize=32,bloomFrom=1.1,blur=.12}
 local INSIDE:Finish={tone=Enum.TonemapperPreset.Default,softness=.18,diffuse=.4,specular=.8,bloomSize=20,bloomFrom=1.6,blur=.05}
 
 local ADAPT=.1 -- насколько глаз привыкает к темноте в обычном доме днём
@@ -56,26 +56,26 @@ local function bunkerLook(out:Look):Look
 	return look
 end
 
--- «Как в Сталкере»: низкое грязно-жёлтое небо, ровный свет почти без резких теней, даль тонет в дымке.
+-- «Как в Сталкере»: холодное серо-лиловое небо, под ним рыжая земля. Тёплое только солнце, тени уходят в синеву.
 local HOURS:{{at:number,look:Look}}={
-	{at=0,look={sun=.9,exposure=.75,density=.42,haze=1.8,glare=0,offset=.05,rays=0,bloom=.35,saturation=-.42,contrast=.16,
-		ambient=rgb(34,41,44),sky=rgb(64,76,82),shift=BLACK,air=rgb(40,50,54),decay=rgb(20,25,28),cloud=rgb(58,66,70),tint=rgb(206,224,222)}},
-	{at=5,look={sun=.9,exposure=.65,density=.46,haze=2.2,glare=0,offset=.05,rays=0,bloom=.35,saturation=-.4,contrast=.16,
-		ambient=rgb(36,43,45),sky=rgb(70,82,84),shift=BLACK,air=rgb(52,60,60),decay=rgb(32,36,36),cloud=rgb(62,68,68),tint=rgb(210,226,220)}},
-	{at=6.6,look={sun=1.3,exposure=.4,density=.5,haze=2.8,glare=.15,offset=.1,rays=.04,bloom=.45,saturation=-.3,contrast=.16,
-		ambient=rgb(44,42,36),sky=rgb(98,94,82),shift=rgb(70,46,20),air=rgb(148,134,108),decay=rgb(118,100,74),cloud=rgb(150,136,114),tint=rgb(238,228,204)}},
-	{at=9,look={sun=2,exposure=.42,density=.42,haze=2.4,glare=.1,offset=.12,rays=.04,bloom=.4,saturation=-.3,contrast=.18,
-		ambient=rgb(56,56,46),sky=rgb(126,124,106),shift=rgb(52,42,20),air=rgb(148,146,124),decay=rgb(98,92,70),cloud=rgb(150,147,130),tint=rgb(238,234,208)}},
-	{at=13,look={sun=2.3,exposure=.45,density=.4,haze=2.3,glare=.1,offset=.12,rays=.04,bloom=.4,saturation=-.3,contrast=.18,
-		ambient=rgb(58,58,48),sky=rgb(132,130,112),shift=rgb(46,40,22),air=rgb(150,149,130),decay=rgb(98,94,74),cloud=rgb(152,150,134),tint=rgb(238,235,210)}},
-	{at=16.4,look={sun=2.1,exposure=.42,density=.42,haze=2.5,glare=.2,offset=.1,rays=.06,bloom=.45,saturation=-.26,contrast=.18,
-		ambient=rgb(54,50,40),sky=rgb(122,114,94),shift=rgb(84,58,24),air=rgb(158,144,112),decay=rgb(118,94,62),cloud=rgb(156,144,120),tint=rgb(242,230,202)}},
-	{at=17.8,look={sun=1.7,exposure=.55,density=.46,haze=2.9,glare=.35,offset=.08,rays=.08,bloom=.5,saturation=-.2,contrast=.18,
-		ambient=rgb(54,48,40),sky=rgb(112,100,82),shift=rgb(120,62,20),air=rgb(164,134,94),decay=rgb(116,96,58),cloud=rgb(158,140,100),tint=rgb(244,222,194)}},
-	{at=19.4,look={sun=.9,exposure=.6,density=.46,haze=2.2,glare=.1,offset=.05,rays=0,bloom=.4,saturation=-.34,contrast=.16,
-		ambient=rgb(38,42,43),sky=rgb(78,84,84),shift=BLACK,air=rgb(76,74,70),decay=rgb(56,48,42),cloud=rgb(82,80,76),tint=rgb(224,224,212)}},
-	{at=21.5,look={sun=.9,exposure=.75,density=.42,haze=1.8,glare=0,offset=.05,rays=0,bloom=.35,saturation=-.42,contrast=.16,
-		ambient=rgb(34,41,44),sky=rgb(64,76,82),shift=BLACK,air=rgb(40,50,54),decay=rgb(20,25,28),cloud=rgb(58,66,70),tint=rgb(206,224,222)}},
+	{at=0,look={sun=.9,exposure=.75,density=.31,haze=1.4,glare=0,offset=.05,rays=0,bloom=.35,saturation=-.36,contrast=.18,
+		ambient=rgb(32,38,46),sky=rgb(60,72,86),shift=BLACK,air=rgb(23,28,35),decay=rgb(12,15,20),cloud=rgb(56,63,73),tint=rgb(206,220,230)}},
+	{at=5,look={sun=.9,exposure=.65,density=.34,haze=1.7,glare=0,offset=.05,rays=0,bloom=.35,saturation=-.34,contrast=.18,
+		ambient=rgb(35,41,48),sky=rgb(68,78,90),shift=BLACK,air=rgb(38,43,50),decay=rgb(26,27,32),cloud=rgb(64,69,77),tint=rgb(212,222,228)}},
+	{at=6.6,look={sun=2,exposure=.52,density=.38,haze=2,glare=.15,offset=.12,rays=.04,bloom=.42,saturation=-.14,contrast=.22,
+		ambient=rgb(44,43,48),sky=rgb(92,92,102),shift=rgb(104,58,22),air=rgb(140,130,130),decay=rgb(122,94,82),cloud=rgb(142,132,136),tint=rgb(244,234,224)}},
+	{at=9,look={sun=2.4,exposure=.42,density=.34,haze=1.8,glare=.1,offset=.16,rays=.04,bloom=.38,saturation=-.18,contrast=.22,
+		ambient=rgb(52,54,56),sky=rgb(116,120,124),shift=rgb(66,46,20),air=rgb(146,148,150),decay=rgb(100,98,96),cloud=rgb(148,149,152),tint=rgb(243,239,226)}},
+	{at=13,look={sun=2.6,exposure=.42,density=.33,haze=1.7,glare=.1,offset=.16,rays=.04,bloom=.38,saturation=-.2,contrast=.22,
+		ambient=rgb(54,57,59),sky=rgb(122,127,130),shift=rgb(56,42,20),air=rgb(148,151,153),decay=rgb(100,100,98),cloud=rgb(150,152,155),tint=rgb(243,240,228)}},
+	{at=16.4,look={sun=2.7,exposure=.52,density=.35,haze=1.9,glare=.2,offset=.14,rays=.06,bloom=.42,saturation=-.14,contrast=.23,
+		ambient=rgb(48,48,53),sky=rgb(106,106,114),shift=rgb(112,64,22),air=rgb(146,139,141),decay=rgb(118,97,88),cloud=rgb(146,139,143),tint=rgb(246,236,224)}},
+	{at=17.8,look={sun=2.6,exposure=.66,density=.37,haze=2.1,glare=.35,offset=.12,rays=.08,bloom=.48,saturation=-.06,contrast=.24,
+		ambient=rgb(44,43,50),sky=rgb(92,88,102),shift=rgb(150,72,18),air=rgb(138,122,130),decay=rgb(130,92,76),cloud=rgb(138,122,134),tint=rgb(248,232,220)}},
+	{at=19.4,look={sun=.9,exposure=.6,density=.4,haze=1.9,glare=.1,offset=.06,rays=0,bloom=.4,saturation=-.26,contrast=.2,
+		ambient=rgb(36,40,47),sky=rgb(74,80,92),shift=BLACK,air=rgb(72,72,80),decay=rgb(58,48,50),cloud=rgb(80,78,87),tint=rgb(222,222,226)}},
+	{at=21.5,look={sun=.9,exposure=.75,density=.31,haze=1.4,glare=0,offset=.05,rays=0,bloom=.35,saturation=-.36,contrast=.18,
+		ambient=rgb(32,38,46),sky=rgb(60,72,86),shift=BLACK,air=rgb(23,28,35),decay=rgb(12,15,20),cloud=rgb(56,63,73),tint=rgb(206,220,230)}},
 }
 
 local WEATHER:{[string]:Weather}={

@@ -15,17 +15,12 @@ export type AttackDef = {
 	slam: number?, -- удар по земле: достаёт всех, кто стоит на ней в этом радиусе
 }
 
--- Сколько попаданий игрока хватает, чтобы убить, из любого оружия. Сильное оружие убивает быстрее.
--- Нет head — неважно, куда попал. Правило только у людей, грызунов и псов: крупным мутантам достаётся настоящий урон.
-export type Hits = { body: number, head: number? }
-
 export type Archetype = {
 	id: string,
 	name: string,
 	faction: string,
 	kind: "Mutant" | "Human",
 	health: number,
-	hits: Hits?,
 	walkSpeed: number,
 	runSpeed: number,
 	detectRange: number,
@@ -63,7 +58,6 @@ add({
 	faction = "Mutants",
 	kind = "Mutant",
 	health = 45,
-	hits = { body = 2 },
 	walkSpeed = 10,
 	runSpeed = 22,
 	detectRange = 70,
@@ -82,7 +76,6 @@ add({
 	faction = "Mutants",
 	kind = "Mutant",
 	health = 110,
-	hits = { body = 3 },
 	walkSpeed = 11,
 	runSpeed = 23,
 	detectRange = 90,
@@ -212,7 +205,6 @@ add({
 	faction = "Drifters",
 	kind = "Human",
 	health = 100,
-	hits = { body = 5, head = 1 },
 	walkSpeed = 5.4,
 	runSpeed = 17,
 	detectRange = 80,
@@ -241,7 +233,6 @@ add({
 	faction = "Drifters",
 	kind = "Human",
 	health = 140,
-	hits = { body = 6, head = 1 },
 	walkSpeed = 5.4,
 	runSpeed = 17,
 	detectRange = 120,
@@ -269,7 +260,6 @@ add({
 	faction = "Drifters",
 	kind = "Human",
 	health = 100,
-	hits = { body = 5, head = 1 },
 	walkSpeed = 4.8,
 	runSpeed = 16,
 	detectRange = 70,
@@ -296,7 +286,6 @@ add({
 	faction = "Drifters",
 	kind = "Human",
 	health = 180,
-	hits = { body = 6, head = 1 },
 	walkSpeed = 5,
 	runSpeed = 16,
 	detectRange = 140,
@@ -324,7 +313,6 @@ add({
 	faction = "Scavengers",
 	kind = "Human",
 	health = 90,
-	hits = { body = 5, head = 1 },
 	walkSpeed = 5.4,
 	runSpeed = 18,
 	detectRange = 90,
@@ -351,7 +339,6 @@ add({
 	faction = "Scavengers",
 	kind = "Human",
 	health = 120,
-	hits = { body = 5, head = 1 },
 	walkSpeed = 5.4,
 	runSpeed = 18,
 	detectRange = 80,
@@ -380,7 +367,6 @@ add({
 	faction = "Garrison",
 	kind = "Human",
 	health = 160,
-	hits = { body = 6, head = 1 },
 	walkSpeed = 5.4,
 	runSpeed = 17,
 	detectRange = 115,
@@ -402,14 +388,13 @@ add({
 	body = humanBody(Color3.fromRGB(85, 100, 70)),
 })
 
--- Старший у ЧАЭС: медленный, не бегает, держит много пуль. Голова под шлемом выдерживает одно попадание.
+-- Старший у ЧАЭС: медленный, не бегает, держит много пуль.
 add({
 	id = "choir_exo",
 	name = "Боец в экзоскелете",
 	faction = "Choir",
 	kind = "Human",
 	health = 280,
-	hits = { body = 11, head = 2 },
 	walkSpeed = 4.6,
 	runSpeed = 11,
 	detectRange = 115,
@@ -436,7 +421,6 @@ add({
 	faction = "Researchers",
 	kind = "Human",
 	health = 80,
-	hits = { body = 4, head = 1 },
 	walkSpeed = 4.8,
 	runSpeed = 15,
 	detectRange = 60,

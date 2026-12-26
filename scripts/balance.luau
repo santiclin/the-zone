@@ -30,24 +30,23 @@ local DISTANCE = 40
 local GUNS = { "pistol_vektor", "smg_kestrel", "shotgun_hound", "shotgun_chaser", "rifle_kvr", "rifle_val", "dmr_lance" }
 local TARGETS = { "mut_gnawer", "bandit_raider", "military_patrol", "mut_tusker", "choir_exo", "mut_behemoth" }
 
--- Сколько выстрелов в корпус (все дробины попали) и сколько секунд от первого выстрела, с перезарядками.
-local function kill(gun, ammo, npc)
+-- Сколько выстрелов (все дробины попали) и сколько секунд от первого выстрела, с перезарядками.
+local function kill(gun, ammo, npc, headshot)
 	local w = gun.weapon
-	local dmg = Combat.firearmDamage(w, ammo.ammo, 1, DISTANCE, false) * (w.pellets or 1)
+	local dmg = Combat.firearmDamage(w, ammo.ammo, 1, DISTANCE, headshot) * (w.pellets or 1)
 	local real = Combat.mitigate(dmg, "Bullet", npc.protection, ammo.ammo.penetration)
-	local shots = math.ceil(npc.health / Combat.playerDamage(real, npc.health, npc.hits, false))
-	local plain = math.ceil(npc.health / real)
+	local shots = math.ceil(npc.health / real)
 	local reloads = math.floor((shots - 1) / w.magazine)
-	return shots, (shots - 1) * 60 / w.rpm + reloads * w.reloadTime, plain
+	return shots, (shots - 1) * 60 / w.rpm + reloads * w.reloadTime
 end
 
 line("# Баланс: цифры из игры")
 line()
 line("Собрано `scripts/balance.luau` по тем же модулям, что считает сервер. Это расчёт, а не плейтест: промахи игрока, укрытия и бегство врагов не учтены.")
 line()
-line(("## Убойность: выстрелов в корпус с %d studs, оружие целое, обычный патрон"):format(DISTANCE))
+line(("## Убойность: выстрелов в корпус / в голову с %d studs, оружие целое, обычный патрон"):format(DISTANCE))
 line()
-line("В скобках: секунды стрельбы, затем сколько выстрелов понадобилось бы без правила «не больше N попаданий» (`Npcs.hits`). У крупных мутантов этого правила нет.")
+line("В скобках: секунды стрельбы в корпус.")
 line()
 local cells = { "Оружие" }
 for _, id in TARGETS do
@@ -61,8 +60,9 @@ for _, id in GUNS do
 	local r = { gun.name }
 	local cost = 0
 	for _, t in TARGETS do
-		local shots, time, plain = kill(gun, ammo, Npcs.get(t))
-		table.insert(r, ("%d (%.1f; %d)"):format(shots, time, plain))
+		local shots, time = kill(gun, ammo, Npcs.get(t), false)
+		local heads = kill(gun, ammo, Npcs.get(t), true)
+		table.insert(r, ("%d / %d (%.1f)"):format(shots, heads, time))
 		if t == "bandit_raider" then
 			cost = shots * ammo.basePrice
 		end
@@ -138,7 +138,7 @@ end
 line()
 line("## Здоровье врагов")
 line()
-head({ "Кто", "Здоровье", "Защита от пуль", "Хватает попаданий: тело / голова" })
+head({ "Кто", "Здоровье", "Защита от пуль" })
 local everyone = {}
 for _, a in Npcs.all() do
 	table.insert(everyone, a)
@@ -147,12 +147,10 @@ table.sort(everyone, function(a, b)
 	return if a.health == b.health then a.id < b.id else a.health < b.health
 end)
 for _, a in everyone do
-	local h = a.hits
 	row({
 		a.name,
 		tostring(a.health),
 		("%.0f %%"):format(((a.protection and a.protection.Bullet) or 0) * 100),
-		if h then ("%d / %d"):format(h.body, h.head or h.body) else "настоящий урон",
 	})
 end
 line()

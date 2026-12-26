@@ -833,7 +833,7 @@ function AIService.damage(
 	return dmg, false
 end
 
--- Попадание игрока: урон не меньше того, при котором хватает archetype.hits попаданий (если они заданы).
+-- Попадание игрока: урон оружия за вычетом брони, рана и заминка.
 function AIService.shoot(
 	npc: Npc,
 	amount: number,
@@ -846,8 +846,7 @@ function AIService.shoot(
 		return 0, false
 	end
 	local a = npc.archetype
-	local real = Combat.mitigate(amount, damageType, a.protection, penetration)
-	local dmg = Combat.playerDamage(real, npc.maxHealth, a.hits, wound.headshot)
+	local dmg = Combat.mitigate(amount, damageType, a.protection, penetration)
 	npc.wound = wound
 	local now = os.clock()
 	if now >= npc.nextStagger and dmg >= npc.maxHealth * 0.15 then

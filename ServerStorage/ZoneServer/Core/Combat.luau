@@ -90,13 +90,16 @@ function Combat.slamDamage(damage: number, distance: number, radius: number, gro
 	return damage * math.clamp(1.4 - distance / radius, 0.4, 1)
 end
 
--- Урон по NPC от игрока: не меньше доли здоровья, при которой хватает hits попаданий.
+-- Урон по NPC от игрока: не меньше доли здоровья, при которой хватает hits попаданий. Нет hits: урон оружия как есть.
 function Combat.playerDamage(
 	damage: number,
 	maxHealth: number,
-	hits: { body: number, head: number? },
+	hits: { body: number, head: number? }?,
 	headshot: boolean
 ): number
+	if hits == nil then
+		return damage
+	end
 	local needed = if headshot and hits.head then hits.head else hits.body
 	return math.max(damage, maxHealth / math.max(1, needed) + 0.01)
 end

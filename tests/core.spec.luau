@@ -145,6 +145,11 @@ return function(H)
 				expect(shots(id, false)).toBe(5)
 			end
 			expect(Combat.playerDamage(500, 90, { body = 5 }, false)).toBe(500)
+			-- крупные мутанты получают настоящий урон оружия
+			for _, id in { "mut_bloater", "mut_tusker", "mut_crawler", "mut_shade", "mut_puppeteer", "mut_behemoth" } do
+				local npc = Npcs.get(id)
+				expect(Combat.playerDamage(7, npc.health, npc.hits, true)).toBe(7)
+			end
 			expect(Combat.aimedZone(0.3, true)).toBe("Head")
 			expect(Combat.aimedZone(0.9, true)).toBe("Body")
 			expect(Combat.aimedZone(3, true)).toBe(nil)

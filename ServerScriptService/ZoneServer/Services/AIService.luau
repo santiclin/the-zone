@@ -833,7 +833,7 @@ function AIService.damage(
 	return dmg, false
 end
 
--- Попадание игрока: урон не меньше того, при котором хватает archetype.hits попаданий.
+-- Попадание игрока: урон не меньше того, при котором хватает archetype.hits попаданий (если они заданы).
 function AIService.shoot(
 	npc: Npc,
 	amount: number,

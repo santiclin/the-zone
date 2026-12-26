@@ -16,7 +16,7 @@ export type AttackDef = {
 }
 
 -- Сколько попаданий игрока хватает, чтобы убить, из любого оружия. Сильное оружие убивает быстрее.
--- Нет head — неважно, куда попал.
+-- Нет head — неважно, куда попал. Правило только у людей, грызунов и псов: крупным мутантам достаётся настоящий урон.
 export type Hits = { body: number, head: number? }
 
 export type Archetype = {
@@ -25,7 +25,7 @@ export type Archetype = {
 	faction: string,
 	kind: "Mutant" | "Human",
 	health: number,
-	hits: Hits,
+	hits: Hits?,
 	walkSpeed: number,
 	runSpeed: number,
 	detectRange: number,
@@ -100,7 +100,6 @@ add({
 	faction = "Mutants",
 	kind = "Mutant",
 	health = 160,
-	hits = { body = 6, head = 3 },
 	walkSpeed = 4.5,
 	runSpeed = 11,
 	detectRange = 40,
@@ -118,7 +117,6 @@ add({
 	faction = "Mutants",
 	kind = "Mutant",
 	health = 220,
-	hits = { body = 6 },
 	walkSpeed = 8,
 	runSpeed = 25,
 	detectRange = 60,
@@ -137,7 +135,6 @@ add({
 	faction = "Mutants",
 	kind = "Mutant",
 	health = 130,
-	hits = { body = 4, head = 2 },
 	walkSpeed = 9,
 	runSpeed = 24,
 	detectRange = 60,
@@ -155,7 +152,6 @@ add({
 	faction = "Mutants",
 	kind = "Mutant",
 	health = 280,
-	hits = { body = 7, head = 3 },
 	walkSpeed = 10,
 	runSpeed = 26,
 	detectRange = 75,
@@ -174,7 +170,6 @@ add({
 	faction = "Mutants",
 	kind = "Mutant",
 	health = 350,
-	hits = { body = 8, head = 3 },
 	walkSpeed = 5,
 	runSpeed = 9,
 	detectRange = 80,
@@ -192,7 +187,6 @@ add({
 	faction = "Mutants",
 	kind = "Mutant",
 	health = 700,
-	hits = { body = 22, head = 9 },
 	walkSpeed = 6,
 	runSpeed = 14,
 	detectRange = 60,

@@ -40,6 +40,14 @@ return function(H)
 			end
 		end)
 
+		it("money is paid only for quests, never found", function()
+			for name, tbl in LootTables.all() do
+				if tbl.money then
+					error("money in loot table " .. name)
+				end
+			end
+		end)
+
 		it("loot tables reference real items", function()
 			for name, tbl in LootTables.all() do
 				for _, e in tbl.entries do

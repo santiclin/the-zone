@@ -1,5 +1,6 @@
 --!strict
 -- Таблицы лута. Имена контейнерных таблиц совпадают с CONTRACTS.md §2.6 (атрибут LootTable).
+-- Денег в находках нет (решение владельца, 26.12.2026): их дают за задания, вещи можно продать торговцу.
 
 local LootCore = require(script.Parent.Parent.Core.Loot)
 
@@ -23,7 +24,6 @@ local FOOD = {
 
 tables.village_basic = {
 	rolls = { 1, 3 },
-	money = { 0, 60 },
 	emptyChance = 0.1,
 	entries = {
 		FOOD[1],
@@ -37,7 +37,6 @@ tables.village_basic = {
 
 tables.village_stash = {
 	rolls = { 2, 4 },
-	money = { 50, 250 },
 	entries = {
 		e("med_kit", 1, 1, 8),
 		e("med_antirad", 1, 1, 5),
@@ -51,7 +50,6 @@ tables.village_stash = {
 
 tables.railway_cargo = {
 	rolls = { 1, 3 },
-	money = { 0, 80 },
 	emptyChance = 0.15,
 	entries = {
 		e("loot_scrap", 1, 4, 12),
@@ -64,7 +62,6 @@ tables.railway_cargo = {
 
 tables.swamp_cache = {
 	rolls = { 1, 3 },
-	money = { 20, 120 },
 	entries = {
 		e("drink_spirit", 1, 2, 8),
 		e("med_antirad", 1, 1, 6),
@@ -86,7 +83,6 @@ tables.scrap_tech = {
 
 tables.factory_industrial = {
 	rolls = { 2, 3 },
-	money = { 40, 160 },
 	entries = {
 		e("loot_scrap", 2, 4, 8),
 		e("ammo_545", 15, 30, 6),
@@ -98,7 +94,6 @@ tables.factory_industrial = {
 
 tables.military_armory = {
 	rolls = { 2, 4 },
-	money = { 100, 400 },
 	entries = {
 		e("ammo_545", 20, 45, 10),
 		e("ammo_762", 10, 20, 4),
@@ -112,7 +107,6 @@ tables.military_armory = {
 
 tables.forest_hunter = {
 	rolls = { 1, 3 },
-	money = { 20, 100 },
 	entries = {
 		e("ammo_12g", 6, 14, 8),
 		e("shotgun_chaser", 1, 1, 1, { 0.4, 0.8 }),
@@ -125,7 +119,6 @@ tables.forest_hunter = {
 
 tables.residential_apartment = {
 	rolls = { 1, 3 },
-	money = { 10, 150 },
 	emptyChance = 0.15,
 	entries = {
 		FOOD[1],
@@ -140,7 +133,6 @@ tables.residential_apartment = {
 
 tables.lab_classified = {
 	rolls = { 2, 4 },
-	money = { 200, 700 },
 	entries = {
 		e("med_antirad", 1, 2, 8),
 		e("med_kit_army", 1, 2, 6),
@@ -154,7 +146,6 @@ tables.lab_classified = {
 
 tables.central_legendary = {
 	rolls = { 3, 5 },
-	money = { 500, 1500 },
 	entries = {
 		e("dmr_lance", 1, 1, 2, { 0.6, 1 }),
 		e("rifle_val", 1, 1, 2, { 0.6, 1 }),
@@ -174,7 +165,6 @@ tables.central_legendary = {
 -- Запертое: ключ надо найти, поэтому пустым ящик не бывает и внутри всегда есть за чем идти.
 tables.locked_armory = {
 	rolls = { 1, 2 },
-	money = { 300, 700 },
 	guaranteed = {
 		e("ammo_762", 20, 30, 1),
 		e("ammo_545", 60, 90, 1),
@@ -192,7 +182,6 @@ tables.locked_armory = {
 
 tables.locked_store = {
 	rolls = { 2, 3 },
-	money = { 200, 600 },
 	guaranteed = {
 		e("food_canned", 3, 5, 1),
 		e("drink_energy", 2, 4, 1),
@@ -209,7 +198,6 @@ tables.locked_store = {
 
 tables.locked_ship = {
 	rolls = { 1, 2 },
-	money = { 400, 900 },
 	guaranteed = {
 		e("art_veinroot", 1, 1, 1),
 		e("drink_spirit", 2, 3, 1),
@@ -224,7 +212,6 @@ tables.locked_ship = {
 
 tables.locked_lab = {
 	rolls = { 2, 3 },
-	money = { 800, 1600 },
 	guaranteed = {
 		e("art_stormheart", 1, 1, 1),
 		e("med_kit_army", 1, 2, 1),
@@ -256,7 +243,6 @@ tables.ground_junk = {
 
 tables.supply_drop = {
 	rolls = { 3, 5 },
-	money = { 150, 500 },
 	guaranteed = { e("med_kit_army", 1, 1, 1) },
 	entries = {
 		e("ammo_545", 30, 60, 8),
@@ -299,7 +285,6 @@ tables.corpse_behemoth = {
 -- Оружия здесь нет: с тела всегда можно забрать то, что было в руках (LootService.carried).
 tables.corpse_drifter = {
 	rolls = { 1, 2 },
-	money = { 10, 80 },
 	entries = {
 		e("ammo_9x18", 6, 16, 8),
 		e("food_bread", 1, 1, 4),
@@ -310,13 +295,11 @@ tables.corpse_drifter = {
 
 tables.corpse_drifter_rich = {
 	rolls = { 1, 3 },
-	money = { 40, 160 },
 	entries = { e("ammo_545", 10, 25, 8), e("med_kit", 1, 1, 4), e("food_canned", 1, 1, 4), e("med_antirad", 1, 1, 2) },
 }
 
 tables.corpse_scavenger = {
 	rolls = { 1, 2 },
-	money = { 20, 120 },
 	entries = {
 		e("ammo_9x18", 6, 18, 8),
 		e("ammo_12g", 3, 8, 5),
@@ -327,7 +310,6 @@ tables.corpse_scavenger = {
 
 tables.corpse_military = {
 	rolls = { 1, 3 },
-	money = { 50, 200 },
 	entries = {
 		e("ammo_545", 15, 30, 10),
 		e("med_kit_army", 1, 1, 3),
@@ -337,7 +319,6 @@ tables.corpse_military = {
 
 tables.corpse_exo = {
 	rolls = { 2, 3 },
-	money = { 200, 600 },
 	entries = {
 		e("ammo_939", 15, 30, 8),
 		e("med_kit_army", 1, 2, 6),
@@ -350,7 +331,6 @@ tables.corpse_exo = {
 
 tables.corpse_scientist = {
 	rolls = { 1, 2 },
-	money = { 50, 200 },
 	entries = { e("med_antirad", 1, 2, 6), e("med_kit", 1, 1, 4), e("drink_energy", 1, 1, 3) },
 }
 

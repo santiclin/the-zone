@@ -16,6 +16,11 @@
       }
     },
 
+    "ReplicatedFirst": {
+      "$ignoreUnknownInstances": true,
+      "ZoneLoading": { "$path": "ReplicatedFirst/ZoneLoading" }
+    },
+
     "ServerScriptService": {
       "$ignoreUnknownInstances": true,
       "ZoneServer": { "$path": "ServerScriptService/ZoneServer" },

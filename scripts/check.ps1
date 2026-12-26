@@ -13,7 +13,7 @@ if ($LASTEXITCODE -ne 0) { throw 'sourcemap failed' }
 $lsp = @('analyze', '--platform=roblox', '--sourcemap=sourcemap.json', '--definitions=@roblox=.tools/globalTypes.d.luau', '--no-strict-dm-types')
 $jobs = @(
     @{ Name = 'types-server'; Exe = 'luau-lsp.exe'; Args = $lsp + @('ServerScriptService/ZoneServer', 'ServerStorage/ZoneServer', 'ReplicatedStorage/Zone/Shared') },
-    @{ Name = 'types-client'; Exe = 'luau-lsp.exe'; Args = $lsp + @('ReplicatedStorage/Zone/Client', 'StarterPlayer/StarterPlayerScripts/ZoneClient') },
+    @{ Name = 'types-client'; Exe = 'luau-lsp.exe'; Args = $lsp + @('ReplicatedStorage/Zone/Client', 'StarterPlayer/StarterPlayerScripts/ZoneClient', 'ReplicatedFirst/ZoneLoading') },
     @{ Name = 'tests'; Exe = 'lune.exe'; Args = @('run', 'tests/run.luau') },
     @{ Name = 'build'; Exe = 'rojo.exe'; Args = @('build', 'default.project.json', '--output', 'build/TheZone.rbxl') }
 )

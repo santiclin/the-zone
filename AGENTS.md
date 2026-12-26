@@ -9,7 +9,7 @@
 
 | Часть | Папки (репозиторий = DataModel) | Где правится |
 |---|---|---|
-| Код: сервер, механики, контракты, клиент | `ServerScriptService/ZoneServer/**`, `ServerStorage/ZoneServer/**`, `ReplicatedStorage/Zone/Shared/**`, `ReplicatedStorage/Zone/Remotes/**`, `ReplicatedStorage/Zone/Client/**`, `StarterGui/**`, `StarterPlayer/**`, `tests/**`, `scripts/**` | Только в файлах, в Studio попадает через Rojo |
+| Код: сервер, механики, контракты, клиент | `ServerScriptService/ZoneServer/**`, `ServerStorage/ZoneServer/**`, `ReplicatedStorage/Zone/Shared/**`, `ReplicatedStorage/Zone/Remotes/**`, `ReplicatedStorage/Zone/Client/**`, `StarterGui/**`, `StarterPlayer/**`, `ReplicatedFirst/**`, `tests/**`, `scripts/**` | Только в файлах, в Studio попадает через Rojo |
 | Мир: карта, свет, погода, модели, VFX, звук окружения | `Workspace/ZoneWorld`, `Terrain`, `Lighting`, `ReplicatedStorage/Zone/WorldAssets`, `ServerStorage/ZoneWorldAssets`, `ServerScriptService/ZoneWorld` | В Studio (место `test1`); в репозитории этих объектов нет |
 
 ## Документы

@@ -5,3 +5,7 @@ local modules=game:GetService("ReplicatedStorage"):WaitForChild("Zone"):WaitForC
 assert(gui:IsA("ScreenGui"))
 modules:WaitForChild("ClientController")
 require(game:GetService("ReplicatedStorage").Zone.Client.ClientController).start(gui)
+-- Занавес из ReplicatedFirst: страница загрузки уже нарисована под ним.
+task.wait()
+local curtain=player.PlayerGui:FindFirstChild("ZoneCurtain")
+if curtain then curtain:Destroy() end

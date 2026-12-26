@@ -163,6 +163,7 @@ export type QuestObjectiveDef = {
 	count: number,
 	text: string,
 	hint: string?, -- где искать и что делать, простыми словами
+	gives: string?, -- Interact: предмет, который остаётся у игрока (ключ)
 	source: string?, -- Collect: с кого это добывают (archetypeId), чтобы показать место на карте
 }
 

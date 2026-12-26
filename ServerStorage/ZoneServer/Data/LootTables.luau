@@ -163,6 +163,70 @@ tables.central_legendary = {
 	},
 }
 
+-- Запертое: ключ надо найти, поэтому пустым ящик не бывает и внутри всегда есть за чем идти.
+tables.locked_armory = {
+	rolls = { 1, 2 },
+	money = { 300, 700 },
+	guaranteed = {
+		e("ammo_762", 20, 30, 1),
+		e("ammo_545", 60, 90, 1),
+		e("grenade_burr", 2, 3, 1),
+	},
+	entries = {
+		e("mod_sight", 1, 1, 3),
+		e("mod_drum", 1, 1, 3),
+		e("helmet_combat", 1, 1, 3, { 0.8, 1 }),
+		e("med_kit_army", 1, 2, 4),
+	},
+}
+
+tables.locked_store = {
+	rolls = { 2, 3 },
+	money = { 200, 600 },
+	guaranteed = {
+		e("food_canned", 3, 5, 1),
+		e("drink_energy", 2, 4, 1),
+		e("med_kit", 1, 2, 1),
+	},
+	entries = {
+		e("ammo_12g", 20, 40, 4),
+		e("ammo_9x18", 40, 70, 4),
+		e("med_antirad", 2, 3, 4),
+		e("helmet_gasmask", 1, 1, 2, { 0.8, 1 }),
+		e("mod_choke", 1, 1, 2),
+	},
+}
+
+tables.locked_ship = {
+	rolls = { 1, 2 },
+	money = { 400, 900 },
+	guaranteed = {
+		e("art_veinroot", 1, 1, 1),
+		e("drink_spirit", 2, 3, 1),
+	},
+	entries = {
+		e("ammo_12g", 20, 30, 4),
+		e("med_kit_army", 1, 2, 4),
+		e("mod_damper", 1, 1, 2),
+		e("tool_detector", 1, 1, 1),
+	},
+}
+
+tables.locked_lab = {
+	rolls = { 2, 3 },
+	money = { 800, 1600 },
+	guaranteed = {
+		e("art_stormheart", 1, 1, 1),
+		e("med_kit_army", 1, 2, 1),
+	},
+	entries = {
+		e("armor_hazmat", 1, 1, 2, { 0.8, 1 }),
+		e("art_moonglass", 1, 1, 3),
+		e("med_antirad", 2, 4, 5),
+		e("ammo_762", 20, 40, 4),
+	},
+}
+
 tables.medical_box = {
 	rolls = { 1, 3 },
 	entries = {

@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
+local Items = require(Shared.Items)
 local ReputationCore = require(script.Parent.Reputation)
 
 type QuestDef = Types.QuestDef
@@ -184,6 +185,26 @@ function QuestLogic.wants(
 		end
 	end
 	return false
+end
+
+-- Ключи, которые игрок уже заслужил: цель с gives выполнена или задание с ключом в награде сдано.
+function QuestLogic.earnedKeys(log: QuestLog, defs: { [string]: QuestDef }): { string }
+	local out: { string } = {}
+	for id, def in defs do
+		local progress, done = log.active[id], log.completed[id] ~= nil
+		for i, obj in def.objectives do
+			if obj.gives and (done or progress and (progress.progress[i] or 0) >= obj.count) then
+				table.insert(out, obj.gives)
+			end
+		end
+		local items: { { id: string, count: number } } = def.rewards.items or {}
+		for _, reward in items do
+			if done and Items.isKey(reward.id) then
+				table.insert(out, reward.id)
+			end
+		end
+	end
+	return out
 end
 
 function QuestLogic.finish(log: QuestLog, def: QuestDef)

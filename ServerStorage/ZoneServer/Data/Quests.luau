@@ -143,7 +143,7 @@ add({
 	objectives = {
 		{ kind = "Interact", target = "find_decoder_parts", count = 1, text = "Найти детали декодера", hint = "Припять, к северу от привала. Детали в восточной панельке. Во дворах радиация: возьмите антирад" },
 	},
-	rewards = { money = 2600, reputation = { Researchers = 120 } },
+	rewards = { money = 2600, items = { { id = "key_decoder", count = 1 } }, reputation = { Researchers = 120 } },
 })
 
 add({
@@ -154,8 +154,8 @@ add({
 	story = true,
 	requires = { "story_08_decoder" },
 	objectives = {
-		{ kind = "Interact", target = "find_lab_access", count = 1, text = "Найти карту доступа", hint = "Завод к востоку от привала. Карта в цехе с турбинами" },
-		{ kind = "Reach", target = "underground_lab", count = 1, text = "Спуститься в «Глубину»", hint = "Люк рядом с цехом, с восточной стороны" },
+		{ kind = "Interact", target = "find_lab_access", count = 1, gives = "key_lab_access", text = "Найти карту доступа", hint = "Завод к востоку от привала. Карта в цехе с турбинами" },
+		{ kind = "Reach", target = "underground_lab", count = 1, text = "Спуститься в «Глубину»", hint = "Люк рядом с цехом, с восточной стороны. Открывается картой доступа" },
 		{ kind = "Interact", target = "recover_depth_docs", count = 1, text = "Забрать документы", hint = "Документы в дальнем конце лаборатории, у сейфа" },
 	},
 	rewards = { money = 4000, reputation = { Researchers = 120, Drifters = 60 } },
@@ -461,9 +461,9 @@ add({
 	description = "За залом реактора есть дверь, а за ней — пульт, на котором кто-то до сих пор держит смену. Дойдите до пульта и посмотрите, чей это почерк.",
 	giver = "giver_tavern",
 	story = false,
-	requires = { "side_reactor_heart" },
+	requires = { "side_reactor_heart", "story_08_decoder" }, -- за дверь пускает декодер
 	objectives = {
-		{ kind = "Reach", target = "choir_control", count = 1, text = "Дойти до центра управления", hint = "Дверь — в дальнем конце реакторного зала" },
+		{ kind = "Reach", target = "choir_control", count = 1, text = "Дойти до центра управления", hint = "Дверь — в дальнем конце реакторного зала. Её открывает декодер: его собирает Вельц, задание «Чужая азбука»" },
 		{ kind = "Interact", target = "confront_control_core", count = 1, text = "Подключиться к пульту", hint = "Пульт — в середине центра управления" },
 	},
 	rewards = { money = 7000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },

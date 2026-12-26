@@ -237,6 +237,22 @@ function QuestService.record(s: Session, kind: Types.QuestObjectiveKind, keys: {
 	notifyProgress(s, changed)
 end
 
+-- Есть ли у игрока ключ. Заслуженный заданием засчитывается, даже если в рюкзаке для него не нашлось места.
+function QuestService.hasKey(s: Session, id: string): boolean
+	return InventoryCore.countOf(s.profile.inventory, id) > 0
+		or table.find(QuestLogic.earnedKeys(s.profile.quests, Quests.all()), id) ~= nil
+end
+
+-- Положить в рюкзак ключи, заслуженные заданиями.
+local function grantEarned(s: Session)
+	for _, id in QuestLogic.earnedKeys(s.profile.quests, Quests.all()) do
+		if InventoryService.grantKey(s, id) then
+			local def = Items.get(id)
+			PlayerService.notify(s.player, "Success", "Получено: " .. (if def then def.name else id), 5)
+		end
+	end
+end
+
 -- Событие мира для одного игрока (например, "EmissionSurvived").
 function QuestService.recordEvent(s: Session, eventId: string)
 	QuestService.record(s, "Event", { eventId })
@@ -401,6 +417,7 @@ function QuestService.init()
 	PlayerService.registerSnapshot("Quests", "QuestSync", snapshot, 0.3)
 	PlayerService.Loaded:Connect(function(s)
 		s.player:SetAttribute("ZoneEnding", s.profile.ending or "")
+		grantEarned(s) -- сохранения до появления ключей
 	end)
 	Net.onInvoke("AcceptQuest", accept)
 	Net.onInvoke("TurnInQuest", turnIn)
@@ -460,6 +477,7 @@ function QuestService.init()
 				else
 					PlayerService.notify(player, "Quest", "Готово")
 					notifyProgress(s, changed)
+					grantEarned(s)
 				end
 			end)
 		end

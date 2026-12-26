@@ -15,6 +15,7 @@ local Items = require(Shared.Items)
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local LootCore = require(ServerStorage.ZoneServer.Core.Loot)
 local Night = require(ServerStorage.ZoneServer.Core.Night)
+local Keys = require(ServerStorage.ZoneServer.Data.Keys)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -23,6 +24,7 @@ local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
 local VitalsService = require(script.Parent.VitalsService)
 local LootService = require(script.Parent.LootService)
+local QuestService = require(script.Parent.QuestService)
 local AIService = require(script.Parent.AIService)
 local EnvironmentService = require(script.Parent.EnvironmentService)
 local WorldEventService = require(script.Parent.WorldEventService)
@@ -299,9 +301,10 @@ local function usePortal(player: Player, portal: Instance)
 		return
 	end
 	local keyId = Markers.str(portal, "RequiresKeyId")
-	if keyId and InventoryCore.countOf(s.profile.inventory, keyId) <= 0 then
+	if keyId and not QuestService.hasKey(s, keyId) then
 		local def = Items.get(keyId)
-		PlayerService.notify(player, "Warning", "Нужен ключ: " .. (if def then def.name else keyId))
+		local hint = Keys.hint(keyId)
+		PlayerService.notify(player, "Warning", if hint ~= "" then "Закрыто. " .. hint else "Нужен ключ: " .. (if def then def.name else keyId), 6)
 		return
 	end
 	local targetId = Markers.str(portal, "TargetPortalId")

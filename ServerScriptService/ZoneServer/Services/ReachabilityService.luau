@@ -11,6 +11,7 @@ local Items = require(Shared.Items)
 local Factions = require(Shared.Factions)
 
 local Reachability = require(ServerStorage.ZoneServer.Core.Reachability)
+local Keys = require(ServerStorage.ZoneServer.Data.Keys)
 local Anomalies = require(ServerStorage.ZoneServer.Data.Anomalies)
 local LootTables = require(ServerStorage.ZoneServer.Data.LootTables)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
@@ -20,6 +21,15 @@ local Traders = require(ServerStorage.ZoneServer.Data.Traders)
 local Markers = require(script.Parent.Parent.Lib.Markers)
 
 local ReachabilityService = {}
+
+local function boxes(): { Reachability.Box }
+	local out: { Reachability.Box } = {}
+	for _, inst in Markers.all(Tags.LootContainer) do
+		local locked = Markers.bool(inst, "Locked", false)
+		table.insert(out, { id = Markers.str(inst, "ContainerId", "") or "", needs = if locked then Markers.str(inst, "RequiredKeyId") else nil })
+	end
+	return out
+end
 
 local function collect(): Reachability.WorldInfo
 	local world: Reachability.WorldInfo = {
@@ -107,8 +117,12 @@ local function collect(): Reachability.WorldInfo
 	for _, inst in Markers.all(Tags.NpcSpawn) do
 		spawner(inst, Npcs.resolve(Markers.str(inst, "NpcArchetype")), Factions.resolve(Markers.str(inst, "Faction")))
 	end
+	for id in Reachability.keys(Quests.all(), boxes(), Keys.containers) do
+		item(id)
+	end
 	for _, inst in Markers.all(Tags.LootContainer) do
-		if not (Markers.bool(inst, "Locked", false) and Markers.str(inst, "RequiredKeyId")) then
+		local key = if Markers.bool(inst, "Locked", false) then Markers.str(inst, "RequiredKeyId") else nil
+		if key == nil or world.items[key] then
 			loot(Markers.str(inst, "LootTable", "village_basic"))
 		end
 	end
@@ -158,6 +172,21 @@ function ReachabilityService.report()
 		if key and not world.items[key] then
 			count += 1
 			warn(("[Zone] портал %s закрыт: ключ %s негде добыть"):format(inst:GetFullName(), key))
+		end
+	end
+
+	local present: { [string]: boolean } = {}
+	for _, box in boxes() do
+		present[box.id] = true
+		if box.needs and not world.items[box.needs] then
+			count += 1
+			warn(("[Zone] контейнер %s заперт: ключ %s негде добыть"):format(box.id, box.needs))
+		end
+	end
+	for id, key in Keys.containers do
+		if not present[id] then
+			count += 1
+			warn(("[Zone] нет контейнера %s, в котором лежит %s"):format(id, key))
 		end
 	end
 

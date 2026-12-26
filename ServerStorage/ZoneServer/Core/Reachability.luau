@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Types = require(ReplicatedStorage.Zone.Shared.Types)
+local Items = require(ReplicatedStorage.Zone.Shared.Items)
 
 type QuestDef = Types.QuestDef
 type Set = { [string]: boolean }
@@ -37,6 +38,38 @@ local function objectiveProblem(kind: string, target: string, world: WorldInfo):
 		return "неизвестное событие " .. target
 	end
 	return "неизвестный тип цели " .. kind
+end
+
+export type Box = { id: string, needs: string? } -- контейнер карты и ключ от него, если он заперт
+
+-- Какие ключи можно получить: из заданий и из контейнеров, до которых дошёл черёд.
+function Reachability.keys(quests: { [string]: QuestDef }, boxes: { Box }, inside: { [string]: string }): Set
+	local out: Set = {}
+	for _, def in quests do
+		for _, obj in def.objectives do
+			if obj.gives then
+				out[obj.gives] = true
+			end
+		end
+		local items: { { id: string, count: number } } = def.rewards.items or {}
+		for _, reward in items do
+			if Items.isKey(reward.id) then
+				out[reward.id] = true
+			end
+		end
+	end
+	local changed = true
+	while changed do
+		changed = false
+		for _, box in boxes do
+			local key = inside[box.id]
+			if key and not out[key] and (box.needs == nil or out[box.needs]) then
+				out[key] = true
+				changed = true
+			end
+		end
+	end
+	return out
 end
 
 -- Возвращает {questId -> список причин}. Пустая таблица — проходимы все задания.

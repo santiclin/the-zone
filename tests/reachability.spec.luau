@@ -83,7 +83,16 @@ return function(H)
 		it("emission quest needs a shelter", function()
 			local w = fullWorld()
 			w.shelter = false
-			expect(blocked(w)).toBe("story_04_the_storm," .. AFTER_SIGNAL)
+			expect(blocked(w)).toBe("side_control_room,story_04_the_storm," .. AFTER_SIGNAL)
+		end)
+
+		it("keys come from quests and from boxes that can be opened", function()
+			local inside = { crate = "key_lab_safe", safe = "key_mil_armory" }
+			local open = Reachability.keys(Quests.all(), { { id = "safe", needs = "key_lab_safe" }, { id = "crate" } }, inside)
+			expect(open.key_lab_access and open.key_decoder and open.key_lab_safe and open.key_mil_armory).toBeTruthy()
+			-- ключ от ящика лежит в нём самом: взять его нельзя
+			local stuck = Reachability.keys({}, { { id = "safe", needs = "key_mil_armory" } }, inside)
+			expect(stuck.key_mil_armory).toBe(nil)
 		end)
 	end)
 

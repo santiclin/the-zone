@@ -53,6 +53,18 @@ function InventoryService.give(
 	return ok, err, added
 end
 
+-- Выдать ключ, если его ещё нет. Вес не мешает, нужно только место.
+function InventoryService.grantKey(s: Session, id: string): boolean
+	if InventoryCore.countOf(s.profile.inventory, id) > 0 then
+		return false
+	end
+	local ok = InventoryService.give(s, id, 1, { force = true })
+	if not ok then
+		PlayerService.notify(s.player, "Warning", "Для ключа нет места в рюкзаке. Освободите ячейку")
+	end
+	return ok
+end
+
 function InventoryService.addMoney(s: Session, amount: number)
 	s.profile.inventory.money = math.max(0, s.profile.inventory.money + math.floor(amount))
 	InventoryService.changed(s)

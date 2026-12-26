@@ -317,6 +317,51 @@ return function(H)
 		end)
 	end)
 
+	describe("Keys", function()
+		local Keys = H.module("ServerStorage.ZoneServer.Data.Keys")
+		local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
+		it("every key exists, has a hint and only one source", function()
+			local sources = {}
+			for _, id in Keys.containers do
+				sources[id] = (sources[id] or 0) + 1
+			end
+			for _, def in Quests.all() do
+				for _, obj in def.objectives do
+					if obj.gives then
+						expect(obj.kind).toBe("Interact")
+						sources[obj.gives] = (sources[obj.gives] or 0) + 1
+					end
+				end
+				for _, r in def.rewards.items or {} do
+					if Items.isKey(r.id) then
+						sources[r.id] = (sources[r.id] or 0) + 1
+					end
+				end
+			end
+			for id, n in sources do
+				expect(Items.isKey(id)).toBe(true)
+				expect(n).toBe(1)
+				expect(#Keys.hint(id) > 0).toBeTruthy()
+			end
+			for id in Items.all() do
+				if Items.isKey(id) and not sources[id] then
+					error("key without a source: " .. id)
+				end
+			end
+		end)
+		it("old saves earn the keys of finished quests", function()
+			local raw = Profile.new(5)
+			raw.version = 2
+			raw.quests.completed.story_08_decoder = 1
+			raw.quests.active.story_09_depth = { progress = { 1, 0, 0 }, acceptedAt = 1 }
+			local p = Profile.sanitize(raw, Quests.get, 9)
+			local keys = QL.earnedKeys(p.quests, Quests.all())
+			table.sort(keys)
+			expect(table.concat(keys, ",")).toBe("key_decoder,key_lab_access")
+			expect(#QL.earnedKeys(QL.newLog(), Quests.all())).toBe(0)
+		end)
+	end)
+
 	describe("Profile", function()
 		it("new profile has loaded pistol and equipment", function()
 			local p = Profile.new(0)

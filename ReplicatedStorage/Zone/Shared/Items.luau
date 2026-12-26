@@ -708,6 +708,79 @@ add({
 	hasCondition = false,
 })
 
+-- Ключи не теряются при смерти и не продаются. Где лежат: ServerStorage.ZoneServer.Data.Keys
+add({
+	id = "key_mil_armory",
+	name = "Ключ от сейфа базы",
+	description = "Тяжёлый ключ с армейской биркой. Открывает сейф с боеприпасами на военной базе.",
+	category = "Quest",
+	rarity = "Rare",
+	weight = 0.1,
+	basePrice = 0,
+	maxStack = 1,
+	hasCondition = false,
+})
+
+add({
+	id = "key_lab_safe",
+	name = "Ключ с номером 04",
+	description = "Двусторонний ключ от сейфа. Такой номер стоит на сейфе в «Глубине».",
+	category = "Quest",
+	rarity = "Epic",
+	weight = 0.1,
+	basePrice = 0,
+	maxStack = 1,
+	hasCondition = false,
+})
+
+add({
+	id = "key_prip_store",
+	name = "Ключ от склада универмага",
+	description = "Маленький ключ на верёвочке. Открывает ящик со склада универмага в Припяти.",
+	category = "Quest",
+	rarity = "Rare",
+	weight = 0.1,
+	basePrice = 0,
+	maxStack = 1,
+	hasCondition = false,
+})
+
+add({
+	id = "key_zaton_chest",
+	name = "Ключ боцмана",
+	description = "Старый ключ, весь в речной ржавчине. Подходит к судовому рундуку на Затоне.",
+	category = "Quest",
+	rarity = "Rare",
+	weight = 0.1,
+	basePrice = 0,
+	maxStack = 1,
+	hasCondition = false,
+})
+
+add({
+	id = "key_lab_access",
+	name = "Карта доступа «Глубины»",
+	description = "Пластиковая карта с магнитной полосой. Открывает люк в объект «Глубина» под заводом.",
+	category = "Quest",
+	rarity = "Epic",
+	weight = 0.1,
+	basePrice = 0,
+	maxStack = 1,
+	hasCondition = false,
+})
+
+add({
+	id = "key_decoder",
+	name = "Декодер",
+	description = "Прибор, собранный Вельцем. Подбирает код к двери за залом Тихого реактора.",
+	category = "Quest",
+	rarity = "Epic",
+	weight = 0.6,
+	basePrice = 0,
+	maxStack = 1,
+	hasCondition = false,
+})
+
 -- ============================================================ API
 
 function Items.get(id: string): ItemDef?
@@ -728,6 +801,11 @@ end
 
 function Items.all(): { [string]: ItemDef }
 	return defs
+end
+
+-- Ключ от замка на карте: его нельзя выбросить, продать или потерять при смерти.
+function Items.isKey(id: string): boolean
+	return string.sub(id, 1, 4) == "key_" and defs[id] ~= nil
 end
 
 -- Слот экипировки, в который предмет может быть надет (без номера для артефактов).

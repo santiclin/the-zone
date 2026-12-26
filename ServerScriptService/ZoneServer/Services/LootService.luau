@@ -13,6 +13,7 @@ local Items = require(Shared.Items)
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local LootCore = require(ServerStorage.ZoneServer.Core.Loot)
 local LootTables = require(ServerStorage.ZoneServer.Data.LootTables)
+local Keys = require(ServerStorage.ZoneServer.Data.Keys)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -72,6 +73,12 @@ local folder: Folder
 local function itemName(id: string): string
 	local def = Items.get(id)
 	return if def then def.name else id
+end
+
+-- «Ключ от сейфа базы», но без вторых кавычек у «Глубины».
+local function quoted(id: string): string
+	local name = itemName(id)
+	return if name:find("«", 1, true) then name else "«" .. name .. "»"
 end
 
 -- Перенести предметы в инвентарь. Возвращает (оставшиеся, текст полученного, был ли перегруз).
@@ -300,9 +307,14 @@ local function searchContainer(c: Container, player: Player)
 	local now = os.clock()
 	if c.locked and c.keyId then
 		if InventoryCore.countOf(s.profile.inventory, c.keyId) <= 0 then
-			PlayerService.notify(player, "Warning", "Заперто. Нужен ключ: " .. itemName(c.keyId))
+			PlayerService.notify(player, "Warning", ("Заперто. Нужен %s. %s"):format(quoted(c.keyId), Keys.hint(c.keyId)), 6)
 			return
 		end
+	end
+	-- ключ лежит здесь, пока его не заберут, даже если сам ящик уже пуст
+	local key = Keys.containers[Markers.str(c.inst, "ContainerId", "") or ""]
+	if key and InventoryService.grantKey(s, key) then
+		PlayerService.notify(player, "Quest", "Найден ключ: " .. itemName(key), 5)
 	end
 	if now < c.emptyUntil then
 		PlayerService.notify(player, "Info", "Пусто. Загляните позже")
@@ -341,6 +353,9 @@ local function dropItem(player: Player, uid: any, count: any)
 	local item = InventoryCore.get(inv, uid)
 	if item == nil then
 		return Net.fail("NOT_FOUND", "Предмет не найден")
+	end
+	if Items.isKey(item.id) then
+		return Net.fail("LOCKED", "Это ещё пригодится")
 	end
 	local n = if count then math.min(count, item.count) else item.count
 	local drop: LootDrop = { id = item.id, count = n, condition = item.condition, mods = item.mods }
@@ -387,7 +402,7 @@ function LootService.init()
 		containers[inst] = c
 		local prompt = Markers.prompt(inst, {
 			kind = "Search",
-			action = "Обыскать",
+			action = if c.locked and c.keyId then "Открыть" else "Обыскать",
 			object = Markers.str(inst, "DisplayName", "") or "",
 			holdDuration = 0.6,
 		})

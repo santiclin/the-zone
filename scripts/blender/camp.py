@@ -230,13 +230,14 @@ if PART == "well":   # 0 на земле, отверстие 3.2 x 3.2
     plank(k, (.3, -3.2, .06), (2.2, 1.2, .16), (0, 0, .06), "Stone", j=.05, scale=(5, 5))   # плита под ногами
     k.done(.6)
 
-export("camp_" + PART, objs)
-lay = 0
-if PART == "logs":
-    names = {}
-    for o in objs: names.setdefault(o.name.split("__")[0], []).append(o)
-    for i, g_ in enumerate(names.values()):
-        for o in g_: o.location = (0 if i < 3 else 5.5, i * 3.2 if i < 3 else 2, 0)
-    bpy.context.view_layer.update()
-preview("camp_" + PART, objs, (1150, 760), yaw=32, pitch=24 if PART == "logs" else 14, dist=15 if PART == "logs" else 19)
-if PART == "well": preview("camp_well2", objs, (900, 760), yaw=-50, pitch=48, dist=13, target=(0, 0, 3))
+if PART in ("logs", "well"):
+    export("camp_" + PART, objs)
+    lay = 0
+    if PART == "logs":
+        names = {}
+        for o in objs: names.setdefault(o.name.split("__")[0], []).append(o)
+        for i, g_ in enumerate(names.values()):
+            for o in g_: o.location = (0 if i < 3 else 5.5, i * 3.2 if i < 3 else 2, 0)
+        bpy.context.view_layer.update()
+    preview("camp_" + PART, objs, (1150, 760), yaw=32, pitch=24 if PART == "logs" else 14, dist=15 if PART == "logs" else 19)
+    if PART == "well": preview("camp_well2", objs, (900, 760), yaw=-50, pitch=48, dist=13, target=(0, 0, 3))

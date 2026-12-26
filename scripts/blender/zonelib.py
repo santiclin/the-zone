@@ -190,13 +190,13 @@ def tris(ob):
     return len(ob.data.loop_triangles)
 
 
-def export(name, objects):
+def export(name, objects, images="AUTO"):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objects:
         o.select_set(True)
     path = os.path.join(OUT, name + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True,
-                              export_apply=True, export_image_format="AUTO", export_yup=True,
+                              export_apply=True, export_image_format=images, export_image_quality=88, export_yup=True,
                               export_animations=False, export_cameras=False, export_lights=False)
     print("EXPORT", name, round(os.path.getsize(path) / 1e6, 2), "MB", {o.name: tris(o) for o in objects})
 

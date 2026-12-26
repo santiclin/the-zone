@@ -15,12 +15,13 @@ def read(path):
     return np.frombuffer(raw, np.uint8).reshape(h, w, 4).astype(float) / 255
 
 
-def cutout(name):
+def cutout(name, solid=False):
     b, w = read(R + f"shots/{name}_b.jpg")[..., :3], read(R + f"shots/{name}_w.jpg")[..., :3]
     h = min(b.shape[0], w.shape[0]); b, w = b[:h], w[:h]
     bg = np.median(b[:, :6].reshape(-1, 3), 0)
     a = 1 - np.clip((w - b).mean(2), 0, 1) / 0.97
     a = np.clip((a - 0.10) / 0.80, 0, 1)
+    if solid: a = np.maximum(a, np.clip((np.abs(b - bg).max(2) - 0.07) / 0.10, 0, 1))  # стекло и свечение на белом пропадают, берём их с чёрного
     a[:40, :12] = 0  # метка в углу окна Studio
     c = np.clip((b - bg * (1 - a[..., None])) / np.maximum(a, 0.12)[..., None], 0, 1)
     return np.dstack([c, a])
@@ -75,6 +76,8 @@ def bleed(sheet):
 
 goods = cutout("goods"); guns = cutout("guns"); dolls = cutout("dolls")
 G = {n: crop(cell(goods, 5, 4, i)) for i, n in enumerate("art_cinder art_shellstone art_moonglass art_veinroot art_stormheart art_lodestar med_kit_army med_bandage med_antirad food_canned tool_detector helmet_gasmask backpack grenade_burr tool_bolt".split())}
+arts = cutout("arts", True)
+for i, n in enumerate("cinder shellstone moonglass veinroot stormheart lodestar battery droplet twist goldfish bubble nightstar soul".split()): G["art_" + n] = crop(cell(arts, 5, 3, i))
 D = [crop(cell(dolls, 4, 1, i)) for i in range(4)]
 for n, d in zip("armor_jacket armor_drifter armor_garrison armor_hazmat".split(), D): G[n] = d[: int(d.shape[0] * 0.56)]
 W = {n: crop(cell(guns, 3, 3, i)) for i, n in enumerate("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser".split())}

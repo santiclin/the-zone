@@ -1,5 +1,5 @@
 -- ART:items
--- Предметы в руках у мира: снаряжение (WorldAssets.Equipment и витрины Display_*), оружие WorldAssets.Weapons, артефакты.
+-- Предметы в руках у мира: снаряжение (WorldAssets.Equipment и витрины Display_*), оружие WorldAssets.Weapons.
 -- Старые детали остаются невидимыми основами, на них приварена новая сетка. Можно запускать повторно.
 local W = workspace.ZoneWorld
 local assets = game.ReplicatedStorage.Zone.WorldAssets
@@ -163,33 +163,5 @@ end
 local rifle = W:FindFirstChild("Display_AK74U_Rifle_7", true)
 if rifle then gun(rifle :: Model, "rifle_kvr") end
 
--- артефакты: камень с жилами вместо шара с палочками. Свет, частицы и основа Core остаются.
-local STONE: any = {
-	art_shellstone = { "Boulder1", C(150, 138, 110), C(214, 190, 130) }, art_veinroot = { "Boulder2", C(92, 58, 48), C(190, 70, 50) }, art_stormheart = { "Boulder3", C(60, 76, 92), C(120, 190, 235) },
-	art_cinder = { "Boulder2", C(54, 42, 38), C(255, 120, 40) }, art_moonglass = { "Boulder1", C(128, 146, 156), C(190, 225, 240) }, art_lodestar = { "Boulder3", C(80, 70, 62), C(200, 170, 255) },
-}
-for name, look in STONE do
-	local m = assets.Artifacts:FindFirstChild(name)
-	local core = m and m:FindFirstChild("Core") :: any
-	if core then
-		clean(m)
-		for _, d in m:GetDescendants() do
-			if d:IsA("BasePart") and d ~= core then d.Transparency = 1 d.CastShadow = false end
-		end
-		core.Size = Vector3.one * 0.44
-		core.Color = look[3]
-		for i, spin in { CFrame.Angles(0.3, 0.4, 0), CFrame.Angles(1.9, 1.2, 0.6) } do
-			local src = store.Kit[look[1] .. "__Rock"]
-			local c = src:Clone()
-			c.Size = src.Size.Unit * (if i == 1 then 1.32 else 1.18) * Vector3.new(1, if i == 1 then 0.8 else 1, 1)
-			c.CFrame = core.CFrame * spin * CFrame.new(if i == 1 then 0.1 else -0.12, if i == 1 then -0.08 else 0.06, 0.06)
-			c.Material = if name == "art_moonglass" or name == "art_stormheart" then M.Glass else M.Rock
-			c.Transparency = if name == "art_moonglass" then 0.35 elseif name == "art_stormheart" then 0.25 else 0
-			c.Reflectance = if name == "art_moonglass" then 0.12 else 0
-			c.Color = look[2]
-			attach(c, core, m)
-		end
-		table.insert(out, name)
-	end
-end
+-- артефакты: отдельный скрипт artifacts.luau
 return #out .. " items: " .. table.concat(out, ", ")

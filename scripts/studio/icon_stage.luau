@@ -42,6 +42,11 @@ local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 		{ src = { Q.Equip_GeigerDetector }, turn = three }, { src = { Q.Equip_GasMask }, turn = three }, { src = { Q.Equip_Backpack }, turn = three }, { src = { G.Grenade_F1 }, turn = three }, { src = { G.Bolt_Throw }, turn = three },
 		{ src = kit("PDA"), turn = three }, { src = kit("Radio"), turn = three }, { src = kit("Pills"), turn = three }, { src = kit("Can"), turn = three }, { src = kit("Case"), turn = three },
 	} },
+	arts = { cols = 5, rows = 3, cells = {
+		art("art_cinder"), art("art_shellstone"), art("art_moonglass"), art("art_veinroot"), art("art_stormheart"),
+		art("art_lodestar"), art("art_battery"), art("art_droplet"), art("art_twist"), art("art_goldfish"),
+		art("art_bubble"), art("art_nightstar"), art("art_soul"),
+	} },
 	dolls = { cols = 4, rows = 1, cells = { npc("Drifter_Leather", false), npc("Drifter_Glasses", false), npc("Military_Trooper", false), npc("Researcher_Scientist", false) } },
 	faces = { cols = 4, rows = 2, cells = {
 		npc("Trader_Yakov", true), npc("Tavern_Keeper", true), npc("Drifter_Medic", true), npc("Researcher_Scientist", true),

@@ -288,6 +288,7 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
   - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
+- **2026-12-26, точки группировок** (`scripts/studio/point_posts.luau`): новый маркер `NpcSpawn_ForestPost`, логово `MutantSpawn_ForestDogs` сдвинуто на (−42, −712). Гарнизон точки — маркеры `Zone_NpcSpawn` не дальше 45 от координат в `Data/Points`. Во время игры сервер меняет у них `Faction` и `NpcArchetype`, когда точка переходит к другой группировке.
 - **2026-12-26, замки** (`scripts/studio/locks.luau`): `RequiredKeyId` и свои таблицы `locked_*` у `mil_armory_02`, `lab_safe_01`, `prip_store_01`, `zaton_ship_01`; `RequiresKeyId` у `portal_factory_lab_entry` (`key_lab_access`) и `portal_reactor_control_entry` (`key_decoder`). Обратные проходы открыты. Где лежат ключи: `ServerStorage/ZoneServer/Data/Keys` (`ContainerId` → ключ), карту доступа даёт цель `find_lab_access`, декодер — награда `story_08_decoder`. Id ключа начинается с `key_` (`Items.isKey`): его нельзя выбросить, продать и потерять при смерти.
 - **2026-12-25**: `MutantType = "Behemoth"`, маркер `MutantSpawn_IndBehemoth` (`scripts/studio/behemoth_den.luau`). В подземельях есть торцевые стены `<Комната>_Gap<n>`: их ставит и пересобирает `scripts/studio/underground_gaps.luau`, руками не править.
 - **2026-12-25, карта 1600×2200**: рельеф от (−800, −1800) до (800, 400), граница — невидимые стены за гребнем гряды (`ZoneWorld.Wilds.Border`). Новые регионы `radar` и `zaton` с метками всех видов, новые точки в `residential_district` и `central_zone`. `DisplayName` этих регионов: «Припять» и «ЧАЭС», id прежние. Скрипты: `scripts/studio/world_kit.luau` (общая часть, ставится впереди остальных), `terrain_expand`, `pripyat`, `npp`, `radar`, `zaton`, `wild_forest`.
@@ -339,6 +340,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `StateSync` | `StateSnapshot` | каждые 0.5 с и сразу при важных изменениях |
 | `InventorySync` | `InventorySnapshot` | при любом изменении инвентаря |
 | `QuestSync` | `QuestSnapshot` | при изменении журнала |
+| `WarSync` | `WarSnapshot`: точки группировок, хозяин и кто занимает | при смене хозяина или начале захвата; ещё `FullSync.war` |
 | `ReputationSync` | `ReputationSnapshot` | при изменении репутации |
 | `WorldEvent` | `WorldEventSnapshot` | фазы выброса и динамические события |
 | `Notify` | `Notification {kind, text, duration?}` | сообщения игроку (RU) |
@@ -470,6 +472,8 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 - Высоту `HumanoidRootPart`/`HipHeight` сервер **не** меняет: визуальную позу делает клиент анимацией.
 
 ### 5.12 Журнал изменений серверного контракта
+
+- **v7, война, улучшения, проверка запросов (2026-12-26)**: функция `Upgrade`, поле `TraderView.upgrades`, событие `WarSync`, поле `FullSync.war`. В сохранении новые необязательные поля `inventory.items[uid].upgrades` и `points` (id точки → группировка). Сервер проверяет расстояние до каждой подсказки (`Markers.triggered`) и не принимает точку выстрела за стеной. Смена снаряжения во время перезарядки шлёт `ReloadState(false)`. «Новая игра» сбрасывает отряды, точки, прилавки и ящики (`PlayerService.Reset`).
 
 - **v7, вид бродяг (2026-12-26)**: remotes и сохранения не менялись. Новый атрибут модели NPC `Look: string`: имя модели из `NPCModels`, которую выбрал сервер. У архетипа NPC есть необязательное поле `looks: { string }`, выбор делает `Npcs.pickLook`. Новые модели: `Drifter_Leather`, `Drifter_Green`, `Drifter_Balaclava`, `Drifter_Grey`, `Drifter_Raincoat` (новички), `Drifter_Gasmask`, `Drifter_Armor`, `Drifter_Glasses`, `Drifter_Vest` (ветераны). Снаряжение лежит в папке `Headgear` внутри модели и приварено к `Head`. Если модели нет, берётся `Drifter_Leather` или `Drifter_Vest`, затем прежняя (`Drifter_Rookie`, `Drifter_Veteran`).
 - **v7, деревня и тревога (2026-12-26)**: remotes и сохранения не менялись. Новый тег `Zone_ActorPost` на невидимой детали: место персонажа карты. Атрибуты `Actor: string` (имя модели), `Order: number`, `Act: string` (`Work`, `Think`, `Write`, `Radio` или пусто), `Stay: number` (секунды); сервер ставит модели `ZoneAct`. Новые `Zone_NpcSpawn` и `Zone_Campfire` в `ZoneWorld.Waysides`: `way_scrap`, `way_swamp`, `way_hub`, `way_stop` (костры с приставкой `cf_`). `Config.AI.Alarm*`: через сколько секунд товарищи вступают в бой вслед за первым.

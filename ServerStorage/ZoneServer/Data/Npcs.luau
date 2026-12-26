@@ -143,7 +143,7 @@ add({
 
 add({
 	id = "mut_shade",
-	name = "Теневик",
+	name = "Кровосос",
 	faction = "Mutants",
 	kind = "Mutant",
 	health = 280,

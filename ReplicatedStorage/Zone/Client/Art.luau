@@ -63,7 +63,7 @@ Art.regions={
 	drifters_camp={name="Лагерь бродяг",x=0,z=-25},railway_station={name="Станция",x=0,z=-340},swamps={name="Болота",x=-395,z=-85},
 	vehicle_graveyard={name="Свалка техники",x=365,z=-265},abandoned_factory={name="Завод",x=440,z=-640},military_base={name="Военная база",x=-460,z=-560},
 	dead_forest={name="Мёртвый лес",x=-140,z=-760},residential_district={name="Припять",x=250,z=-1060},central_zone={name="ЧАЭС",x=0,z=-1380},
-	radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},
+	bloodsucker_village={name="Деревня кровососов",x=-560,z=-795},radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},
 	research_institute={name="НИИ «Колос»",x=-440,z=-320},industrial_corridor={name="Промзона",x=-140,z=-540},crossroads_hub={name="Привал «Перекрёсток»",x=140,z=-640},
 	underground_lab={name="Объект «Глубина»"},institute_collector={name="Подземный коллектор"},vault_beta={name="Бункер «Бета»"},vault_gamma={name="Узел «Гамма»"},
 	silent_reactor_interior={name="Тихий реактор"},choir_control={name="Пульт управления"},

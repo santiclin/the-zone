@@ -241,6 +241,35 @@ tables.locked_lab = {
 	},
 }
 
+-- Логово в погребе: там лежит снаряжение отряда, который ушёл в деревню и не вернулся.
+tables.hamlet_lair = {
+	rolls = { 2, 3 },
+	guaranteed = {
+		e("med_kit_army", 1, 2, 1),
+		e("ammo_939", 20, 40, 1),
+	},
+	entries = {
+		e("rifle_val", 1, 1, 2, { 0.5, 0.8 }),
+		e("rifle_vintar", 1, 1, 1, { 0.5, 0.8 }),
+		e("ammo_vog", 2, 4, 3),
+		e("ammo_556", 30, 60, 4),
+		e("helmet_combat", 1, 1, 2, { 0.6, 1 }),
+		e("art_soul", 1, 1, 1),
+	},
+}
+
+-- Площадка водонапорной башни: снайперская лёжка.
+tables.hamlet_tower = {
+	rolls = { 1, 2 },
+	guaranteed = { e("ammo_762", 20, 40, 1) },
+	entries = {
+		e("med_kit", 1, 2, 4),
+		e("food_canned", 1, 2, 4),
+		e("ammo_939", 10, 20, 3),
+		e("rifle_vintar", 1, 1, 1, { 0.5, 0.9 }),
+	},
+}
+
 -- Схрон под трибунами стадиона: туда идут за гаусс-пушкой.
 tables.locked_stadium = {
 	rolls = { 2, 3 },

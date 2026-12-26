@@ -92,7 +92,7 @@ add({
 	y = 22,
 	z = -560,
 	tier = 3,
-	links = { "dead_forest", "research_institute", "radar" },
+	links = { "dead_forest", "research_institute", "radar", "bloodsucker_village" },
 })
 add({
 	id = "dead_forest",
@@ -128,7 +128,16 @@ add({
 	y = 24,
 	z = -1160,
 	tier = 4,
-	links = { "military_base", "dead_forest", "central_zone" },
+	links = { "military_base", "dead_forest", "central_zone", "bloodsucker_village" },
+})
+add({
+	id = "bloodsucker_village",
+	name = "Деревня кровососов",
+	x = -470,
+	y = 12,
+	z = -786,
+	tier = 4,
+	links = { "military_base", "radar" },
 })
 add({ id = "zaton", name = "Затон", x = 316, y = 11, z = -1370, tier = 3, links = { "residential_district" } })
 add({

@@ -61,9 +61,22 @@ return function(H)
 				end
 			end
 		end)
+		it("every shot jolts the view up and lets it settle", function()
+			local gun = Recoil.new(half)
+			gun.kick("rifle_kvr", 0, false)
+			local top, low, last = 0, 0, 0
+			for _ = 1, 60 do
+				local _, _, _, jolt = gun.step(1 / 60, 0)
+				top, low, last = math.max(top, jolt), math.min(low, jolt), jolt
+			end
+			expect(top > 0.3 and top < 2).toBe(true)
+			expect(low > -0.3 and math.abs(last) < 0.02).toBe(true)
+			expect(gun.bloom() < 0.5).toBe(true)
+		end)
 		it("a burst climbs and a player who pulls down is not dragged below the target", function()
 			local top = burst("rifle_kvr", 8, 0.1, 1)
 			expect(top > 4 and top < 14).toBe(true)
+			expect(burst("rifle_kvr", 30, 0.1, 1) < 18).toBe(true)
 			local gun = Recoil.new(half)
 			gun.kick("rifle_kvr", 0, false)
 			local pitch = 0

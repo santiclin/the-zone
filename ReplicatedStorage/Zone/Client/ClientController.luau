@@ -518,7 +518,7 @@ local function start(screen:ScreenGui)
 			source=cam
 			local up,turn=cam.CFrame:ToOrientation()
 			up=math.deg(up)
-			local kick,aside,roll=kickback.step(dt,(lastPitch or up)-up)
+			local kick,aside,roll,jolt=kickback.step(dt,(lastPitch or up)-up)
 			if kick~=0 or aside~=0 then
 				up=math.min(up+kick,math.max(up,79))
 				cam.CFrame=CFrame.new(cam.CFrame.Position)*CFrame.fromOrientation(math.rad(up),turn+math.rad(aside),0)
@@ -531,7 +531,7 @@ local function start(screen:ScreenGui)
 				if result then delta=delta.Unit*math.max(0,result.Distance-.23) end
 			end
 			cam.CFrame=(base+delta)*CFrame.Angles(0,0,if reduced then 0 else -.15*lean)
-			if not reduced then cam.CFrame*=feedback.shake()*CFrame.Angles(0,0,math.rad(roll)) end
+			if not reduced then cam.CFrame*=feedback.shake()*CFrame.Angles(math.rad(jolt),0,math.rad(roll)) end
 			applied=cam.CFrame
 		end
 		-- Под открытым меню камера остаётся в голове: без этого видны маски и шлемы аватара.
@@ -540,6 +540,7 @@ local function start(screen:ScreenGui)
 			and (cam.CFrame.Position-head.Position).Magnitude<2))
 		if active and held.Fire and s.automatic then fire() end
 		hud.track(cam,dt)
+		hud.spread(kickback.bloom()+travel*5*(if crouch then .4 elseif pace then 1.6 else 1))
 		lamp.set(player.Character~=nil and player.Character:GetAttribute("ZoneLamp")==true and (active or menu and entered))
 		lamp.update(cam,dt)
 		hud.hold(interaction.hold())

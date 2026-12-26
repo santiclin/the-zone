@@ -172,8 +172,22 @@ local function new(root:Frame,s:Data.State)
 	-- Прицел, подсказка, применение ----------------------------------------------
 	local cross=W.box(hud,"Focus",U(),O(30,30))
 	cross.AnchorPoint=V(.5,.5)
-	for _,b in {{14,0,2,8},{14,22,2,8},{0,14,8,2},{22,14,8,2},{14,14,2,2}} do
-		W.frame(cross,"Line",O(b[1],b[2]),O(b[3],b[4]),rgb(226,226,206)).BackgroundTransparency=.25
+	local lines:{{at:Vector2,way:Vector2,line:Frame}}={}
+	for _,b in {{14,0,2,8,0,-1},{14,22,2,8,0,1},{0,14,8,2,-1,0},{22,14,8,2,1,0},{14,14,2,2,0,0}} do
+		local line=W.frame(cross,"Line",O(b[1],b[2]),O(b[3],b[4]),rgb(226,226,206))
+		line.BackgroundTransparency=.25
+		table.insert(lines,{at=V(b[1],b[2]),way=V(b[5],b[6]),line=line})
+	end
+	-- Перекрестие расходится от выстрелов и ходьбы, gap в пикселях.
+	local parted=0
+	local function spread(gap:number)
+		gap=math.round(gap)
+		if gap==parted then return end
+		parted=gap
+		for _,l in lines do
+			local p=l.at+l.way*gap
+			l.line.Position=O(p.X,p.Y)
+		end
 	end
 	local hint,hintScale=group("Prompt",V(320,34),V(.5,0))
 	local hintBack=W.strip(hint,U(),U(1,0,1,0))
@@ -499,6 +513,6 @@ local function new(root:Frame,s:Data.State)
 		task.wait(duration*.25)
 		if mine==sleeping then night.Enabled=false end
 	end
-	return {root=hud,sleep=sleep,update=update,signal=signal,hurt=hurt,track=track,hold=hold}
+	return {root=hud,sleep=sleep,update=update,signal=signal,hurt=hurt,track=track,hold=hold,spread=spread}
 end
 return {new=new}

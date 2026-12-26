@@ -239,6 +239,11 @@ Non-trading quest-giver NPCs (`giver_medic` "Фельдшер Док", `giver_to
   - `RegionId: string`
   - `Faction: string`
 
+### 2.17 `Zone_Arena`, `Zone_ArenaPoint`
+Ринг и его точки. Без них бои арены недоступны.
+- `Zone_Arena`: `Part`-объём ринга, `ArenaId`, `RegionId`; внутри два `Sound`: `Gong` и `Cheer`.
+- `Zone_ArenaPoint`: `Part`, `ArenaId`, `Role: "Gate" | "Leave" | "Player" | "Foe" | "Exit"`. У `Gate` и `Leave` сервер ставит подсказку, `Player` и `Exit` задают место игрока на высоте корпуса, `Foe` ищет пол под собой.
+
 ### 2.16 `Zone_EventPoint`
 Dynamic world event anchors (supply drops, roaming mutant packs) placed across all outdoor regions.
 - **Instance Type**: `Part` (anchored, invisible marker)
@@ -288,6 +293,8 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
   - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
+- **2026-12-26, арена** (`scripts/studio/arena.luau`): теги `Zone_Arena` и `Zone_ArenaPoint` (§2.17); `QuestGiver_giver_arena` (`GiverId = giver_arena`) и его места, `Shelter_Arena` (`shelter_arena`). Прежний `Crossroads_SparringYard` перенесён в `ServerStorage.ZoneWorldAssets.Retired`.
+- **2026-12-26, деревня кровососов** (`scripts/studio/hamlet.luau`): регион `bloodsucker_village`, контейнеры `hamlet_house_01`, `hamlet_lair_01` (таблица `hamlet_lair`), `hamlet_stash_tower` (`hamlet_tower`), `Shelter_HamletCellar` (`shelter_hamlet_cellar`), точки мутантов `hamlet_shade_*`, `Anomaly_hamlet_vortex_01` с артефактом.
 - **2026-12-26, стадион** (`scripts/studio/stadium.luau`): маркеры `Loot_prip_stadium_01` (`RequiredKeyId = key_prip_stadium`, таблица `locked_stadium`, `RespawnSeconds = 7200`), `Loot_prip_stash_stadium`, `Shelter_Stadium` (`shelter_res_stadium`), `NpcSpawn_StadiumGate`, `NpcSpawn_StadiumStand`, `Anomaly_prip_electro_02`, `ArtifactSpawn_prip_electro_02`. Ключ гарантированно лежит в `prip_school_01`. Объём региона `residential_district` теперь (570, 180, 400) с центром (335, 75, −1062).
 - **2026-12-26, точки группировок** (`scripts/studio/point_posts.luau`): новый маркер `NpcSpawn_ForestPost`, логово `MutantSpawn_ForestDogs` сдвинуто на (−42, −712). Гарнизон точки — маркеры `Zone_NpcSpawn` не дальше 45 от координат в `Data/Points`. Во время игры сервер меняет у них `Faction` и `NpcArchetype`, когда точка переходит к другой группировке.
 - **2026-12-26, замки** (`scripts/studio/locks.luau`): `RequiredKeyId` и свои таблицы `locked_*` у `mil_armory_02`, `lab_safe_01`, `prip_store_01`, `zaton_ship_01`; `RequiresKeyId` у `portal_factory_lab_entry` (`key_lab_access`) и `portal_reactor_control_entry` (`key_decoder`). Обратные проходы открыты. Где лежат ключи: `ServerStorage/ZoneServer/Data/Keys` (`ContainerId` → ключ), карту доступа даёт цель `find_lab_access`, декодер — награда `story_08_decoder`. Id ключа начинается с `key_` (`Items.isKey`): его нельзя выбросить, продать и потерять при смерти.
@@ -483,6 +490,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 - **v7, война, улучшения, проверка запросов (2026-12-26)**: функция `Upgrade`, поле `TraderView.upgrades`, событие `WarSync`, поле `FullSync.war`. В сохранении новые необязательные поля `inventory.items[uid].upgrades` и `points` (id точки → группировка). Сервер проверяет расстояние до каждой подсказки (`Markers.triggered`) и не принимает точку выстрела за стеной. Смена снаряжения во время перезарядки шлёт `ReloadState(false)`. «Новая игра» сбрасывает отряды, точки, прилавки и ящики (`PlayerService.Reset`).
 
 - **v7, вид бродяг (2026-12-26)**: remotes и сохранения не менялись. Новый атрибут модели NPC `Look: string`: имя модели из `NPCModels`, которую выбрал сервер. У архетипа NPC есть необязательное поле `looks: { string }`, выбор делает `Npcs.pickLook`. Новые модели: `Drifter_Leather`, `Drifter_Green`, `Drifter_Balaclava`, `Drifter_Grey`, `Drifter_Raincoat` (новички), `Drifter_Gasmask`, `Drifter_Armor`, `Drifter_Glasses`, `Drifter_Vest` (ветераны). Снаряжение лежит в папке `Headgear` внутри модели и приварено к `Head`. Если модели нет, берётся `Drifter_Leather` или `Drifter_Vest`, затем прежняя (`Drifter_Rookie`, `Drifter_Veteran`).
+- **Арена (2026-12-26)**: remotes и формат сохранения не менялись. События заданий `arena_1`…`arena_6` (`kind = "Event"`). На время боя `InventorySync` и `StateSync` показывают выданное снаряжение, в сохранение идут свои вещи игрока. `DropItem` на ринге отвечает `LOCKED`. `mut_shade` показывается как «Кровосос», id прежний.
 - **v7, деревня и тревога (2026-12-26)**: remotes и сохранения не менялись. Новый тег `Zone_ActorPost` на невидимой детали: место персонажа карты. Атрибуты `Actor: string` (имя модели), `Order: number`, `Act: string` (`Work`, `Think`, `Write`, `Radio` или пусто), `Stay: number` (секунды); сервер ставит модели `ZoneAct`. Новые `Zone_NpcSpawn` и `Zone_Campfire` в `ZoneWorld.Waysides`: `way_scrap`, `way_swamp`, `way_hub`, `way_stop` (костры с приставкой `cf_`). `Config.AI.Alarm*`: через сколько секунд товарищи вступают в бой вслед за первым.
 
 - **v7, ночь и подсказки (2026-12-25)**: `Config.ContractVersion` приведён к 7. Событие `Sleep(duration, hours)`, запрос `SetLamp(on)`, атрибут персонажа `ZoneLamp: boolean`. Сервер ставит `Lighting.ClockTime` при сне (часы дальше ведёт `ZoneWorldAtmosphere`). `QuestView.back: Vector3?` — место заказчика у выполненного задания; в `objectives[].spots` бывают точки с Y ниже −30 (подземелья), рядом с ними всегда есть спуск на поверхности. У цели `Collect` значение `source = "anomaly"` — места артефактов уровня 1–2. Подсказка костра висит на `Attachment` `ZoneFlame`. Аномалия с `IsActive` может разрядиться и об NPC.

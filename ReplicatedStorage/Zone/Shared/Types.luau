@@ -189,6 +189,7 @@ export type QuestDef = {
 	title: string,
 	description: string,
 	giver: string, -- traderId / giverId
+	receiver: string?, -- кому сдавать, если не тому, кто дал
 	story: boolean,
 	requires: { string }?,
 	excludes: { string }?, -- взятое или выполненное задание из списка закрывает это (развилка)

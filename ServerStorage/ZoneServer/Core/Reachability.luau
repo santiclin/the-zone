@@ -91,6 +91,9 @@ function Reachability.check(quests: { [string]: QuestDef }, world: WorldInfo): {
 		if not world.npcs[def.giver] then
 			add(id, "нет на карте NPC " .. def.giver)
 		end
+		if def.receiver and not world.npcs[def.receiver] then
+			add(id, "нет на карте NPC " .. def.receiver)
+		end
 		for _, obj in def.objectives do
 			local problem = objectiveProblem(obj.kind, obj.target, world)
 			if problem then

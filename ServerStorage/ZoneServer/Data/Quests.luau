@@ -769,14 +769,14 @@ add({
 	description = "Банда из «Тёмной долины» собирает дань с бродяг и всё пишет в тетрадь. Матвей хочет, чтобы тетради не стало: нет записи, нет и долга.",
 	giver = "giver_tavern",
 	story = false,
-	requires = { "story_02_depot" },
+	requires = { "story_05_signal" },
 	objectives = {
 		{
 			kind = "Reach",
 			target = "dark_valley",
 			count = 1,
 			text = "Дойти до «Тёмной долины»",
-			hint = "Старая ферма за заводом, на восток по грунтовке",
+			hint = "Старая ферма за заводом. Во двор завода не суйтесь: обойдите его с юга, вдоль железной дороги",
 		},
 		{
 			kind = "Interact",
@@ -792,6 +792,7 @@ add({
 add({
 	id = "side_zaton_parcel",
 	title = "Посылка на «Скадовск»",
+	receiver = "trader_skadovsk",
 	description = "Матвей держит связь с Бородой, хозяином сухогруза на «Затоне». Связь кончилась вместе с последним курьером. Дойдите до «Скадовска» и передайте, что бар ещё стоит.",
 	giver = "giver_tavern",
 	story = false,
@@ -1109,12 +1110,12 @@ function Quests.order(): { string }
 	return order
 end
 
--- Квесты, которые выдаёт данный NPC (в порядке объявления).
+-- Квесты, которые выдаёт или принимает данный NPC (в порядке объявления).
 function Quests.byGiver(giverId: string): { QuestDef }
 	local out = {}
 	for _, id in order do
 		local q = defs[id]
-		if q.giver == giverId then
+		if q.giver == giverId or q.receiver == giverId then
 			table.insert(out, q)
 		end
 	end

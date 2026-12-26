@@ -29,6 +29,7 @@ local radZones: { [BasePart]: RadZone } = {}
 local regions: { [BasePart]: Region } = {}
 
 local TICK = 0.25
+local REGION_EDGE = 8 -- на столько надо отойти от места, чтобы оно сменилось соседним
 
 local function asPart(inst: Instance): BasePart?
 	return if inst:IsA("BasePart") then inst else nil
@@ -116,6 +117,22 @@ function EnvironmentService.regionAt(position: Vector3): Region?
 	return best
 end
 
+-- Игрок только что вышел за границу места: оно ещё не сменилось, иначе на границе название мигает.
+local function lingers(id: string?, position: Vector3): boolean
+	if id == nil then
+		return false
+	end
+	for part, r in regions do
+		if r.id == id and part.Parent then
+			local d = Markers.distanceTo(part, position)
+			if d > 0 and d <= REGION_EDGE then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Сюда AnomalyService добавляет радиацию аномалий за текущий тик.
 local anomalyRadiation: { [Session]: number } = {}
 
@@ -139,7 +156,7 @@ local function update(s: Session)
 
 	local region = EnvironmentService.regionAt(pos)
 	local regionId = if region then region.id else nil
-	if regionId ~= s.region then
+	if regionId ~= s.region and not lingers(s.region, pos) then
 		s.region = regionId
 		s.player:SetAttribute("ZoneRegion", regionId or "")
 		if region then

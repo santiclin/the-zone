@@ -181,7 +181,10 @@ function QuestService.view(s: Session, def: QuestDef): Types.QuestView
 		end
 	end
 	if view.ready then
-		view.back = personAt(def.giver)
+		local receiver = def.receiver or def.giver
+		view.back = personAt(receiver)
+		view.giver = receiver
+		view.giverName = Traders.displayName(receiver)
 	end
 	return view
 end
@@ -210,10 +213,10 @@ function QuestService.offersFor(s: Session, giverId: string): ({ Types.QuestView
 	for _, def in Quests.byGiver(giverId) do
 		local progress = s.profile.quests.active[def.id]
 		if progress then
-			if QuestLogic.isComplete(def, progress, count) then
+			if (def.receiver or def.giver) == giverId and QuestLogic.isComplete(def, progress, count) then
 				table.insert(turnIns, def.id)
 			end
-		elseif QuestLogic.isAvailable(s.profile.quests, def, s.profile.reputation) then
+		elseif def.giver == giverId and QuestLogic.isAvailable(s.profile.quests, def, s.profile.reputation) then
 			table.insert(offers, QuestLogic.view(def, nil, count, Traders.displayName(giverId)))
 		end
 	end
@@ -235,7 +238,7 @@ local function notifyProgress(s: Session, changed: { string })
 				"Quest",
 				("%s: всё готово, вас ждёт %s"):format(
 					if def.title:find("«", 1, true) then def.title else "«" .. def.title .. "»",
-					Traders.displayName(def.giver)
+					Traders.displayName(def.receiver or def.giver)
 				)
 			)
 		end
@@ -352,10 +355,11 @@ local function turnIn(player: Player, questId: any)
 	if def == nil or progress == nil then
 		return Net.fail("NOT_FOUND", "Задание не взято")
 	end
-	if not atGiver(s, def.giver) then
+	local receiver = def.receiver or def.giver
+	if not atGiver(s, receiver) then
 		return Net.fail(
 			"TOO_FAR",
-			"Подойдите ближе. Собеседник: " .. Traders.displayName(def.giver)
+			"Подойдите ближе. Собеседник: " .. Traders.displayName(receiver)
 		)
 	end
 	local count = countFn(s)

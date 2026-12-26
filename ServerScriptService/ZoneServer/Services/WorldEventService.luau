@@ -317,7 +317,9 @@ local function prowl(dt: number)
 			continue -- под крышей и в лагере след остывает не сразу, но время не идёт
 		end
 		local t = (outside[s.player] or (N.HuntEvery - N.HuntFirst)) + dt
-		if t >= N.HuntEvery then
+		if t >= N.HuntEvery and AIService.hunted(s.player) then
+			t = N.HuntEvery - 20 -- посреди чужой погони стая не выходит
+		elseif t >= N.HuntEvery then
 			t = if WorldEventService.nightHunt(s) > 0 then 0 else N.HuntEvery - 20
 		end
 		outside[s.player] = t

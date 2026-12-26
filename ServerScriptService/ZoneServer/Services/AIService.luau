@@ -1886,6 +1886,17 @@ function AIService.inCombat(npc: Npc): boolean
 	return npc.target ~= nil or npc.foe ~= nil
 end
 
+-- За игроком прямо сейчас кто-то гонится.
+function AIService.hunted(player: Player): boolean
+	local now = os.clock()
+	for _, npc in npcs do
+		if npc.alive and npc.huntedBy == player and now < npc.huntUntil then
+			return true
+		end
+	end
+	return false
+end
+
 -- Гуляя без дела, никто не ходит через костёр.
 local FIRE_RADIUS = 3.6
 local function awayFromFire(from: Vector3, to: Vector3): boolean

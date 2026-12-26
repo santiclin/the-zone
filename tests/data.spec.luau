@@ -184,6 +184,9 @@ return function(H)
 				if not Traders.get(q.giver) and not Traders.giver(q.giver) then
 					error("quest " .. id .. " bad giver " .. q.giver)
 				end
+				if q.receiver and not Traders.get(q.receiver) and not Traders.giver(q.receiver) then
+					error("quest " .. id .. " bad receiver " .. q.receiver)
+				end
 				for _, r in q.requires or {} do
 					if not Quests.get(r) then
 						error("quest " .. id .. " requires unknown " .. r)

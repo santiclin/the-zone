@@ -113,7 +113,9 @@ return function(H)
 			w.objectives.tower_relay = nil
 			w.npcs.trader_lab = nil
 			w.npcs.trader_garrison = nil
-			expect(blocked(w)).toBe("side_control_room,side_lab_samples," .. LATE .. "," .. AFTER_SIGNAL)
+			expect(blocked(w)).toBe(
+				"side_control_room,side_lab_samples," .. LATE .. ",side_valley_ledger," .. AFTER_SIGNAL
+			)
 		end)
 
 		it("a blocked quest blocks everything after it", function()
@@ -134,7 +136,12 @@ return function(H)
 			local w = fullWorld()
 			w.shelter = false
 			expect(blocked(w)).toBe(
-				"side_control_room," .. RADAR .. "," .. ZATON .. ",story_04_the_storm," .. AFTER_SIGNAL
+				"side_control_room,"
+					.. RADAR
+					.. ",side_valley_ledger,"
+					.. ZATON
+					.. ",story_04_the_storm,"
+					.. AFTER_SIGNAL
 			)
 		end)
 

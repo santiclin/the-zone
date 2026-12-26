@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local Models = require(script.Parent.ViewModels)
 local Hands = require(script.Parent.ViewHands)
 local Clips = require(script.Parent.ViewClips)
+local Fx = require(script.Parent.Fx)
 
 type Mods = { [string]: string }
 type Look = { color: Color3, material: Enum.Material, transparency: number? }
@@ -278,7 +279,7 @@ local function new(cue: ((string) -> ())?)
 	flash.Transparency = 1
 	flash.Parent = model
 	local burst = Instance.new("ParticleEmitter")
-	burst.Texture = "rbxasset://textures/particles/explosion01_core_main.dds"
+	burst.Texture = Fx.FLASH
 	burst.Color = ColorSequence.new(Color3.fromRGB(255, 226, 168), Color3.fromRGB(255, 138, 52))
 	burst.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(1, 0.5) })
 	burst.Transparency = NumberSequence.new(0.1, 1)
@@ -292,7 +293,7 @@ local function new(cue: ((string) -> ())?)
 	burst.Enabled = false
 	burst.Parent = flash
 	local smoke = Instance.new("ParticleEmitter")
-	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Texture = Fx.PUFF
 	smoke.Color = ColorSequence.new(Color3.fromRGB(150, 148, 142))
 	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1.1) })
 	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.78), NumberSequenceKeypoint.new(1, 1) })

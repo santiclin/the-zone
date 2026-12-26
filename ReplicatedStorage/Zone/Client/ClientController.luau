@@ -22,6 +22,8 @@ local Anomalies=require(script.Parent.AnomalyController)
 local Voice=require(script.Parent.VoiceController)
 local Beast=require(script.Parent.BeastController)
 local Lamp=require(script.Parent.LampController)
+local Steps=require(script.Parent.StepController)
+local Fx=require(script.Parent.Fx)
 local Collection=game:GetService("CollectionService")
 local function start(screen:ScreenGui)
 	screen.ResetOnSpawn=false
@@ -55,6 +57,8 @@ local function start(screen:ScreenGui)
 	local beasts=Beast.new(s.options)
 	local interaction=Interact.new()
 	local lamp=Lamp.new()
+	local steps=Steps.start()
+	Fx.touch(screen.Parent::Instance)
 	local humanoid:Humanoid?=nil
 	local menu=true
 	local entered=false
@@ -480,6 +484,7 @@ local function start(screen:ScreenGui)
 		lean+=((if held.Left then -1 elseif held.Right then 1 else 0)-lean)*blend
 		travel+=((if moving and h and h.FloorMaterial~=Enum.Material.Air and not reduced then 1 else 0)-travel)*blend
 		phase+=dt*(if pace then 13 elseif crouch then 6 else 9)
+		steps.update(h,phase,moving,if pace then "Run" elseif crouch then "Crouch" else "Walk",s.options.sound==true)
 		local sway=math.sin(phase)*travel*.035*(1-aim)
 		local bob=math.sin(phase*2)*travel*.033*(1-aim)
 		local desired=if scene then scene elseif active then s.fov-aim*24+(if pace and not reduced then 6 else 0) else 70

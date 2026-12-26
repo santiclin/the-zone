@@ -5,6 +5,7 @@ local Collection = game:GetService("CollectionService")
 local Run = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local Clips = require(script.Parent.Clips)
+local Fx = require(script.Parent.Fx)
 local Sounds = require(script.Parent.AnomalySounds)
 
 -- Рисует scripts/fx/anomaly_textures.py
@@ -170,7 +171,7 @@ local KINDS: { [string]: (site: Site) -> Effect } = {}
 
 KINDS.Thermal = function(site)
 	local r = site.radius
-	local embers = emitter(site, r * 0.6, 0.2, "rbxasset://textures/particles/sparkles_main.dds", function(e)
+	local embers = emitter(site, r * 0.6, 0.2, Fx.GLOW, function(e)
 		e.Color = ColorSequence.new(rgb(255, 170, 70), rgb(255, 60, 10))
 		e.Size = seq(0, 0.1, 0.6, 0.07, 1, 0)
 		e.Lifetime = NumberRange.new(1.4, 3)
@@ -224,7 +225,7 @@ KINDS.Thermal = function(site)
 		e.Enabled = false
 	end)
 	local wave = disc(site, TEX.ring, 0.4, rgb(255, 140, 50), 1)
-	local glow = disc(site, "rbxasset://textures/particles/smoke_main.dds", 0.3, rgb(255, 90, 24), 1)
+	local glow = disc(site, Fx.GLOW, 0.3, rgb(255, 90, 24), 1)
 	glow.size(r * 0.75)
 	local fired = -10
 	site.light.Color = rgb(255, 128, 48)
@@ -280,9 +281,9 @@ KINDS.Arc = function(site)
 		beam.Parent = base
 		table.insert(bolts, { beam = beam, from = a, to = b, untilAt = 0, nextAt = os.clock() + rand(0, 1.5) })
 	end
-	local sparks = emitter(site, r * 0.7, 0.3, "rbxasset://textures/particles/sparkles_main.dds", function(e)
+	local sparks = emitter(site, r * 0.7, 0.3, Fx.SPARK, function(e)
 		e.Color = ColorSequence.new(rgb(225, 240, 255), rgb(90, 150, 255))
-		e.Size = seq(0, 0.12, 1, 0.02)
+		e.Size = seq(0, 0.3, 1, 0.06)
 		e.Lifetime = NumberRange.new(0.25, 0.7)
 		e.Speed = NumberRange.new(5, 14)
 		e.SpreadAngle = Vector2.new(60, 60)
@@ -300,7 +301,7 @@ KINDS.Arc = function(site)
 		e.Speed = NumberRange.new(0.2, 0.9)
 		e.LightEmission = 0.8
 	end)
-	local glow = disc(site, "rbxasset://textures/particles/smoke_main.dds", 0.3, rgb(80, 130, 255), 1)
+	local glow = disc(site, Fx.GLOW, 0.3, rgb(80, 130, 255), 1)
 	glow.size(r * 0.8)
 	local fired = -10
 	local flash = 0
@@ -538,7 +539,7 @@ end
 type Blob = { part: Part, spot: Vector3, born: number, life: number, size: number }
 KINDS.Acid = function(site)
 	local r = site.radius
-	local pool = disc(site, "rbxasset://textures/particles/smoke_main.dds", 0.35, rgb(110, 210, 50), 0.8)
+	local pool = disc(site, Fx.GLOW, 0.35, rgb(110, 210, 50), 0.8)
 	pool.size(r * 0.85)
 	local ring = disc(site, TEX.psi, 0.42, rgb(170, 240, 90), 0.6)
 	local vapour = emitter(site, r * 0.7, 0.4, TEX.wisp, function(e)
@@ -561,7 +562,7 @@ KINDS.Acid = function(site)
 		e.Rotation = NumberRange.new(0)
 		e.LightEmission = 0.35
 	end)
-	local drops = emitter(site, r * 0.6, 0.5, "rbxasset://textures/particles/sparkles_main.dds", function(e)
+	local drops = emitter(site, r * 0.6, 0.5, Fx.GLOW, function(e)
 		e.Color = ColorSequence.new(rgb(190, 255, 90), rgb(90, 170, 40))
 		e.Size = seq(0, 0.2, 1, 0.08)
 		e.Lifetime = NumberRange.new(0.4, 0.8)
@@ -634,7 +635,7 @@ KINDS.Psi = function(site)
 	for i = 1, 3 do
 		rising[i] = disc(site, TEX.ring, 0.5, rgb(214, 150, 90):Lerp(rgb(170, 110, 240), i / 3), 1)
 	end
-	local motes = emitter(site, r * 0.8, 1, "rbxasset://textures/particles/sparkles_main.dds", function(e)
+	local motes = emitter(site, r * 0.8, 1, Fx.GLOW, function(e)
 		e.Color = ColorSequence.new(rgb(240, 190, 255), rgb(255, 170, 90))
 		e.Size = seq(0, 0, 0.3, 0.11, 1, 0)
 		e.Lifetime = NumberRange.new(3, 6)

@@ -2,6 +2,7 @@
 -- Дождь вокруг камеры. Погоду задаёт сервер (WorldState.WeatherState), капли рисует клиент:
 -- только рядом с игроком и только под открытым небом, поэтому в домах и под землёй сухо.
 local Run=game:GetService("RunService")
+local Fx=require(script.Parent.Fx)
 local RATE:{[string]:number}={LightRain=450,HeavyStorm=1100,BlowoutAftermath=160}
 local LAYERS=3 -- один излучатель движок ограничивает, густой ливень собирается из трёх
 local HEIGHT=24
@@ -25,7 +26,7 @@ function Rain.start(zone:Instance)
 	local layers:{ParticleEmitter}={}
 	for i=1,LAYERS do
 		local drops=Instance.new("ParticleEmitter")
-		drops.Texture="rbxasset://textures/particles/smoke_main.dds"
+		drops.Texture=Fx.GLOW
 		drops.EmissionDirection=Enum.NormalId.Bottom
 		drops.Orientation=Enum.ParticleOrientation.FacingCameraWorldUp
 		drops.Speed=NumberRange.new(SPEED*.9,SPEED*1.1)

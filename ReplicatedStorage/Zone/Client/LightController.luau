@@ -121,11 +121,13 @@ local function daylight(base:Look):number return math.clamp((base.sun-1.3)/1,0,1
 local Light={}
 
 local DEEP=-30 -- ниже этой высоты на карте только подземелья
--- Насколько точка внутри бункера Якова (0..1). По лестнице значение растёт плавно.
+-- Насколько точка внутри бункера Якова (0..1). На верхнем марше значение растёт плавно.
+-- Размеры те же, что в scripts/studio/bunker_hill.luau: комната под холмом и три марша к порталу.
 function Light.bunker(at:Vector3):number
-	if at.Y<2 or at.Y>17 or at.X<-62 or math.abs(at.Z-38)>12 then return 0 end
-	if at.X<-36 then return if at.Y<14.6 then 1 else 0 end
-	return if math.abs(at.Z-38.6)<4.2 then math.clamp((-25-at.X)/11,0,1) else 0
+	if at.Y<-12 or at.Y>18 then return 0 end
+	if at.Z>43 and at.Z<=70 then return if at.X>-63 and at.X<-40 and at.Y<0 then 1 else 0 end
+	if at.Z>70 and at.Z<95 and at.X>-74 and at.X<-48 then return math.clamp((18-at.Y)/6,0,1) end
+	return 0
 end
 
 -- Вид с учётом погоды, крыши над головой, бункера и подземелья (всё 0..1).
@@ -233,10 +235,10 @@ local function lamps(world:Instance):(eye:Vector3)->()
 		local power=if deep or Light.bunker(part.Position)>0 then LAMP_INSIDE else LAMP_OUTSIDE
 		-- ядро или кристалл светит из середины самого себя: с тенями оно закрыло бы весь свой свет
 		local huge=math.max(part.Size.X,part.Size.Y,part.Size.Z)>7
-		-- Под землёй движок не учитывает Ambient, и всё вне прямого света было бы чёрным.
+		-- Под землёй движок не учитывает Ambient, и всё вне прямого света было бы чёрным. Бункер торговца тоже под холмом.
 		-- Отражённый свет лампы заменяет слабый источник без теней ближе к полу.
 		local bounce:PointLight?=nil
-		if deep and not huge then
+		if (deep or Light.bunker(part.Position)>0) and not huge then
 			local at=Instance.new("Attachment")
 			at.Name="ZoneBounce"
 			at.Parent=part

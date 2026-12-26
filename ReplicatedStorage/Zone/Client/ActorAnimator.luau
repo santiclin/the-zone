@@ -9,6 +9,7 @@ local Motion = require(script.Parent.Motion)
 local Body = require(script.Parent.Body)
 local BeastGait = require(script.Parent.BeastGait)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Steps = require(script.Parent.StepController)
 
 type Set = { idle: string, walk: string, run: string, ready: string?, creep: string? } -- ready и creep: стойка и шаг со вскинутым оружием
 -- Удар: играется от from до stop, в момент hit рука достаёт до цели. Скорость подбирается под замах сервера.
@@ -65,6 +66,8 @@ type Actor = {
 	restingRate: number,
 	look: Vector3, -- куда повёрнута голова: влево-вправо, вверх-вниз, насколько
 	probe: number, -- когда снова проверить землю под стопами
+	sole: { number }, -- самое низкое положение стопы
+	raised: { number }, -- насколько высоко поднималась стопа с прошлого касания
 	lift: { number },
 	liftGoal: { number },
 	slopeGoal: { CFrame },
@@ -362,6 +365,17 @@ local function start()
 			local along = if speed > 0.3 then actor.velocity / speed else Vector3.zero
 			for i = 1, 2 do
 				local at = step.ankle[i]
+				-- стопа поднялась и снова пошла вниз до конца: шаг слышен
+				local peak = actor.raised[i]
+				if at.Y > peak then
+					actor.raised[i] = at.Y
+				elseif peak - at.Y > 0.05 and at.Y <= actor.sole[i] + 0.012 then
+					actor.raised[i] = at.Y
+					if going > 0.4 and speed > 1 then
+						Steps.other(root, floor, distance, speed > 11)
+					end
+				end
+				actor.sole[i] = math.min(actor.sole[i] + 0.0004, at.Y)
 				local wide = spin * Vector3.new(at.X, 0, 0)
 				step.ankle[i] = wide + along * (-at.Z * stride) + Vector3.new(0, at.Y * (0.55 + 0.45 * math.min(stride, 1.2)), 0)
 			end
@@ -618,6 +632,8 @@ local function start()
 				restingRate = 0,
 				look = Vector3.zero,
 				probe = 0,
+				raised = { 0, 0 },
+				sole = { 1, 1 },
 				lift = { 0, 0 },
 				liftGoal = { 0, 0 },
 				slopeGoal = { CFrame.identity, CFrame.identity },

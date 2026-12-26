@@ -5,6 +5,7 @@ local Shots=require(script.Parent.ShotSounds)
 local Battle=require(script.Parent.BattleSounds)
 local Gunfire=require(script.Parent.Gunfire)
 local Blast=require(script.Parent.Blast)
+local Fx=require(script.Parent.Fx)
 local function new()
 	local output=Instance.new("AudioDeviceOutput")
 	output.Name="ZoneOutput"
@@ -183,10 +184,10 @@ local function new()
 		e.Parent=wounds
 		return e
 	end
-	local drops=spray("rbxasset://textures/particles/sparkles_main.dds",NumberSequence.new(.13,.05),NumberRange.new(6,17),NumberRange.new(.25,.5),28,42,.05)
+	local drops=spray(Fx.SPARK,NumberSequence.new(.3,.12),NumberRange.new(6,17),NumberRange.new(.25,.5),28,42,.05)
 	drops.Squash=NumberSequence.new(1.4)
 	drops.Orientation=Enum.ParticleOrientation.VelocityParallel
-	local mist=spray("rbxasset://textures/particles/smoke_main.dds",NumberSequence.new(.35,1.3),NumberRange.new(1,4),NumberRange.new(.3,.55),40,3,.45)
+	local mist=spray(Fx.PUFF,NumberSequence.new(.35,1.3),NumberRange.new(1,4),NumberRange.new(.3,.55),40,3,.45)
 	local function wound(position:Vector3,direction:Vector3,headshot:boolean)
 		local cam=workspace.CurrentCamera
 		if not cam or (position-cam.CFrame.Position).Magnitude>220 then return end

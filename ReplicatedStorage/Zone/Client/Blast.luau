@@ -3,6 +3,7 @@
 -- Текстуры огня и клубов рисует scripts/fx/anomaly_textures.py.
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
+local Fx = require(script.Parent.Fx)
 
 local Blast = {}
 local FLAME = "rbxassetid://108791908556756" -- 8×8 кадров
@@ -67,7 +68,7 @@ function Blast.new(parent: Instance)
 		end
 
 		local fire = {
-			emit(3, "rbxasset://textures/particles/explosion01_core_main.dds", function(e) -- вспышка
+			emit(3, Fx.FLASH, function(e) -- вспышка
 				e.Color = ColorSequence.new(Color3.fromRGB(255, 236, 196), Color3.fromRGB(255, 160, 70))
 				e.Size = seq(0, 5 * k, 1, 13 * k)
 				e.Transparency = seq(0, 0, 0.5, 0.2, 1, 1)
@@ -88,9 +89,9 @@ function Blast.new(parent: Instance)
 				e.LightEmission = 0.8
 				e.ZOffset = 1
 			end),
-			emit(34, "rbxasset://textures/particles/sparkles_main.dds", function(e) -- искры
+			emit(34, Fx.SPARK, function(e) -- искры
 				e.Color = ColorSequence.new(Color3.fromRGB(255, 226, 150), Color3.fromRGB(255, 96, 24))
-				e.Size = seq(0, 0.34, 1, 0.05)
+				e.Size = seq(0, 0.8, 1, 0.12)
 				e.Lifetime = NumberRange.new(0.35, 0.95)
 				e.Speed = NumberRange.new(26 * k, 66 * k)
 				e.SpreadAngle = Vector2.new(75, 75)
@@ -101,7 +102,7 @@ function Blast.new(parent: Instance)
 				e.LightEmission = 1
 				e.LightInfluence = 0
 			end),
-			emit(26, "rbxasset://textures/particles/smoke_main.dds", function(e) -- комья земли
+			emit(26, Fx.CLOD, function(e) -- комья земли
 				e.Color = ColorSequence.new(Color3.fromRGB(38, 32, 25))
 				e.Size = seq(0, 0.55, 1, 0.3)
 				e.Transparency = seq(0, 0, 0.8, 0.1, 1, 1)

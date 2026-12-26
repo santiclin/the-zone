@@ -398,6 +398,14 @@ def key_prip_store():
     tag((.74, -.1, .28), (.46, .74), CARD(), "СКЛ.", mat(None, (.06, .07, .16), .9), .22)
 
 
+def key_prip_stadium():
+    s = WORN(); box((0, 0, -.3), (.15, .06, 1.1), s, .015)
+    for i, d in enumerate((.14, .08, .15, .06)): box((.07 + d / 2, 0, -.78 + i * .15), (d, .06, .09), s, .006)
+    ring((0, 0, .46), .24, .07, s, (H, 0, 0)); ring((.2, -.03, .72), .2, .022, STEEL(), (H, .3, 0))
+    lathe([(0, 0), (.4, 0), (.42, .02), (.42, .05), (.4, .07), (0, .07)], BRASS(), (.6, -.02, .3), (H, 0, 0), 48)
+    text("12", (.6, -.095, .27), (H, 0, 0), .4, mat(None, (.05, .035, .015), .8), .004)
+
+
 def key_zaton_chest():
     r = RUST(); lathe([(0, 0), (.08, 0), (.085, 1.3), (0, 1.32)], r, (0, 0, -.95), n=28)
     for x in (-.17, .17): ring((x, 0, .62), .19, .055, r, (H, 0, 0))
@@ -426,7 +434,7 @@ def key_decoder():
 
 
 # ---------------------------------------------------------------- свет и камера
-VIEW = {"key_mil_armory": (18, 10), "key_lab_safe": (20, 10), "key_prip_store": (14, 10), "key_zaton_chest": (16, 10), "key_lab_access": (16, 8), "loot_tusk": (12, 14), "ammo_762": (24, 12), "ammo_vog": (18, 14), "ammo_og7": (8, 24), "ammo_gauss": (30, 16), "mod_sight": (222, 22), "mod_drum": (150, 14), "helmet_combat": (28, 8), "food_bread": (-42, 24), "drink_water": (6, 10), "drink_spirit": (6, 10), "drink_energy": (10, 14), "quest_datapad": (22, 8), "mod_damper": (118, 18), "mod_choke": (130, 22)}
+VIEW = {"key_mil_armory": (18, 10), "key_lab_safe": (20, 10), "key_prip_store": (14, 10), "key_prip_stadium": (14, 10), "key_zaton_chest": (16, 10), "key_lab_access": (16, 8), "loot_tusk": (12, 14), "ammo_762": (24, 12), "ammo_vog": (18, 14), "ammo_og7": (8, 24), "ammo_gauss": (30, 16), "mod_sight": (222, 22), "mod_drum": (150, 14), "helmet_combat": (28, 8), "food_bread": (-42, 24), "drink_water": (6, 10), "drink_spirit": (6, 10), "drink_energy": (10, 14), "quest_datapad": (22, 8), "mod_damper": (118, 18), "mod_choke": (130, 22)}
 
 
 def shoot(name):
@@ -454,7 +462,7 @@ bg = next(n for n in sc.world.node_tree.nodes if n.type == "BACKGROUND"); bg.inp
 sc.render.engine = "CYCLES"; gpu(); sc.cycles.samples = 64; sc.cycles.use_denoising = True; sc.render.film_transparent = True
 sc.render.resolution_x = sc.render.resolution_y = 256; sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"
 sc.view_settings.view_transform = "Standard"
-ALL = [ammo_9x18, ammo_12g, ammo_545, ammo_939, ammo_762, ammo_556, ammo_45, ammo_vog, ammo_og7, ammo_gauss, helmet_combat, food_bread, drink_water, drink_energy, drink_spirit, med_kit, mod_damper, mod_choke, mod_sight, mod_drum, loot_hide, loot_tusk, loot_scrap, quest_datapad, quest_radio_part, key_mil_armory, key_lab_safe, key_prip_store, key_zaton_chest, key_lab_access, key_decoder]
+ALL = [ammo_9x18, ammo_12g, ammo_545, ammo_939, ammo_762, ammo_556, ammo_45, ammo_vog, ammo_og7, ammo_gauss, helmet_combat, food_bread, drink_water, drink_energy, drink_spirit, med_kit, mod_damper, mod_choke, mod_sight, mod_drum, loot_hide, loot_tusk, loot_scrap, quest_datapad, quest_radio_part, key_mil_armory, key_lab_safe, key_prip_store, key_prip_stadium, key_zaton_chest, key_lab_access, key_decoder]
 want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for f in ALL:
     if want and f.__name__ not in want: continue

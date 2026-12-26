@@ -2,6 +2,7 @@
 <python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons, guns и dolls)
 Исходники: art/ui/shots/*.jpg (scripts/studio/icon_stage.luau), art/ui/items/*.png, art/ui/map/raw.png"""
 import json, os, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from plates import png, blur
@@ -83,7 +84,9 @@ for n, d in zip("armor_jacket armor_drifter armor_garrison armor_hazmat armor_ra
 W = {n: crop(cell(guns, 3, 3, i)) for i, n in enumerate("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser".split())}
 guns2 = cutout("guns2")
 W |= {n: crop(cell(guns2, 3, 3, i)) for i, n in enumerate("pistol_hawk rifle_aks74u rifle_tr301 rifle_vintar mg_pkm rifle_gauss launcher_rg6 launcher_rpg7".split())}
-for f in sorted(os.listdir(R + "items")): G[f[:-4]] = crop(read(R + "items/" + f))
+files = sorted(os.listdir(R + "items"))
+with ThreadPoolExecutor(6) as pool:  # ffmpeg запускается на каждый файл, по одному это больше минуты
+    for f, im in zip(files, pool.map(lambda f: read(R + "items/" + f), files)): G[f[:-4]] = crop(im)
 for n, g in W.items(): G[n] = g
 
 N, COLS = 112, 9  # Roblox ужимает картинки крупнее 1024 px: 9 × 112 = 1008, место на 81 предмет

@@ -1,6 +1,6 @@
 """Припять и ЧАЭС: здания, вывески, парк, электростанция. Каждая сетка: <Предмет>__<Материал>.
 Перед здания смотрит в -Y, основание на z = 0. Стены с проёмами, столкновения ставит Studio (scripts/studio/pripyat.luau, npp.luau).
-blender -b --factory-startup --python scripts/blender/town.py -- city|park|npp|wild|stadium|hamlet|arena"""
+blender -b --factory-startup --python scripts/blender/town.py -- city|park|npp|wild|stadium|hamlet|arena|scrap|farm"""
 import sys, os, random
 sys.path.insert(0, os.path.dirname(__file__))
 from zonelib import *
@@ -615,7 +615,7 @@ if PART == "stadium":
     for x in (-8, 0, 8): box(r_, (x, 1.4, .8), (.3, 1.6, 1.6))
     k.done()
 
-if PART in ("hamlet", "arena"):   # общее; упоры печатаются в art/out/town_<часть>_solid.txt
+if PART in ("hamlet", "arena", "scrap", "farm"):   # общее; упоры печатаются в art/out/town_<часть>_solid.txt
     SOL = {}
     def sol(c, s, yaw=0.0): SOL.setdefault(k.name, []).append((c[0], c[2], -c[1], s[0], s[2], s[1], yaw))
     def runs(wl, holes, pad=0.0):
@@ -957,7 +957,227 @@ if PART == "arena":
     bar(k("CorrodedMetal"), (0, 0, 0), (0, 0, 3.2), .1); lathe(k("CorrodedMetal"), (0, 0, .2), (0, 0, -1), ((0, .3), (.3, .5), (1, 1.5)), 14, False); lathe(k("Metal"), (0, 0, -1), (0, 0, .1), ((0, 1.44), (.75, .46), (1, .2)), 14, False)
     k.done()
 
-if PART in ("hamlet", "arena"):
+if PART in ("scrap", "farm"):
+    def tyre(c, ax, r=1.55, w=.9):
+        c, ax = Vector(c), Vector(ax).normalized(); lathe(k("Rubber"), c - ax * w / 2, c + ax * w / 2, ((.12, r * .56), (0, r * .74), (.06, r * .93), (.26, r), (.74, r), (.94, r * .93), (1, r * .74), (.88, r * .56), (.12, r * .56)), 14, False)
+    def disc(c, ax, r, mat="CorrodedMetal", w=.3):
+        c, ax = Vector(c), Vector(ax).normalized(); lathe(k(mat), c - ax * w / 2, c + ax * w / 2, ((0, r), (.4, r * .55), (.6, r * .55), (1, r)), 12)
+
+if PART == "scrap":   # «Свалка»: кучи лома, плющеные машины, бульдозер, будка копателей
+    def barrel(c, ax):
+        c, ax = Vector(c), Vector(ax).normalized(); lathe(k("CorrodedMetal" if rng.random() < .7 else "Metal"), c - ax * 1.6, c + ax * 1.6, ((0, 1), (.03, 1.05), (.32, 1), (.34, 1.06), (.37, 1), (.63, 1), (.66, 1.06), (.69, 1), (.97, 1.05), (1, 1)), 12)
+    def shell(o, a, tilt, squash=1.0, mat="CorrodedMetal"):
+        """Кузов легковушки без стёкол и колёс."""
+        R = Matrix.Rotation(a, 3, "Z") @ Matrix.Rotation(tilt[0], 3, "X") @ Matrix.Rotation(tilt[1], 3, "Y"); m = k(mat); p = lambda x, y, z: Vector(o) + R @ Vector((x + mnoise.noise(Vector((x, y, z)) * .6 + Vector(o)) * .22, y, z * squash + mnoise.noise(Vector((x * .9, y, 3)) + Vector(o)) * .3 * (1.3 - squash)))
+        S = [(-4.6, .7, 1.7, 1.7), (-4.4, .5, 2.4, 1.85), (-2.2, .5, 2.7, 1.9), (2.1, .5, 2.75, 1.9), (4.2, .5, 2.6, 1.85), (4.6, .7, 1.9, 1.7)]
+        ring = [[p(x, -w, lo), p(x, -w, hi), p(x, w, hi), p(x, w, lo)] for x, lo, hi, w in S]
+        for A, B in zip(ring, ring[1:]):
+            for j in range(4): f = [A[j], A[(j + 1) % 4], B[(j + 1) % 4], B[j]]; m.face(f, Q); m.face(f[::-1], Q)
+        m.face(ring[0][::-1], Q); m.face(ring[-1], Q)
+        C = [p(-2, -1.55, 2.7), p(-1.2, -1.35, 4.3), p(1.3, -1.35, 4.35), p(2.4, -1.6, 2.7)]; D = [p(-2, 1.55, 2.7), p(-1.2, 1.35, 4.3), p(1.3, 1.35, 4.35), p(2.4, 1.6, 2.7)]
+        f = [C[1], C[2], D[2], D[1]]; m.face(f, Q); m.face(f[::-1], Q)
+        for E in (C, D):
+            for a_, b_ in zip(E, E[1:]): bar(m, a_, b_, .24)
+            bar(m, (E[1] + E[2]) / 2, p(.1, -1.6 if E is C else 1.6, 2.7), .24)
+        for q in ((0, 0), (3, 3)): bar(m, C[q[0]], D[q[1]], .2)
+        for x in (-2.9, 2.9) if squash > .5 else (): [disc(p(x, s * 1.95, .9), R @ Vector((0, 1, 0)), .95, "Slate", .2) for s in (-1, 1)]
+    def heap(name, seed, R_, H_, n, cars):
+        global rng, k; rng = random.Random(seed); k = K(name); top = lambda x, y: H_ * max(0, 1 - (math.hypot(x, y * 1.25) / R_) ** 1.4) + mnoise.noise(Vector((x * .3, y * .3, seed))) * .8
+        g = k("Ground"); N, M_ = 18, 7; L_ = [[Vector((math.cos(j / N * 6.2832) * R_ * i / M_, math.sin(j / N * 6.2832) * R_ * i / M_ / 1.25, 0)) for j in range(N)] for i in range(M_ + 1)]
+        for row in L_:
+            for v in row: v.z = top(v.x, v.y) - .6 - (2.4 if row is L_[-1] else 0)
+        for A, B in zip(L_, L_[1:]):
+            for j in range(N): g.face([A[j], B[j], B[(j + 1) % N], A[(j + 1) % N]], Q)
+        for i in range(n):
+            t, d = rng.uniform(0, 6.283), R_ * math.sqrt(rng.random()) * .95; x, y = math.cos(t) * d, math.sin(t) * d / 1.25; z = top(x, y); q = rng.random(); r3 = [rng.uniform(-.7, .7), rng.uniform(-.7, .7), rng.uniform(0, 6.3)]; v = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-.1, .8))).normalized()
+            if q < .26: box(k("CorrodedMetal" if rng.random() < .75 else "Metal"), (x, y, z + .1), (rng.uniform(2, 5), rng.uniform(1.4, 3), .1), r3, .22)          # лист
+            elif q < .44: a = Vector((x, y, z - .6)); cyl(k("CorrodedMetal"), a, a + v * rng.uniform(3, 7.5), rng.uniform(.12, .42), 8)                          # труба
+            elif q < .56: a = Vector((x, y, z - .5)); bar(k("CorrodedMetal"), a, a + v * rng.uniform(4, 8), rng.uniform(.3, .6))                               # балка
+            elif q < .68: tyre((x, y, z + .3), (v.x * .5, v.y * .5, 1), rng.uniform(1.1, 1.7))
+            elif q < .77: barrel((x, y, z + .5), v)
+            elif q < .85: box(k("Plaster"), (x, y, z + .8), (2, 1.9, rng.choice((2.6, 4.4))), r3, .06); box(k("Slate"), (x, y, z + .8), (1.2, 2.02, 1.2), r3)       # плита, холодильник
+            elif q < .93: box(k("Concrete"), (x, y, z), (rng.uniform(2, 4.4), rng.uniform(1.4, 2.6), rng.uniform(.5, .9)), r3, .15)
+            else: box(k("WoodPlanks"), (x, y, z + .2), (rng.uniform(3, 6), .8, .2), r3)
+        for i in range(n // 5):   # торчащая арматура
+            t, d = rng.uniform(0, 6.283), R_ * rng.uniform(.1, .8); a = Vector((math.cos(t) * d, math.sin(t) * d / 1.25, 0)); a.z = top(a.x, a.y) - .3; b_ = a + Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(1.6, 3.4))); c = b_ + Vector((rng.uniform(-1.6, 1.6), rng.uniform(-1.6, 1.6), rng.uniform(-.6, .8))); bar(k("CorrodedMetal"), a, b_, .1); bar(k("CorrodedMetal"), b_, c, .1)
+        for x, y, a, tl, sq in cars: shell((x, y, top(x, y) - .5), a, tl, sq); sol((x, y, top(x, y) + 1), (8.4, 3.8, 3 * sq), a)
+        for f_, zf in ((.84, .3), (.6, .62), (.34, .9)): sol((0, 0, H_ * zf / 2 - .8), (R_ * 1.7 * f_, R_ * 1.7 * f_ / 1.25, H_ * zf + .4), .4)
+        k.done()
+    heap("ScrapHeapA", 11, 15, 7, 74, ((-5, -4, .5, (.25, -.2), .9), (6, 3, 2.3, (-.4, .15), .75)))
+    heap("ScrapHeapB", 23, 12, 5, 58, ((1, -3, -.4, (.5, .1), .8),))
+    heap("ScrapHeapC", 37, 9, 3.4, 40, ())
+
+    rng = random.Random(4); k = K("CarStack")   # плющеные кузова стопками
+    for x, n in ((0, 4), (5, 2)):
+        for i in range(n): shell((x, rng.uniform(-.3, .3), i * 1.75 - .3), math.pi / 2 + rng.uniform(-.12, .12), (rng.uniform(-.04, .04), rng.uniform(-.04, .04)), .42, "CorrodedMetal" if (i + n) % 3 else "Metal")
+        sol((x, 0, n * .9), (4.2, 9.4, n * 1.8))
+    k.done()
+    rng = random.Random(6); k = K("TyrePile")
+    for x, y, n in ((0, 0, 6), (3.3, .4, 4), (1.5, 3, 5), (-3, 1.2, 3)):
+        for i in range(n): tyre((x + rng.uniform(-.2, .2), y + rng.uniform(-.2, .2), .45 + i * .9), (rng.uniform(-.05, .05), rng.uniform(-.05, .05), 1), 1.6)
+        sol((x, y, n * .45), (2.8, 2.8, n * .9))
+    for x, y, a in ((-3, -3.4, .4), (4.8, -3, 1.4), (6.4, 3.4, 2.2)): tyre((x, y, .7), (math.cos(a) * .7, math.sin(a) * .7, .8), 1.6)
+    k.done()
+    k = K("ConcreteRings")   # кольца для колодцев
+    for x, y, z, ax in ((0, 0, 2.6, (1, .1, 0)), (5.6, .8, 2.6, (1, -.15, 0)), (-1, 7, 1.7, (0, .06, 1))):
+        c, a = Vector((x, y, z)), Vector(ax).normalized(); lathe(k("Concrete"), c - a * 1.8, c + a * 1.8, ((0, 2.1), (0, 2.6), (1, 2.6), (1, 2.1), (0, 2.1)), 20, False)
+        if a.z > .5: sol((x, y, 1.7), (4.6, 4.6, 3.6))
+        else: [sol((x, y + s * 2.2, 2.6), (3.6, .7, 3.4)) for s in (-1, 1)]; sol((x, y, 4.9), (3.6, 3.4, .5)); sol((x, y, .2), (3.6, 3.2, .5))
+    k.done()
+
+    rng = random.Random(15); k = K("Dozer"); m, r_ = k("Metal"), k("CorrodedMetal"); s_ = k("Slate")   # бульдозер, отвал в -Y
+    for s in (-1, 1):
+        x = s * 3.5; P_ = [(-5.2, 1.3), (-4.4, .25), (4.2, .25), (5.2, 1.5), (4.6, 2.9), (-4.4, 2.6)]
+        for (y0, z0), (y1, z1) in zip(P_, P_[1:] + P_[:1]):
+            L = math.hypot(y1 - y0, z1 - z0); n = max(1, round(L / .75))
+            for i in range(n): t = (i + .5) / n; box(r_, (x, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t), (1.7, L / n - .08, .22), (math.atan2(z1 - z0, y1 - y0), 0, 0))
+        for y, z, r in ((-4.2, 1.45, 1), (4.2, 1.6, 1.15)): cyl(s_, (x - .5, y, z), (x + .5, y, z), r, 14)
+        for i in range(5): cyl(s_, (x - .5, -2.8 + i * 1.4, .9), (x + .5, -2.8 + i * 1.4, .9), .55, 10)
+        box(m, (x, 0, 1.6), (.7, 7.6, .8)); bar(r_, (s * 4.7, 0, 1.4), (s * 4.7, -7.4, 1.2), .6)
+    box(m, (0, -2, 3.6), (3.8, 6, 3)); box(m, (0, -2.2, 5.2), (3.4, 5.4, .3)); box(r_, (0, -5.1, 3.5), (3.4, .2, 2.6)); [box(s_, (0, -5.22, 2.6 + i * .42), (2.8, .1, .2)) for i in range(5)]
+    box(m, (0, 2.6, 3), (5, 3.8, 1.8)); cyl(r_, (1, -2.6, 5.2), (1, -2.6, 7.4), .25, 10)
+    for x in (-2.3, 2.3): [bar(m, (x, y, 3.8), (x, y, 8.4), .34) for y in (.9, 4.4)]; box(m, (x, 2.6, 4.7), (.16, 3.5, 1.8))
+    box(m, (0, 2.6, 8.5), (5.2, 4.2, .3), (.02, .03, 0)); box(m, (0, .9, 4.7), (4.6, .16, 1.8)); box(s_, (0, 3, 4.6), (2, 1.8, .4)); box(s_, (0, 3.9, 5.6), (2, .4, 1.8)); [bar(s_, (x, 1.6, 4), (x * 1.2, 1.7, 5.6), .1) for x in (-.5, .1, .7)]
+    B_ = [Vector((0, -7.5 - .7 * math.cos((i / 6 - .5) * 2.4) * -1.2, .1 + i * .62)) for i in range(7)]
+    for A, B in zip(B_, B_[1:]):
+        F_ = [Vector((-5.4, A.y, A.z)), Vector((5.4, A.y, A.z)), Vector((5.4, B.y, B.z)), Vector((-5.4, B.y, B.z))]; r_.face(F_, Q); r_.face(F_[::-1], Q)
+    for x in (-5.4, 0, 5.4): bar(r_, (x, -6.2, .4), (x, -6.4, 3.6), .3)
+    for s in (-1, 1): bar(r_, (s * 1.7, -5, 3.4), (s * 1.7, -6.4, 1.6), .3)
+    sol((0, 0, 1.6), (9, 10.4, 3.2)); sol((0, -2, 4.4), (3.8, 6, 2)); sol((0, -6.8, 2), (10.8, 1.4, 4)); sol((0, 2.6, 6), (5, 3.8, 5.2)); k.done()
+
+    rng = random.Random(19); k = K("DigShack"); m, r_ = k("Metal"), k("CorrodedMetal"); W, D, H = 16, 12, 8   # будка из листов: вход в -Y
+    for x, y in ((-W / 2, -D / 2), (W / 2, -D / 2), (-W / 2, D / 2), (W / 2, D / 2), (-2, -D / 2), (3.2, -D / 2)): bar(k("Wood"), (x, y, -.6), (x, y, H + (1.4 if y < 0 else 0)), .5)
+    def sheets(o, u, L, h0, h1, skip=()):
+        n = round(L / 1.9)
+        for i in range(n):
+            x = L * (i + .5) / n
+            if any(a < x < b for a, b in skip): continue
+            h = h0 + (h1 - h0) * i / n; p_ = Vector(o) + Vector((*u, 0)) * x; box(rng.choice((m, r_, r_)), (p_.x + rng.uniform(-.05, .05), p_.y, h / 2), (2.1, .1, h - rng.uniform(0, .5)), (0, rng.uniform(-.03, .03), math.atan2(u[1], u[0])))
+    sheets((-W / 2, -D / 2 - .2, 0), (1, 0), W, H + 1, H + 1, ((6, 11.2),)); sheets((-W / 2, D / 2 + .2, 0), (1, 0), W, H, H); sheets((-W / 2 - .2, -D / 2, 0), (0, 1), D, H + 1, H, ()); sheets((W / 2 + .2, -D / 2, 0), (0, 1), D, H + 1, H, ((4.6, 7.4),))
+    box(m, (W / 2 + .2, 0, 1.6), (.1, 2.8, 3.2)); box(r_, (.6, -D / 2 - .2, H + .4), (5.2, .1, 1.2))
+    a = math.atan2(1.4, D)
+    for i in range(9): box(rng.choice((m, r_)), (-W / 2 - .3 + i * 2.08, 0, H + .9), (2.2, D + 2.4, .1), (-a, rng.uniform(-.02, .02), 0))
+    for i in range(5): tyre((-6 + i * 3, rng.uniform(-3.4, 3.4), H + 1.4), (0, .12, 1), 1.3)
+    box(k("WoodPlanks"), (0, 0, .12), (W - .6, D - .6, .3)); sol((0, 0, 0), (W - .4, D - .4, .5))
+    for c, s in (((-5, -D / 2 - .1, 4.4), (6, .4, 8.8)), ((5.6, -D / 2 - .1, 4.4), (4.8, .4, 8.8)), ((.6, -D / 2 - .1, H + .5), (5.2, .4, 1.4)), ((0, D / 2 + .1, 4), (W, .4, 8)), ((-W / 2 - .1, 0, 4.2), (.4, D, 8.4)), ((W / 2 + .1, 0, 4.2), (.4, D, 8.4)), ((0, 0, H + .9), (W + 1, D + 2, .3))): sol(c, s)
+    k.done()
+
+if PART == "farm":   # «Тёмная долина»: коровник, силосная башня, контора, трактор, загон, тюки, стела
+    rng = random.Random(1974); k = K("Cowshed"); W, D, H, RH = 72, 28, 10, 7.5; c_, r_ = k("Concrete"), k("CorrodedMetal")
+    wl = walls(k, W, D, H, 0, "Brick")
+    for w_ in wl[:2]: [w_.hole(6 + i * 7.5, 6.6, 3.4, 2.8, "cut") for i in range(9)]
+    for w_ in wl[2:]: w_.hole(D / 2, 4.6, 10, 9.2, "cut")
+    wl[1].hole(38, 8.2, 9, 3.6, "cut")   # пролом над обвалом
+    for n, w_ in enumerate(wl):
+        w_.done(); inner(w_, "Plaster", 1.1); solids(w_, 1.1)
+        for h in w_.holes:
+            x0, z0, x1, z1 = h[:4]; A = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+            for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]): k("Brick").face([w_.at(bx, bz), w_.at(bx, bz, -1.1), w_.at(ax, az, -1.1), w_.at(ax, az)], Q)
+            if h[3] - h[1] < 3: sash(w_, h, "Wood")
+        for a, b in ([(0, D / 2 - 5), (D / 2 + 5, D)] if n > 1 else [(0, W)]): w_.beam(c_, (a + b) / 2, .5, .1, b - a + .3, 1.2, .5)
+        for i in range(round(w_.W / 7.5) + 1):
+            x = min(w_.W - .1, 2.2 + i * 7.5) if n < 2 else w_.W * i / round(w_.W / 7.5)
+            if n < 2 or abs(x - D / 2) > 5.8: w_.beam(k("Brick"), x, H / 2, .2, 1.2, H, .5)
+        for q in range(5): w_.beam(k("Plaster"), rng.uniform(4, w_.W - 4) if n < 2 else rng.choice((3, w_.W - 3)), rng.uniform(1.6, 3), .03, rng.uniform(2, 4), rng.uniform(.8, 2), .1)
+    gone = ((1, -8, 9), (-1, -3, 4)); gables(W, D, H, RH, .06, "WoodPlanks"); roofing(W, D, H, RH, .07, gone, 1.6)
+    box(c_, (0, 0, .05), (W - 2, D - 2, .4)); sol((0, 0, -.7), (W - 1, D - 1, 1.9))
+    for s in (-1, 1):
+        for i in range(9):
+            x = -W / 2 + 6 + i * 7.5; bar(k("Wood"), (x, s * 5, 0), (x, s * 5, H + RH * .6), .6); sol((x, s * 5, 5), (.6, .6, 10))
+            if not -9 < x < 10: bar(k("Wood"), (x, s * 5, H - .3), (x, s * (D / 2 - .8), H - .3), .44)
+            for z in (1.4, 3, 4.4):   # перегородки стойл
+                if rng.random() > .14: bar(r_, (x, s * 5.2, z), (x, s * (D / 2 - 1.4), z - (rng.random() < .1) * .8), .16)
+            sol((x, s * 9.4, 2.4), (.3, 8, 4.4))
+        bar(k("Wood"), (-W / 2 + 3, s * 5, H + RH * .6), (-10, s * 5, H + RH * .6), .5); bar(k("Wood"), (12, s * 5, H + RH * .6), (W / 2 - 3, s * 5, H + RH * .6), .5)
+        for a, b in ((-W / 2 + 6, -9), (11, W / 2 - 6)): box(c_, ((a + b) / 2, s * (D / 2 - 2.2), 1), (b - a, .3, 1.8)); box(c_, ((a + b) / 2, s * (D / 2 - 1.5), .5), (b - a, 1.6, .5))
+        for i in range(8): x = -W / 2 + 9.7 + i * 7.5; box(k("Ground"), (x, s * 9, .3), (6, 6, .3), (0, 0, rng.uniform(-.1, .1)), .3)
+    for i in range(14): a = Vector((rng.uniform(-8, 9), rng.uniform(0, 11), rng.uniform(.4, 1.4))); bar(k("Wood"), a, a + Vector((rng.uniform(-6, 6), rng.uniform(-5, 5), rng.uniform(.4, 6))), .42)   # обвал
+    for i in range(20): box(k("Metal"), (rng.uniform(-8, 9), rng.uniform(-3, 11), rng.uniform(.4, 1.8)), (3.4, 3, .1), (rng.uniform(-.5, .5), rng.uniform(-.5, .5), rng.uniform(0, 3)))
+    for i in range(30): box(k("Brick"), (rng.uniform(-10, 11), rng.uniform(4, 12.4), rng.uniform(.3, .7)), (.9, .5, .4), [rng.uniform(-.6, .6) for _ in range(3)])
+    sol((1, 7, 1), (9, 6, 1.4))
+    for i in range(7):   # фонари под коньком
+        x = -31 + i * 10
+        if not -9 < x < 10: bar(r_, (x, 0, H + RH - .5), (x, 0, H + 1), .08); lathe(r_, (x, 0, H + 1.2), (x, 0, H + .3), ((0, .2), (.4, .4), (1, 1)), 10, False)
+    for s in (-1, 1):   # створка ворот на рельсе
+        bar(r_, (s * (W / 2 + .5), -12.4, 9.7), (s * (W / 2 + .5), 12.4, 9.7), .3)
+        for i in range(5): box(k("WoodPlanks"), (s * (W / 2 + .5), s * (5.6 + i * 1.1), 4.8), (.2, 1.05, 9.4), (0, 0, 0), .03)
+        for z in (1.4, 8): bar(k("Wood"), (s * (W / 2 + .7), s * 5.2, z), (s * (W / 2 + .7), s * 10.6, z), .4)
+    k.done()
+
+    rng = random.Random(41); k = K("Silo"); b, r_ = k("Brick"), k("CorrodedMetal"); R0, HS, N = 8, 44, 24   # силосная башня: внутри пусто, проём в -Y
+    pt = lambda i, r, z: Vector((math.sin(i / N * 6.2832) * r, -math.cos(i / N * 6.2832) * r, z))
+    crown = [HS - (3.5 + 5 * abs(math.sin(i * 1.7)) if 8 < i < 14 else 0) for i in range(N)]   # край сзади обвалился
+    dz = 7.6
+    for i in range(N):
+        j = (i + 1) % N; a0 = 0 if i not in (0, N - 1) else dz; t0, t1 = crown[i], crown[j]
+        b.face([pt(i, R0, a0), pt(j, R0, a0), pt(j, R0, t1), pt(i, R0, t0)], Q); b.face([pt(j, R0 - .9, a0), pt(i, R0 - .9, a0), pt(i, R0 - .9, t0), pt(j, R0 - .9, t1)], Q); b.face([pt(i, R0, t0), pt(j, R0, t1), pt(j, R0 - .9, t1), pt(i, R0 - .9, t0)], Q)
+        ang = (i + .5) / N * 6.2832; w = 2 * R0 * math.tan(math.pi / N) + .1
+        if a0: sol((math.sin(ang) * 7.6, -math.cos(ang) * 7.6, (dz + 14) / 2), (w, 1, 14 - dz), ang)
+        else: sol((math.sin(ang) * 7.6, -math.cos(ang) * 7.6, HS / 2), (w, 1, HS), ang)
+    for i, q in ((1, 1), (N - 1, -1)): F_ = [pt(i, R0, 0), pt(i, R0, dz), pt(i, R0 - .9, dz), pt(i, R0 - .9, 0)]; b.face(F_, Q); b.face(F_[::-1], Q)
+    F_ = [pt(N - 1, R0, dz), pt(0, R0, dz), pt(1, R0, dz), pt(1, R0 - .9, dz), pt(0, R0 - .9, dz), pt(N - 1, R0 - .9, dz)]; b.face(F_[::-1], [(0, 0)] * 6); b.face(F_, [(0, 0)] * 6)
+    for z in (9, 17, 25, 33): lathe(r_, (0, 0, z), (0, 0, z + .5), ((0, R0 + .06), (0, R0 + .22), (1, R0 + .22), (1, R0 + .06)), N, False)
+    lathe(k("Concrete"), (0, 0, -1), (0, 0, .35), ((0, R0 + .6), (1, R0 + .6)), N); sol((0, 0, -.4), (16.6, 16.6, 1.5))
+    for x in (-.8, .8): bar(r_, (R0 + 1, x, 1), (R0 + 1, x, HS + 2), .2)
+    for i in range(43): bar(r_, (R0 + 1, -.8, 1.6 + i), (R0 + 1, .8, 1.6 + i), .12)
+    for z in (6, 14, 22, 30, 38): [bar(r_, (R0 + 1, x, z), (R0 - .2, x, z), .14) for x in (-.8, .8)]
+    for i in range(9): t = -2 + i * .5; a = Vector((math.cos(t) * (R0 - .6), math.sin(t) * (R0 - .6), HS)); bar(r_, a, (0, 0, HS + 5), .22)
+    for i in range(6): t = -1.75 + i * .5; F_ = [Vector((math.cos(t) * R0, math.sin(t) * R0, HS + .1)), Vector((math.cos(t + .48) * R0, math.sin(t + .48) * R0, HS + .1)), Vector((math.cos(t + .3) * .8, math.sin(t + .3) * .8, HS + 4.8)), Vector((math.cos(t) * .8, math.sin(t) * .8, HS + 4.8))]; k("Metal").face(F_, Q); k("Metal").face(F_[::-1], Q)
+    for i in range(22): t, d = rng.uniform(0, 6.28), rng.uniform(1, 6); box(b, (math.cos(t) * d, math.sin(t) * d, .5), (.9, .5, .4), [rng.uniform(-.7, .7) for _ in range(3)])
+    k.done()
+
+    rng = random.Random(52); k = K("FarmOffice"); W, D, H, P = 34, 20, 10.4, 1.2; c_ = k("Concrete")   # контора: крыльцо в -Y, две комнаты
+    f, bk, l, r = wl = walls(k, W, D, H, P, "Brick"); f.hole(10, 4, 5, 8, "cut")
+    for x in (3.6, 18, 24, 30): f.hole(x, 5.4, 3.8, 4.4, "cut")
+    for x in (5, 14, 24): bk.hole(x, 5.4, 3.8, 4.4, "cut")
+    l.hole(D / 2, 5.4, 3.8, 4.4, "cut"); r.hole(D / 2, 5.4, 3.8, 4.4, "cut")
+    for w_ in wl:
+        w_.done(); inner(w_, "Plaster", 1); solids(w_, 1)
+        for h in w_.holes:
+            x0, z0, x1, z1 = h[:4]; A = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+            for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]): k("Brick").face([w_.at(bx, bz), w_.at(bx, bz, -1), w_.at(ax, az, -1), w_.at(ax, az)], Q)
+            if h[1] > .2: sash(w_, h, "Wood")
+        w_.beam(c_, w_.W / 2, H - .3, .2, w_.W + .5, .7, .6)
+    box(c_, (0, 0, P / 2 - .5), (W + .6, D + .6, P + .9)); box(k("WoodPlanks"), (0, 0, P + .02), (W - 2, D - 2, .1)); sol((0, 0, P / 2 - .5), (W + .6, D + .6, P + 1.06))
+    p_ = k("Plaster"); X = 2   # перегородка с дверью
+    for a, b in ((-D / 2 + 1, -2), (3, D / 2 - 1)): box(p_, (X, (a + b) / 2, P + H / 2), (.6, b - a, H)); sol((X, (a + b) / 2, P + H / 2), (.6, b - a, H))
+    box(p_, (X, .5, P + 9.2), (.6, 5, H - 8)); sol((X, .5, P + 9.2), (.6, 5, H - 8))
+    box(p_, (0, 0, P + H - .1), (W - 1, D - 1, .3)); sol((0, 0, P + H + .1), (W, D, .6)); roof(k, W, D, P + H, 1.2)
+    box(c_, (-7, -D / 2 - 2, P - .5), (7.4, 3.6, 1)); box(c_, (-7, -D / 2 - 4.4, .15), (7.4, 1.3, .6)); sol((-7, -D / 2 - 2, P - .5), (7.4, 3.8, 1)); sol((-7, -D / 2 - 4.4, .15), (7.4, 1.3, .6))
+    box(c_, (-7, -D / 2 - 2, P + 9), (8, 4.6, .4)); [bar(k("CorrodedMetal"), (-7 + s * 3.6, -D / 2 - 3.8, P), (-7 + s * 3.6, -D / 2 - 3.8, P + 9), .3) for s in (-1, 1)]
+    c = Vector((-9.5, -D / 2 - .1, P)); ang = -2.1; R = Matrix.Rotation(ang, 3, "Z"); box(k("Wood"), c + R @ Vector((2.4, 0, 4)), (4.7, .22, 7.8), (0, 0, ang))
+    box(k("Metal"), (8, -D / 2 - .2, P + 9), (12, .14, 1.5)); letters(k, "Plaster", "КОНТОРА", (8, -D / 2 - .3, P + 8.55), .95, .08, 9)
+    antennas(k, W, D, P + H + .3, 1); k.done()
+
+    rng = random.Random(82); k = K("Tractor"); m, r_, s_ = k("Metal"), k("CorrodedMetal"), k("Slate")   # колёсный трактор, нос в -Y
+    box(m, (0, -2.6, 4), (2.2, 5, 2.1)); box(r_, (0, -5.16, 3.9), (2, .14, 1.9)); [box(s_, (0, -5.24, 3.2 + i * .32), (1.6, .08, .16)) for i in range(5)]; box(s_, (0, -1, 2.6), (1.7, 7.4, 1))
+    box(m, (0, 1.9, 3.4), (4.2, 3.4, 1)); box(s_, (0, 2.3, 4.2), (1.7, 1.5, .5)); box(s_, (0, 3.1, 5), (1.7, .3, 1.6))
+    for x in (-1.9, 1.9): [bar(m, (x, y, 3.6), (x * .94, y * .94 + .1, 8), .26) for y in (.1, 3.5)]; bar(m, (x, .1, 5.4), (x, 3.5, 5.4), .2)
+    box(m, (0, 1.9, 8.1), (4.3, 4.1, .26), (.03, -.02, 0)); box(m, (0, .1, 4.6), (3.8, .14, 1.4)); cyl(r_, (.7, -3, 5), (.7, -3, 8), .18, 8); bar(s_, (0, .6, 4.4), (0, 1.4, 5.6), .12); lathe(s_, (0, 1.3, 5.5), (0, 1.5, 5.6), ((0, .8), (1, .8)), 12)
+    for s in (-1, 1):
+        tyre((s * 2.9, 2.2, 2.7), (1, 0, 0), 2.7, 1.3); disc((s * 2.9, 2.2, 2.7), (1, 0, 0), 1.6, "CorrodedMetal", .5); box(m, (s * 2.9, 2.2, 5.6), (1.5, 3.6, .14), (0, 0, 0)); box(m, (s * 2.9, .2, 5), (1.5, .9, .14), (.9, 0, 0))
+        if s > 0: tyre((s * 1.9, -4, 1.35), (1, .12, 0), 1.35, .7)   # левое колесо снято
+        disc((s * 1.9, -4, 1.35), (1, .12, 0), .8, "CorrodedMetal", .4)
+    bar(r_, (-2, -4, 1.4), (2, -4, 1.4), .4); box(k("WoodPlanks"), (-1.9, -4, .5), (1.3, 1.2, .9)); sol((0, 1.6, 3), (7.2, 5.4, 6)); sol((0, -3, 2.6), (4.6, 5, 5)); k.done()
+
+    rng = random.Random(31); k = K("Paddock"); r_ = k("CorrodedMetal")   # секция загона 12 в длину
+    for x in (-6, 0, 6): bar(r_, (x, 0, -.8), (x + rng.uniform(-.1, .1), 0, 4.4), .36)
+    for i, z in enumerate((1.4, 2.8, 4.1)): bar(r_, (-6, 0, z), (6, 0, z + (0, -.3, 0)[i]), .24)
+    sol((0, 0, 2.2), (12, .4, 4.4)); k.done()
+    rng = random.Random(33); k = K("HayBale"); g = k("Ground")   # тюк, осевший набок
+    lathe(g, (-2.4, 0, 2.2), (2.4, 0, 2.2), ((0, .3), (.01, 1.3), (.02, 2.2), (.08, 2.55), (.3, 2.6), (.5, 2.52), (.7, 2.62), (.92, 2.5), (.98, 2.2), (.99, 1.2), (1, .3)), 18)
+    for i in range(46): t, x = rng.uniform(0, 6.28), rng.uniform(-2.3, 2.3); a = Vector((x, math.cos(t) * 2.5, 2.2 + math.sin(t) * 2.5)); bar(g, a, a + Vector((rng.uniform(-.5, .5), math.cos(t) * .25 + rng.uniform(-.3, .3), math.sin(t) * .25 - .15)), .03)
+    sol((0, 0, 2.2), (4.8, 4.4, 4.4)); k.done()
+
+    rng = random.Random(70); k = K("KolhozSign"); c_ = k("Concrete")   # стела на повороте
+    box(c_, (0, 0, .5), (15, 4, 1.4)); box(c_, (-5.6, 0, 8), (2.2, 1.6, 15), j=.04); box(c_, (1.4, 0, 6), (11.6, 1, 5), j=.03)
+    letters(k, "Metal", "КОЛХОЗ", (1.6, -.55, 7.1), .9, .16, 7); letters(k, "Metal", "ТЁМНАЯ ДОЛИНА", (1.6, -.55, 5.4), 1.05, .16, 10.4); letters(k, "Metal", "ОСНОВАН В 1931", (1.6, -.55, 4.1), .6, .12, 7)
+    for i in range(9):   # колос
+        z = 9 + i * .62
+        for s in (-1, 1): bar(k("Metal"), (-5.6, -.86, z), (-5.6 + s * .7, -.9, z + .8), .26)
+    bar(k("Metal"), (-5.6, -.86, 2), (-5.6, -.86, 14.8), .2); sol((0, 0, .5), (15, 4, 1.4)); sol((-5.6, 0, 8), (2.2, 1.6, 15)); sol((1.4, 0, 6), (11.6, 1, 5)); k.done()
+
+if PART in ("hamlet", "arena", "scrap", "farm"):
     with open(os.path.join(OUT, "town_%s_solid.txt" % PART), "w") as fh:
         for n, L_ in SOL.items(): fh.write("\t%s = {\n" % n + "".join("\t\t{ " + ", ".join("%g" % round(v, 2) for v in (s if s[6] else s[:6])) + " },\n" for s in L_) + "\t},\n")
 

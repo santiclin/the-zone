@@ -1,0 +1,169 @@
+--!nocheck
+-- Таблицы баланса по настоящим данным и формулам игры. Пишет docs/balance.md.
+-- Запуск из корня, после scripts/check.ps1 (нужен свежий sourcemap.json): .tools/lune.exe run scripts/balance.luau
+local fs = require("@lune/fs")
+local H = require("../tests/harness")
+
+local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
+local Config = H.module("ReplicatedStorage.Zone.Shared.Config")
+local Combat = H.module("ServerStorage.ZoneServer.Core.Combat")
+local Loot = H.module("ServerStorage.ZoneServer.Core.Loot")
+local Economy = H.module("ServerStorage.ZoneServer.Core.Economy")
+local Npcs = H.module("ServerStorage.ZoneServer.Data.Npcs")
+local LootTables = H.module("ServerStorage.ZoneServer.Data.LootTables")
+local Quests = H.module("ServerStorage.ZoneServer.Data.Quests")
+local rng = H.rng(20261226)
+
+local out = {}
+local function line(s)
+	table.insert(out, s or "")
+end
+local function row(cells)
+	line("| " .. table.concat(cells, " | ") .. " |")
+end
+local function head(cells)
+	row(cells)
+	line("|" .. string.rep("---|", #cells))
+end
+
+local DISTANCE = 40
+local GUNS = { "pistol_vektor", "smg_kestrel", "shotgun_hound", "shotgun_chaser", "rifle_kvr", "rifle_val", "dmr_lance" }
+local TARGETS = { "mut_gnawer", "bandit_raider", "military_patrol", "mut_tusker", "choir_exo", "mut_behemoth" }
+
+-- Сколько выстрелов в корпус (все дробины попали) и сколько секунд от первого выстрела, с перезарядками.
+local function kill(gun, ammo, npc)
+	local w = gun.weapon
+	local dmg = Combat.firearmDamage(w, ammo.ammo, 1, DISTANCE, false) * (w.pellets or 1)
+	local real = Combat.mitigate(dmg, "Bullet", npc.protection, ammo.ammo.penetration)
+	local shots = math.ceil(npc.health / Combat.playerDamage(real, npc.health, npc.hits, false))
+	local plain = math.ceil(npc.health / real)
+	local reloads = math.floor((shots - 1) / w.magazine)
+	return shots, (shots - 1) * 60 / w.rpm + reloads * w.reloadTime, plain
+end
+
+line("# Баланс: цифры из игры")
+line()
+line("Собрано `scripts/balance.luau` по тем же модулям, что считает сервер. Это расчёт, а не плейтест: промахи игрока, укрытия и бегство врагов не учтены.")
+line()
+line(("## Убойность: выстрелов в корпус с %d studs, оружие целое, обычный патрон"):format(DISTANCE))
+line()
+line("В скобках: секунды стрельбы, затем сколько выстрелов понадобилось бы без правила «не больше N попаданий» (`Npcs.hits`).")
+line()
+local cells = { "Оружие" }
+for _, id in TARGETS do
+	table.insert(cells, Npcs.get(id).name)
+end
+table.insert(cells, "Патронов на рейдера, ₽")
+head(cells)
+for _, id in GUNS do
+	local gun = Items.get(id)
+	local ammo = Items.get(gun.weapon.ammoTypes[1])
+	local r = { gun.name }
+	local cost = 0
+	for _, t in TARGETS do
+		local shots, time, plain = kill(gun, ammo, Npcs.get(t))
+		table.insert(r, ("%d (%.1f; %d)"):format(shots, time, plain))
+		if t == "bandit_raider" then
+			cost = shots * ammo.basePrice
+		end
+	end
+	table.insert(r, tostring(cost))
+	row(r)
+end
+line()
+
+line("## Живучесть игрока: секунды до смерти от одного стрелка")
+line()
+line(("Дистанция %d studs, 100 здоровья, игрок стоит на месте. Среднее по шансу попадания, без кровотечения."):format(DISTANCE))
+line()
+local SUITS = { "", "armor_jacket", "armor_drifter", "armor_raincoat", "armor_garrison", "armor_assault", "armor_exo" }
+cells = { "Враг" }
+for _, id in SUITS do
+	table.insert(cells, if id == "" then "без костюма" else Items.get(id).name)
+end
+head(cells)
+for _, id in { "bandit_scout", "bandit_raider", "military_patrol", "choir_exo" } do
+	local a = Npcs.get(id)
+	local atk = a.attack
+	local chance = atk.accuracy * (1 - 0.5 * math.min(1, DISTANCE / atk.range))
+	local r = { a.name }
+	for _, suit in SUITS do
+		local prot = if suit == "" then nil else Items.get(suit).armor.protection
+		local hit = Combat.mitigate(atk.damage, atk.damageType, prot, 0) * (atk.pellets or 1)
+		table.insert(r, ("%.1f"):format(100 / hit / chance * atk.cooldown))
+	end
+	row(r)
+end
+line()
+
+-- Средняя выручка с одного броска таблицы: деньги плюс продажа всего, что можно продать.
+local ROLLS = 4000
+local function worth(name, ratio)
+	local tbl = LootTables.get(name)
+	local total = 0
+	for _ = 1, ROLLS do
+		local drops, money = Loot.roll(tbl, rng)
+		total += money
+		for _, d in drops do
+			local def = Items.get(d.id)
+			total += Economy.sellPrice(def, d.condition, ratio, "Neutral") * d.count
+		end
+	end
+	return total / ROLLS
+end
+-- Ящики на карте 26.12.2026: таблица, сколько штук, через сколько секунд наполняются снова.
+local BOXES = {
+	{ "village_basic", 4, 600 }, { "village_stash", 7, 1000 }, { "railway_cargo", 5, 700 }, { "medical_box", 1, 600 },
+	{ "scrap_tech", 3, 880 }, { "swamp_cache", 3, 880 }, { "factory_industrial", 3, 1070 }, { "forest_hunter", 2, 1150 },
+	{ "residential_apartment", 11, 1200 }, { "military_armory", 5, 1180 }, { "lab_classified", 2, 1200 },
+	{ "central_legendary", 3, 1200 }, { "locked_armory", 1, 900 }, { "locked_lab", 1, 1200 }, { "locked_ship", 1, 1200 }, { "locked_store", 1, 1200 },
+}
+line("## Доход с ящиков")
+line()
+line("Продажа по обычной доле 0,5 от цены, отношение нейтральное.")
+line()
+head({ "Таблица", "Ящиков", "Выручка с одного, ₽", "Со всех за обход, ₽" })
+local sum = 0
+for _, b in BOXES do
+	local v = worth(b[1], 0.5)
+	sum += v * b[2]
+	row({ "`" .. b[1] .. "`", tostring(b[2]), ("%.0f"):format(v), ("%.0f"):format(v * b[2]) })
+end
+row({ "всего", "53", "", ("%.0f"):format(sum) })
+line()
+
+line("## Доход с убитых")
+line()
+line("Без оружия из рук: его можно снять отдельно.")
+line()
+head({ "Кто", "Выручка с тела, ₽", "Оружие в руках, ₽" })
+for _, id in { "mut_gnawer", "mut_howler", "mut_tusker", "mut_behemoth", "bandit_scout", "bandit_raider", "military_patrol", "choir_exo" } do
+	local a = Npcs.get(id)
+	local gun = a.attack.weaponId and Items.get(a.attack.weaponId)
+	row({
+		a.name,
+		if a.lootTable then ("%.0f"):format(worth(a.lootTable, 0.5)) else "—",
+		if gun then tostring(Economy.sellPrice(gun, 0.55, 0.5, "Neutral")) else "—",
+	})
+end
+line()
+
+local story, side = 0, 0
+for _, q in Quests.all() do
+	if q.id:match("^story_1[01]") == nil and q.story then
+		story += q.rewards.money or 0
+	elseif not q.story and not q.repeatable then
+		side += q.rewards.money or 0
+	end
+end
+line("## Доход с заданий")
+line()
+line(("Сюжет до развилки: %d ₽. Развилка с концовкой: ещё 12 500–20 000 ₽. Разовые побочные: %d ₽."):format(story, side))
+line()
+local S = Config.Survival
+line("## Еда и вода")
+line()
+line(("Сытость кончается за %.0f мин, вода за %.0f мин (бег ускоряет)."):format(100 / S.FoodDecayPerSecond / 60, 100 / S.WaterDecayPerSecond / 60))
+
+fs.writeFile("docs/balance.md", table.concat(out, "\n") .. "\n")
+print(table.concat(out, "\n"))

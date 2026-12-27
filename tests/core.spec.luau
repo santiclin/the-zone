@@ -227,6 +227,13 @@ return function(H)
 				expect(d.loadedAmmo).toBe("ammo_9x18")
 			end
 		end)
+		it("rounds left in a dead man's gun are counted, an empty magazine gives none", function()
+			local ammo, n = Loot.rounds({ id = "pistol_vektor", count = 1, loaded = 3, loadedAmmo = "ammo_9x18" })
+			expect(ammo).toBe("ammo_9x18")
+			expect(n).toBe(3)
+			expect((Loot.rounds({ id = "pistol_vektor", count = 1, loaded = 0, loadedAmmo = "ammo_9x18" }))).toBe(nil)
+			expect((Loot.rounds({ id = "med_bandage", count = 2 }))).toBe(nil)
+		end)
 		it("things left on a body stack only when they are alike", function()
 			local drops =
 				{ { id = "ammo_9x18", count = 10 }, { id = "pistol_vektor", count = 1, condition = 0.5, loaded = 3 } }

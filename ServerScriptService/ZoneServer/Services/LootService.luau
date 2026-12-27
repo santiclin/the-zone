@@ -154,15 +154,27 @@ function LootService.carried(weaponId: string?, model: Model?): CarriedWeapon?
 	return { drop = LootCore.carried(roll, def.id, stats.magazine or 0, ammo), model = model }
 end
 
+local function seen(key: number, d: LootDrop): Types.LootItem
+	local ammo, loaded = LootCore.rounds(d)
+	return {
+		key = key,
+		id = d.id,
+		count = d.count,
+		condition = d.condition,
+		upgrades = d.upgrades,
+		loaded = if ammo then loaded else nil,
+	}
+end
+
 -- Что лежит в тайнике, для окна обыска.
 local function viewOf(stash: Stash): Types.LootView
 	local items: { Types.LootItem } = {}
 	if stash.weapon then
 		local d = stash.weapon.drop
-		table.insert(items, { key = 0, id = d.id, count = d.count, condition = d.condition, upgrades = d.upgrades })
+		table.insert(items, seen(0, d))
 	end
 	for i, d in stash.drops do
-		table.insert(items, { key = i, id = d.id, count = d.count, condition = d.condition, upgrades = d.upgrades })
+		table.insert(items, seen(i, d))
 	end
 	return { title = stash.label, endsAt = stash.endsAt, items = items }
 end
@@ -558,6 +570,31 @@ local function lootTake(player: Player, key: any, id: any, count: any): Types.Ac
 	return settle(player, stash, "Взято: " .. text)
 end
 
+-- Вынуть патроны, не забирая оружие. Не влезшие остаются в магазине.
+local function lootUnload(player: Player, key: any, id: any): Types.ActionResult
+	if type(key) ~= "number" or key ~= key or not Net.isString(id) then
+		return Net.fail("INVALID_ARGS")
+	end
+	local s, stash = opened(player)
+	if s == nil or stash == nil then
+		return gone()
+	end
+	local drop: LootDrop? = if key == 0 then stash.weapon and stash.weapon.drop else stash.drops[key]
+	if drop == nil or drop.id ~= id then
+		return Net.fail("NOT_FOUND", "Этого здесь уже нет")
+	end
+	local ammo, loaded = LootCore.rounds(drop)
+	if ammo == nil then
+		return Net.fail("EMPTY", "Магазин пуст")
+	end
+	local rest, text = LootService.transfer(s, { { id = ammo, count = loaded } }, 0)
+	if text == "" then
+		return Net.fail("OVERWEIGHT", NO_ROOM)
+	end
+	drop.loaded = if rest[1] then rest[1].count else 0
+	return settle(player, stash, "Взято: " .. text)
+end
+
 local function lootTakeAll(player: Player): Types.ActionResult
 	local s, stash = opened(player)
 	if s == nil or stash == nil then
@@ -615,6 +652,7 @@ function LootService.init()
 
 	Net.onInvoke("DropItem", dropItem)
 	Net.onInvoke("LootTake", lootTake)
+	Net.onInvoke("LootUnload", lootUnload)
 	Net.onInvoke("LootTakeAll", lootTakeAll)
 	Net.onInvoke("LootPut", lootPut)
 	-- тот же канал слушает TraderService: у торговли и обыска одна кнопка «закрыть»

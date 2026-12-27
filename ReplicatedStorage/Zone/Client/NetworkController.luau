@@ -228,7 +228,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			local def=Items.get(it.id)
 			if def then
 				table.insert(s.loot,{key=it.key,id=it.id,name=def.name,title=def.name,price=def.basePrice,kind=def.category,note=def.description,
-					count=it.count,condition=it.condition,weight=def.weight*it.count,rarity=def.rarity,facts=Facts.facts(def,it.upgrades)} :: Data.Item)
+					count=it.count,condition=it.condition,loaded=it.loaded,weight=def.weight*it.count,rarity=def.rarity,facts=Facts.facts(def,it.upgrades)} :: Data.Item)
 			end
 		end
 	end
@@ -278,10 +278,11 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			return invoke(F.DropItem,it.uid,1)
 		elseif action=="dropall" and it and it.uid then
 			return invoke(F.DropItem,it.uid) -- без числа сервер берёт всю стопку
-		elseif action=="take" or action=="takeall" or action=="put" then
+		elseif action=="take" or action=="takeall" or action=="put" or action=="rounds" then
 			local found=s.loot[i]
 			local response:T.ActionResult
 			if action=="takeall" then response=invoke(F.LootTakeAll)
+			elseif action=="rounds" and found and found.id then response=invoke(F.LootUnload,found.key,found.id)
 			elseif action=="take" and found and found.id then response=invoke(F.LootTake,found.key,found.id,j)
 			elseif action=="put" and it and it.uid then response=invoke(F.LootPut,it.uid,j)
 			else return {ok=false,message="Обновите список"} end

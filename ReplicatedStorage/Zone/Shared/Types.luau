@@ -390,6 +390,7 @@ export type LootItem = {
 	count: number,
 	condition: number?,
 	upgrades: { [string]: number }?,
+	loaded: number?, -- патронов в магазине, их можно забрать отдельно (LootUnload)
 }
 
 export type LootView = {

@@ -60,6 +60,12 @@ function Loot.carried(rng: () -> number, id: string, magazine: number, ammo: str
 	}
 end
 
+-- Патроны, которые ещё лежат в магазине оружия убитого.
+function Loot.rounds(drop: LootDrop): (string?, number)
+	local n = drop.loaded or 0
+	return if n > 0 then drop.loadedAmmo else nil, n
+end
+
 -- Положить вещь к остальным: простые предметы ложатся в свою стопку, вещи с состоянием — отдельно.
 function Loot.put(drops: { LootDrop }, drop: LootDrop)
 	local plain = drop.condition == nil and drop.mods == nil and drop.upgrades == nil and drop.loaded == nil

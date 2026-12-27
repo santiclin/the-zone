@@ -57,6 +57,10 @@ local function draw(body:Frame,c:Types.Ctx)
 		local half=math.floor(count/2)
 		if not mine then
 			table.insert(list,{text=if count>1 then "Забрать ×"..count else "Забрать",glyph="stash",primary=true,fn=function() move("loot",pick) end})
+			local loaded=item.loaded or 0
+			if loaded>0 then
+				table.insert(list,{text="Забрать только патроны ("..loaded..")",glyph="bullet",fn=function() c.request("rounds",pick) end})
+			end
 			if count>1 then
 				table.insert(list,{text="Забрать половину ×"..half,fn=function() move("loot",pick,half) end})
 				table.insert(list,{text="Забрать одну штуку",fn=function() move("loot",pick,1) end})

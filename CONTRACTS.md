@@ -382,7 +382,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `AnomalyImpulse` | `impulse: Vector3` | **клиент обязан** применить импульс к своему `HumanoidRootPart` (`ApplyImpulse`), потому что физикой персонажа владеет клиент |
 | `TraderOpen` | `TraderView` | игрок открыл торговлю |
 | `DialogOpen` | `DialogView` | игрок заговорил с квестодателем |
-| `LootOpen` | `LootView` | игрок обыскал убитого человека: `{title, endsAt, items: {key, id, count, condition?, upgrades?}}`; `key` 0 — оружие из рук |
+| `LootOpen` | `LootView` | игрок обыскал убитого человека: `{title, endsAt, items: {key, id, count, condition?, upgrades?, loaded?}}`; `loaded` — патронов в магазине; `key` 0 — оружие из рук |
 | `InteractionClosed` | — | сервер закрыл торговлю, диалог или обыск (отошёл, умер, тело исчезло или опустело) |
 | `Death` | `DeathInfo` | смерть: причина, время возрождения, позиция тайника |
 | `Respawned` | — | персонаж возродился |
@@ -420,6 +420,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `MoveItem` | `uid, slot: number` | — (если слот занят, предметы меняются местами) |
 | `DropItem` | `uid, count?` | — (на земле появляется `Zone_Stash`) |
 | `LootTake` | `key, itemId, count?` | новый `LootView`; без данных — тело опустело |
+| `LootUnload` | `key, itemId` | то же: патроны из магазина переходят игроку, оружие остаётся |
 | `LootTakeAll` | — | то же |
 | `LootPut` | `uid, count?` | то же; надетое и ключевые вещи не кладутся |
 | `SplitStack` | `uid, count` | `{ uid = newUid }` |

@@ -2,6 +2,7 @@
 -- Свойства предмета строками для карточки: подпись, значение, хорошо это или плохо.
 local T=require(script.Parent.Parent.Shared.Types)
 local Upgrades=require(script.Parent.Parent.Shared.Upgrades)
+local Items=require(script.Parent.Parent.Shared.Items)
 export type Fact={label:string,value:string,good:boolean?}
 local shields:{[string]:string}={Bullet="Пули",Melee="Удары",Claw="Когти",Fire="Жар",Electric="Ток",Chemical="Химия",Radiation="Радиация",Gravity="Гравитация",Emission="Выброс",Explosion="Взрыв",Psi="Пси"}
 local order={"Bullet","Claw","Melee","Explosion","Fire","Electric","Chemical","Radiation","Gravity","Psi","Emission"}
@@ -24,6 +25,13 @@ local function facts(def:T.ItemDef,levels:Upgrades.Levels?):{Fact}
 	end
 	local w=if def.weapon then Upgrades.weapon(def.weapon,levels) else nil
 	if w then
+		local feeds:{string}={}
+		local types:{string}=w.ammoTypes or {}
+		for _,id in types do
+			local ammo=Items.get(id)
+			if ammo then table.insert(feeds,ammo.name) end
+		end
+		if #feeds>0 then add("Патроны",table.concat(feeds,", ")) end
 		add("Урон",if w.pellets then w.damage.." × "..w.pellets else tostring(w.damage))
 		add("Темп",w.rpm.." в/мин")
 		if w.magazine then add("Магазин",tostring(w.magazine)) end

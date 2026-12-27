@@ -74,6 +74,21 @@
 
 `art/promo/icon.png` (512×512) и `art/promo/thumbnail.png` (1920×1080), в Roblox не загружены. Рендер `scripts/blender/promo.py`: капюшон, противогаз и АК-74 — модели проекта, задник — кадры своей игры. Надпись `scripts/ui/promo_title.py`, шрифт Oswald (OFL).
 
+### Дорога смерти: меню и вступление (27.12.2026)
+
+Сделано для проекта. Прообраз грузовика — ЗИЛ-130 по снимкам владельца, модель своя.
+
+| Asset ID | Что это |
+|---|---|
+| `100581309123083` | грузовик: `scripts/blender/truck.py` |
+| `89853741462842` | отрезок дороги: `scripts/blender/road.py`; ставит `scripts/studio/death_road.luau` |
+| `75532940234588` | логотип: `scripts/ui/logo.py` |
+| `113386170281363` | мягкий луч фар |
+| `88102196232557` | фон загрузки: кадр этой же сцены, `art/ui/road.png` |
+| `113337306891097`, `82868910532259` | звук дороги и пути в бункер с голосом Пидоровича: `scripts/audio/intro.py` (синтез, шаги NOX SOUND CC0, речь Piper `ru_RU-dmitri-medium` CC0) |
+| `80508912264690`, `72904570538300` | ливень с громом и проезд грузовика для меню: `scripts/audio/intro.py` |
+| `91570350801614`, `73107844117184` | новые реплики Пидоровича о Меченом: `scripts/audio/voices.py` |
+
 ### Шаги, небо, частицы, лагерь (26.12.2026)
 
 Сделано для проекта, кроме шагов. Шаги — живые записи **NOX SOUND, «Footsteps – Essentials»** из набора Essentials Series, лицензия **CC0** (указана на странице и в README архива): https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound. Исходники лежат в `art/audio/src/nox_footsteps` (в git не входят).

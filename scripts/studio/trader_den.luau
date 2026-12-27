@@ -3,7 +3,7 @@
 -- Запуск: Studio, режим Edit, после bunker_hill.luau; можно повторно. После запуска сохранить место.
 -- Прежний прилавок, стеллаж и витрина уходят в ServerStorage.ZoneWorldAssets.TraderDenBefore.
 local IDS = { -- центры: art/out/den_<набор>_centers.txt
-	props = { asset = 70765655596416, parts = {
+	props = { asset = 89724854405759, parts = {
 		Receiver = Vector3.new(-3.7021, 3.5800, -2.3500),
 		Laptop = Vector3.new(-1.6526, 3.3854, -3.1613),
 		LaptopScreen = Vector3.new(-1.3876, 3.4511, -2.6388),

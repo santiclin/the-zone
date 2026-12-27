@@ -215,7 +215,7 @@ local story, side = 0, 0
 for _, q in Quests.all() do
 	if q.id:match("^story_1[01]") == nil and q.story then
 		story += q.rewards.money or 0
-	elseif not q.story and not q.repeatable then
+	elseif not q.story then
 		side += q.rewards.money or 0
 	end
 end

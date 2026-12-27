@@ -6,6 +6,7 @@ export type Condition = {
 	undone: string?, -- задание ещё не выполнено
 	active: string?, -- задание взято
 	untouched: string?, -- задание ещё не брали
+	fresh: { string }?, -- ни одно из этих заданий ещё не брали
 }
 
 export type Option = { text: string, to: string, when: Condition? }
@@ -35,6 +36,11 @@ local function allowed(when: Condition?, log: Log): boolean
 	end
 	if when.untouched and (log.active[when.untouched] or log.completed[when.untouched]) then
 		return false
+	end
+	for _, id in when.fresh or {} :: { string } do
+		if log.active[id] or log.completed[id] then
+			return false
+		end
 	end
 	return true
 end

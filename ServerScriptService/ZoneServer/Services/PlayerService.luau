@@ -13,7 +13,6 @@ local Config = require(Shared.Config)
 
 local Core = ServerStorage.ZoneServer.Core
 local InventoryCore = require(Core.Inventory)
-local Dialog = require(ServerStorage.ZoneServer.Core.Dialog)
 local Profile = require(Core.Profile)
 local QuestsData = require(ServerStorage.ZoneServer.Data.Quests)
 
@@ -27,15 +26,6 @@ export type Interaction = {
 	id: string,
 	position: Vector3,
 	node: string?, -- где сейчас разговор (Data/Dialogs)
-	chat: Chat?, -- собеседник без товара и заданий: обычный человек Зоны
-}
-
-export type Chat = {
-	name: string,
-	faction: string,
-	look: string?, -- имя модели: по нему клиент берёт портрет
-	tree: Dialog.Tree,
-	where: () -> Vector3?, -- nil: говорить больше не может
 }
 
 export type Session = {

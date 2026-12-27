@@ -154,11 +154,11 @@ return function(H)
 			QL.credit(log, def, list[1].index, 2)
 			expect(QL.isComplete(def, log.active[def.id], none)).toBe(true)
 			expect(#QL.quarry(log, Quests.get, none)).toBe(0)
-			log.active.side_hides = { id = "side_hides", progress = {}, acceptedAt = 0 }
-			local hides = QL.quarry(log, Quests.get, none)
-			expect(#hides).toBe(1)
-			expect(hides[1].target).toBe("mut_gnawer")
-			expect(hides[1].trophy).toBe(true)
+			log.active.side_tusker_hunt = { id = "side_tusker_hunt", progress = { 1 }, acceptedAt = 0 }
+			local tusk = QL.quarry(log, Quests.get, none)
+			expect(#tusk).toBe(1)
+			expect(tusk[1].target).toBe("mut_tusker")
+			expect(tusk[1].trophy).toBe(true)
 		end)
 
 		it("a save slot survives cleaning and opens again and again", function()

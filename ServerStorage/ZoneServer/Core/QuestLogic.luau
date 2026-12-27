@@ -58,7 +58,7 @@ function QuestLogic.isAvailable(log: QuestLog, def: QuestDef, rep: ReputationCor
 	if log.active[def.id] then
 		return false, "Задание уже взято"
 	end
-	if log.completed[def.id] and not def.repeatable then
+	if log.completed[def.id] then
 		return false, "Задание уже выполнено"
 	end
 	if def.requires then

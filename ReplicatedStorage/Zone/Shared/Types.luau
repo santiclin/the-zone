@@ -198,7 +198,6 @@ export type QuestDef = {
 	objectives: { QuestObjectiveDef },
 	rewards: QuestReward,
 	consumeCollected: boolean?,
-	repeatable: boolean?,
 }
 
 export type QuestState = "Active" | "ReadyToTurnIn"
@@ -377,7 +376,6 @@ export type DialogView = {
 	giverId: string,
 	name: string,
 	faction: string,
-	look: string?, -- облик прохожего (имя модели); у торговцев и заказчиков портрет по giverId
 	greeting: string,
 	choices: { DialogChoice },
 	questOffers: { QuestView },

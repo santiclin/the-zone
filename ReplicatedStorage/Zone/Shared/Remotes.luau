@@ -25,6 +25,7 @@ Remotes.ServerEvents = {
 	AnomalyImpulse = "AnomalyImpulse", -- (impulse: Vector3) клиент применяет к своему HumanoidRootPart
 	TraderOpen = "TraderOpen", -- (TraderView)
 	DialogOpen = "DialogOpen", -- (DialogView)
+	Phrase = "Phrase", -- (who: Instance, text: string) человек говорит одну фразу: текст над головой, голос
 	LootOpen = "LootOpen", -- (LootView) игрок обыскивает убитого человека
 	InteractionClosed = "InteractionClosed", -- () торговля/диалог/обыск закрыты сервером (отошёл, умер, тело исчезло)
 	NpcHit = "NpcHit", -- (model: Model, position: Vector3, direction: Vector3, headshot: boolean, killed: boolean) в NPC попали: кровь, рывок, вскрик

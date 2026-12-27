@@ -1,6 +1,6 @@
 --!strict
--- Разговор с любым мирным человеком Зоны: бойцы точек и отрядов, посетители баров и арены.
--- Окно и ход разговора ведёт TraderService, здесь только подсказки и сами собеседники.
+-- Обычные мирные люди Зоны: бойцы точек и отрядов, посетители баров и арены.
+-- Игрок обращается, человек говорит одну фразу. Окна разговора нет: оно только у торговцев и заказчиков.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,11 +11,10 @@ local SmallTalk = require(ServerStorage.ZoneServer.Data.SmallTalk)
 
 local Lib = script.Parent.Parent.Lib
 local Markers = require(Lib.Markers)
+local Net = require(Lib.Net)
 local PlayerService = require(script.Parent.PlayerService)
-local EnvironmentService = require(script.Parent.EnvironmentService)
 local AIService = require(script.Parent.AIService)
-local ALifeService = require(script.Parent.ALifeService)
-local TraderService = require(script.Parent.TraderService)
+local FactionService = require(script.Parent.FactionService)
 
 type Session = PlayerService.Session
 
@@ -24,19 +23,28 @@ local SmallTalkService = {}
 local REACH = 7 -- ближе, чем у торговцев: подсказки прохожих не должны перебивать прилавок
 local NOTICE = 26 -- дальше подсказка не нужна
 local TICK = 0.3
-local NEWS = 3
+local PAUSE = 2 -- один человек не тараторит
+local LOOK = 4 -- столько секунд он смотрит на игрока
 
+local rng = Random.new()
 local prompts: { [string]: ProximityPrompt } = {} -- NpcId -> подсказка
+local last: { [Instance]: { text: string, at: number } } = setmetatable({}, { __mode = "k" }) :: any
 
-local function context(position: Vector3, name: string, resting: boolean): SmallTalk.Context
-	local region = EnvironmentService.regionAt(position)
+-- Человек говорит фразу вслух: клиент показывает её над головой.
+function SmallTalkService.speak(player: Player, who: Instance, list: { string })
+	local before = last[who]
+	local now = os.clock()
+	if before and now - before.at < PAUSE and (#list > 1 or before.text == list[1]) then
+		return
+	end
+	local text = SmallTalk.pick(list, if before then before.text else nil, rng:NextNumber())
+	last[who] = { text = text, at = now }
+	Net.send(player, "Phrase", who, text)
+end
+
+local function context(resting: boolean): SmallTalk.Context
 	local hour = Lighting.ClockTime
-	return {
-		region = if region then region.id else nil,
-		news = ALifeService.rumours(SmallTalk.seed(name) + math.floor(os.clock() / 240), NEWS),
-		night = hour < 6 or hour >= 21,
-		resting = resting,
-	}
+	return { night = hour < 6 or hour >= 21, resting = resting }
 end
 
 local function open(player: Player, npc: AIService.Npc)
@@ -44,16 +52,8 @@ local function open(player: Player, npc: AIService.Npc)
 	if s == nil or s.held or not AIService.sociable(npc, s) then
 		return
 	end
-	local at = npc.root.Position
-	TraderService.chat(player, npc.id, {
-		name = npc.name,
-		faction = npc.faction,
-		look = Markers.str(npc.model, "Look"),
-		tree = SmallTalk.build(npc.faction, npc.name, context(at, npc.name, npc.state == "Rest")),
-		where = function()
-			return if AIService.sociable(npc, s) then npc.root.Position else nil
-		end,
-	})
+	AIService.listen(npc, player, LOOK)
+	SmallTalkService.speak(player, npc.model, SmallTalk.phrases(npc.faction, context(npc.state == "Rest")))
 end
 
 -- Рядом стоит тот, у кого есть дело или товар: прохожие ему не мешают.
@@ -118,7 +118,7 @@ local function registerGuest(inst: Instance)
 		return
 	end
 	if Markers.hasTag(inst, Tags.Captive) then
-		return -- у него свой разговор (CaptiveService)
+		return -- у него свои слова (CaptiveService)
 	end
 	local name = Markers.str(inst, "DisplayName", "Бродяга") or "Бродяга"
 	local faction = Markers.str(inst, "Faction", "Drifters") or "Drifters"
@@ -128,20 +128,11 @@ local function registerGuest(inst: Instance)
 		return
 	end
 	Markers.triggered(prompt, function(player)
-		local at = Markers.position(inst)
-		if at == nil then
+		local s = PlayerService.alive(player)
+		if s == nil or s.held or FactionService.isHostile(s, faction) then
 			return
 		end
-		TraderService.chat(player, "guest_" .. inst.Name, {
-			name = name,
-			faction = faction,
-			look = Markers.str(inst, "Look"),
-			-- имя у гостей общее, характер берётся по модели
-			tree = SmallTalk.build(faction, inst.Name, context(at, inst.Name, false)),
-			where = function()
-				return Markers.position(inst)
-			end,
-		})
+		SmallTalkService.speak(player, inst, SmallTalk.phrases(faction, context(false)))
 	end)
 end
 
@@ -161,11 +152,6 @@ function SmallTalkService.start()
 			for _, s in PlayerService.all() do
 				if s.loaded then
 					update(s)
-				end
-				local it = s.interaction
-				local npc = if it then AIService.get(it.id) else nil
-				if npc then
-					AIService.listen(npc, s.player, TICK * 4)
 				end
 			end
 		end

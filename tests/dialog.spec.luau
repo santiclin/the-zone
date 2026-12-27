@@ -13,46 +13,47 @@ return function(H)
 	describe("SmallTalk", function()
 		local SmallTalk = H.module("ServerStorage.ZoneServer.Data.SmallTalk")
 		local Factions = H.module("ReplicatedStorage.Zone.Shared.Factions")
-		it("everyone can talk about everything and every link leads somewhere", function()
-			for faction in SmallTalk.voices() do
+		local Passers = H.module("ReplicatedStorage.Zone.Client.PasserLines")
+		it("a passer-by says one short phrase, by the fire and at night there are more of them", function()
+			for faction, v in SmallTalk.voices() do
 				expect(Factions.get(faction) ~= nil).toBe(true)
-				for _, news in { {}, { "раз" }, { "раз", "два", "три" } } do
-					for i = 1, 40 do
-						local tree = SmallTalk.build(
-							faction,
-							"Имя " .. i,
-							{ region = "swamps", news = news, night = i % 2 == 0, resting = i % 3 == 0 }
-						)
-						for _, node in tree do
-							expect(type(node.text)).toBe("string")
-							expect(#node.text > 0).toBe(true)
-							for _, o in node.options or {} do
-								if tree[o.to] == nil then
-									error(faction .. ": missing node " .. o.to)
-								end
-							end
-						end
-						expect(tree.tip2 == nil or tree.tip2.text ~= tree.tip.text).toBe(true)
-						expect(tree["news" .. #news] ~= nil or #news == 0).toBe(true)
+				local day = SmallTalk.phrases(faction, { night = false, resting = false })
+				local all = SmallTalk.phrases(faction, { night = true, resting = true })
+				expect(#day >= 4).toBe(true)
+				expect(#all).toBe(#v.any + #v.fire + #v.night)
+				for _, text in all do
+					expect(utf8.len(text) <= 70).toBe(true)
+				end
+			end
+			local list = SmallTalk.phrases("Drifters", { night = false, resting = false })
+			expect(table.find(list, "Как оно, сталкер?") ~= nil).toBe(true)
+			expect(SmallTalk.phrases("Unknown", { night = false, resting = false })[1]).toBe(list[1])
+		end)
+		it("the same phrase does not sound twice in a row", function()
+			expect(SmallTalk.pick({ "а", "б" }, nil, 0)).toBe("а")
+			expect(SmallTalk.pick({ "а", "б" }, "а", 0)).toBe("б")
+			expect(SmallTalk.pick({ "а", "б" }, "б", 1)).toBe("а")
+			expect(SmallTalk.pick({ "а" }, "а", 0.5)).toBe("а")
+		end)
+		it("every phrase of a passer-by is recorded in both voices", function()
+			local function voiced(text)
+				for _, letter in { "a", "b" } do
+					local clip = Passers[letter][text]
+					if clip == nil or not (clip.to > clip.from) then
+						error("no voice " .. letter .. " (scripts/audio/voices.py --passers): " .. text)
 					end
 				end
 			end
-		end)
-		it("the same person always tells the same story", function()
-			local ctx = { news = {}, night = false, resting = false }
-			local a = SmallTalk.build("Drifters", "Лёха Шпала", ctx)
-			expect(SmallTalk.build("Drifters", "Лёха Шпала", ctx).story.text).toBe(a.story.text)
-			local other = false
-			for i = 1, 20 do
-				other = other or SmallTalk.build("Drifters", "Гриша " .. i, ctx).story.text ~= a.story.text
+			for _, v in SmallTalk.voices() do
+				for _, list in { v.any, v.fire, v.night } do
+					for _, text in list do
+						voiced(text)
+					end
+				end
 			end
-			expect(other).toBe(true)
-		end)
-		it("every place on the map has something said about it", function()
-			local Regions = H.module("ServerStorage.ZoneServer.Data.Regions")
-			for id in Regions.all() do
-				if SmallTalk.places()[id] == nil then
-					error("nothing to say about " .. id)
+			for _, g in H.module("ServerStorage.ZoneServer.Data.Guests").all() do
+				for _, text in { g.hello, g.take, g.early, g.free, table.unpack(g.home) } do
+					voiced(text)
 				end
 			end
 		end)
@@ -98,9 +99,11 @@ return function(H)
 						if tree[o.to] == nil then
 							error(npc .. ": missing node " .. o.to)
 						end
-						for _, q in o.when or {} do
-							if Quests.get(q) == nil then
-								error(npc .. ": missing quest " .. q)
+						for key, value in o.when or {} do
+							for _, q in if key == "fresh" then value else { value } do
+								if Quests.get(q) == nil then
+									error(npc .. ": missing quest " .. q)
+								end
 							end
 						end
 						if not seen[o.to] then
@@ -117,30 +120,33 @@ return function(H)
 			end
 		end)
 
-		it("guests with their own story have every line and no dead ends", function()
+		it("guests with their own story have every line", function()
 			for id, g in H.module("ServerStorage.ZoneServer.Data.Guests").all() do
 				for _, key in { "hello", "take", "early", "free" } do
 					if type(g[key]) ~= "string" or utf8.len(g[key]) < 15 then
 						error(id .. ": empty " .. key)
 					end
 				end
-				local seen, queue = { root = true }, { "root" }
-				while #queue > 0 do
-					local node = g.tree[table.remove(queue)]
-					for _, o in node.options or {} do
-						if g.tree[o.to] == nil then
-							error(id .. ": missing node " .. o.to)
-						end
-						if not seen[o.to] then
-							seen[o.to] = true
-							table.insert(queue, o.to)
-						end
+				expect(#g.home >= 3).toBe(true)
+			end
+		end)
+		it("whoever sends the player on can repeat where until the new job is taken", function()
+			local Briefs = H.module("ServerStorage.ZoneServer.Data.Briefs")
+			local tree = Dialogs.get("trader_yakov")
+			local log = { active = {}, completed = { story_04_the_storm = 1 } }
+			local function asks(): boolean
+				local _, choices = Dialog.view(tree, "root", log)
+				for _, c in choices do
+					if c.text == "Где найти Гену?" then
+						return Dialog.view(tree, Dialog.choose(tree, "root", c.index, log), log)
+							== Briefs.get("story_04_the_storm").next
 					end
 				end
-				for node in g.tree do
-					expect(seen[node]).toBe(true)
-				end
+				return false
 			end
+			expect(asks()).toBe(true)
+			log.active.story_05_signal = {}
+			expect(asks()).toBe(false)
 		end)
 
 		it("shows lines by quest progress", function()
@@ -173,10 +179,18 @@ return function(H)
 
 		it("follows a choice, returns to the start and refuses hidden lines", function()
 			local tree = Dialogs.get("trader_yakov")
-			expect(Dialog.choose(tree, "root", 1, log())).toBe("start")
+			local function index(id)
+				for i, o in tree.root.options do
+					if o.to == id then
+						return i
+					end
+				end
+				error("no option " .. id)
+			end
+			expect(Dialog.choose(tree, "root", index("start"), log())).toBe("start")
 			expect(Dialog.choose(tree, "start", 1, log())).toBe("north")
 			expect(Dialog.choose(tree, "north", 0, log())).toBe("root")
-			expect(Dialog.choose(tree, "root", 6, log())).toBe(nil)
+			expect(Dialog.choose(tree, "root", index("depth"), log())).toBe(nil)
 			expect(Dialog.choose(tree, "root", 99, log())).toBe(nil)
 			local _, choices = Dialog.view(tree, "north", log())
 			expect(choices[#choices].index).toBe(0)

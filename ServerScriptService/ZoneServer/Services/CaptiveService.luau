@@ -15,7 +15,7 @@ local Markers = require(script.Parent.Parent.Lib.Markers)
 local AIService = require(script.Parent.AIService)
 local PlayerService = require(script.Parent.PlayerService)
 local QuestService = require(script.Parent.QuestService)
-local TraderService = require(script.Parent.TraderService)
+local SmallTalkService = require(script.Parent.SmallTalkService)
 
 type Session = PlayerService.Session
 
@@ -176,16 +176,9 @@ local function goHome(c: Captive)
 	end
 end
 
-local function chat(player: Player, c: Captive, text: string?)
-	TraderService.chat(player, c.guest.id, {
-		name = c.name,
-		faction = Markers.str(c.model, "Faction", "Drifters") or "Drifters",
-		look = Markers.str(c.model, "Look"),
-		tree = if text then { root = { text = text } } else c.guest.tree,
-		where = function()
-			return if c.stage == "Walking" then nil else c.root.Position
-		end,
-	})
+-- Одна фраза над головой, как у любого прохожего.
+local function say(player: Player, c: Captive, ...: string)
+	SmallTalkService.speak(player, c.model, { ... })
 end
 
 local function use(player: Player, c: Captive)
@@ -194,25 +187,25 @@ local function use(player: Player, c: Captive)
 		return
 	end
 	if c.stage == "Home" then
-		chat(player, c, nil)
+		say(player, c, table.unpack(c.guest.home))
 		return
 	end
 	local stage: Stage = boundStage(s, c)
 	if stage == "Take" then
 		QuestService.interact(s, Markers.str(c.model, "TakeId", "") or "")
 		setStage(c, boundStage(s, c))
-		chat(player, c, c.guest.take)
+		say(player, c, c.guest.take)
 	elseif stage == "Untie" then
 		local left = AIService.holders(Markers.str(c.model, "Garrison", "") or "")
 		if left and left > 0 then
-			chat(player, c, c.guest.early)
+			say(player, c, c.guest.early)
 			return
 		end
 		QuestService.interact(s, Markers.str(c.model, "FreeId", "") or "")
-		PlayerService.notify(player, "Quest", ("%s: «%s»"):format(c.name, c.guest.free), 8)
+		say(player, c, c.guest.free)
 		task.spawn(goHome, c)
 	else
-		chat(player, c, c.guest.hello)
+		say(player, c, c.guest.hello)
 	end
 end
 

@@ -332,32 +332,45 @@ return function(H)
 			expect((QL.isAvailable(log, q2, rep))).toBeTruthy()
 			expect((QL.accept(log, q1, rep, 0))).toBeFalsy()
 
-			local hides = Quests.get("side_hides")
-			QL.accept(log, hides, rep, 0)
-			local count = 2
+			local hunt = Quests.get("side_tusker_hunt")
+			QL.accept(log, hunt, rep, 0)
+			QL.record(log, Quests.get, "Kill", { "mut_tusker" })
+			local count = 0
 			local countOf = function(id)
-				return if id == "loot_hide" then count else 0
+				return if id == "loot_tusk" then count else 0
 			end
-			expect(QL.isComplete(hides, log.active.side_hides, countOf)).toBeFalsy()
-			count = 3
-			expect(QL.isComplete(hides, log.active.side_hides, countOf)).toBeTruthy()
-			local view = QL.view(hides, log.active.side_hides, countOf, "Яков")
-			expect(view.ready).toBeTruthy()
-			QL.finish(log, hides)
-			expect((QL.accept(log, hides, rep, 0))).toBeTruthy() -- повторяемый
+			expect(QL.isComplete(hunt, log.active.side_tusker_hunt, countOf)).toBeFalsy()
+			count = 1
+			expect(QL.isComplete(hunt, log.active.side_tusker_hunt, countOf)).toBeTruthy()
+			expect(QL.view(hunt, log.active.side_tusker_hunt, countOf, "Яков").ready).toBeTruthy()
+			QL.finish(log, hunt)
+			expect((QL.accept(log, hunt, rep, 0))).toBeFalsy() -- второй раз ни одно задание не берётся
+		end)
+		it("a save with a removed errand opens without it", function()
+			local log = QL.sanitize({
+				active = {
+					side_hides = { progress = { 0 }, acceptedAt = 1 },
+					story_01_first_steps = { progress = { 2 } },
+				},
+				completed = { side_medkits = 4 },
+			}, Quests.get)
+			expect(log.active.side_hides).toBe(nil)
+			expect(log.completed.side_medkits).toBe(nil)
+			expect(log.active.story_01_first_steps.progress[1]).toBe(2)
 		end)
 		it("quarry: a carcass needed for a Collect objective is hunted until the trophy is in the bag", function()
 			local log = QL.newLog()
 			expect(#QL.quarry(log, Quests.get, function()
 				return 0
 			end)).toBe(0)
-			QL.accept(log, Quests.get("side_lab_samples"), Rep.new(), 0)
+			QL.accept(log, Quests.get("side_tusker_hunt"), Rep.new(), 0)
+			QL.record(log, Quests.get, "Kill", { "mut_tusker" })
 			local tusks = 0
 			local function countOf(itemId: string): number
 				return if itemId == "loot_tusk" then tusks else 0
 			end
 			expect(QL.quarry(log, Quests.get, countOf)[1].target).toBe("mut_tusker")
-			tusks = 2
+			tusks = 1
 			expect(#QL.quarry(log, Quests.get, countOf)).toBe(0)
 		end)
 		it("story quests cannot be abandoned", function()

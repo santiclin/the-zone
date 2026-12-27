@@ -510,71 +510,6 @@ add({
 })
 
 add({
-	id = "side_hides",
-	title = "Шкуры на выделку",
-	description = "Пидоровичу нужны шкуры мутантов. Платит честно, берёт всегда. Проще всего с крысами: убейте грызуна, подойдите к туше и обыщите её — шкура будет внутри.",
-	giver = "trader_yakov",
-	story = false,
-	repeatable = true,
-	consumeCollected = true,
-	objectives = {
-		{
-			kind = "Collect",
-			target = "loot_hide",
-			count = 3,
-			text = "Принести шкуры мутантов",
-			source = "mut_gnawer",
-			hint = "Убейте крысу и обыщите тушу: с каждой одна шкура. Стаи — к западу от лагеря и у дороги на север",
-		},
-	},
-	rewards = { money = 350, reputation = { Drifters = 15 } },
-})
-
-add({
-	id = "side_scav_bounty",
-	title = "Награда за падальщиков",
-	description = "Каждый убитый падальщик — меньше ограбленных новичков. Пидорович платит за работу.",
-	giver = "trader_yakov",
-	story = false,
-	repeatable = true,
-	requires = { "story_01_first_steps" },
-	objectives = {
-		{
-			kind = "Kill",
-			target = "faction:Scavengers",
-			count = 5,
-			text = "Убить падальщиков",
-			hint = "Автопарк к востоку от лагеря, блокпост под мостом, свалка",
-		},
-	},
-	rewards = { money = 700, items = { { id = "ammo_9x18", count = 40 } }, reputation = { Drifters = 30 } },
-})
-
-add({
-	id = "side_medkits",
-	title = "Лекарства для лагеря",
-	description = "Маме македонки не хватает аптечек. Принесите пару — она отблагодарит препаратами от радиации.",
-	giver = "giver_medic",
-	story = false,
-	repeatable = true,
-	consumeCollected = true,
-	objectives = {
-		{
-			kind = "Collect",
-			target = "med_kit",
-			count = 2,
-			text = "Принести аптечки",
-			hint = "Аптечки продаёт Пидорович. Ещё их находят в ящиках и у убитых",
-		},
-	},
-	rewards = {
-		items = { { id = "med_antirad", count = 2 } },
-		money = 150,
-		reputation = { Drifters = 40, Researchers = 20 },
-	},
-})
-
-add({
 	id = "side_tusker_hunt",
 	title = "Охота на секача",
 	description = "Секач повадился к ручью и уже покалечил двоих. Убейте зверя и принесите клык как доказательство.",
@@ -599,27 +534,6 @@ add({
 		},
 	},
 	rewards = { money = 900, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 60 } },
-})
-
-add({
-	id = "side_lab_samples",
-	title = "Образцы для лаборатории",
-	description = "Доктор Вельц изучает влияние Зоны на живые ткани. Ему нужны клыки мутантов.",
-	giver = "trader_lab",
-	story = false,
-	repeatable = true,
-	consumeCollected = true,
-	objectives = {
-		{
-			kind = "Collect",
-			target = "loot_tusk",
-			count = 2,
-			text = "Принести клыки",
-			source = "mut_tusker",
-			hint = "Клыки снимают с убитых секачей: обыщите тушу",
-		},
-	},
-	rewards = { money = 600, reputation = { Researchers = 50 } },
 })
 
 -- ============================================================ «Четыре рубильника»: привал, НИИ «Колос» и узлы сигнала

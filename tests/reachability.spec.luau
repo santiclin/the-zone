@@ -133,7 +133,7 @@ return function(H)
 			w.npcs.trader_lab = nil
 			w.npcs.trader_garrison = nil
 			expect(blocked(w)).toBe(
-				"side_control_room,side_lab_samples,"
+				"side_control_room,"
 					.. LATE
 					.. ",side_valley_ledger,side_x18_journal,side_yantar_probes,side_yantar_zombies,"
 					.. AFTER_SIGNAL

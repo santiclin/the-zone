@@ -2,6 +2,8 @@
 -- Разговоры с торговцами и квестодателями. Приветствие — узел root, знакомство — узел intro.
 
 local Dialog = require(script.Parent.Parent.Core.Dialog)
+local Briefs = require(script.Parent.Briefs)
+local Quests = require(script.Parent.Quests)
 
 local function ask(text: string, to: string, when: Dialog.Condition?): Dialog.Option
 	return { text = text, to = to, when = when }
@@ -60,15 +62,7 @@ local trees: { [string]: Dialog.Tree } = {
 				ask("Ты сам откуда, Пидорович?", "past"),
 				ask("Что говорят о «Глубине»?", "depth", { done = "story_09_depth" }),
 				ask("Ну что, стало тише?", "after", { done = "story_11_open_air" }),
-				ask(
-					"Где найти Волка?",
-					"wolf",
-					{ done = "story_01_first_steps", undone = "wolf_motor_pool" }
-				),
 			},
-		},
-		wolf = {
-			text = "У костра посреди лагеря. Куртка оливковая, взгляд такой, будто ты ему денег должен. Не робей, он только с виду кусается.",
 		},
 		start = {
 			text = "Держись дороги и не жадничай. Грызуны бегают стаей: встань спиной к стене, чтобы не окружили. Патроны береги, нож не звенит.",
@@ -423,6 +417,19 @@ local trees: { [string]: Dialog.Tree } = {
 		},
 	},
 }
+
+-- К кому идти дальше по сюжету: каждый, кому сдали задание, может повторить, куда посылал (Briefs.next).
+for id, brief in Briefs.all() do
+	local lead, def = brief.lead, Quests.get(id)
+	if lead and brief.next and def then
+		local tree = trees[def.receiver or def.giver]
+		local node = "lead_" .. id
+		tree[node] = { text = brief.next }
+		local options = tree.root.options or {}
+		table.insert(options, 1, ask(lead.ask, node, { done = id, fresh = lead.to }))
+		tree.root.options = options
+	end
+end
 
 local Dialogs = {}
 

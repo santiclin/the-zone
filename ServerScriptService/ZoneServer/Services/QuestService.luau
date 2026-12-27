@@ -280,8 +280,20 @@ function QuestService.offersFor(s: Session, giverId: string): ({ Types.QuestView
 	return offers, turnIns, active
 end
 
--- Что собеседник скажет о работе после сдачи задания. next: куда идти, если у него самого работы нет.
-local function afterwards(s: Session, giverId: string, next: string?): string?
+-- Что собеседник скажет о работе после сдачи задания. next: к кому идти дальше по сюжету. Это важнее его собственных
+-- поручений: они и так видны в списке. Если туда игрок уже дошёл сам, посылать незачем.
+local function afterwards(s: Session, giverId: string, brief: Briefs.Brief?): string?
+	local lead = brief and brief.lead
+	if brief and brief.next and lead then
+		local log = s.profile.quests
+		local been = false
+		for _, id in lead.to do
+			been = been or log.active[id] ~= nil or log.completed[id] ~= nil
+		end
+		if not been then
+			return brief.next
+		end
+	end
 	local manner = Briefs.manner(giverId)
 	if manner == nil then
 		return nil
@@ -290,7 +302,7 @@ local function afterwards(s: Session, giverId: string, next: string?): string?
 	if #offers > 0 or #turnIns > 0 then
 		return manner.more
 	end
-	return if #active > 0 then manner.wait else next or manner.none
+	return if #active > 0 then manner.wait else manner.none
 end
 
 local function notifyProgress(s: Session, changed: { string })
@@ -523,7 +535,7 @@ local function turnIn(player: Player, questId: any)
 	local outcome: Types.QuestOutcome = {
 		text = if brief then brief.thanks else nil,
 		reward = Reward.text(rewards),
-		after = afterwards(s, receiver, if brief then brief.next else nil),
+		after = afterwards(s, receiver, brief),
 	}
 	return Net.ok(outcome, "Задание выполнено: " .. def.title)
 end

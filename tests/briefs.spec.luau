@@ -46,6 +46,34 @@ return function(H)
 			end
 		end)
 
+		it("the story never leaves the player without the next person to go to", function()
+			local after = {}
+			for _, q in Quests.all() do
+				for _, id in q.requires or {} do
+					after[id] = after[id] or {}
+					table.insert(after[id], q)
+				end
+			end
+			for id, b in Briefs.all() do
+				expect((b.next ~= nil) == (b.lead ~= nil)).toBe(true)
+				for _, to in if b.lead then b.lead.to else {} do
+					if Quests.get(to) == nil then
+						error(id .. ": leads to missing quest " .. to)
+					end
+				end
+				local done = Quests.get(id)
+				local who = done.receiver or done.giver
+				-- следующий шаг сюжета у другого человека: предыдущий обязан к нему послать
+				for _, q in after[id] or {} do
+					if q.story and done.story and q.giver ~= who then
+						if b.lead == nil or table.find(b.lead.to, q.id) == nil then
+							error(id .. ": nobody tells the player about " .. q.id)
+						end
+					end
+				end
+			end
+		end)
+
 		it("every line has a recorded voice of the one who says it", function()
 			local function voiced(who, text)
 				local clip = Lines.talk[who] and Lines.talk[who][text]
@@ -59,6 +87,9 @@ return function(H)
 					voiced(q.giver, b[key])
 				end
 				voiced(q.receiver or q.giver, b.thanks)
+				if b.next then
+					voiced(q.receiver or q.giver, b.next)
+				end
 			end
 			for who, m in Briefs.manners() do
 				voiced(who, m.more)

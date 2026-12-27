@@ -532,7 +532,7 @@ local function start()
 			if resting > 0 then
 				-- у костра автомат лежит на коленях
 				if not held.single then
-					handle = handle:Lerp(SeatPose.lap(rig), resting)
+					handle = handle:Lerp(SeatPose.lap(rig, chest), resting)
 				end
 			end
 			-- а пистолет убран, руки свободны
@@ -549,6 +549,11 @@ local function start()
 			end
 			held.mount.C0 = chest:ToObjectSpace(handle)
 			hands.target[1], hands.target[2] = handle * held.left, handle * held.right
+			if resting > 0.001 and not held.single then
+				local left, right = SeatPose.rest(rig, handle, held.left.Position, held.right.Position)
+				hands.target[1] = (hands.target[1] :: CFrame):Lerp(left, resting)
+				hands.target[2] = (hands.target[2] :: CFrame):Lerp(right, resting)
+			end
 			hands.weight[1] = if held.single then alert else 1
 			hands.weight[2] = 1
 			hands.pole[1] = chest * ELBOW_LEFT
@@ -581,8 +586,9 @@ local function start()
 				end
 			end
 			-- локти наружу и вниз, к бёдрам
-			hands.pole[1] = hands.pole[1]:Lerp(chest * Vector3.new(-2.2, -1.8, 0.2), resting)
-			hands.pole[2] = hands.pole[2]:Lerp(chest * Vector3.new(2.2, -1.8, 0.2), resting)
+			local wide = if held and not held.single then 1.5 else 2.2
+			hands.pole[1] = hands.pole[1]:Lerp(chest * Vector3.new(-wide, -1.8, 0.4), resting)
+			hands.pole[2] = hands.pole[2]:Lerp(chest * Vector3.new(wide, -1.8, 0.4), resting)
 		end
 		Body.arms(rig, pose, chest, hands)
 		return pelvis

@@ -19,6 +19,9 @@ local C = {
 	LapYaw = 1.35,
 	LapRoll = -0.9,
 	LapPitch = 0,
+	Belly = 0.95, -- от позвоночника до автомата
+	RestY = 0.34, -- запястье над стволом
+	RestZ = 0.2,
 }
 
 local SeatPose = {}
@@ -74,10 +77,24 @@ function SeatPose.apply(pose: Motion.Pose, rig: Body.Rig, seat: Seat, style: num
 	pose.rot[3] = pose.rot[3]:Lerp(CFrame.Angles(lean * 0.45 + math.noise(clock * 0.17, 8) * 0.15, math.noise(clock * 0.2, style * 5 + 2) * 0.7, 0), weight)
 end
 
--- Автомат лежит поперёк колен, руки остаются на нём.
-function SeatPose.lap(rig: Body.Rig): CFrame
+-- Автомат лежит поперёк колен перед животом: в живот не входит, даже если колени подтянуты к груди.
+function SeatPose.lap(rig: Body.Rig, chest: CFrame): CFrame
 	local knee = (rig.knees[1] + rig.knees[2]) / 2
-	return CFrame.new(knee + Vector3.new(C.LapX, C.LapY, C.LapZ)) * CFrame.Angles(0, C.LapYaw, 0) * CFrame.Angles(C.LapPitch, 0, 0) * CFrame.Angles(0, 0, C.LapRoll)
+	local belly = (chest * Vector3.new(0, -0.8, -C.Belly)).Z
+	local at = Vector3.new(knee.X + C.LapX, knee.Y + C.LapY, math.min(knee.Z + C.LapZ, belly))
+	return CFrame.new(at) * CFrame.Angles(0, C.LapYaw, 0) * CFrame.Angles(C.LapPitch, 0, 0) * CFrame.Angles(0, 0, C.LapRoll)
+end
+
+-- Кисти лежат на автомате сверху: правая у рукояти, левая на цевье.
+function SeatPose.rest(rig: Body.Rig, handle: CFrame, left: Vector3, right: Vector3): (CFrame, CFrame)
+	local out = {}
+	for i, grip in { left, right } do
+		local side = if i == 1 then -1 else 1
+		local at = handle * Vector3.new(0, 0, grip.Z)
+		local wrist = at + Vector3.new(side * 0.1, C.RestY, C.RestZ)
+		out[i] = Body.palm(rig, i, wrist, Vector3.new(-side * 0.35, -0.6, -0.75), Vector3.new(-side, 0.1, -0.3))
+	end
+	return out[1], out[2]
 end
 
 -- Свободные руки: предплечья на коленях, кисти сведены; время от времени ладони тянутся к огню.

@@ -490,7 +490,13 @@ function Bot.go(goal:Vector3,near:number?,peaceful:boolean?)
 			fails+=1
 			say(("нет маршрута %s -> %s: %s"):format(tostring(r.Position),tostring(goal),tostring(err)))
 			if fails>=3 then Bot.running=false return "nopath" end
-			hum():MoveTo(r.Position+Vector3.new(rng:NextNumber(-8,8),0,rng:NextNumber(-8,8)))
+			-- с крышки люка маршрут не строится: сойти туда, откуда он есть
+			local aside=nil
+			for i=0,7 do
+				local p=r.Position+Vector3.new(math.cos(i*math.pi/4),0,math.sin(i*math.pi/4))*9
+				if not workspace:Raycast(r.Position,p-r.Position) and RS.PlaytestPath:InvokeServer(p-Vector3.yAxis,goal) then aside=p break end
+			end
+			hum():MoveTo(aside or r.Position+Vector3.new(rng:NextNumber(-8,8),0,rng:NextNumber(-8,8)))
 			task.wait(1)
 			continue
 		end
@@ -890,7 +896,7 @@ Bot.story={
 	end,after=function() Bot.equip("armor_drifter") shop() end},
 }
 -- Отдохнуть у костра: точка возрождения переезжает к нему
-local fires={crossroads=V(144,16,-606),forest=V(-126,17,-750),swamp=V(-354,10,-72),camp=V(4,14,14)}
+local fires={crossroads=V(144,16,-606),npp=V(38,18,-1140),forest=V(-126,17,-750),swamp=V(-354,10,-72),camp=V(4,14,14)}
 function Bot.rest(name:string)
 	for _=1,4 do
 		Bot.alive()

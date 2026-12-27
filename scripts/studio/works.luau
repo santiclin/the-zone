@@ -2,7 +2,7 @@
 -- Ремонтный завод «Агропром» к западу от НИИ: сборочный цех, контора, котельная с трубой. Здесь держится группа Крота.
 -- Модели: scripts/blender/town.py -- works. Запуск: Edit, world_kit.luau и lab_kit.luau впереди.
 -- Повторный запуск начинает со снимка рельефа (ServerStorage.ZoneWorldAssets.WorksBefore).
-library(71441000949598, { "WorksHall", "WorksOffice", "BoilerHouse" })
+library(92911294411414, { "WorksHall", "WorksOffice", "BoilerHouse" })
 local ID = "agroprom_works"
 local T = workspace.Terrain
 local R = WORLD.Regions:FindFirstChild("AgropromWorks") or Instance.new("Folder")
@@ -84,14 +84,14 @@ end
 -- забор: ворота на востоке, дыра на севере (через неё ходит Крот и придут дезертиры)
 for i = 0, 16 do
 	local x = -683 + i * 9.8
-	place(A, "Fence", CF(x, ground(x, -281) - 0.4, -281) * yaw(if i % 5 == 2 then 3 else 0), {})
+	place(A, "Fence", CF(x, ground(x, -281) - 0.4, -281 + i % 2 * 0.12) * yaw(if i % 5 == 2 then 3 else 0), {})
 	if i ~= 6 and i ~= 7 and i ~= 13 then
-		place(A, "Fence", CF(x, ground(x, -414) - 0.4, -414) * CFrame.Angles(if i == 8 then 0.16 else 0, if i % 4 == 1 then 0.05 else 0, 0), {})
+		place(A, "Fence", CF(x, ground(x, -414) - 0.4, -414 + i % 2 * 0.12) * CFrame.Angles(if i == 8 then 0.16 else 0, if i % 4 == 1 then 0.05 else 0, 0), {})
 	end
 end
 for i = 0, 12 do
 	local z = -285.5 - i * 9.8
-	if i ~= 3 then place(A, "Fence", CF(-524, ground(-524, z) - 0.4, z) * yaw(90 + (if i == 7 then 4 else 0)), {}) end
+	if i ~= 3 then place(A, "Fence", CF(-524 + i % 2 * 0.12, ground(-524, z) - 0.4, z) * yaw(90 + (if i == 7 then 4 else 0)), {}) end
 end
 for _, z in { -309.4, -320.4 } do
 	local y = ground(-524, z)

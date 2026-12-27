@@ -21,7 +21,12 @@ class K:
             bpy.ops.object.shade_smooth_by_angle(angle=angle); items.setdefault(s.name, []).append(o)
 
 
+FLUSH = PART in ("works", "pool", "hub")   # раздвигать грани, лёгшие в одну плоскость
+boxes = 0
 def box(m, c, s, r=(0, 0, 0), j=0.0, skip=()):
+    if FLUSH:   # чем меньше деталь, тем сильнее она выступает: два куска в одной плоскости мерцают друг сквозь друга
+        global boxes
+        boxes += 1; big = max(s); e = .012 + (max(0, .05 - .008 * math.log2(max(big, 1))) + boxes % 5 * .012 if big < 40 else 0); e = min(e, min(s) * .4); s = [v + 2 * e for v in s]
     c = Vector(c); R = Matrix.Rotation(r[2], 3, "Z") @ Matrix.Rotation(r[1], 3, "Y") @ Matrix.Rotation(r[0], 3, "X"); p = []
     for a, b, d in ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)):
         p.append(c + R @ (Vector((a * s[0] / 2, b * s[1] / 2, d * s[2] / 2)) + Vector([rng.uniform(-j, j) for _ in range(3)])))
@@ -124,7 +129,8 @@ def walls(k, W, D, H, z=0, mat="Concrete", cx=0, cy=0):
 
 def roof(k, W, D, z, h=1.6, cx=0, cy=0, mat="Concrete"):
     m = k(mat); box(k("Slate"), (cx, cy, z + .1), (W, D, .2))
-    for s in (-1, 1): box(m, (cx, cy + s * (D / 2 - .3), z + h / 2), (W + .8, .8, h)); box(m, (cx + s * (W / 2 - .3), cy, z + h / 2), (.8, D, h))
+    q = .3 if FLUSH else 0
+    for s in (-1, 1): box(m, (cx, cy + s * (D / 2 - .3), z + (h - q) / 2), (W + .8, .8, h + q)); box(m, (cx + s * (W / 2 - .3), cy, z + (h - q) / 2), (.8, D - q * 2, h + q - .1))
 
 
 def antennas(k, W, D, z, n):
@@ -1288,7 +1294,9 @@ if PART == "lake":   # «Янтарь»: полевая лаборатория, 
 if PART in ("works", "pool", "hub"):   # проёмы, рамы в клетку, створки
     def jambs(w_, h, m, d):
         x0, z0, x1, z1 = h[:4]; A = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
-        for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]): m.face([w_.at(bx, bz), w_.at(bx, bz, -d), w_.at(ax, az, -d), w_.at(ax, az)], Q)
+        for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]):
+            if az == bz and az < .05: continue   # порога нет: под проёмом лежит плита
+            m.face([w_.at(bx, bz), w_.at(bx, bz, -d), w_.at(ax, az, -d), w_.at(ax, az)], Q)
     def grid(w_, h, m, nx, nz, live=.5, d=-.5):
         """Рама в мелкую клетку, часть стёкол выбита."""
         x0, z0, x1, z1 = h[:4]
@@ -1318,7 +1326,7 @@ if PART == "works":   # завод «Агропром»: сборочный це
         n = round(w_.W / 12.5)
         for i in range(n + 1):
             x = min(max(w_.W * i / n, .8), w_.W - .8)
-            if all(not (h[0] - 1 < x < h[2] + 1) for h in w_.holes): w_.beam(b, x, H / 2, .3, 1.6, H, .7)
+            if all(not (h[0] - 1 < x < h[2] + 1) for h in w_.holes): w_.beam(b, x, H / 2 - .15, .3, 1.6, H - .3, .7)
         w_.beam(c_, w_.W / 2, H - .4, .4, w_.W + 1.2, .9, .9)
     for i in range(26):   # рваный край пролома и куча кирпича
         a = i / 26 * math.pi; box(b, (45 * -1 + 32 + math.cos(a) * 4.1, D / 2 - .5, P + math.sin(a) * 9), (rng.uniform(.8, 1.7), 1.1, rng.uniform(.5, 1)), (0, rng.uniform(-.3, .3), 0))
@@ -1329,13 +1337,13 @@ if PART == "works":   # завод «Агропром»: сборочный це
     for i in range(4):
         x0, x1 = -W / 2 + 16 * i, -W / 2 + 16 * (i + 1)
         for s in (-1, 1):
-            y = s * D / 2; V = [Vector((x0, y, ZR)), Vector((x1, y, ZR)), Vector((x0, y, ZR + T))]; q = V if s < 0 else V[::-1]; b.face(q, [(0, 0)] * 3); b.face([v - Vector((0, s * .9, 0)) for v in q[::-1]], [(0, 0)] * 3); L_ = math.hypot(16, T); box(c_, ((x0 + x1) / 2, y - s * .3, ZR + T / 2 + .1), (L_, 1.5, .35), (0, math.atan2(T, 16), 0))
+            y = s * D / 2; V = [Vector((x0, y, ZR)), Vector((x1, y, ZR)), Vector((x0, y, ZR + T))]; q = V if s < 0 else V[::-1]; b.face(q, [(0, 0)] * 3); b.face([v - Vector((0, s * .9, 0)) for v in q[::-1]], [(0, 0)] * 3); L_ = math.hypot(16, T); box(c_, ((x0 + x1) / 2, y - s * .3, ZR + T / 2 + .2), (L_, 1.5, .4), (0, math.atan2(T, 16), 0))
         gl = Wall(k, (x0, D / 2, ZR), *LEFT, D, T, "Brick"); h = (1, .7, D - 1, T - .5); gl.holes = [(*h, "cut", 0)]; gl.done(); gl.holes = []; grid(gl, h, r_, 24, 3, .55, 0)
         a = math.atan2(T, 16)
         for j in range(4):
             for q in range(12):
                 if rng.random() < .1: continue
-                t = (j + .5) / 4; box(m, (x0 + 16 * t, -D / 2 + D * (q + .5) / 12, ZR + T * (1 - t) + .25 - (j % 2) * .03), (math.hypot(16, T) / 4 + .4, D / 12 + .1, .14), (0, a, rng.uniform(-.012, .012)))
+                t = (j + .5) / 4; box(m, (x0 + 16 * t, -D / 2 + D * (q + .5) / 12, ZR + T * (1 - t) + .25 - (j % 2) * .16 - (q % 2) * .08), (math.hypot(16, T) / 4 + .4, D / 12 + .1, .14), (0, a, rng.uniform(-.012, .012)))
         for q in range(7): y = -D / 2 + 1 + (D - 2) * q / 6; bar(r_, (x0, y, ZR + T - .2), (x1, y, ZR), .4); bar(r_, (x0, y, ZR), (x1, y, ZR), .4); [bar(r_, (x0 + 16 * t, y, ZR), (x0 + 16 * t2, y, ZR + T * (1 - t2)), .22) for t, t2 in ((.25, 0), (.25, .5), (.75, .5))]
     sol((0, 0, ZR + 1.4), (W, D, 1.6))
     # колонны, подкрановые балки, мостовой кран
@@ -1347,7 +1355,7 @@ if PART == "works":   # завод «Агропром»: сборочный це
     box(m, (-3, -4, P + 18), (4, 3.4, 1.6)); [bar(k("Rubber"), (-3 + d_, -4, P + 17), (-3 + d_ * .4, -4, P + 9), .12) for d_ in (-.6, .6)]; box(r_, (-3, -4, P + 8.6), (1, .8, 1.3)); lathe(r_, (-3, -4.2, P + 7), (-3, -3.8, P + 7), ((0, .5), (0, .8), (1, .8), (1, .5)), 10, False)
     box(m, (-3, 12, P + 14.2), (4, 3.4, 4.2)); box(k("Glass"), (-3, 10.25, P + 14.8), (3.4, .06, 2))
     # антресоль вдоль задней стены и лестница на неё
-    ZG = 10; box(k("DiamondPlate"), (0, 14.9, ZG - .15), (61.6, 8, .3)); sol((0, 14.9, ZG - .25), (61.6, 8, .5)); box(k("DiamondPlate"), (-27.8, 8.4, ZG - .15), (6, 5.2, .3)); sol((-27.8, 8.4, ZG - .25), (6, 5.2, .5))
+    ZG = 10; box(k("DiamondPlate"), (0, 14.95, ZG - .15), (62, 8.1, .3)); sol((0, 14.95, ZG - .25), (62, 8.1, .5)); box(k("DiamondPlate"), (-27.9, 8.35, ZG - .15), (6.2, 5.1, .3)); sol((-27.9, 8.35, ZG - .25), (6.2, 5.1, .5))
     for i in range(9): x = -30 + i * 7.5; box(r_, (x, 11.1, ZG - .8), (.4, .5, 1)); bar(r_, (x, 11.1, P), (x, 11.1, ZG - .3), .45); bar(r_, (x, 11.1, ZG - .6), (x, 19, ZG - .6), .5)
     box(r_, (0, 11, ZG - .6), (61.6, .3, .9))
     def rail(a, c, n):
@@ -1407,9 +1415,10 @@ if PART == "works":   # завод «Агропром»: сборочный це
     # лестница в два марша
     n = 6; rise = F / 12
     for i in range(n):
-        z = P + rise * (i + 1); y = -3.6 + 1.35 * i + .7; box(c_, (3.7, y, z - .25), (5.6, 1.4, .5)); sol((3.7, y, z - .3), (5.6, 1.4, .6)); z = P + F / 2 + rise * (i + 1); y = 4.5 - 1.35 * i - .7; box(c_, (-3.7, y, z - .25), (5.6, 1.4, .5)); sol((-3.7, y, z - .3), (5.6, 1.4, .6))
+        # ступени от стены до косоура и от площадки до самой плиты этажа; подступёнок закрывает просвет
+        for x, y, z in ((3.86, -3.6 + 1.35 * i + .675, P + rise * (i + 1)), (-3.86, 4.5 - 1.45 * i - .725, P + F / 2 + rise * (i + 1))): box(c_, (x, y, z - .49), (6.1, 1.45, .98)); sol((x, y, z - .3), (6.1, 1.45, .6))
     box(c_, (0, 7.3, P + F / 2 - .3), (13.8, 5.6, .6)); sol((0, 7.3, P + F / 2 - .3), (13.8, 5.6, .6))
-    for x, a, c in ((.8, (-3.6, P), (4.5, P + F / 2)), (-.8, (4.5, P + F / 2), (-3.6, P + F))):
+    for x, a, c in ((.8, (-3.6, P), (4.5, P + F / 2)), (-.8, (4.5, P + F / 2), (-4.2, P + F))):
         bar(r_, (x, a[0], a[1] + 3.2), (x, c[0], c[1] + 3.2), .18); bar(c_, (x, a[0], a[1] - .1), (x, c[0], c[1] - .1), .5); [bar(r_, (x, a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t), (x, a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t + 3.2), .14) for t in (0, .2, .4, .6, .8, 1)]
     bar(r_, (.8, -4, P + F + 3.2), (6.9, -4, P + F + 3.2), .18); bar(r_, (.8, -4, P + F + 1.6), (6.9, -4, P + F + 1.6), .14); [bar(r_, (x, -4, P + F), (x, -4, P + F + 3.2), .16) for x in (.8, 2.8, 4.8, 6.9)]; sol((3.8, -4, P + F + 1.6), (6.2, .3, 3.2))
     k.done()
@@ -1433,11 +1442,11 @@ if PART == "works":   # завод «Агропром»: сборочный це
     # ------------------------------------------------------------ труба 74
     k = K("Chimney"); b, c_, r_ = k("Brick"), k("Concrete"), k("CorrodedMetal"); HT = 74; rr = lambda z: 4 - 1.7 * z / HT
     box(c_, (0, 0, .6), (11, 11, 4)); sol((0, 0, .6), (11, 11, 4)); lathe(b, (0, 0, 2), (0, 0, HT), [(t / 10, rr(HT * t / 10)) for t in range(11)], 24, False); lathe(k("Slate"), (0, 0, HT - .4), (0, 0, HT - .3), ((0, .01), (1, rr(HT))), 24, False)
-    for z in range(8, 74, 9): lathe(r_, (0, 0, z), (0, 0, z + .5), ((0, rr(z) + .12), (1, rr(z) + .12)), 24)
+    for z in range(8, 70, 9): lathe(r_, (0, 0, z), (0, 0, z + .5), ((0, rr(z) + .12), (1, rr(z) + .12)), 24)
     lathe(c_, (0, 0, HT - 3), (0, 0, HT), ((0, rr(HT)), (.2, rr(HT) + .5), (.9, rr(HT) + .5), (1, rr(HT))), 24)
-    for i in range(int((HT - 9) / 1.6)): z = 8 + i * 1.6; y = -rr(z) - .5; bar(r_, (-.6, y, z), (.6, y, z), .1)
-    for s in (-1, 1): bar(r_, (s * .6, -rr(7) - .5, 7), (s * .6, -rr(HT) - .5, HT), .12)
-    for z in (26, 54): lathe(r_, (0, 0, z), (0, 0, z + .2), ((0, rr(z)), (0, rr(z) + 2), (1, rr(z) + 2), (1, rr(z))), 24, False); [bar(r_, (math.cos(a) * (rr(z) + 1.9), math.sin(a) * (rr(z) + 1.9), z), (math.cos(a) * (rr(z) + 1.9), math.sin(a) * (rr(z) + 1.9), z + 2.8), .1) for a in [q * math.pi / 8 for q in range(16)]]; lathe(r_, (0, 0, z + 2.7), (0, 0, z + 2.85), ((0, rr(z) + 1.9), (0, rr(z) + 2.05), (1, rr(z) + 2.05), (1, rr(z) + 1.9)), 24, False)
+    for i in range(int((HT - 4) / 1.6)): z = 3.4 + i * 1.6; y = -rr(z) - .5; bar(r_, (-.6, y, z), (.6, y, z), .1)
+    for s in (-1, 1): bar(r_, (s * .6, -rr(2.6) - .5, 2.6), (s * .6, -rr(HT) - .5, HT), .12)
+    for z in (27, 55): lathe(r_, (0, 0, z), (0, 0, z + .2), ((0, rr(z)), (0, rr(z) + 2), (1, rr(z) + 2), (1, rr(z))), 24, False); [bar(r_, (math.cos(a) * (rr(z) + 1.9), math.sin(a) * (rr(z) + 1.9), z), (math.cos(a) * (rr(z) + 1.9), math.sin(a) * (rr(z) + 1.9), z + 2.8), .1) for a in [q * math.pi / 8 for q in range(16)]]; lathe(r_, (0, 0, z + 2.7), (0, 0, z + 2.85), ((0, rr(z) + 1.9), (0, rr(z) + 2.05), (1, rr(z) + 2.05), (1, rr(z) + 1.9)), 24, False)
     sol((0, 0, 14), (6.6, 6.6, 26)); sol((0, 0, 50), (5, 5, 48)); k.done()
 
     # ------------------------------------------------------------ комбайн: жатка в -Y

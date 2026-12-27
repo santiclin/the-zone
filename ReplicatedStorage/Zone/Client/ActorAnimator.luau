@@ -10,6 +10,7 @@ local Body = require(script.Parent.Body)
 local BeastGait = require(script.Parent.BeastGait)
 local Ragdoll = require(script.Parent.Ragdoll)
 local SeatPose = require(script.Parent.SeatPose)
+local DeskPose = require(script.Parent.DeskPose)
 local Steps = require(script.Parent.StepController)
 
 type Set = { idle: string, walk: string, run: string, ready: string?, creep: string? } -- ready и creep: стойка и шаг со вскинутым оружием
@@ -36,7 +37,7 @@ type Actor = {
 	set: Set,
 	rig: Body.Rig?,
 	beast: BeastGait.Beast?,
-	seated: AnimationTrack?, -- сидит в кресле: обычный клип
+	desk: DeskPose.Desk?, -- сидит в кресле за столом
 	pose: Motion.Pose,
 	hold: Hold?,
 	hands: Body.Hands?,
@@ -91,8 +92,7 @@ local SETS: { [string]: Set } = {
 	Shamble = { idle = "shambleIdle", walk = "shambleWalk", run = "shambleRun" },
 	Hunter = { idle = "hunterIdle", walk = "hunterWalk", run = "hunterRun" },
 }
--- сидит в кресле: стандартная посадка R15
-local SEATED = "rbxassetid://2506281703"
+local DESK_RANGE = 45 -- дальше хозяина за столом не видно: он в бункере
 
 local CLAW: Blow = { clip = "blowClaw", start = 0, finish = 1.4, from = 0.3, hit = 0.6, stop = 1.2 }
 local BLOWS: { [string]: Blow } = {
@@ -617,7 +617,7 @@ local function start()
 			local root, humanoid = body(instance)
 			local gait = instance:GetAttribute("Gait")
 			local function ready(): boolean
-				return if gait == "Beast" or gait == "Sit" then true else complete(instance) and instance:FindFirstChild("LeftFoot") ~= nil and instance:FindFirstChild("RightFoot") ~= nil
+				return if gait == "Beast" then true else complete(instance) and instance:FindFirstChild("LeftFoot") ~= nil and instance:FindFirstChild("RightFoot") ~= nil
 			end
 			while not (root and humanoid) and known(instance) do
 				task.wait(0.4)
@@ -631,10 +631,10 @@ local function start()
 					if ready() then
 						if gait == "Beast" then
 							beast = BeastGait.build(instance, root)
-						elseif gait ~= "Sit" then
+						else
 							rig = Body.build(instance, root, humanoid)
 						end
-						if rig or beast or gait == "Sit" then
+						if rig or beast then
 							break
 						end
 					end
@@ -645,17 +645,7 @@ local function start()
 			if not (root and humanoid and known(instance) and root.Parent == instance) or actors[instance] then
 				return
 			end
-			local seated: AnimationTrack? = nil
-			if gait == "Sit" then
-				local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
-				animator.Parent = humanoid
-				local animation = Instance.new("Animation")
-				animation.AnimationId = SEATED
-				local track = animator:LoadAnimation(animation)
-				track.Looped = true
-				track:Play(0)
-				seated = track
-			elseif not (rig or beast) then
+			if not (rig or beast) then
 				return
 			end
 			local archetype = instance:GetAttribute("Archetype")
@@ -680,7 +670,7 @@ local function start()
 				set = set,
 				rig = rig,
 				beast = beast,
-				seated = seated,
+				desk = if rig and gait == "Sit" then DeskPose.new(instance, rig, #instance.Name) else nil,
 				pose = Motion.pose(),
 				hold = held,
 				hands = if rig then { target = {}, pole = { Vector3.zero, Vector3.zero }, weight = { 0, 0 } } else nil,
@@ -754,9 +744,6 @@ local function start()
 			end)
 			if actor.watch then
 				actor.watch:Disconnect()
-			end
-			if actor.seated then
-				actor.seated:Stop(0.25)
 			end
 			if actor.rig then
 				loosen(actor.model, false)
@@ -837,7 +824,7 @@ local function start()
 			end
 			local offset = actor.root.Position - eye
 			local distance = offset.Magnitude
-			if distance > RANGE or actor.seated then
+			if distance > RANGE or (actor.desk and distance > DESK_RANGE) then
 				continue
 			end
 			-- далёкие и те, кто за спиной, считаются реже
@@ -861,6 +848,8 @@ local function start()
 					end
 				end
 				BeastGait.step(beast, step, v.Magnitude, lunge(now - actor.struck, actor.windup), w, away)
+			elseif actor.desk then
+				DeskPose.step(actor.desk, step, distance, eye)
 			elseif actor.rig then
 				person(actor, step, now, distance, eye)
 			end

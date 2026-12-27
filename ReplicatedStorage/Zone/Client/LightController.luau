@@ -224,8 +224,8 @@ end
 
 -- Лампы карты: тени у ближайших, под землёй часть ламп мигает.
 -- Костры живут ниже, аномалии мигают на сервере.
-type Lamp={light:Light,at:BasePart,base:number,faulty:boolean,phase:number,huge:boolean,bounce:PointLight?}
-local BOUNCE=.28 -- доля света, которая возвращается от пола и стен
+type Lamp={light:Light,at:BasePart,base:number,faulty:boolean,phase:number,huge:boolean,bounce:PointLight?,share:number}
+local BOUNCE=.28 -- доля света, которая возвращается от пола и стен; у лампы своя, если задан атрибут Bounce
 local SHADOWS=8
 local SHADOW_RANGE=80
 
@@ -243,7 +243,9 @@ local function lamps(world:Instance):(eye:Vector3)->()
 		-- Под землёй движок не учитывает Ambient, и всё вне прямого света было бы чёрным. Бункер торговца тоже под холмом.
 		-- Отражённый свет лампы заменяет слабый источник без теней ближе к полу.
 		local bounce:PointLight?=nil
-		if (deep or Light.bunker(part.Position)>0) and not huge then
+		local own=d:GetAttribute("Bounce")
+		local share=if type(own)=="number" then own else BOUNCE
+		if (deep or Light.bunker(part.Position)>0) and not huge and share>0 then
 			local at=Instance.new("Attachment")
 			at.Name="ZoneBounce"
 			at.Parent=part
@@ -251,12 +253,12 @@ local function lamps(world:Instance):(eye:Vector3)->()
 			local soft=Instance.new("PointLight")
 			soft.Color=d.Color:Lerp(WHITE,.25)
 			soft.Range=if d:IsA("PointLight") then d.Range else 30
-			soft.Brightness=d.Brightness*power*BOUNCE
+			soft.Brightness=d.Brightness*power*share
 			soft.Shadows=false
 			soft.Parent=at
 			bounce=soft
 		end
-		list[d]={bounce=bounce,huge=huge,light=d,at=part,base=d.Brightness*power,faulty=deep and seed%3==0,phase=seed%17}
+		list[d]={bounce=bounce,share=share,huge=huge,light=d,at=part,base=d.Brightness*power,faulty=deep and seed%3==0,phase=seed%17}
 	end
 	for _,d in world:GetDescendants() do add(d) end
 	world.DescendantAdded:Connect(add)
@@ -286,7 +288,7 @@ local function lamps(world:Instance):(eye:Vector3)->()
 				local fit=math.noise(now*.35,lamp.phase)>.18 and math.noise(now*14,lamp.phase+9)>.05
 				local level=lamp.base*(if fit then .25 else 1)
 				put(lamp.light,"Brightness",level)
-				if lamp.bounce then put(lamp.bounce,"Brightness",level*BOUNCE) end
+				if lamp.bounce then put(lamp.bounce,"Brightness",level*lamp.share) end
 			end
 		end
 	end

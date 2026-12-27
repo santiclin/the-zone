@@ -99,6 +99,12 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		end
 		if current()=="Bag" or current()=="Trade" then refresh() end
 	end
+	-- торговец в кресле отвечает жестом (DeskPose)
+	local function gesture(traderId:string,act:string)
+		for _,model in game:GetService("CollectionService"):GetTagged("Zone_Trader") do
+			if model:GetAttribute("TraderId")==traderId and model:GetAttribute("Gait")=="Sit" then model:SetAttribute("DeskAct",act) end
+		end
+	end
 	local player=game:GetService("Players").LocalPlayer
 	local function ending(id:string?)
 		if not id or id=="" or id==s.ending then return end
@@ -180,7 +186,10 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			end
 		end
 		offers(v.questOffers,v.questTurnIns)
-		if current()=="Trade" or current()=="Talk" then refresh() else show("Talk") end
+		if current()=="Trade" or current()=="Talk" then refresh() else
+			gesture(v.traderId,"shrug")
+			show("Talk")
+		end
 	end
 	local function dialog(v:T.DialogView)
 		if current()=="Ending" or current()=="Death" then return end
@@ -239,7 +248,10 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		elseif action=="quest" and s.offers[i] then
 			local q=s.offers[i]
 			return invoke(if q.turn then F.TurnInQuest else F.AcceptQuest,q.id)
-		elseif action=="buy" and s.shop[i] then return invoke(F.Buy,s.trader,s.shop[i].id,1)
+		elseif action=="buy" and s.shop[i] then
+			local bought=invoke(F.Buy,s.trader,s.shop[i].id,1)
+			gesture(s.trader,if bought.ok then "rub" else "tap") -- не хватило денег: стучит пальцем по столу
+			return bought
 		elseif (action=="sell" or action=="move" or action=="use") and it and it.uid then
 			if action=="move" then return invoke(F.MoveItem,it.uid,j)
 			elseif action=="sell" then return invoke(F.Sell,s.trader,it.uid,1)

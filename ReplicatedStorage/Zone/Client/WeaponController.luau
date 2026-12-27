@@ -631,18 +631,18 @@ local function new(cue: ((string, string?) -> ())?)
 		end
 		if left then
 			local pouch = look * CFrame.new(-0.3, -1.5, -0.35) * CFrame.Angles(0.9, -0.4, 0)
-			local function anchor(name: string): (CFrame, { number })
+			local function anchor(name: string): (CFrame, { number }, Vector3)
 				if name == "wind" then
-					return look * CFrame.new(-0.85, -0.12, -1.0) * CFrame.fromOrientation(0.9, -0.2, 0.7), CLOSED
+					return look * CFrame.new(-0.85, -0.12, -1.0) * CFrame.fromOrientation(0.9, -0.2, 0.7), CLOSED, ELBOW_L
 				elseif name == "fling" then
-					return look * CFrame.new(-0.2, 0.02, -1.35) * CFrame.fromOrientation(-0.35, -0.15, 0.5), OPEN
+					return look * CFrame.new(-0.2, 0.02, -1.35) * CFrame.fromOrientation(-0.35, -0.15, 0.5), OPEN, ELBOW_L
 				end
 				local grip = if name == "mag" then current.magGrip or hands.mag elseif name == "bolt" then hands.bolt elseif name == "cover" then hands.cover elseif name == "grip" then hands.grip else nil
 				if not grip then
-					return pouch, (hands.mag or hands.right).c
+					return pouch, (hands.mag or hands.right).c, ELBOW_L
 				end
 				local base = if name == "grip" then (if spec.pump then groups.bolt else barrel) else groups[name]
-				return base * Hands.palm(grip, "L"), grip.c
+				return base * Hands.palm(grip, "L"), grip.c, grip.e or ELBOW_L
 			end
 			local from, to, k = "grip", "grip", 0
 			if playing and playing.left then
@@ -651,14 +651,15 @@ local function new(cue: ((string, string?) -> ())?)
 			if not hands.grip and not (playing and playing.left) then
 				from, to, k = "pouch", "pouch", 0
 			end
-			local at, curl = anchor(from)
+			local at, curl, elbow = anchor(from)
 			if from ~= to then
-				local goal, other = anchor(to)
+				local goal, other, bent = anchor(to)
 				local arc = math.sin(math.pi * k)
 				at = at:Lerp(goal, k) + look:VectorToWorldSpace((if hands.grip then Vector3.new(-0.1, -0.05, 0.06) else Vector3.new(-0.36, -0.2, 0.02)) * arc) -- у пистолета рука обходит правую кисть слева
 				curl = Hands.mix(curl, other, k, arc * 0.6)
+				elbow = elbow:Lerp(bent, k)
 			end
-			left.pose(at, look * ELBOW_L, curl)
+			left.pose(at, look * elbow, curl)
 			local holding = playing == Clips.toss and t > 0.1 and t < Clips.TOSS_RELEASE
 			for name, item in thrown do
 				local visible = holding and name:sub(1, #inHand) == inHand

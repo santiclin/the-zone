@@ -3,14 +3,16 @@
 -- Кисть ставится ладонью в хват, пальцы сгибаются по углам хвата, предплечье смотрит на локоть.
 
 -- p: точка ладони в осях оружия, f: куда смотрят пальцы, n: куда смотрит ладонь.
+-- e: локоть относительно камеры, если у хвата он свой.
 -- c: сгибы в градусах: указательный, средний, безымянный, мизинец, большой по три; затем большой вбок и поворот.
-export type Grip = { p: Vector3, f: Vector3, n: Vector3, c: { number } }
+export type Grip = { p: Vector3, f: Vector3, n: Vector3, c: { number }, e: Vector3? }
 export type Hand = {
 	pose: (palm: CFrame, elbow: Vector3, curl: { number }) -> (),
 	show: (boolean) -> (),
 	destroy: () -> (),
 }
 
+local BEND = math.rad(32) -- дальше запястье гнётся неохотно: предплечье само доворачивает за кистью
 local FINGERS = { "Index", "Middle", "Ring", "Pinky", "Thumb" }
 local ViewHands = {}
 
@@ -70,9 +72,11 @@ function ViewHands.new(side: string, parent: Instance): Hand?
 			-- кратчайший поворот от прямой кисти к локтю
 			local along, want = straight.YVector, (elbow - base.Position).Unit
 			local axis = along:Cross(want)
-			local turn = if axis.Magnitude > 1e-4
-				then CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(along:Dot(want), -1, 1)))
-				else CFrame.identity
+			local angle = math.acos(math.clamp(along:Dot(want), -1, 1))
+			if angle > BEND then
+				angle = BEND + (angle - BEND) * 0.35
+			end
+			local turn = if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, angle) else CFrame.identity
 			arm.CFrame = base.Rotation:ToObjectSpace(turn * straight.Rotation) + forearm.Position
 			for i, bone in bones do
 				local thumb = i == 13

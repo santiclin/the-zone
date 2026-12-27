@@ -288,8 +288,9 @@ local function target(range:number)
 	return best,bestD
 end
 
--- В лагере стрельба запрещена, и звери туда не бьют
+-- В лагере стрельба запрещена, и звери туда не бьют. Ринг арены стоит в лагере, но на нём стреляют: Bot.ring
 local function sheltered(pos:Vector3):boolean
+	if Bot.ring then return false end
 	for _,z in CS:GetTagged("Zone_SafeZone") do
 		if z:IsA("BasePart") and z:GetAttribute("DisableCombat") then
 			local l=z.CFrame:PointToObjectSpace(pos)

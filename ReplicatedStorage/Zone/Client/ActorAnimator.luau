@@ -253,6 +253,7 @@ local function wrap(angle: number): number
 end
 
 local FLAT = Vector3.new(1, 0, 1)
+local JOG = 7.5 -- быстрее этого бегут: ствол опущен, шаги тяжёлые
 
 local STEP_POSE = Motion.pose() -- черновик шага, общий для всех
 local function blend(pose: Motion.Pose, other: Motion.Pose, weight: number)
@@ -328,11 +329,11 @@ local function start()
 		actor.floor += (floor - actor.floor) * (1 - math.exp(-11 * dt))
 
 		-- оружие вскидывают быстро, опускают нехотя
-		local fighting = state == "Attack" or state == "Cover" or (state == "Chase" and speed < 12)
+		local fighting = state == "Attack" or state == "Cover" or (state == "Chase" and speed < JOG)
 		if fighting then
 			actor.alertUntil = now + 1.4
 		end
-		local raise = if actor.hold and (fighting or (now < actor.alertUntil and speed < 12)) then 1 else 0
+		local raise = if actor.hold and (fighting or (now < actor.alertUntil and speed < JOG)) then 1 else 0
 		actor.alert, actor.alertRate = Motion.damp(actor.alert, actor.alertRate, raise, if raise == 1 then 0.2 else 0.45, dt)
 		local alert = math.clamp(actor.alert, 0, 1)
 		actor.resting, actor.restingRate = Motion.damp(actor.resting, actor.restingRate, if state == "Rest" then 1 else 0, 0.55, dt)
@@ -396,7 +397,7 @@ local function start()
 				elseif peak - at.Y > 0.05 and at.Y <= actor.sole[i] + 0.012 then
 					actor.raised[i] = at.Y
 					if going > 0.4 and speed > 1 then
-						Steps.other(root, floor, distance, speed > 11)
+						Steps.other(root, floor, distance, speed > JOG)
 					end
 				end
 				actor.sole[i] = math.min(actor.sole[i] + 0.0004, at.Y)

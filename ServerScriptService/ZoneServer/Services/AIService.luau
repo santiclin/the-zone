@@ -1542,6 +1542,7 @@ local function holdOrDodge(npc: Npc, threat: Vector3, now: number)
 					npc.dodgeUntil = now + A.DodgeTime
 					npc.route = nil
 					moveTo(npc, from + step, true)
+					npc.pace = math.min(npc.pace, A.JogSpeed)
 					return
 				end
 			end
@@ -3163,8 +3164,9 @@ function AIService.start()
 					if ok and npc.alive then
 						spread(npc, now)
 						ok, err = (pcall :: any)(steer, npc, now)
-						-- разгон: скорость меняется ступеньками не больше Acceleration
-						local speed, most = npc.humanoid.WalkSpeed, A.Acceleration * A.TickRate
+						-- разгон: скорость меняется ступеньками
+						local gain = if npc.archetype.kind == "Human" then A.HumanAcceleration else A.Acceleration
+						local speed, most = npc.humanoid.WalkSpeed, gain * A.TickRate
 						if speed ~= npc.pace then
 							npc.humanoid.WalkSpeed = speed + math.clamp(npc.pace - speed, -most, most)
 						end

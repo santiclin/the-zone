@@ -211,7 +211,9 @@ local function fire(cf: CFrame) -- бочка с огнём
 	b.CFrame = cf * CF(0, b.Size.Y / 2, 0)
 	local e = campfire.Embers:Clone()
 	e.Name, e.CanCollide = "BarrelFire", false
-	e.CFrame = b.CFrame * CF(0, b.Size.Y / 2 - 0.1, 0)
+	e.Transparency = 1 -- сам уголёк под крышкой не нужен, только огонь и свет
+	e.Size = V3(1.1, 0.2, 1.1) -- уже бочки, иначе огонь лезет сквозь стенки
+	e.CFrame = b.CFrame * CF(0, b.Size.Y / 2 + 0.25, 0)
 	for _, d in e:GetDescendants() do
 		if d:IsA("PointLight") then d.Range, d.Brightness = 24, d.Brightness * 0.8 end
 		if d:IsA("ParticleEmitter") and d.Name == "SmokeRise" then d.Rate *= 0.5 end

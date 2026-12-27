@@ -65,7 +65,7 @@ function Art.project(x:number,z:number):Vector2
 end
 export type Region={name:string,x:number?,z:number?}
 Art.regions={
-	drifters_camp={name="Лагерь бродяг",x=0,z=-25},railway_station={name="Станция",x=0,z=-340},swamps={name="Болота",x=-395,z=-85},
+	drifters_camp={name="Лагерь бродяг",x=0,z=-25},railway_station={name="Станция",x=0,z=-340},swamps={name="Болота",x=-395,z=-85},yantar={name="Янтарь",x=-640,z=200},
 	vehicle_graveyard={name="Свалка",x=450,z=-250},abandoned_factory={name="Завод",x=440,z=-640},military_base={name="Военная база",x=-460,z=-560},
 	dead_forest={name="Мёртвый лес",x=-140,z=-760},residential_district={name="Припять",x=250,z=-1060},central_zone={name="ЧАЭС",x=0,z=-1380},
 	dark_valley={name="Тёмная долина",x=645,z=-630},bloodsucker_village={name="Деревня кровососов",x=-560,z=-795},radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},

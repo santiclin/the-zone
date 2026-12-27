@@ -28,6 +28,7 @@ export type Rig = {
 	hips: Vector3, -- середина между тазобедренными суставами в осях таза
 	grips: { CFrame }, -- ладони в осях кистей
 	hands: { CFrame }, -- повороты кистей в исходной позе
+	knees: { Vector3 }, -- где колени в этом кадре, в осях корня
 }
 export type Hands = {
 	target: { CFrame? }, -- куда привести ладони, в осях корня
@@ -127,6 +128,7 @@ function Body.build(model: Model, root: BasePart, humanoid: Humanoid): Rig?
 		hips = hips,
 		grips = grips,
 		hands = rest,
+		knees = { Vector3.zero, Vector3.zero },
 	}
 end
 
@@ -225,6 +227,7 @@ function Body.trunk(rig: Rig, pose: Motion.Pose, o: Options): (CFrame, CFrame, C
 		local from = pelvis * limb.upper.c0.Position
 		local bend = base.Rotation * yaw * pose.knee[i]
 		local middle, shinTurn, finish = fold(limb, from, to, bend, 1)
+		rig.knees[i] = middle.Position
 		local thigh = CFrame.new(from) * middle.Rotation * CFrame.new(-limb.upper.c1.Position)
 		local shin = CFrame.new(middle.Position) * shinTurn * CFrame.new(-limb.middle.c1.Position)
 		local footTurn = base.Rotation * o.slope[i] * yaw * pose.rot[9 + i]
@@ -234,6 +237,12 @@ function Body.trunk(rig: Rig, pose: Motion.Pose, o: Options): (CFrame, CFrame, C
 		write(limb.lower, shin, foot)
 	end
 	return pelvis, chest, head
+end
+
+-- Куда поставить кисть (точку хвата): запястье, направление пальцев и большого пальца в осях корня.
+function Body.palm(rig: Rig, i: number, wrist: Vector3, fingers: Vector3, thumb: Vector3): CFrame
+	local hand = CFrame.new(wrist) * (frame(-fingers.Unit, thumb) * rig.hands[i]) * CFrame.new(-rig.arms[i].lower.c1.Position)
+	return hand * rig.grips[i]
 end
 
 function Body.arms(rig: Rig, pose: Motion.Pose, chest: CFrame, hands: Hands?)

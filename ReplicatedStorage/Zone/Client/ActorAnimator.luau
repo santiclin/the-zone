@@ -9,6 +9,7 @@ local Motion = require(script.Parent.Motion)
 local Body = require(script.Parent.Body)
 local BeastGait = require(script.Parent.BeastGait)
 local Ragdoll = require(script.Parent.Ragdoll)
+local SeatPose = require(script.Parent.SeatPose)
 local Steps = require(script.Parent.StepController)
 
 type Set = { idle: string, walk: string, run: string, ready: string?, creep: string? } -- ready и creep: стойка и шаг со вскинутым оружием
@@ -64,6 +65,9 @@ type Actor = {
 	alertUntil: number,
 	resting: number,
 	restingRate: number,
+	seat: SeatPose.Seat?, -- куда сел: бревно или земля
+	style: number, -- соседи у костра сидят по-разному
+	stowed: boolean, -- пистолет убран под куртку
 	look: Vector3, -- куда повёрнута голова: влево-вправо, вверх-вниз, насколько
 	probe: number, -- когда снова проверить землю под стопами
 	sole: { number }, -- самое низкое положение стопы
@@ -400,11 +404,14 @@ local function start()
 			blend(pose, step, going)
 		end
 		if resting > 0.001 then
-			local rest = Motion.clip("rest")
-			Motion.mix(pose, rest, actor.clock / rest.length, resting)
-			-- в клипе сидящий откинут назад, а опереться ему не на что: спина подаётся к огню
-			pose.rot[1] = CFrame.Angles(-0.2 * resting, 0, 0) * pose.rot[1]
-			pose.rot[2] = CFrame.Angles(-0.68 * resting, 0, 0) * pose.rot[2]
+			local seat = actor.seat
+			if not seat then
+				seat = SeatPose.find(root, floor)
+				actor.seat = seat
+			end
+			SeatPose.apply(pose, rig, seat :: SeatPose.Seat, actor.style, actor.clock, resting)
+		elseif actor.seat then
+			actor.seat = nil
 		end
 		-- дыхание и перенос веса: стоящие рядом не повторяют друг друга
 		local calm = (1 - going) * (1 - resting)
@@ -523,13 +530,27 @@ local function start()
 			local facing = chest.Rotation:Lerp(o.base.Rotation, alert)
 			local handle = CFrame.new(chest * held.shoulder) * facing * at
 			if resting > 0 then
-				-- у костра оружие лежит на земле справа, руки свободны
-				handle = handle:Lerp(CFrame.new(1.7, o.floor + 0.12, -0.3) * CFrame.Angles(0, 0.2, math.pi / 2), resting)
+				-- у костра автомат лежит на коленях
+				if not held.single then
+					handle = handle:Lerp(SeatPose.lap(rig), resting)
+				end
+			end
+			-- а пистолет убран, руки свободны
+			local stowed = held.single and resting > 0.4
+			if stowed ~= actor.stowed then
+				actor.stowed = stowed
+				local weapon = held.mount.Parent and held.mount.Parent.Parent
+				local parts: { Instance } = if weapon then weapon:GetDescendants() else {}
+				for _, part in parts do
+					if part:IsA("BasePart") then
+						part.LocalTransparencyModifier = if stowed then 1 else 0
+					end
+				end
 			end
 			held.mount.C0 = chest:ToObjectSpace(handle)
 			hands.target[1], hands.target[2] = handle * held.left, handle * held.right
-			hands.weight[1] = (1 - resting) * (if held.single then alert else 1)
-			hands.weight[2] = 1 - resting
+			hands.weight[1] = if held.single then alert else 1
+			hands.weight[2] = 1
 			hands.pole[1] = chest * ELBOW_LEFT
 			hands.pole[2] = chest * (if held.single then ELBOW_HANGING:Lerp(ELBOW_RIGHT, alert) else ELBOW_RIGHT)
 		elseif hands then
@@ -549,6 +570,19 @@ local function start()
 				hands.pole[1] = chest * Vector3.new(-1.7, -2.2, 0.8)
 				hands.pole[2] = chest * Vector3.new(1.7, -2.2, 0.8)
 			end
+		end
+		if hands and resting > 0.001 then
+			if not (held and not held.single) then
+				local left, right = SeatPose.hands(rig, actor.style, actor.clock)
+				for i, goal in { left, right } do
+					local from = hands.target[i]
+					hands.target[i] = if from and held then from:Lerp(goal, resting) else goal
+					hands.weight[i] += (1 - hands.weight[i]) * resting
+				end
+			end
+			-- локти наружу и вниз, к бёдрам
+			hands.pole[1] = hands.pole[1]:Lerp(chest * Vector3.new(-2.2, -1.8, 0.2), resting)
+			hands.pole[2] = hands.pole[2]:Lerp(chest * Vector3.new(2.2, -1.8, 0.2), resting)
 		end
 		Body.arms(rig, pose, chest, hands)
 		return pelvis
@@ -685,6 +719,9 @@ local function start()
 				alertUntil = 0,
 				resting = if instance:GetAttribute("ZoneState") == "Rest" then 1 else 0,
 				restingRate = 0,
+				seat = nil,
+				style = #instance.Name % 3,
+				stowed = false,
 				look = Vector3.zero,
 				probe = 0,
 				raised = { 0, 0 },

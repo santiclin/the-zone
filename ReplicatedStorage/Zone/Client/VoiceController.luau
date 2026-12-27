@@ -9,7 +9,7 @@ local RANGE = 110 -- дальше голос не слышен
 local rng = Random.new()
 
 type Mouth = {
-	voice: string, -- "a" или "b"
+	voice: string, -- "a" или "b", у зомбированных "z"
 	pitch: number,
 	sound: Clips.Voice?,
 	head: Instance?,
@@ -78,7 +78,7 @@ local function new(options: { [string]: boolean })
 			seed = (seed * 31 + code) % 9973
 		end
 		mouths[model] = {
-			voice = if seed % 2 == 0 then "a" else "b",
+			voice = if model:GetAttribute("Gait") == "Shamble" then "z" elseif seed % 2 == 0 then "a" else "b",
 			pitch = 0.92 + (seed % 17) / 100,
 			state = tostring(model:GetAttribute("ZoneState")),
 			quietUntil = 0,
@@ -115,7 +115,7 @@ local function new(options: { [string]: boolean })
 					camera
 					and at
 					and (at - camera.CFrame.Position).Magnitude < 28
-					and model:GetAttribute("Faction") == "Drifters"
+					and (model:GetAttribute("Faction") == "Drifters" or mouth.voice == "z")
 					and (mouth.state == "Patrol" or mouth.state == "Idle" or mouth.state == "Rest")
 				then
 					table.insert(near, model)

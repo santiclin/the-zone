@@ -392,6 +392,18 @@ local talk: { [string]: { [string]: Clip } } = {
 		["Если у вас есть силы, у меня найдётся ещё одна задача. Рассказать?"] = { file = "voice_trader_lab_quest_5", from = 47.648, to = 52.103 },
 		["Новых задач пока нет. Я жду результатов по тем, что вы уже взяли."] = { file = "voice_trader_lab_quest_5", from = 52.453, to = 56.820 },
 		["Мне больше нечего вам поручить. Поверьте, для учёного это редкое чувство."] = { file = "voice_trader_lab_quest_5", from = 57.170, to = 61.508 },
+		["У озера «Янтарь» стоят три моих прибора. Позавчера они замолчали, все три, в одну минуту. Обойдите их и снимите показания."] = { file = "voice_trader_lab_new_1_1", from = 0.000, to = 7.895 },
+		["За болотами, на юго-западе. Там котловина с озером, на северном берегу наш лагерь, его трудно не заметить. Приборы на треногах, с красными огоньками: восточный, западный и южный."] = { file = "voice_trader_lab_new_1_1", from = 8.245, to = 18.962 },
+		["Озеро звучит. Очень тихо, на самом краю слуха. Я хочу понять, замолчали приборы или замолчало озеро. Второе меня пугает больше."] = { file = "voice_trader_lab_new_1_1", from = 19.312, to = 28.489 },
+		["Вода фонит, купаться не советую. У западного берега кислота, у восточного воронка, возьмите болты. А у насосной ходят люди. Не окликайте их."] = { file = "voice_trader_lab_new_1_1", from = 28.839, to = 38.409 },
+		["Если загудит в висках, отойдите от воды. Не ждите, пока станет приятно."] = { file = "voice_trader_lab_new_1_1", from = 38.759, to = 43.491 },
+		["Так. Приборы исправны. Значит, шестнадцать часов они честно записывали тишину. Спасибо. Мне нужно сесть и подумать."] = { file = "voice_trader_lab_new_1_1", from = 43.841, to = 52.650 },
+		["Помните людей у насосной? Это группа Круглова. Они остались ночевать у воды. Прошу вас, прекратите это. И заберите журнал группы."] = { file = "voice_trader_lab_new_1_1", from = 53.000, to = 62.557 },
+		["Насосная на южном берегу «Янтаря», кирпичная, с трубами в воду. Журнал на столе дежурного, внутри. Группа ходит во дворе и на дороге рядом."] = { file = "voice_trader_lab_new_1_1", from = 62.907, to = 71.775 },
+		["Я сам подписал им пропуск. Они ходят там вторую неделю и повторяют последние слова, какие помнят. Так нельзя."] = { file = "voice_trader_lab_new_1_1", from = 72.125, to = 79.720 },
+		["Они медленные и плохо целятся, но боли не чувствуют и не отступают. Стреляйте издалека и не давайте себя окружить."] = { file = "voice_trader_lab_new_1_1", from = 80.070, to = 86.874 },
+		["Благодарю вас. Не слушайте, что они говорят. Это уже не они."] = { file = "voice_trader_lab_new_1_1", from = 87.224, to = 92.214 },
+		["Последняя запись: «Озеро поёт, всем хорошо, приборы выключаем». Почерк у всех один и тот же. Спасибо, что отпустили их."] = { file = "voice_trader_lab_new_1_1", from = 92.564, to = 100.723 },
 	},
 }
 -- Крики бойцов: вид, голос, варианты.
@@ -399,30 +411,37 @@ local barks: { [string]: { [string]: { Clip } } } = {
 	alert = {
 		a = { { file = "voice_fight_1", from = 0.000, to = 1.698 }, { file = "voice_fight_1", from = 3.970, to = 5.788 }, { file = "voice_fight_1", from = 8.273, to = 9.795 }, { file = "voice_fight_1", from = 12.091, to = 12.856 } },
 		b = { { file = "voice_fight_1", from = 2.048, to = 3.620 }, { file = "voice_fight_1", from = 6.138, to = 7.923 }, { file = "voice_fight_1", from = 10.145, to = 11.741 }, { file = "voice_fight_1", from = 13.206, to = 13.955 } },
+		z = { { file = "voice_lost_1", from = 0.000, to = 3.035 }, { file = "voice_lost_1", from = 3.385, to = 6.236 }, { file = "voice_lost_1", from = 6.586, to = 8.319 } },
 	},
 	fight = {
 		a = { { file = "voice_fight_1", from = 14.305, to = 15.120 }, { file = "voice_fight_1", from = 16.649, to = 18.049 }, { file = "voice_fight_1", from = 19.820, to = 21.264 }, { file = "voice_fight_1", from = 23.155, to = 24.530 } },
 		b = { { file = "voice_fight_1", from = 15.470, to = 16.299 }, { file = "voice_fight_1", from = 18.399, to = 19.470 }, { file = "voice_fight_1", from = 21.614, to = 22.805 }, { file = "voice_fight_1", from = 24.880, to = 25.918 } },
+		z = { { file = "voice_lost_1", from = 8.668, to = 11.883 }, { file = "voice_lost_1", from = 12.233, to = 15.836 }, { file = "voice_lost_1", from = 16.186, to = 18.505 } },
 	},
 	hurt = {
 		a = { { file = "voice_fight_1", from = 26.268, to = 26.613 }, { file = "voice_fight_1", from = 27.596, to = 28.221 }, { file = "voice_fight_1", from = 29.497, to = 30.204 }, { file = "voice_fight_1", from = 31.616, to = 32.703 } },
 		b = { { file = "voice_fight_1", from = 26.963, to = 27.246 }, { file = "voice_fight_1", from = 28.571, to = 29.147 }, { file = "voice_fight_1", from = 30.554, to = 31.266 }, { file = "voice_fight_1", from = 33.053, to = 33.959 } },
+		z = { { file = "voice_lost_1", from = 18.855, to = 19.731 }, { file = "voice_lost_1", from = 20.081, to = 21.179 } },
 	},
 	death = {
 		a = { { file = "voice_fight_1", from = 34.309, to = 34.639 }, { file = "voice_fight_1", from = 35.673, to = 36.786 }, { file = "voice_fight_1", from = 38.478, to = 39.084 } },
 		b = { { file = "voice_fight_1", from = 34.989, to = 35.323 }, { file = "voice_fight_1", from = 37.136, to = 38.128 }, { file = "voice_fight_1", from = 39.434, to = 39.960 } },
+		z = { { file = "voice_lost_1", from = 21.529, to = 22.647 }, { file = "voice_lost_1", from = 22.997, to = 25.563 } },
 	},
 	lost = {
 		a = { { file = "voice_fight_1", from = 40.310, to = 41.222 }, { file = "voice_fight_1", from = 42.849, to = 43.647 }, { file = "voice_fight_1", from = 45.006, to = 46.079 } },
 		b = { { file = "voice_fight_1", from = 41.572, to = 42.499 }, { file = "voice_fight_1", from = 43.997, to = 44.656 }, { file = "voice_fight_1", from = 46.429, to = 47.336 } },
+		z = { { file = "voice_lost_1", from = 25.913, to = 28.699 }, { file = "voice_lost_1", from = 29.049, to = 32.240 } },
 	},
 	kill = {
 		a = { { file = "voice_fight_1", from = 47.686, to = 48.178 }, { file = "voice_fight_1", from = 49.438, to = 50.162 } },
 		b = { { file = "voice_fight_1", from = 48.528, to = 49.088 }, { file = "voice_fight_1", from = 50.512, to = 51.169 } },
+		z = { { file = "voice_lost_1", from = 32.590, to = 33.931 }, { file = "voice_lost_1", from = 34.281, to = 35.261 } },
 	},
 	calm = {
 		a = { { file = "voice_fight_1", from = 51.519, to = 52.525 }, { file = "voice_fight_1", from = 54.102, to = 56.741 }, { file = "voice_fight_1", from = 59.925, to = 61.090 }, { file = "voice_fight_1", from = 62.695, to = 63.786 }, { file = "voice_fight_1", from = 65.457, to = 66.792 } },
 		b = { { file = "voice_fight_1", from = 52.875, to = 53.752 }, { file = "voice_fight_1", from = 57.091, to = 59.575 }, { file = "voice_fight_1", from = 61.440, to = 62.345 }, { file = "voice_fight_1", from = 64.136, to = 65.107 }, { file = "voice_fight_1", from = 67.142, to = 68.384 } },
+		z = { { file = "voice_lost_1", from = 35.611, to = 37.055 }, { file = "voice_lost_1", from = 37.405, to = 41.122 }, { file = "voice_lost_1", from = 41.472, to = 43.245 }, { file = "voice_lost_1", from = 43.595, to = 47.281 }, { file = "voice_lost_1", from = 47.631, to = 50.900 } },
 	},
 }
 return { talk = talk, barks = barks }

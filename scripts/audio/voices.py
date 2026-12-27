@@ -7,6 +7,8 @@ Piper (модели в .tools/voice/models, источники и лицензи
 --stress печатает транскрипцию: по ней проверяются ударения.
 --only giver_arena озвучивает одного персонажа в свой файл и меняет в VoiceLines.luau только его раздел:
 пересобирать и загружать заново всех ради нового собеседника незачем.
+--lost озвучивает зомбированных.
+--only <кто> --briefs --new озвучивает только реплики без записи, старые файлы не трогает.
 --limit 100 режет запись на файлы не длиннее ста секунд.
 --only giver_arena --briefs озвучивает реплики его заданий из Data/Briefs.luau, остальные строки раздела сохраняются.
 """
@@ -49,6 +51,17 @@ BARKS = {
     "lost": ["Куда он делся?", "Ушёл, гад!", "Показалось, что ли?"],
     "kill": ["Готов!", "Один есть!"],
     "calm": ["Здорово, бродяга.", "Тихо сегодня. Не нравится мне это.", "Не стой над душой.", "Береги патроны.", "Дождь опять собирается."],
+}
+# Зомбированные: обрывки того, что помнят. Свой файл voice_lost_*: voices.py --lost
+LOST = ("dmitri", 0.74, 1.5, 0.75, 0.2)
+MUTTER = {
+    "alert": ["Стой. Кто идёт.", "Чужой. Чужой.", "Круглов, это ты."],
+    "fight": ["Патроны. Где патроны.", "Не больно. Совсем не больно.", "Огонь. Огонь."],
+    "hurt": ["Кхе.", "Холодно."],
+    "death": ["Мама.", "Всё. Домой."],
+    "lost": ["Ушёл. Все ушли.", "Никого. Опять никого."],
+    "kill": ["Теперь тихо.", "Спи."],
+    "calm": ["Озеро поёт.", "Домой. Надо домой.", "Кто выключил свет.", "Шестнадцать ноль-ноль. Связи нет.", "Маша, я скоро. Скоро."],
 }
 # Слова, где синтезатор ставит ударение не туда.
 STRESS = {
@@ -190,16 +203,52 @@ def pack(items, prefix):
     return where
 
 
+def lost(text):
+    """Строки z в разделе криков VoiceLines."""
+    items = [(kind, i, t) for kind, group in MUTTER.items() for i, t in enumerate(group)]
+    with ProcessPoolExecutor(3) as pool:
+        sounds = list(pool.map(say, *zip(*[(LOST, t, i) for i, (_, _, t) in enumerate(items)])))
+    where = pack([((k, i), x) for (k, i, _), x in zip(items, sounds)], "voice_lost_")
+    head, tail = text.split("\n-- Крики", 1)
+    tail = re.sub(r"\t\tz = .*\n", "", tail)
+    for kind in MUTTER:
+        row = ", ".join(f'{{ file = "{f}", from = {a:.3f}, to = {b:.3f} }}' for (k, _), (f, a, b) in where.items() if k == kind)
+        tail = re.sub(rf"(\t{kind} = \{{\n\t\ta = .*\n\t\tb = .*\n)", lambda m: m.group(1) + f"\t\tz = {{ {row} }},\n", tail)
+    return head + "\n-- Крики" + tail
+
+
 def main():
     talk = lines()
     if "--stress" in sys.argv:
         for who, text in talk + [("trader_yakov", t) for group in BARKS.values() for t in group]:
             print(text, "\n   ", " | ".join("".join(p) for p in model("denis").phonemize(spoken(text))))
         return
+    if "--lost" in sys.argv:
+        path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau")
+        with open(path, encoding="utf-8") as f:
+            text = lost(f.read())
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        return
     if "--only" in sys.argv:
         only = sys.argv[sys.argv.index("--only") + 1]
         mine = [q for q in talk if q[0] == only]
         suffix = "_quest_" if "--briefs" in sys.argv else "_"
+        if "--new" in sys.argv:  # только реплики без записи, в новый файл voice_<кто>_new_<n>
+            path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau")
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            section = re.search(rf"\t{only} = \{{\n(.*?)\n\t\}},\n", text, re.S)
+            mine = [q for q in mine if f'["{q[1]}"]' not in section.group(1)]
+            done = {int(n) for n in re.findall(rf"voice_{only}_new_(\d+)_", section.group(1))}
+            with ProcessPoolExecutor(3) as pool:
+                sounds = list(pool.map(say, *zip(*[(CAST[only], t, i) for i, (_, t) in enumerate(mine)])))
+            where = pack(list(zip(mine, sounds)), f"voice_{only}_new_{max(done, default=0) + 1}_")
+            rows = "".join(f'\n\t\t["{t}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},' for (_, t), (f, a, b) in where.items())
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text[: section.end(1)] + rows + text[section.end(1) :])
+            print("новых реплик:", len(mine))
+            return
         with ProcessPoolExecutor(3) as pool:
             sounds = list(pool.map(say, *zip(*[(CAST[only], text, i) for i, (_, text) in enumerate(mine)])))
         rows = [f'\t\t["{text}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},\n' for (_, text), (f, a, b) in pack(list(zip(mine, sounds)), f"voice_{only}{suffix}").items()]
@@ -243,7 +292,7 @@ def main():
         out.append("\t},")
     out += ["}", "return { talk = talk, barks = barks }", ""]
     with open(os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau"), "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(out))
+        f.write(lost("\n".join(out)))
     print("реплик:", len(talk), "криков:", len(cries))
 
 

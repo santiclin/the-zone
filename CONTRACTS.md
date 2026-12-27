@@ -246,6 +246,13 @@ Non-trading quest-giver NPCs (`giver_medic` "Фельдшер Док", `giver_to
 - `Zone_Arena`: `Part`-объём ринга, `ArenaId`, `RegionId`; внутри два `Sound`: `Gong` и `Cheer`.
 - `Zone_ArenaPoint`: `Part`, `ArenaId`, `Role: "Gate" | "Leave" | "Player" | "Foe" | "Exit"`. У `Gate` и `Leave` сервер ставит подсказку, `Player` и `Exit` задают место игрока на высоте корпуса, `Foe` ищет пол под собой.
 
+### 2.18 `Zone_Captive`
+Пленный, которого освобождают по заданию. `Model` с риг-моделью из `NPCModels`, вместе с тегом `Zone_Actor`.
+- `GuestId: string` — реплики в `Data/Guests`; `QuestId: string` — задание, при котором его можно трогать.
+- `TakeId: string`, `FreeId: string` — цели `Interact` этого задания: забрать вещь, развязать.
+- `Garrison: string` — пока живы враги с этим именем, развязать нельзя.
+- `HomeAt: CFrame`, `HomeAct: string` — куда уходит и чем занят дома.
+
 ### 2.16 `Zone_EventPoint`
 Dynamic world event anchors (supply drops, roaming mutant packs) placed across all outdoor regions.
 - **Instance Type**: `Part` (anchored, invisible marker)
@@ -296,6 +303,7 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
 - **2026-12-27, дорога смерти** (`scripts/studio/death_road.luau`): `ReplicatedStorage/Zone/WorldAssets/Road` — `Truck` (детали с атрибутом `Hub` у колёс и дворников, люди `Driver`, `Body1..3`, `Marked`), `Segment` (160 stud), `Trees`, `Posts`. Тегов нет, на карте ничего не стоит: сцену собирает и убирает клиент (`Client/RoadScene`).
+- **2026-12-27, автопарк** (`scripts/studio/motor_pool.luau`, впереди `world_kit.luau` и `lab_kit.luau`): регион `motor_pool` (папка `Regions.MotorPool`, в граф отрядов не входит), спавны `pool_gate_01`, `pool_yard_01`, `pool_garage_01`, `pool_office_01` и союзники `pool_friend_lead`, `pool_friend_01`, `QuestGiver_giver_wolf` в лагере, `Captive_shustry`. Прежние `East_AutoDepot`, `Campfire_BanditOutpost`, `Loot_vil_crate_bandit01`, `Shelter_EastAutoDepot`, `NpcSpawn_vil_east_bandits` лежат в `ServerStorage.ZoneWorldAssets.Retired`, рельеф до правок — в `PoolBefore`. У `RadZone_EasternBarrels` `FalloffRadius = 8`.
 - **2026-12-27, завод «Агропром»** (`scripts/studio/works.luau`, впереди `world_kit.luau` и `lab_kit.luau`): регион `agroprom_works` (X −700…−542, Z −424…−268), `Zone_Campfire` `cf_works`, `PlayerSpawn_Works`, `QuestGiver_giver_mole`, объекты заданий `call_works_radio`, `light_works_boiler`, `find_works_ledger`, `Anomaly_works_vortex_01`, `EventPoint_ep_works`. Точки `works_raid_01`, `works_raid_02`, `works_crawlers_01`, `works_crawlers_02` с `WakeAfter` и новым атрибутом `Assault` (см. §5.12). `Anomaly_inst_arc_01` перенесена с дороги в (−510, −344). Исходный рельеф лежит в `ServerStorage.ZoneWorldAssets.WorksBefore`: не удалять.
 - **2026-12-27, «Янтарь»** (`scripts/studio/yantar.luau`, впереди `world_kit.luau` и `lab_kit.luau`): регион `yantar` (X −724…−548, Z 108…316), `SafeZone_YantarLab`, `Campfire_Yantar`, спавн `yantar_01`, контейнеры `yantar_lab_01`, `yantar_pump_01`, `RadZone_YantarLake`, объекты заданий `read_yantar_east`, `read_yantar_west`, `read_yantar_south`, `find_yantar_log`. Исходный рельеф лежит в `ServerStorage.ZoneWorldAssets.YantarBefore`, скрипт каждый раз начинает с него: не удалять.
 - **2026-12-27, логово у «Гаммы»** (`scripts/studio/portal_ambush.luau`): `MutantSpawn_ShadeLair` в (−268, −738), `TerritoryRadius = 28`. У моделей `ArenaGuest_*` и `SkadovskGuest_*` атрибут `Look`: имя модели для портрета.
@@ -503,6 +511,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v8, автопарк и пленный (2026-12-27)**: тег `Zone_Captive` (§2.18), сервис `CaptiveService`. Место пленного выводится из задания: сдано или цель `FreeId` закрыта — он дома, поэтому в профиле новых полей нет. Необязательные атрибуты `Zone_NpcSpawn`: `Garrison: string` (чей гарнизон), `ForQuest: string` (союзники нужны только на время задания), `RallyRange: number`, `RallyAt: Vector3`, `RallyLine: string` (игрок подошёл ближе `RallyRange` — отряд говорит реплику и идёт к `RallyAt`), `NpcName: string`. Новая цель `Event` с `target = "Clear:<Garrison>"`: закрывается, когда из гарнизона никого не осталось. `ReachabilityService` требует гарнизон и пленного. У задания `story_02_depot` теперь `requires = wolf_motor_pool`; уже взятое или сданное не меняется.
 - **v8, облава (2026-12-27)**: необязательный атрибут `Assault: boolean` у `Zone_NpcSpawn` и `Zone_MutantSpawn`. Проснувшись, такие враги `AI.AssaultTime` (90 с) идут к игроку ближе `AI.AssaultRange` (220), даже не видя его. Их место не занимают пришлые. Загрузка слепка начинает срок заново. Архетип `deserter` (фракция `Scavengers`), квестодатель `giver_mole`, задания `side_works_aid`, `side_works_boiler`. Remotes и `ProfileVersion` не менялись.
 - **v8, зомбированные (2026-12-27)**: архетип `zombie` (фракция `Mutants`, вид `Human`), поле архетипа `mindless`: такой NPC не ищет укрытий, не отдыхает, не разговаривает и не прячется от выброса. На модели атрибут `Gait = "Shamble"`: клиент берёт шаткую походку и голос. В `DisplayName` фракция не пишется. Задания `side_yantar_probes`, `side_yantar_zombies`.
 - **v8, портреты и замена зверей (2026-12-27)**: в `DialogView` необязательное поле `look: string?` (имя модели прохожего). Атрибут `Look` на модели NPC есть всегда. `Config.ALife.NewcomersDistance`: замена погибшего отряда появляется не ближе к игроку; нужные заданию звери при занятом доме приходят в соседний регион. Отладка: `/cull id`.

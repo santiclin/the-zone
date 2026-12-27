@@ -10,7 +10,7 @@ sc = bpy.context.scene
 
 
 # ---------------------------------------------------------------- материалы: воронение с потёртыми кромками
-def shader(name, base, rough, metal, wear=1.0, bare=(.46, .45, .43), grain=1.0, glow=0.0):
+def shader(name, base, rough, metal, wear=1.0, bare=(.46, .45, .43), grain=1.0, glow=0.0, scr=.35, rub=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; N, L = nt.nodes, nt.links
     N.clear()
     def node(t, **k):
@@ -45,11 +45,17 @@ def shader(name, base, rough, metal, wear=1.0, bare=(.46, .45, .43), grain=1.0, 
     edge = math_("MULTIPLY", math_("MULTIPLY", math_("SUBTRACT", 1.0, ao(True, .012)), 1.9), turn)
     patch = math_("MULTIPLY", math_("SUBTRACT", noise_(26), .36), 3.6)
     scratch = math_("MULTIPLY", math_("SUBTRACT", noise_(30, 3, (5, .35, 5)), .665), 9)
-    worn = math_("MULTIPLY", math_("ADD", math_("MULTIPLY", edge, patch), math_("MULTIPLY", scratch, .35)), wear)
+    worn = math_("MULTIPLY", math_("ADD", math_("MULTIPLY", edge, patch), math_("MULTIPLY", scratch, scr)), wear)
     dirt = math_("MULTIPLY", math_("SUBTRACT", 1.0, ao(False, .05)), 1.3)
     tone = math_("ADD", math_("MULTIPLY", noise_(9), .7), .65, False)
     col = node("ShaderNodeVectorMath", operation="SCALE"); col.inputs[0].default_value = base; L.new(tone, col.inputs["Scale"])
-    c = lerp(worn, col.outputs[0], bare)
+    c = col.outputs[0]
+    if rub:                                                                  # натёртые вдоль ствола полосы и пятна, между ними почти чёрное
+        streak = math_("MULTIPLY", math_("SUBTRACT", noise_(22, 5, (6, .22, 6)), .38), 3.4); blot = math_("ADD", math_("MULTIPLY", math_("SUBTRACT", noise_(3, 5, (1, .5, 1)), .40), 1.3), .28)
+        fine = math_("MULTIPLY", math_("SUBTRACT", noise_(70, 4), .30), 2.2)
+        c = lerp(math_("MULTIPLY", math_("MULTIPLY", math_("ADD", math_("MULTIPLY", streak, .55), .18), math_("ADD", blot, .15)), math_("MULTIPLY", fine, rub)), c, tuple(a * .55 for a in bare))
+        halo = math_("MULTIPLY", math_("SUBTRACT", 1.0, ao(True, .05)), math_("MULTIPLY", patch, .55)); c = lerp(halo, c, tuple(a * .6 for a in bare))
+    c = lerp(worn, c, bare)
     c = lerp(math_("MULTIPLY", dirt, .75), c, (.030, .024, .018))
     if glow: c = node("ShaderNodeRGB"); c.outputs[0].default_value = (*base, 1); c = c.outputs[0]
     r = math_("ADD", math_("MULTIPLY", math_("SUBTRACT", noise_(60), .5, False), .22, False), rough)
@@ -183,7 +189,7 @@ def bake_all(prefix, size, skip=()):
     for i, name in enumerate(order):
         objs = []
         for o in PARTS[name]:
-            me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); q = bpy.data.objects.new(name, me); sc.collection.objects.link(q); objs.append(q)
+            me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.transform(o.matrix_world); q = bpy.data.objects.new(name, me); sc.collection.objects.link(q); objs.append(q)
         bpy.ops.object.select_all(action="DESELECT")
         for q in objs: q.select_set(True)
         bpy.context.view_layer.objects.active = objs[0]

@@ -1,6 +1,22 @@
--- «Вал», «Чейзер», «Винтарь», ТРс 301, АКС-74У, ПКМ, РГ-6, РПГ-7, гаусс-пушка и «Ястреб»: ReplicatedStorage.Zone.WorldAssets.ViewWeapons.<id> из моделей scripts/blender/arsenal2.py.
--- Запускать в Edit после view_weapons.luau, можно повторно; потом сохранить место.
+-- АК-74, «Гадюка-5», «Вектор-9», «Вал», «Чейзер», «Винтарь», ТРс 301, АКС-74У, ПКМ, РГ-6, РПГ-7, гаусс-пушка и «Ястреб»: ReplicatedStorage.Zone.WorldAssets.ViewWeapons.<id> из моделей scripts/blender/arsenal2.py.
+-- Запускать в Edit после view_weapons.luau (он ставит старый вид АК-74, «Гадюки» и «Вектора») и items.luau, можно повторно; потом сохранить место.
 local GUNS = { -- центры: art/out/<имя>_centers.txt
+	rifle_kvr = { asset = 116289398758546, parts = { -- АК-74, приклад отдельно: от первого лица он не нужен
+		body = Vector3.new(-0.0197, -0.2224, -0.9080),
+		stock = Vector3.new(0, -0.1612, 0.9650),
+		mag = Vector3.new(0, -0.5011, -0.5315),
+		bolt = Vector3.new(-0.1843, 0.0688, -0.2388),
+	} },
+	smg_kestrel = { asset = 104664888305021, parts = { -- «Гадюка-5»
+		body = Vector3.new(-0.0020, -0.1807, -0.1625),
+		mag = Vector3.new(0, -0.5917, -0.4980),
+		bolt = Vector3.new(-0.1005, 0.1185, -1.1530),
+	} },
+	pistol_vektor = { asset = 95720210376804, parts = {
+		body = Vector3.new(-0.0080, -0.1801, -0.0205),
+		bolt = Vector3.new(0, 0.1090, -0.0390),
+		mag = Vector3.new(0, -0.2991, 0.2732),
+	} },
 	rifle_val = { asset = 100627637100638, parts = {
 		body = Vector3.new(-0.0097, -0.2300, -0.4949),
 		mag = Vector3.new(0, -0.4930, -0.5033),
@@ -94,5 +110,52 @@ for id, gun in GUNS do
 		old:Destroy()
 	end
 	folder.Parent = weapons
+end
+
+-- Копии на карте: заготовки WorldAssets.Weapons и автомат на витрине в бункере. Невидимые детали модели остаются основой.
+local COPIES = { PM_Makarov = "pistol_vektor", SMG_Viper5 = "smg_kestrel", AK74U_Rifle = "rifle_kvr", Rifle_AK74 = "rifle_kvr", Rifle_Pulse62 = "rifle_kvr" }
+local copies: { [Instance]: string } = {}
+for name, id in COPIES do
+	local model = weapons.Parent.Weapons:FindFirstChild(name)
+	if model then
+		copies[model] = id
+	end
+end
+local shown = workspace.ZoneWorld:FindFirstChild("Display_AK74U_Rifle_7", true)
+if shown then
+	copies[shown] = "rifle_kvr"
+end
+for model, id in copies :: any do
+	if ONLY and not table.find(ONLY, id) then
+		continue
+	end
+	for _, part in model:GetChildren() do
+		if part.Name == "Skin" then
+			part:Destroy()
+		end
+	end
+	local base = model.PrimaryPart
+	local at, size = model:GetBoundingBox()
+	local fresh = Instance.new("Model")
+	for _, part in weapons[id]:GetChildren() do
+		part:Clone().Parent = fresh
+	end
+	local center, own = fresh:GetBoundingBox()
+	local axis = if size.X > size.Z then CFrame.Angles(0, math.pi / 2, 0) else CFrame.identity
+	local k = math.max(size.X, size.Z) / math.max(own.X, own.Z)
+	for _, part in fresh:GetChildren() do
+		local rel = center:ToObjectSpace(part.CFrame)
+		part.Size *= k
+		part.CFrame = at * axis * CFrame.new(rel.Position * k) * rel.Rotation
+		part.Name, part.Anchored, part.Massless = "Skin", base.Anchored, true
+		part.Parent = model
+		if not base.Anchored then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = base, part
+			weld.Parent = part
+		end
+	end
+	fresh:Destroy()
+	table.insert(log, "копия " .. model.Name)
 end
 return table.concat(log, "\n")

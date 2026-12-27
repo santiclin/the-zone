@@ -1,4 +1,5 @@
 -- ART:view_weapons
+-- Внимание: rifle_kvr, pistol_vektor и smg_kestrel здесь прежние. Нынешний вид ставит arsenal2.luau, запускать его следом.
 -- Сборка сеток оружия и рук в ReplicatedStorage.Zone.WorldAssets.ViewWeapons.
 -- Имя детали: группа движения (body, bolt, mag, barrel). CFrame детали: место относительно начала координат оружия.
 local WA=game.ReplicatedStorage.Zone.WorldAssets

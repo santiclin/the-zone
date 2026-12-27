@@ -5,7 +5,7 @@
 -- Снимать screen_capture с camera_position [-176,82,-34], look_at_position [-168,81.2,-54]. { clean = true } убирает стенд.
 local A = ...
 local Zone = game:GetService("ReplicatedStorage").Zone
-local NAMES = { "ViewModels", "ViewHands", "ViewClips", "Fx", "WeaponController" }
+local NAMES = { "ViewModels", "ViewHands", "ViewClips", "Fx", "ScopeController", "WeaponController" }
 local stage = workspace:FindFirstChild("ArtStaging")
 if A.clean then
 	if stage then

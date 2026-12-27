@@ -55,6 +55,7 @@
 | `106748278035253` | карта целиком (прежние `82014622341625`, `76318375902370`, `130736995539826`, `88505100632275` не используются) |
 | `86667979387855`, `71374802187368`, `86163173489432`, `122977516475885`, `118177214124691`, `120736661326525` | карта, шесть частей 2×3; листы 1 и 2 с новой ЧАЭС пересняты 27.12 (прежние `106727124145617`, `71788203875012` не используются), остальные 26.12; лист 3 с деревней, лист 4 с ареной и «Тёмной долиной», лист 6 со «Свалкой», прежние `101847219350277`, `134666774140484`, `130851042067267`, `139292996823513`, `132790694684739` не используются |
 | `134062884011451` | тема бункера, звук |
+| `123981147662981` | густые кроны сосен, берёз и тополей (27.12.2026), сделаны для проекта: `scripts/blender/vegetation.py`, файл `veg_crowns`; ставит `scripts/studio/dense_trees.luau` |
 
 ### Шаги, небо, частицы, лагерь (26.12.2026)
 
@@ -197,7 +198,7 @@
 ## 3. Оригинальные модели персонажей, мутантов и окружения (`ServerStorage/ZoneWorldAssets`)
 
 - **NPCModels** (8 сгенерированных реалистичных ригов ростом 5,35–5,5 studs, с `Humanoid` и `HumanoidRootPart`):
-  - `Trader_Yakov`, `Drifter_Skipper` (Борода, 26.12.2026, `generate_avatar`), `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`, `Researcher_Scientist`, `Tavern_Keeper`
+  - `Trader_Yakov`, `Drifter_Skipper` (Кохан, раньше Борода, 26.12.2026, `generate_avatar`), `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`, `Researcher_Scientist`, `Tavern_Keeper`
 - **MutantModels** (9 оригинальных ригов с `Humanoid` и `HumanoidRootPart`):
   - `Gnawer` («Грызун»), `Howler` («Вой»), `Bloater` («Раздутый»), `Tusker` («Секач»), `Crawler` («Ползун»), `Shade` («Тень»), `Puppeteer` («Кукловод»), `Wisp` («Блуждающий огонёк»), `Behemoth` («Гигант»)
 - **PropPrefabs** (11 оригинальных модульных префабов с Y=0 пивотом и `SLIM` LOD):

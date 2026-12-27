@@ -2791,7 +2791,8 @@ function AIService.vacancies(): { Vacancy }
 				at = at,
 				archetype = sp.archetype.id,
 				faction = sp.faction,
-				human = sp.archetype.kind == "Human",
+				-- у зомбированных фракция мутантов: без этой оговорки их место занимали крысы
+				human = sp.archetype.kind == "Human" and not sp.archetype.mindless,
 			})
 		end
 	end

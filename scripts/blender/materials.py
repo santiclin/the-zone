@@ -1,5 +1,5 @@
 """Бесшовные материалы мира. Цвет нейтральный: оттенок задаёт Color детали или террейна.
-blender -b --factory-startup --python scripts/blender/materials.py -- <группа>   (build | detail | ground | soil | rest | rest2), группы можно запускать одновременно"""
+blender -b --factory-startup --python scripts/blender/materials.py -- <группа>   (build | detail | ground | soil | rest | rest2 | npp), группы можно запускать одновременно"""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from zonelib import *
@@ -312,6 +312,53 @@ def tiles():
     out("CeramicTiles", col, t * .4 - chip * .35 - craq * .05 + fine * .02, 5, .34 + .5 * chip + .3 * st + .4 * (1 - t))
 
 
+def grid(rows, cols, shift, seed, gap, soft):
+    """Панели: номер ряда и столбца, тон, расстояние до шва (0 шов, 1 панель)."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(float); bh, bw = N / rows, N / cols
+    r = (yy // bh).astype(int); sx = (xx + (r % 2) * bw * shift) % N; c = (sx // bw).astype(int)
+    dy, dx = np.minimum(yy % bh, bh - yy % bh), np.minimum(sx % bw, bw - sx % bw)
+    tone = np.random.default_rng(seed).random((rows, cols))[r, c]
+    return dy, dx, tone, smooth(np.minimum(dy, dx), gap, gap + soft)
+
+
+def siding():
+    """Станция: длинные светлые панели рядами, грязь стекает из каждого шва."""
+    dy, dx, tone, m = grid(10, 1, .37, 501, 1.2, 3); fine = noise(N, N, 70, 502, 4, .6); big = noise(N, N, 3, 503, 5)
+    st = smooth(noise(N, N, 40, 504, 4, .6, stretch=(9, 1)), .5, .86); y = np.mgrid[0:N, 0:N][0] % (N / 10) / (N / 10)
+    lip = (1 - smooth(y, 0, .55)) * st                      # подтёк под верхним краем панели
+    rust = smooth(noise(N, N, 9, 505, 6, .6), .7, .82); drip = smooth(noise(N, N, 55, 506, 3, .6, stretch=(22, 1)), .74, .9) * (1 - y)
+    col = ramp(np.clip(tone * .55 + fine * .25 + big * .2, 0, 1), (0, g(.5)), (.5, g(.66)), (1, g(.8)))
+    col = mix(col, rgb(104, 102, 94), lip * .75); col = mix(col, rgb(70, 68, 62), smooth(big, .55, .85) * .35); col = mix(col, rgb(112, 82, 62), np.maximum(rust * .12, drip * .4))
+    col = mix(rgb(84, 83, 78) * np.ones((N, N, 1)), col, m)
+    out("NppSiding", col, m * .5 + tone * .06 + fine * .05 - rust * .08, 6, .74 + .16 * fine + .06 * lip)
+
+
+def shields():
+    """Стальные щиты саркофага: высокие листы, рёбра, сварка, ржавчина снизу."""
+    dy, dx, tone, m = grid(2, 5, 0, 511, 3, 4); fine = noise(N, N, 60, 512, 5, .6); big = noise(N, N, 4, 513, 6, .6); x = np.mgrid[0:N, 0:N][1]
+    rib = smooth(np.abs((x % (N / 5)) / (N / 5) - .5), .06, .035); st = streaks(514, .5, .85); rust = smooth(noise(N, N, 6, 515, 7, .62), .6, .72)
+    col = ramp(np.clip(tone * .4 + big * .35 + fine * .25, 0, 1), (0, g(.46)), (1, g(.68)))
+    col = mix(col, rgb(66, 64, 60), st * .55); col = mix(col, rgb(108, 78, 60), rust * .2); col = mix(col, g(.8), rib * .1); col = mix(rgb(58, 48, 42) * np.ones((N, N, 1)), col, m)
+    out("NppShield", col, m * .35 + rib * .45 + fine * .08 - rust * .08, 6, .68 + .2 * rust + .1 * fine)
+
+
+def dark():
+    """Блок химводоочистки: чёрные панели сеткой, светлые швы."""
+    dy, dx, tone, m = grid(8, 4, .5, 521, 1.5, 3); fine = noise(N, N, 70, 522, 4, .6); big = noise(N, N, 3, 523, 5); st = streaks(524, .55, .9)
+    lost = .35 * (tone > .93) * smooth(noise(N, N, 12, 525), .35, .5)
+    col = ramp(np.clip(tone * .5 + fine * .3 + big * .2, 0, 1), (0, g(.5)), (1, g(.68))); col = mix(col, g(.9), st * .3); col = mix(col, g(.32), lost); col = mix(g(.86) * np.ones((N, N, 1)), col, m)
+    out("NppDark", col, m * .4 + tone * .1 - lost * .5 + fine * .06, 6, .62 + .2 * fine + .1 * st)
+
+
+def tank():
+    """Корпус бака: сварные пояса, краска держится пятнами, ржавчина полосами вниз."""
+    dy, dx, tone, m = grid(4, 3, .5, 531, 1, 3); fine = noise(N, N, 60, 532, 5, .62); big = noise(N, N, 4, 533, 7, .62)
+    st = smooth(noise(N, N, 30, 534, 5, .62, stretch=(14, 1)), .42, .8); rust = np.clip(smooth(big, .42, .62) * .8 + st * .6, 0, 1); weld = 1 - smooth(np.minimum(dy, dx), 2, 7)
+    paint = ramp(fine, (0, rgb(136, 134, 124)), (1, rgb(180, 176, 164))); iron = ramp(np.clip(fine * .6 + big * .4, 0, 1), (0, rgb(74, 54, 44)), (.55, rgb(120, 84, 62)), (1, rgb(158, 112, 80)))
+    col = mix(paint, iron, rust); col = mix(col, rgb(56, 46, 40), np.maximum(weld * .6, smooth(st, .7, 1) * .4))
+    out("NppTank", col, weld * .5 + fine * .14 - rust * .14, 5, .72 + .22 * rust)
+
+
 {"concrete": lambda: (concrete(),),
  "plaster": lambda: (plaster(),),
  "build": lambda: (concrete(), plaster(), brick(), planks(), wood(), rust()),
@@ -319,7 +366,8 @@ def tiles():
  "ground": lambda: (rock("Rock", 301, 12, (1, 1)), rock("Slate", 311, 26, (1, 3)), asphalt(), sand()),
  "soil": lambda: (grass(), litter(), mud(), ground()),
  "rest": lambda: (ballast(), cobble(), slabs(), rubber()),
- "rest2": lambda: (cardboard(), smooth_plastic(), tiles())}[GROUP]()
+ "rest2": lambda: (cardboard(), smooth_plastic(), tiles()),
+ "npp": lambda: (siding(), shields(), dark(), tank())}[GROUP]()
 
 # Носитель: по плоскости на материал. Импортёр Roblox создаёт из него готовые картинки.
 reset_done = [(n, c.filepath_raw, nn.filepath_raw, o.filepath_raw) for n, c, nn, o in DONE]

@@ -31,7 +31,6 @@ local SETS: { [string]: Set } = {
 	} },
 	Grey = { asset = 95879881388122, head = 1.1055, pieces = {
 		{ mesh = "Gear_Grey_hood_canvas", at = V3(0.0004, 0.0929, 0.1911), tint = RGB(214, 208, 196), asset = HOODS },
-		{ mesh = "Gear_Grey_scarf_canvas", at = V3(-0.0012, -0.2879, -0.2070), tint = RGB(118, 114, 108) },
 	} },
 	Armor = { asset = 78678768091306, head = 1.1013, pieces = {
 		{ mesh = "Gear_Armor_hood_canvas", at = V3(-0.0015, 0.1040, 0.1855), tint = RGB(66, 60, 58), asset = HOODS },

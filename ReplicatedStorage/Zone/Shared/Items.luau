@@ -70,7 +70,7 @@ add({
 
 add({
 	id = "smg_kestrel",
-	name = "ПП «Пустельга»",
+	name = "ПП «Гадюка-5»",
 	description = "Пистолет-пулемёт с высоким темпом стрельбы. Плохо держит дистанцию.",
 	category = "Weapon",
 	rarity = "Uncommon",
@@ -123,7 +123,7 @@ add({
 
 add({
 	id = "rifle_kvr",
-	name = "Автомат КВР-5",
+	name = "Автомат АК-74",
 	description = "Армейский автомат под 5.45. Рабочая лошадка Зоны.",
 	category = "Weapon",
 	rarity = "Rare",

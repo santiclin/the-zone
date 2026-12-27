@@ -36,7 +36,7 @@ for i = 0, 15 do
 	put(g, "Grating", CFrame.lookAt(at, at + out), { scale = 1.22 })
 	local inner = V3(-380, Y + 10, -126) + out * 21.9
 	if i ~= 6 then put(g, "Rail", CFrame.lookAt(inner, inner + out), { scale = 1.08 }) end
-	rod(g, at + out * 2 - V3(0, 10, 0), at + out * 2, 0.4, M.CorrodedMetal, C(104, 82, 66), true)
+	if i % 4 ~= 0 then rod(g, at + out * 2 - V3(0, 10, 0), at + out * 2, 0.4, M.CorrodedMetal, C(104, 82, 66), true) end -- напротив дверей стоек нет
 	if i % 4 == 2 then local w = V3(-380, Y + 18, -126) + out * 26; cage(g, w.X, w.Y, w.Z, 90 - math.deg(t) + 180, ORANGE, 1.8, 30) end
 end
 do

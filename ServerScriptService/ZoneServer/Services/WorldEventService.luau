@@ -69,6 +69,11 @@ function WorldEventService.emissionPhase(): Types.WorldEventPhase
 	return emission.phase
 end
 
+-- Секунд до конца текущей фазы.
+function WorldEventService.emissionLeft(): number
+	return math.max(0, emission.endsAt - now())
+end
+
 -- Запустить выброс сейчас (отладка).
 function WorldEventService.triggerEmission()
 	forceEmission = true

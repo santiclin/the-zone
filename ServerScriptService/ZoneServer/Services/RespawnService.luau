@@ -233,13 +233,16 @@ end
 local restCooldown: { [Player]: number } = {}
 local beds: { ProximityPrompt } = {} -- подсказки у костров: днём отдых, ночью сон
 
-local function campSpawn(s: Session, pos: Vector3): string?
+-- Сохранить точку, ближайшую к костру. true — она у самого костра: у костров рядом с врагами
+-- своей точки нет, и надпись не должна обещать возрождение здесь.
+local function campSpawn(s: Session, pos: Vector3): boolean
 	local spawn = nearestSpawn(pos)
 	local spawnId = spawn and Markers.str(spawn, "SpawnId")
-	if spawnId then
-		s.profile.respawnPoint = spawnId
+	if spawn == nil or spawnId == nil then
+		return false
 	end
-	return spawnId
+	s.profile.respawnPoint = spawnId
+	return ((Markers.position(spawn) or pos) - pos).Magnitude <= D.CampfireSpawnRange
 end
 
 -- Почему сейчас не уснуть. nil — можно ложиться.
@@ -304,16 +307,43 @@ local function rest(player: Player, campfire: Instance)
 	end
 	restCooldown[player] = now + 90
 	local pos = Markers.position(campfire) or Vector3.zero
-	local spawnId = campSpawn(s, pos)
+	local here = campSpawn(s, pos)
 	VitalsService.heal(s, 15)
 	s.profile.stats.stamina = Config.Survival.MaxStamina
 	PlayerService.notify(
 		player,
 		"Success",
-		if spawnId
+		if here
 			then "Вы отдохнули у костра. Точка возрождения сохранена"
-			else "Вы отдохнули у костра"
+			else "Вы отдохнули у костра. Место опасное: после гибели очнётесь в ближайшем лагере"
 	)
+end
+
+-- Из-под земли не видно, что наверху выброс: первый раз люк предупреждает, повторно выпускает.
+local warnedAt: { [Player]: number } = {}
+
+local function emissionAhead(s: Session, exit: Vector3): boolean
+	if WorldEventService.emissionPhase() ~= "Active" or not s.inShelter then
+		return false
+	end
+	if EnvironmentService.isSheltered(exit) then
+		return false
+	end
+	local t = os.clock()
+	if t - (warnedAt[s.player] or -math.huge) < Config.Emission.HatchWarning then
+		return false
+	end
+	warnedAt[s.player] = t
+	local left = math.max(1, math.ceil(WorldEventService.emissionLeft()))
+	PlayerService.notify(
+		s.player,
+		"Danger",
+		("Наверху выброс! Переждите здесь, осталось %d с. Открыть люк ещё раз — выйти под выброс"):format(
+			left
+		),
+		8
+	)
+	return true
 end
 
 local function usePortal(player: Player, portal: Instance)
@@ -340,6 +370,9 @@ local function usePortal(player: Player, portal: Instance)
 		if Markers.str(other, "PortalId") == targetId then
 			local p = Markers.position(other)
 			if p then
+				if emissionAhead(s, p + Vector3.new(0, 4, 0)) then
+					return
+				end
 				PlayerService.teleport(s, CFrame.new(p + Vector3.new(0, 4, 0)))
 			end
 			return
@@ -413,6 +446,7 @@ function RespawnService.init()
 	end)
 	PlayerService.Removing:Connect(function(s)
 		restCooldown[s.player] = nil
+		warnedAt[s.player] = nil
 		menuCooldown[s.player] = nil
 	end)
 

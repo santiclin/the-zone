@@ -277,6 +277,7 @@ Config.Emission = {
 	AftermathDuration = 20,
 	DamagePerSecond = 22,
 	ArtifactRespawnMultiplier = 2.0,
+	HatchWarning = 45, -- столько секунд после предупреждения люк выпускает под выброс
 	MutantLethalTime = 24, -- столько секунд выброса в среднем выдерживает мутант под открытым небом
 }
 
@@ -301,7 +302,7 @@ Config.Economy = {
 	FriendlyDiscount = 0.15,
 	HostilePenalty = 0.35,
 	RepairCostRatio = 0.35,
-	RestockInterval = 15 * 60,
+	RestockInterval = 8 * 60, -- поход за заданием занимает 7–10 минут: к возвращению прилавок снова полон
 	InteractDistance = 16,
 }
 
@@ -322,6 +323,7 @@ Config.Death = {
 	StashLifetime = 20 * 60,
 	RespawnHealth = 70,
 	RespawnMinFoodWater = 40,
+	CampfireSpawnRange = 40, -- точка возрождения не дальше от костра: отдых сохраняет место здесь
 	RespawnClearRadius = 70, -- враг ближе — точка возрождения занята, берётся соседняя
 	EmergencyBandages = 1, -- если после смерти бинтов нет совсем
 }

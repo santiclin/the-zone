@@ -44,7 +44,7 @@ local pools: { [string]: Pool } = {
 			{ id = "med_antirad", count = 8 },
 			{ id = "ammo_9x18", count = 300 },
 			{ id = "ammo_12g", count = 120 },
-			{ id = "ammo_545", count = 180 }, -- автомат даёт пятое задание, дальше весь сюжет идёт с ним
+			{ id = "ammo_545", count = 360 }, -- автомат даёт пятое задание, дальше весь сюжет идёт с ним: хватает на два похода до завоза
 			{ id = "knife_field", count = 2, condition = 1 },
 			{ id = "pistol_vektor", count = 2, condition = 1 },
 			{ id = "shotgun_hound", count = 1, condition = 0.9 },
@@ -99,7 +99,7 @@ local pools: { [string]: Pool } = {
 			{ id = "med_antirad", count = 8 },
 			{ id = "ammo_9x18", count = 240 },
 			{ id = "ammo_12g", count = 80 },
-			{ id = "ammo_545", count = 240 },
+			{ id = "ammo_545", count = 360 },
 			{ id = "ammo_939", count = 60 },
 			{ id = "shotgun_chaser", count = 1, condition = 0.9 },
 			{ id = "ammo_45", count = 80 },
@@ -142,6 +142,9 @@ local pools: { [string]: Pool } = {
 		id = "research_lab",
 		buysCategories = { "Artifact", "Misc", "Consumable" },
 		stock = {
+			{ id = "ammo_545", count = 120 }, -- отсюда уходят в «Бету»: вернуться с пустым автоматом можно только через всю карту
+			{ id = "med_bandage", count = 8 },
+			{ id = "drink_water", count = 6 },
 			{ id = "med_antirad", count = 15 },
 			{ id = "med_kit_army", count = 4 },
 			{ id = "drink_energy", count = 10 },

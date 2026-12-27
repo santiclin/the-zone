@@ -1049,13 +1049,36 @@ Bot.side={
 	{id="side_tusker_hunt",giver=G.nika,work=function() Bot.hunt("side_tusker_hunt",{V(-122,16,-142),V(-105,16,-130)},5) end},
 	{id="side_scav_bounty",giver=G.yakov,shop=shop,work=function() Bot.hunt("side_scav_bounty",{V(50,17,-285),V(66,17,-300),V(80,17,-320),V(150,15,-30)},6) end},
 	{id="side_kolos_docs",giver=G.matvey,shop=tavern,work=function() fetch("side_kolos_docs",V(-440,21,-274)) end},
-	{id="side_kolos_pioneer",giver=G.matvey,shop=tavern,work=under("side_kolos_pioneer",V(-416,19,-344),V(-440,-73,-314),V(-420,-72,-362))},
+	{id="side_kolos_pioneer",giver=G.matvey,shop=tavern,work=under("side_kolos_pioneer",V(-416,19,-344),V(-440,-73,-314),V(-408,-72,-354))},
 	{id="side_behemoth_hunt",giver=G.matvey,shop=tavern,work=function() Bot.hunt("side_behemoth_hunt",{V(-150,21,-575),V(-165,21,-590)},4) end},
-	{id="side_node_beta",giver=G.velts,shop=lab,work=under("side_node_beta",V(-428,9,-138),V(-380,-88,-74),V(-380,-86,-148))},
+	{id="side_node_beta",giver=G.velts,shop=lab,work=under("side_node_beta",V(-428,9,-138),V(-380,-88,-74),V(-380,-86,-178))},
 	{id="side_lab_samples",giver=G.velts,shop=lab,work=function() Bot.hunt("side_lab_samples",{V(-505,8,-55),V(-520,9,20),V(-410,9,20)},4) end},
-	{id="side_node_gamma",giver=G.velts,shop=lab,work=under("side_node_gamma",V(-195,16,-802),V(-140,-88,-754),V(-140,-84,-860))},
-	{id="side_reactor_heart",giver=G.matvey,shop=tavern,work=under("side_reactor_heart",V(0,29,-1392),V(0,-93,-1372),V(0,-92,-1432),V(62,29,-1386))},
+	{id="side_node_gamma",giver=G.velts,shop=lab,work=under("side_node_gamma",V(-195,16,-802),V(-140,-88,-754),V(-140,-85,-875))},
+	{id="side_reactor_heart",giver=G.matvey,shop=tavern,work=under("side_reactor_heart",V(0,29,-1392),V(0,-93,-1372),V(0,-92,-1450),V(62,29,-1386))},
 }
+-- Подземелья по одному, начиная от входа: задание берётся командой, наверх переносит, внизу всё пешком.
+-- {задание, вход, {что трогать по порядку}, выход, проход в глубину?}
+Bot.labs={
+	{"side_kolos_pioneer",V(-416,21,-345),{V(-408,-72,-354)},V(-440,-73,-314)},
+	{"side_node_beta",V(-428,9,-138),{V(-380,-86,-178)},V(-380,-88,-74)},
+	{"side_node_gamma",V(-195,16,-802),{V(-140,-85,-875)},V(-140,-88,-754)},
+	{"side_x18_journal",V(648,16,-717),{V(641,-71,-744)},V(640,-73,-594)},
+	{"story_09_depth",V(472,20,-654),{V(439,-71,-768)},V(440,-73,-634)},
+	{"side_reactor_heart",V(0,29,-1392),{V(0,-92,-1450)},V(0,-93,-1372)},
+}
+function Bot.dive(spec):boolean
+	local id,entry,things,out=spec[1],spec[2],spec[3],spec[4]
+	local t,died=os.clock(),Bot.stat.deaths
+	RS.PlaytestDev:InvokeServer("/quest "..id)
+	RS.PlaytestDev:InvokeServer("/take "..id)
+	Bot.warp(entry+V(0,4,3))
+	if not portal(entry) then say("=== "..id.." НЕ ВОШЁЛ") return false end
+	for _,thing in things do fetch0(thing) end
+	local ready=Bot.ready(id)
+	local up=portal(out)
+	say(("=== %s: %s, выход %s, %d с, смертей %d"):format(id,if ready then "ВЫПОЛНЕНО" else "НЕ ВЫПОЛНЕНО",tostring(up),os.clock()-t,Bot.stat.deaths-died))
+	return ready and up
+end
 local function finale(id:string,giver)
 	return {id=id,giver=giver,work=function()
 		Bot.rest("crossroads")

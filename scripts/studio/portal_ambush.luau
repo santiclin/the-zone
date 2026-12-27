@@ -1,22 +1,25 @@
 -- Засады у самых порталов: игрок выходил под удар раньше, чем успевал осмотреться.
--- «Гамма»: кровососы ходили в 15 studs от входа, теперь ждут в дальнем зале у рубильника.
--- Тихий реактор: охрана Хора подходила к входу на 40 studs, теперь держит дальнюю половину зала.
--- Запуск: Studio, режим Edit. Повторный запуск безопасен. После запуска сохранить место.
-local regions = workspace.ZoneWorld.Regions
-local out = {}
-local function move(spawnPart: BasePart, x: number, z: number, radius: number)
-	local floor = workspace:Raycast(Vector3.new(x, -82, z), Vector3.new(0, -16, 0))
-	assert(floor, spawnPart.Name .. ": здесь нет пола")
-	spawnPart.CFrame = CFrame.new(x, floor.Position.Y + 1, z)
-	spawnPart:SetAttribute(if spawnPart:GetAttribute("PatrolRadius") then "PatrolRadius" else "TerritoryRadius", radius)
-	table.insert(out, ("%s -> %s"):format(spawnPart.Name, tostring(spawnPart.Position)))
+-- Подземелья расставляют своих сами (scripts/studio/under_*.luau), здесь только поверхность.
+-- Логово кровососов Мёртвого леса стояло в 12 studs от люка «Гаммы». Видят они на 75, поэтому теперь до люка больше 90.
+-- В конце печатает все логова ближе 40 studs к порталу. Запуск: Studio, режим Edit. Повторный запуск безопасен.
+local CollectionService = game:GetService("CollectionService")
+local lair = workspace.ZoneWorld.Regions:FindFirstChild("MutantSpawn_ShadeLair", true)
+assert(lair and lair:IsA("BasePart"), "MutantSpawn_ShadeLair не найден")
+local ground = RaycastParams.new()
+ground.FilterType = Enum.RaycastFilterType.Include
+ground.FilterDescendantsInstances = { workspace.Terrain }
+local hit = workspace:Raycast(Vector3.new(-268, 80, -738), Vector3.new(0, -120, 0), ground)
+assert(hit, "здесь нет земли")
+lair.CFrame = CFrame.new(-268, hit.Position.Y + 1, -738)
+lair:SetAttribute("TerritoryRadius", 28)
+local out = { "логово: " .. tostring(lair.Position) }
+for _, portal in CollectionService:GetTagged("Zone_Portal") do
+	local at = portal:GetPivot().Position
+	for _, tag in { "Zone_MutantSpawn", "Zone_NpcSpawn" } do
+		for _, den in CollectionService:GetTagged(tag) do
+			local d = (den:GetPivot().Position - at).Magnitude
+			if d < 40 then table.insert(out, ("%s — %s: %d"):format(portal.Name, den.Name, d)) end
+		end
+	end
 end
-local function find(name: string): BasePart
-	local part = regions:FindFirstChild(name, true)
-	assert(part and part:IsA("BasePart"), name .. " не найден")
-	return part
-end
-move(find("MutantSpawn_GammaShades"), -133, -842, 14)
-move(find("NpcSpawn_ReactorChoir"), -14, -1450, 12)
-move(find("NpcSpawn_ReactorExo"), 14, -1444, 10)
 return table.concat(out, "\n")

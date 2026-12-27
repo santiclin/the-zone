@@ -26,6 +26,7 @@ return function(H)
 
 	local TRUNK = {
 		"story_01_first_steps",
+		"wolf_motor_pool",
 		"story_02_depot",
 		"story_03_first_artifact",
 		"story_04_the_storm",

@@ -226,6 +226,12 @@ local givers: { [string]: GiverDef } = {
 		faction = "Drifters",
 		greeting = "Вышка молчит третью неделю. Без связи мы тут как слепые.",
 	},
+	giver_wolf = {
+		id = "giver_wolf",
+		name = "Волк",
+		faction = "Drifters",
+		greeting = "Садись к огню. Спрашивай, пока время есть.",
+	},
 	giver_arena = {
 		id = "giver_arena",
 		name = "Арни",

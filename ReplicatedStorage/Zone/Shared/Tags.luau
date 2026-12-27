@@ -26,6 +26,7 @@ local Tags = {
 	QuestGiver = "Zone_QuestGiver", -- GiverId, DisplayName
 	Arena = "Zone_Arena", -- объём ринга: ArenaId, RegionId; внутри звуки Gong и Cheer
 	ArenaPoint = "Zone_ArenaPoint", -- Role = "Gate"|"Player"|"Foe"|"Leave"|"Exit"
+	Captive = "Zone_Captive", -- пленный: GuestId, QuestId, TakeId, FreeId, Garrison, HomeAt, HomeAct
 	EventPoint = "Zone_EventPoint", -- EventPointId (точки сброса припасов и появления стай)
 
 	-- [server] Ставит сервер ---------------------------------------------------------

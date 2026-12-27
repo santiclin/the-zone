@@ -24,6 +24,7 @@ return function(H)
 				"giver_tower",
 				"giver_tavern",
 				"giver_mole",
+				"giver_wolf",
 				"giver_arena",
 				"trader_skadovsk",
 			}),
@@ -55,6 +56,8 @@ return function(H)
 				"interact_reactor_core",
 				"confront_control_core",
 				"tower_relay",
+				"take_captive_flash",
+				"free_captive",
 				"activate_eco_beacon",
 				"find_decoder_parts",
 				"find_dispatch_log",
@@ -97,6 +100,7 @@ return function(H)
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
 			shelter = true,
 			arena = true,
+			posts = set({ "motor_pool" }),
 		}
 	end
 
@@ -148,6 +152,15 @@ return function(H)
 					.. ",story_02_depot,story_03_first_artifact,story_04_the_storm,"
 					.. AFTER_SIGNAL
 			)
+		end)
+
+		it("a place to clear needs its garrison and its captive", function()
+			local w = fullWorld()
+			w.posts.motor_pool = nil
+			expect(blocked(w):find("wolf_motor_pool", 1, true) ~= nil).toBe(true)
+			w = fullWorld()
+			w.objectives.free_captive = nil
+			expect(blocked(w):find("wolf_motor_pool", 1, true) ~= nil).toBe(true)
 		end)
 
 		it("emission quest needs a shelter", function()

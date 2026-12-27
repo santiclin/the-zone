@@ -40,12 +40,69 @@ add({
 })
 
 add({
+	id = "wolf_motor_pool",
+	title = "Автопарк",
+	description = "Бандиты засели в автопарке к востоку от лагеря и держат там Шустрого, курьера Пидоровича. Волк послал туда Петруху с двумя бродягами. Им нужен ещё один ствол.",
+	giver = "giver_wolf",
+	story = true,
+	requires = { "story_01_first_steps" },
+	objectives = {
+		{
+			kind = "Event",
+			target = "Clear:motor_pool",
+			count = 1,
+			text = "Выбить бандитов из автопарка",
+			hint = "Выйдите из лагеря на дорогу к свалке и у указателя сверните направо. Петруха ждёт у брёвен, не доходя ворот. Проверьте боксы и диспетчерскую: внутри тоже сидят",
+		},
+		{
+			kind = "Interact",
+			target = "take_captive_flash",
+			count = 1,
+			text = "Забрать флешку у Шустрого",
+			hint = "Шустрого держат в диспетчерской, на втором этаже. Лестница у задней стены",
+		},
+		{
+			kind = "Interact",
+			target = "free_captive",
+			count = 1,
+			text = "Освободить Шустрого",
+			hint = "Он привязан к батарее. Развяжите его, когда во дворе станет тихо: дорогу домой он знает",
+		},
+	},
+	rewards = {
+		money = 600,
+		items = { { id = "ammo_9x18", count = 40 }, { id = "med_kit", count = 1 } },
+		reputation = { Drifters = 80 },
+	},
+})
+
+add({
+	id = "wolf_flash_drive",
+	title = "Флешка Шустрого",
+	receiver = "trader_yakov",
+	description = "Шустрый нёс флешку Пидоровичу и не дошёл. Волк просит закончить его дорогу.",
+	giver = "giver_wolf",
+	story = false,
+	requires = { "wolf_motor_pool" },
+	objectives = {
+		{
+			kind = "Talk",
+			target = "trader_yakov",
+			count = 1,
+			text = "Отнести флешку Пидоровичу",
+			hint = "Пидорович у себя в бункере, спуск на юге лагеря",
+		},
+	},
+	rewards = { money = 500, items = { { id = "grenade_burr", count = 2 } }, reputation = { Drifters = 20 } },
+})
+
+add({
 	id = "story_02_depot",
 	title = "Разведка депо",
 	description = "У старого депо засели падальщики и грабят всех, кто идёт к лагерю. Доберитесь до депо и разберитесь с ними.",
 	giver = "trader_yakov",
 	story = true,
-	requires = { "story_01_first_steps" },
+	requires = { "wolf_motor_pool" },
 	objectives = {
 		{
 			kind = "Reach",
@@ -59,7 +116,7 @@ add({
 			target = "faction:Scavengers",
 			count = 3,
 			text = "Убить падальщиков",
-			hint = "Блокпост под мостом к северу от станции или автопарк к востоку от лагеря. Тяжело одному — раньте их и бегите в лагерь: бродяги помогут",
+			hint = "Блокпост под мостом к северу от станции. Тяжело одному — раньте их и бегите в лагерь: бродяги помогут",
 		},
 	},
 	rewards = {

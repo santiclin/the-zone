@@ -169,7 +169,7 @@ export type QuestObjectiveKind = "Kill" | "Collect" | "Reach" | "Talk" | "Event"
 export type QuestObjectiveDef = {
 	kind: QuestObjectiveKind,
 	-- Kill: archetypeId или "faction:<FactionId>"; Collect: itemId; Reach: RegionId; Talk: giverId/traderId;
-	-- Event: id события ("EmissionSurvived"); Interact: ObjectiveId маркера Zone_QuestObject
+	-- Event: id события ("EmissionSurvived") или "Clear:<Garrison>" — место зачищено; Interact: ObjectiveId маркера Zone_QuestObject
 	target: string,
 	count: number,
 	text: string,

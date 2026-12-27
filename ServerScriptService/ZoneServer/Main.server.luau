@@ -26,6 +26,7 @@ local order: { ModuleScript } = {
 	Services.WorldEventService,
 	Services.ALifeService,
 	Services.SmallTalkService,
+	Services.CaptiveService,
 	Services.RespawnService,
 	Services.SaveService,
 	Services.MetricsService, -- только слушает остальных

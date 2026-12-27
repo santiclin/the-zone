@@ -18,6 +18,7 @@ export type WorldInfo = {
 	items: Set, -- "<itemId>" и "category:<категория>", которые можно добыть
 	shelter: boolean, -- есть ли укрытие от выброса
 	arena: boolean, -- есть ли ворота на ринг
+	posts: Set, -- Garrison точек появления: места, которые можно зачистить
 }
 
 local Reachability = {}
@@ -41,6 +42,10 @@ local function objectiveProblem(kind: string, target: string, world: WorldInfo):
 		end
 		if Arena.get(target) then
 			return if world.arena then nil else "нет ворот арены"
+		end
+		local post = string.match(target, "^Clear:(.+)$")
+		if post then
+			return if world.posts[post] then nil else "нет точек появления с Garrison=" .. post
 		end
 		return "неизвестное событие " .. target
 	end

@@ -60,6 +60,10 @@ type Spawner = {
 	after: string?, -- WakeAfter: до этого шага задания здесь никого
 	assault: boolean, -- Assault: пришли за игроком, а не жить здесь
 	assaultUntil: number, -- до этого времени потерявшие игрока снова идут к нему
+	garrison: string?, -- Garrison: чьё это место, для целей «Clear:<id>»
+	quest: string?, -- ForQuest: люди приходят на помощь, пока задание взято, и остаются после него
+	rallyAt: Vector3?, -- RallyAt: куда идут, когда игрок подойдёт к месту сбора
+	rallied: boolean,
 }
 
 export type SpawnOptions = {
@@ -72,6 +76,7 @@ export type SpawnOptions = {
 	anchor: Vector3?, -- точка на карте: место появления должно быть видно от неё, а не за стеной
 	onRemoved: ((npc: any, died: boolean) -> ())?,
 	bout: Player?, -- бой на арене: противник один этот игрок
+	name: string?, -- имя вместо случайного
 }
 
 export type Wound = { position: Vector3, direction: Vector3, headshot: boolean }
@@ -486,7 +491,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	local faction = o.faction or a.faction
 	local factionDef = Factions.get(faction)
 
-	local name = nameFor(a, faction, model)
+	local name = o.name or nameFor(a, faction, model)
 	model.Name = name
 	humanoid.MaxHealth = a.health
 	humanoid.Health = a.health
@@ -1689,7 +1694,14 @@ end
 
 -- DisableCombat действует и на бой NPC между собой. Кто вбежал туда за игроком, защиты не получает.
 local function truce(a: Npc, b: Npc): boolean
-	if posted(a) or posted(b) or a.bout or b.bout then
+	if a.bout or b.bout then
+		return true
+	end
+	-- помощники игрока пришли именно за этим постом
+	if (a.spawner and a.spawner.rallied) or (b.spawner and b.spawner.rallied) then
+		return false
+	end
+	if posted(a) or posted(b) then
 		return true
 	end
 	local now = os.clock()
@@ -2554,9 +2566,13 @@ local function spawnFrom(sp: Spawner)
 		radius = sp.radius,
 		assetHint = sp.assetHint,
 		anchor = center,
+		name = Markers.str(sp.marker, "NpcName"),
 	})
 	if npc then
 		sp.alive += 1
+		if sp.rallied and sp.rallyAt then
+			npc.home = sp.rallyAt
+		end
 	else
 		-- достигнут лимит NPC
 		retryLater(sp, 5)
@@ -2580,7 +2596,13 @@ local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHi
 		after = Markers.str(inst, "WakeAfter"),
 		assault = inst:GetAttribute("Assault") == true,
 		assaultUntil = 0,
+		garrison = Markers.str(inst, "Garrison"),
+		quest = Markers.str(inst, "ForQuest"),
+		rallyAt = nil,
+		rallied = false,
 	}
+	local rally = inst:GetAttribute("RallyAt")
+	sp.rallyAt = if typeof(rally) == "Vector3" then rally else nil
 	sp.reserve = sp.count
 	table.insert(spawners, sp)
 end
@@ -2622,8 +2644,26 @@ local function sleep(sp: Spawner)
 	end
 end
 
--- WakeAfter: эти люди приходят, только когда игрок сделал шаг задания.
+-- Взято ли задание хоть у кого-то, а с done — сдано ли оно.
+local function questState(id: string): (boolean, boolean)
+	local active, done = false, false
+	for _, s in PlayerService.all() do
+		if s.loaded then
+			active = active or s.profile.quests.active[id] ~= nil
+			done = done or s.profile.quests.completed[id] ~= nil
+		end
+	end
+	return active, done
+end
+
+-- WakeAfter: эти люди приходят, только когда игрок сделал шаг задания. ForQuest: когда он взял задание.
 local function arrived(sp: Spawner): boolean
+	if sp.quest then
+		local active, done = questState(sp.quest)
+		if not (active or done) then
+			return false
+		end
+	end
 	local target = sp.after
 	if target == nil then
 		return true
@@ -2653,6 +2693,45 @@ local function updateAssault(now: number)
 		end
 		if prey and prey.root then
 			AIService.sic(npc, prey.player, prey.root.Position)
+		end
+	end
+end
+
+-- ForQuest: помощники ждут на месте сбора. Подошёл игрок с заданием — идут на пост, который до этого не трогали.
+local function updateRally()
+	for _, sp in spawners do
+		local quest, goal = sp.quest, sp.rallyAt
+		if quest == nil or goal == nil or sp.rallied or not sp.awake then
+			continue
+		end
+		local center = Markers.position(sp.marker)
+		local active, done = questState(quest)
+		local near: Player? = nil
+		for _, s in PlayerService.all() do
+			local root = if PlayerService.alive(s.player) then s.root else nil
+			if center and root and (root.Position - center).Magnitude < Markers.num(sp.marker, "RallyRange", 24) then
+				near = s.player
+			end
+		end
+		if not done and not (active and near) then
+			continue
+		end
+		for _, other in spawners do -- вся группа поднимается разом
+			if other.quest ~= quest or other.rallied then
+				continue
+			end
+			other.rallied = true
+			for _, npc in npcs do
+				if npc.spawner == other then
+					npc.home = other.rallyAt or npc.home
+					npc.seat = nil
+					npc.goal = nil
+				end
+			end
+			local line = Markers.str(other.marker, "RallyLine")
+			if near and line and not done then
+				PlayerService.notify(near, "Quest", line, 8)
+			end
 		end
 	end
 end
@@ -2753,6 +2832,23 @@ function AIService.census(): (number, number)
 	return alive, places
 end
 
+-- Сколько живых держит место (Garrison) и где их точки. nil: такого места на карте нет.
+function AIService.holders(garrison: string): (number?, { Vector3 })
+	local left: number? = nil
+	local spots: { Vector3 } = {}
+	for _, sp in spawners do
+		if sp.garrison == garrison then
+			local n = living(sp)
+			left = (left or 0) + n
+			local at = if n > 0 then Markers.position(sp.marker) else nil
+			if at then
+				table.insert(spots, at)
+			end
+		end
+	end
+	return left, spots
+end
+
 -- Есть ли кто живой на точке этого маркера.
 function AIService.inhabited(marker: Instance): boolean
 	for _, sp in spawners do
@@ -2793,6 +2889,7 @@ function AIService.populate(saved: { [string]: number }?)
 		sp.awake = false
 		sp.pending = {}
 		sp.assaultUntil = 0 -- загружен слепок до облавы: она должна прийти заново
+		sp.rallied = false
 		sp.reserve = math.clamp(left[sp.id] or sp.count, 0, sp.count)
 	end
 end
@@ -3088,6 +3185,7 @@ function AIService.start()
 			end
 			updateSleep()
 			updateAssault(now)
+			updateRally()
 			updateSpawners(now)
 			local took = os.clock() - now
 			spent += took

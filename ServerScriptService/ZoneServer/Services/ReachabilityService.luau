@@ -43,6 +43,7 @@ local function collect(): Reachability.WorldInfo
 		items = {},
 		shelter = #Markers.all(Tags.BlowoutShelter) > 0,
 		arena = #Markers.all(Tags.ArenaPoint) > 0,
+		posts = {},
 	}
 
 	local function item(id: string)
@@ -117,6 +118,14 @@ local function collect(): Reachability.WorldInfo
 		if id then
 			world.objectives[id] = true
 		end
+	end
+	for _, inst in Markers.all(Tags.Captive) do
+		for _, name in { "TakeId", "FreeId" } do
+			world.objectives[Markers.str(inst, name, "") or ""] = true
+		end
+	end
+	for _, inst in Markers.all(Tags.NpcSpawn) do
+		world.posts[Markers.str(inst, "Garrison", "") or ""] = true
 	end
 	for _, inst in Markers.all(Tags.MutantSpawn) do
 		spawner(inst, Npcs.resolveMutant(Markers.str(inst, "MutantType")), nil)

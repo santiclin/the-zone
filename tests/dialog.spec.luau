@@ -117,6 +117,32 @@ return function(H)
 			end
 		end)
 
+		it("guests with their own story have every line and no dead ends", function()
+			for id, g in H.module("ServerStorage.ZoneServer.Data.Guests").all() do
+				for _, key in { "hello", "take", "early", "free" } do
+					if type(g[key]) ~= "string" or utf8.len(g[key]) < 15 then
+						error(id .. ": empty " .. key)
+					end
+				end
+				local seen, queue = { root = true }, { "root" }
+				while #queue > 0 do
+					local node = g.tree[table.remove(queue)]
+					for _, o in node.options or {} do
+						if g.tree[o.to] == nil then
+							error(id .. ": missing node " .. o.to)
+						end
+						if not seen[o.to] then
+							seen[o.to] = true
+							table.insert(queue, o.to)
+						end
+					end
+				end
+				for node in g.tree do
+					expect(seen[node]).toBe(true)
+				end
+			end
+		end)
+
 		it("shows lines by quest progress", function()
 			local tree = Dialogs.get("trader_yakov")
 			local function has(l, text)

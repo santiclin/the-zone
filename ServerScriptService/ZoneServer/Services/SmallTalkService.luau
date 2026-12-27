@@ -56,11 +56,25 @@ local function open(player: Player, npc: AIService.Npc)
 	})
 end
 
+-- Рядом стоит тот, у кого есть дело или товар: прохожие ему не мешают.
+local named: { Instance } = {}
+local function busyWith(at: Vector3): number
+	local best = math.huge
+	for _, inst in named do
+		local pos = Markers.position(inst)
+		if pos then
+			best = math.min(best, (pos - at).Magnitude)
+		end
+	end
+	return if best < REACH + 2 then best else math.huge
+end
+
 local function update(s: Session)
 	local root = s.root
 	if root == nil then
 		return
 	end
+	local important = busyWith(root.Position)
 	for id, npc in AIService.all() do
 		if npc.archetype.kind ~= "Human" or npc.archetype.mindless or npc.bout then
 			continue
@@ -81,7 +95,11 @@ local function update(s: Session)
 			end
 		end
 		if prompt then
-			local on = near and not s.dead and s.held == nil and AIService.sociable(npc, s)
+			local on = near
+				and not s.dead
+				and s.held == nil
+				and AIService.sociable(npc, s)
+				and important > (npc.root.Position - root.Position).Magnitude + 3
 			if prompt.Enabled ~= on then
 				prompt.Enabled = on
 			end
@@ -98,6 +116,9 @@ end
 local function registerGuest(inst: Instance)
 	if not inst:IsA("Model") or Markers.str(inst, "TraderId") or Markers.str(inst, "GiverId") then
 		return
+	end
+	if Markers.hasTag(inst, Tags.Captive) then
+		return -- у него свой разговор (CaptiveService)
 	end
 	local name = Markers.str(inst, "DisplayName", "Бродяга") or "Бродяга"
 	local faction = Markers.str(inst, "Faction", "Drifters") or "Drifters"
@@ -126,6 +147,11 @@ end
 
 function SmallTalkService.init()
 	Markers.each(Tags.Actor, registerGuest)
+	for _, tag in { Tags.QuestGiver, Tags.Trader } do
+		Markers.each(tag, function(inst)
+			table.insert(named, inst)
+		end)
+	end
 end
 
 function SmallTalkService.start()

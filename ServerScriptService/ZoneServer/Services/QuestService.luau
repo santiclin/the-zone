@@ -136,6 +136,11 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	if target == nil then
 		return nil
 	end
+	local post = if obj.kind == "Event" then string.match(target, "^Clear:(.+)$") else nil
+	if post then
+		local _, spots = AIService.holders(post)
+		return spots
+	end
 	-- звери и люди гибнут и уходят, поэтому их места каждый раз ищутся заново
 	local alive = (obj.kind == "Kill" or obj.kind == "Collect") and target ~= "anomaly"
 	local key = obj.kind .. ":" .. target
@@ -169,6 +174,9 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	elseif obj.kind == "Interact" then
 		for _, inst in Markers.all(Tags.QuestObject) do
 			check(inst, Markers.str(inst, "ObjectiveId") == target)
+		end
+		for _, inst in Markers.all(Tags.Captive) do
+			check(inst, Markers.str(inst, "TakeId") == target or Markers.str(inst, "FreeId") == target)
 		end
 	elseif obj.kind == "Talk" then
 		local at = personAt(target)
@@ -272,8 +280,8 @@ function QuestService.offersFor(s: Session, giverId: string): ({ Types.QuestView
 	return offers, turnIns, active
 end
 
--- Что собеседник скажет о работе после сдачи задания.
-local function afterwards(s: Session, giverId: string): string?
+-- Что собеседник скажет о работе после сдачи задания. next: куда идти, если у него самого работы нет.
+local function afterwards(s: Session, giverId: string, next: string?): string?
 	local manner = Briefs.manner(giverId)
 	if manner == nil then
 		return nil
@@ -282,7 +290,7 @@ local function afterwards(s: Session, giverId: string): string?
 	if #offers > 0 or #turnIns > 0 then
 		return manner.more
 	end
-	return if #active > 0 then manner.wait else manner.none
+	return if #active > 0 then manner.wait else next or manner.none
 end
 
 local function notifyProgress(s: Session, changed: { string })
@@ -328,9 +336,33 @@ local function grantEarned(s: Session)
 	end
 end
 
+-- Игрок сделал что-то с предметом или человеком на карте. false: заданию это не нужно.
+function QuestService.interact(s: Session, objectiveId: string): boolean
+	local changed = QuestLogic.record(s.profile.quests, Quests.get, "Interact", { objectiveId })
+	notifyProgress(s, changed)
+	if #changed > 0 then
+		grantEarned(s)
+	end
+	return #changed > 0
+end
+
 -- Событие мира для одного игрока (например, "EmissionSurvived").
 function QuestService.recordEvent(s: Session, eventId: string)
 	QuestService.record(s, "Event", { eventId })
+end
+
+-- Цели «Clear:<Garrison>»: место, где никого не осталось, засчитано, даже если людей там перебили раньше.
+local function checkCleared(s: Session)
+	for id in s.profile.quests.active do
+		local def = Quests.get(id)
+		local objectives: { Types.QuestObjectiveDef } = if def then def.objectives else {}
+		for _, obj in objectives do
+			local post = if obj.kind == "Event" then string.match(obj.target, "^Clear:(.+)$") else nil
+			if post and AIService.holders(post) == 0 then
+				QuestService.record(s, "Event", { obj.target })
+			end
+		end
+	end
 end
 
 -- Разговор с NPC засчитывается в цели Talk.
@@ -383,6 +415,7 @@ local function accept(player: Player, questId: any)
 	if s.region then
 		QuestService.record(s, "Reach", { s.region })
 	end
+	checkCleared(s)
 	if QuestService.onOffersChanged then
 		QuestService.onOffersChanged(s)
 	end
@@ -490,7 +523,7 @@ local function turnIn(player: Player, questId: any)
 	local outcome: Types.QuestOutcome = {
 		text = if brief then brief.thanks else nil,
 		reward = Reward.text(rewards),
-		after = afterwards(s, receiver),
+		after = afterwards(s, receiver, if brief then brief.next else nil),
 	}
 	return Net.ok(outcome, "Задание выполнено: " .. def.title)
 end
@@ -533,6 +566,9 @@ function QuestService.init()
 	AIService.NpcKilled:Connect(function(killer, archetypeId, faction)
 		for _, s in PlayerService.all() do
 			PlayerService.markDirty(s, "Quests") -- места, где искать цель, могли опустеть
+			if s.loaded then
+				checkCleared(s)
+			end
 		end
 		if killer == nil then
 			return
@@ -578,13 +614,10 @@ function QuestService.init()
 				if s == nil then
 					return
 				end
-				local changed = QuestLogic.record(s.profile.quests, Quests.get, "Interact", { objectiveId })
-				if #changed == 0 then
-					PlayerService.notify(player, "Info", "Ничего интересного")
-				else
+				if QuestService.interact(s, objectiveId) then
 					PlayerService.notify(player, "Quest", "Готово")
-					notifyProgress(s, changed)
-					grantEarned(s)
+				else
+					PlayerService.notify(player, "Info", "Ничего интересного")
 				end
 			end)
 		end

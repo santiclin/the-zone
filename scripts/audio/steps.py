@@ -2,7 +2,8 @@
 
 Запуск: .tools/voice/env/Scripts/python.exe scripts/audio/steps.py -> art/audio/steps.ogg
 Всё синтезировано, внешних записей нет. Границы кусков пишутся в Client/StepSounds.luau.
-Шаг собран из удара пятки, переката на носок и того, что под подошвой: песок, трава, доска, железо, вода.
+Шаг считается от нагрузки на стопу: пятка, перекат, носок, отрыв. Под нагрузкой грунт шуршит и хрустит:
+это тысячи коротких всплесков шума, а не отдельные тоны. Ходьба и бег — разные наборы: на бегу стопа бьёт почти вся сразу.
 """
 import os
 import subprocess
@@ -10,169 +11,259 @@ import tempfile
 
 import numpy as np
 import soundfile as sf
+from scipy.signal import butter, fftconvolve, sosfilt
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 R = 44100
-rng = np.random.default_rng(29)
-LONG = 0.5
-VARIANTS = 7
+rng = np.random.default_rng(41)
+LONG = 0.52
+N = int(LONG * R)
+T = np.arange(N) / R
 
 
-def t(sec):
-    return np.arange(int(sec * R)) / R
+def band(x, lo, hi, order=2):
+    return sosfilt(butter(order, [lo, min(hi, R * 0.45)], "band", fs=R, output="sos"), x)
 
 
-def noise(sec, lo, hi, order=4):
-    n = int(sec * R)
+def low(x, f, order=1):
+    return sosfilt(butter(order, f, "low", fs=R, output="sos"), x)
+
+
+def unit(x):
+    return x / (np.std(x) + 1e-9)
+
+
+def noise(lo, hi, tilt=0.5, n=N):
+    """Шум с наклоном спектра: tilt 0.5 розовый, 1 бурый."""
     f = np.fft.rfftfreq(n, 1 / R)
-    spec = np.exp(2j * np.pi * rng.random(len(f))) / (1 + (lo / np.maximum(f, 1)) ** order) / (1 + (f / hi) ** order)
-    x = np.fft.irfft(spec, n)
-    return x / np.std(x) * 0.25
+    spec = np.exp(2j * np.pi * rng.random(len(f))) * np.maximum(f, 30) ** -tilt
+    spec *= 1 / (1 + (lo / np.maximum(f, 1)) ** 4) / (1 + (f / hi) ** 4)
+    return unit(np.fft.irfft(spec, n))
 
 
-def put(x, at, y):
-    i = int(max(at, 0) * R)
-    y = y[: max(0, len(x) - i)]
-    x[i : i + len(y)] += y
+def bump(at, rise, fall, power=1.0):
+    """Один толчок нагрузки: мягкое начало, долгий спад."""
+    q = np.maximum(T - at, 0)
+    return power * (1 - np.exp(-q / rise)) ** 2 * np.exp(-q / fall) * (T >= at)
 
 
-def thump(freq, decay, power):
-    """Вес тела: короткий низкий удар с падающим тоном."""
-    q = t(0.16)
-    tone = np.sin(2 * np.pi * (freq * q + freq * 0.012 * (1 - np.exp(-q / 0.012))))
-    return (tone * np.exp(-q / decay) + noise(0.16, 40, 260) * np.exp(-q / (decay * 0.7)) * 1.2) * np.minimum(q / 0.002, 1) * power
+class Step:
+    """Нагрузка на стопу. heel и toe — моменты касания."""
+
+    def __init__(self, run):
+        self.run = run
+        self.heel = 0.012
+        self.toe = self.heel + (rng.uniform(0.03, 0.05) if run else rng.uniform(0.105, 0.15))
+        self.off = self.toe + (rng.uniform(0.1, 0.13) if run else rng.uniform(0.15, 0.19))
+        self.first = rng.uniform(0.85, 1.1)
+        self.second = rng.uniform(0.8, 1.05) if run else rng.uniform(0.45, 0.75)
+
+    def load(self, soft=1.0, drag=0.12):
+        """Как быстро меняется нагрузка: от этого шумит грунт. soft > 1 — мягкая поверхность, касание растянуто."""
+        y = bump(self.heel, 0.0025 * soft, 0.024 * soft, self.first)
+        y += bump(self.toe, 0.006 * soft, 0.036 * soft, self.second)
+        y += bump(self.toe + 0.02, 0.03, 0.07, drag)
+        y += bump(self.off, 0.02, 0.035, drag * rng.uniform(0.5, 1.2))  # носок отрывается и чуть шаркает
+        wobble = 1 + 0.35 * unit(low(rng.standard_normal(N), 45))
+        return y * np.clip(wobble, 0.25, 2)
+
+    def hits(self, a, b):
+        """Моменты двух ударов для твёрдых поверхностей."""
+        return [(self.heel, a * self.first), (self.toe, b * self.second)]
 
 
-def press(sec, lo, hi, attack, power):
-    """Подошва прижимает поверхность: шум с быстрым началом и мягким концом."""
-    q = t(sec)
-    shape = np.minimum(q / attack, 1) * np.exp(-np.maximum(q - attack, 0) / (sec * 0.24))
-    rough = 0.6 + 0.4 * np.interp(q, np.linspace(0, sec, 40), rng.random(40))
-    return noise(sec, lo, hi) * shape * rough * power
+def weight(step, freq, power, soft=1.0):
+    """Вес тела через подошву: глухой низкий шум без тона."""
+    out = np.zeros(N)
+    for at, p in step.hits(1.0, 0.55):
+        f = freq * rng.uniform(0.88, 1.14)
+        out += band(noise(25, f * 4, 0.9), f * 0.6, f * 2.1) * bump(at, 0.003 * soft, 0.026 * soft, p)
+    return out * power * 0.72
 
 
-def grains(x, count, start, spread, lo, hi, short, power):
-    """Песчинки и сухие стебли: россыпь крошечных щелчков, крупных мало, мелких много."""
-    for _ in range(count):
-        at = start + abs(rng.normal(0, spread))
-        size = rng.pareto(2.2) + 0.25
-        d = short * rng.uniform(0.5, 1.8)
-        q = t(d * 7)
+def boot(step, power, bright=1.0):
+    """Сама подошва: короткий кожаный шлепок в середине спектра."""
+    out = np.zeros(N)
+    for at, p in step.hits(1.0, 0.7):
+        f = rng.uniform(230, 330) * bright
+        out += (unit(band(rng.standard_normal(N), f * 0.7, f * 1.7)) + 0.5 * unit(band(rng.standard_normal(N), f * 2.4, f * 5))) * bump(at, 0.0012, 0.013, p)
+    return out * power
+
+
+def crumbs(env, rate, lo, hi, short, heavy, power, ring=0.0):
+    """Зёрна под нагрузкой. rate — штук в секунду при полной нагрузке, heavy — насколько редки крупные."""
+    out = np.zeros(N)
+    kinds = 28
+    chance = np.clip(env, 0, None) * rate / R / kinds
+    for _ in range(kinds):
+        spikes = (rng.random(N) < chance) * (rng.pareto(heavy, N) + 0.3).clip(0, 9) * rng.choice([-1, 1], N) * np.sqrt(np.clip(env, 0, None))
         f = lo * (hi / lo) ** rng.random()
-        y = (np.sin(2 * np.pi * f * q + rng.random() * 6.28) * 0.6 + noise(d * 7, f * 0.6, f * 1.6) * 1.6) * np.exp(-q / d)
-        put(x, at, y * min(size, 3) * power)
+        d = short * rng.uniform(0.5, 2.0) * (lo / f) ** 0.3
+        n = max(int(d * 7 * R), 24)
+        q = np.arange(n) / R
+        grain = band(rng.standard_normal(n + 200), f * 0.62, f * 1.55, 1)[200:]
+        if ring > 0:  # камешек звенит сам, но коротко
+            grain = grain * (1 - ring) + ring * 1.6 * np.sin(2 * np.pi * f * q + rng.random() * 6.28)
+        grain *= np.exp(-q / d) * np.minimum(q / 0.00015, 1)
+        out += fftconvolve(spikes, grain / (np.sqrt(np.sum(grain**2)) + 1e-9))[:N]
+    return out * power * 1.75
 
 
-def modes(freqs, ring, power):
-    """Гул доски или листа железа."""
-    q = t(0.45)
+def modes(at, freqs, ring, touch, power):
+    """Доска или лист железа. Удар подошвы мягкий, поэтому верхние тоны глуше: сила длится touch секунд."""
+    q = np.arange(int(0.42 * R)) / R
     y = np.zeros(len(q))
-    for i, f in enumerate(freqs):
-        y += np.sin(2 * np.pi * f * rng.uniform(0.96, 1.04) * q + rng.random() * 6.28) * np.exp(-q / (ring / (1 + i * 0.45))) / (1 + i * 0.55)
-    return y * np.minimum(q / 0.0015, 1) * power
+    for f in freqs:
+        f = f * rng.uniform(0.97, 1.03)
+        y += np.sin(2 * np.pi * f * q + rng.random() * 6.28) * np.exp(-q / (ring * (freqs[0] / f) ** 0.6)) * rng.uniform(0.5, 1) * (freqs[0] / f) ** 0.2
+    push = np.hanning(max(int(touch * R), 8))
+    push = push + 0.25 * push * rng.standard_normal(len(push))
+    y = fftconvolve(y, push / np.sum(np.abs(push)))
+    out = np.zeros(N)
+    i = int(at * R)
+    y = y[: N - i]
+    out[i : i + len(y)] = y
+    return out * power
 
 
-def rustle(x, power):
-    """Одежда и ремни, едва слышно."""
-    for _ in range(3):
-        put(x, rng.uniform(0.02, 0.26), press(0.09, 700, 4200, 0.03, power))
+def cloth(power):
+    """Куртка, ремень, рюкзак: тихий шорох вокруг шага."""
+    env = bump(rng.uniform(0.0, 0.04), 0.03, 0.06) + bump(rng.uniform(0.16, 0.26), 0.04, 0.06, 0.7)
+    return noise(450, 3200, 0.7) * env * np.clip(1 + 0.6 * unit(low(rng.standard_normal(N), 30)), 0, 2.5) * power
 
 
-def roll():
-    return rng.uniform(0.085, 0.125)  # от пятки до носка
+def space(x, room):
+    """Отражение от земли под ногами и короткий рассеянный хвост. room 0 — поле, 1 — комната."""
+    d = int(rng.uniform(0.0055, 0.0075) * R)
+    y = x.copy()
+    y[d:] += low(x, 2600)[:-d] * 0.22
+    q = np.arange(int((0.07 + 0.16 * room) * R)) / R
+    tail = low(rng.standard_normal(len(q)), 2400 + 900 * room) * np.exp(-q / (0.016 + 0.04 * room)) * np.minimum(q / 0.004, 1)
+    return y + fftconvolve(x, tail / np.sqrt(np.sum(tail**2)))[:N] * (0.12 + 0.2 * room)
 
 
-def ground():
-    x = np.zeros(int(LONG * R)); d = roll()
-    put(x, 0.004, thump(82, 0.03, 0.6)); put(x, 0, press(0.13, 220, 1900, 0.006, 0.9)); put(x, d, press(0.16, 300, 2600, 0.03, 0.62)); put(x, d, thump(70, 0.02, 0.2))
-    grains(x, 26, 0.004, 0.02, 900, 4200, 0.0011, 0.09); grains(x, 34, d, 0.045, 1100, 5000, 0.001, 0.075)
-    return x
+def ground(s):
+    e = s.load(1.5, 0.1)
+    return weight(s, 68, 1.0, 1.4) + boot(s, 0.22, 0.8) + noise(160, 2100, 0.55) * e * 0.6 + crumbs(e, 5200, 500, 3600, 0.0011, 2.6, 0.2), 0
 
 
-def grass():
-    x = np.zeros(int(LONG * R)); d = roll()
-    put(x, 0.004, thump(74, 0.028, 0.42)); put(x, 0, press(0.17, 900, 5200, 0.022, 0.55)); put(x, d - 0.02, press(0.22, 1300, 7200, 0.06, 0.6)); put(x, d, press(0.12, 200, 1200, 0.02, 0.3))
-    grains(x, 22, 0.01, 0.04, 1800, 6500, 0.0014, 0.055); grains(x, 30, d, 0.06, 2000, 7500, 0.0012, 0.05)
-    return x
+def grass(s):
+    e = s.load(2.6, 0.26)
+    swish = noise(900, 5200, 0.45) * e * np.clip(1 + 0.5 * unit(low(rng.standard_normal(N), 90)), 0, 2.4)
+    return weight(s, 62, 0.75, 1.8) + noise(160, 1100, 0.7) * s.load(1.8, 0.06) * 0.36 + swish * 0.42 + crumbs(e, 2600, 1100, 5200, 0.0016, 2.4, 0.13), 0
 
 
-def leaves():
-    x = grass() * 0.6; d = roll()
-    grains(x, 60, 0.005, 0.045, 1400, 7000, 0.002, 0.1); grains(x, 60, d, 0.07, 1700, 8000, 0.0018, 0.085)
-    return x
+def leaves(s):
+    e = s.load(2.2, 0.32)
+    return weight(s, 62, 0.62, 1.8) + noise(160, 1200, 0.7) * s.load(1.8, 0.06) * 0.3 + noise(800, 5600, 0.4) * e * 0.24 + crumbs(e, 3000, 900, 6000, 0.0026, 1.75, 0.3), 0
 
 
-def gravel():
-    x = np.zeros(int(LONG * R)); d = roll()
-    put(x, 0.004, thump(88, 0.024, 0.45)); put(x, 0, press(0.12, 700, 4200, 0.008, 0.4)); put(x, d, press(0.17, 900, 5200, 0.03, 0.4))
-    grains(x, 70, 0.003, 0.03, 900, 5200, 0.0022, 0.16); grains(x, 95, d, 0.055, 1100, 6200, 0.0019, 0.14)
-    return x
+def gravel(s):
+    e = s.load(1.9, 0.26)
+    return weight(s, 70, 0.7, 1.3) + noise(260, 2400, 0.5) * e * 0.3 + crumbs(e, 2300, 650, 4600, 0.0024, 1.9, 0.36, 0.35) + crumbs(e, 4200, 1500, 6500, 0.0009, 2.6, 0.12), 0
 
 
-def stone():
-    x = np.zeros(int(LONG * R)); d = roll()
-    put(x, 0.002, thump(118, 0.016, 0.62)); put(x, 0, press(0.045, 700, 3600, 0.0012, 1.3)); put(x, 0.002, modes((410, 760, 1240), 0.012, 0.22))
-    put(x, d, press(0.1, 900, 4600, 0.012, 0.4)); put(x, d, thump(100, 0.012, 0.22)); grains(x, 16, 0.004, 0.03, 2200, 7000, 0.0008, 0.06); grains(x, 26, d, 0.04, 2400, 8000, 0.0008, 0.055)
-    return x
+def stone(s):
+    e = s.load(0.8, 0.1)
+    x = weight(s, 92, 0.8, 0.7) + boot(s, 0.75, 1.15) + noise(450, 4600, 0.4) * e * 0.42 + crumbs(e, 2600, 1800, 7000, 0.0007, 2.4, 0.1)
+    for at, p in s.hits(0.3, 0.16):
+        x += modes(at, (168, 292, 455, 690), 0.012, 0.003, p)
+    return x, 0.55
 
 
-def wood():
-    x = np.zeros(int(LONG * R)); d = roll(); base = rng.uniform(0.92, 1.1)
-    put(x, 0.001, modes([f * base for f in (128, 214, 337, 520, 790)], 0.055, 0.5)); put(x, 0, press(0.05, 350, 2400, 0.0015, 0.9)); put(x, 0.002, thump(96, 0.03, 0.45))
-    put(x, d, modes([f * base * 1.06 for f in (150, 262, 410, 640)], 0.035, 0.24)); put(x, d, press(0.08, 500, 3000, 0.01, 0.35))
-    if rng.random() < 0.45:  # половица скрипнула
-        q = t(0.2); f = rng.uniform(320, 520) * (1 + 0.25 * np.sin(np.pi * q / 0.2)); saw = np.sign(np.sin(2 * np.pi * np.cumsum(f) / R)) * (rng.random(len(q)) * 0.5 + 0.5)
-        put(x, d + 0.02, np.convolve(saw, np.ones(14) / 14, "same") * np.sin(np.pi * q / 0.2) ** 2 * 0.07)
-    return x
+def wood(s):
+    e = s.load(0.9, 0.08)
+    base = rng.uniform(0.9, 1.12)
+    x = weight(s, 84, 0.7, 0.9) + boot(s, 0.8) + noise(300, 3200, 0.5) * e * 0.42 + crumbs(e, 900, 1200, 4500, 0.0009, 2.4, 0.07)
+    for at, p in s.hits(1.0, 0.5):
+        x += modes(at, [f * base for f in (94, 137, 188, 251, 330, 428, 560, 735, 980)], 0.042, 0.0032, p * 0.8)
+    if rng.random() < 0.3:  # половица скрипнула: трение рывками, а не свист
+        q = np.cumsum(np.interp(T, [0, s.toe, s.toe + 0.2, LONG], [90, 90, 150, 150]) * (1 + 0.1 * unit(low(rng.standard_normal(N), 60)))) / R
+        ticks = np.diff(np.floor(q), prepend=0) * rng.uniform(0.4, 1, N)
+        x += unit(band(ticks, 420, 1500)) * bump(s.toe + 0.02, 0.05, 0.05) * 0.16
+    return x, 0.8
 
 
-def metal():
-    x = np.zeros(int(LONG * R)); d = roll(); base = rng.uniform(0.94, 1.08)
-    put(x, 0.001, modes([f * base for f in (176, 402, 655, 1130, 1790, 2630)], 0.13, 0.42)); put(x, 0, press(0.03, 1200, 6500, 0.001, 1.1)); put(x, 0.002, thump(104, 0.022, 0.4))
-    put(x, d, modes([f * base * 1.03 for f in (231, 540, 905, 1610)], 0.08, 0.2)); put(x, d, press(0.07, 1500, 6000, 0.006, 0.3))
-    return x
+def metal(s):
+    e = s.load(0.8, 0.08)
+    base = rng.uniform(0.93, 1.08)
+    x = weight(s, 88, 0.6, 0.8) + boot(s, 0.8, 1.2) + noise(600, 5600, 0.35) * e * 0.45 + crumbs(e, 1500, 2000, 6500, 0.0008, 2.3, 0.08)
+    for at, p in s.hits(1.0, 0.45):
+        x += modes(at, [f * base for f in (131, 203, 318, 447, 612, 873, 1190, 1640, 2210, 2980)], 0.085, 0.0014, p * 0.62)
+    return x, 0.7
 
 
-def mud():
-    x = np.zeros(int(LONG * R)); d = roll()
-    put(x, 0.004, thump(66, 0.034, 0.5)); put(x, 0, press(0.16, 160, 1300, 0.014, 0.95))
-    for at in (0.03, d + 0.03, d + 0.09):  # чавканье: пузырь растёт, тон идёт вверх
-        q = t(rng.uniform(0.035, 0.07)); f0 = rng.uniform(180, 380); y = np.sin(2 * np.pi * (f0 * q + f0 * 4.5 * q**2 / q[-1] / 2)) * np.sin(np.pi * q / q[-1]) ** 1.5; put(x, at + rng.uniform(0, 0.02), y * 0.3)
-    put(x, d + 0.02, press(0.15, 500, 2600, 0.05, 0.5)); grains(x, 16, d, 0.05, 600, 2400, 0.002, 0.07)
-    return x
+def mud(s):
+    e = s.load(2.4, 0.2)
+    x = weight(s, 58, 0.95, 1.6) + noise(140, 1500, 0.6) * e * 0.62 + noise(700, 3000, 0.6) * s.load(3, 0.3) * 0.13
+    suck = bump(s.off - 0.03, 0.035, 0.03)  # грязь отпускает подошву
+    for f in (420, 760, 1250):
+        x += unit(band(rng.standard_normal(N), f * 0.8, f * 1.3)) * suck * rng.uniform(0.05, 0.16)
+    return x + bubbles(s, 16, 160, 620, 0.012, 0.2) + crumbs(e, 1300, 350, 2000, 0.0028, 2.2, 0.16), 0
 
 
-def water():
-    x = np.zeros(int(LONG * R)); d = roll()
-    put(x, 0.004, thump(72, 0.03, 0.4)); put(x, 0, press(0.3, 500, 6500, 0.012, 0.8)); put(x, d, press(0.3, 700, 7500, 0.05, 0.55))
-    for _ in range(26):
-        q = t(rng.uniform(0.008, 0.03)); f0 = rng.uniform(500, 2400); put(x, abs(rng.normal(0.06, 0.09)), np.sin(2 * np.pi * (f0 * q + f0 * 6 * q**2)) * np.exp(-q / 0.007) * rng.uniform(0.04, 0.2))
-    return x
+def bubbles(s, count, lo, hi, length, power):
+    out = np.zeros(N)
+    for _ in range(count):
+        at = rng.choice([s.heel, s.toe, s.off]) + abs(rng.normal(0, 0.05))
+        d = length * rng.uniform(0.4, 1.6)
+        q = np.arange(int(d * 5 * R)) / R
+        f = lo * (hi / lo) ** rng.random()
+        y = np.sin(2 * np.pi * (f * q + f * rng.uniform(1.5, 7) * q**2)) * np.exp(-q / d) * np.minimum(q / 0.0015, 1) * rng.uniform(0.2, 1) ** 2
+        i = int(at * R)
+        y = y[: max(0, N - i)]
+        out[i : i + len(y)] += y
+    return out * power
 
 
-def ladder():
-    x = np.zeros(int(LONG * R)); base = rng.uniform(0.92, 1.1)
-    put(x, 0.001, modes([f * base for f in (290, 690, 1180, 1960)], 0.07, 0.3)); put(x, 0, press(0.03, 900, 5000, 0.001, 0.8)); put(x, 0.004, thump(92, 0.02, 0.3)); put(x, 0.1, press(0.12, 900, 4200, 0.04, 0.22))
-    return x
+def water(s):
+    e = s.load(3.0, 0.5) + bump(s.heel + 0.05, 0.03, 0.09, 0.4)
+    x = weight(s, 60, 0.6, 1.8) + noise(260, 2400, 0.5) * e * 0.5 + noise(1500, 6500, 0.4) * e * 0.2
+    return x + bubbles(s, 60, 380, 2400, 0.007, 0.3) + crumbs(e, 1500, 1200, 6000, 0.0022, 1.9, 0.14), 0
 
 
-KINDS = [("Ground", ground, 0.105), ("Grass", grass, 0.078), ("Leaves", leaves, 0.09), ("Gravel", gravel, 0.11), ("Stone", stone, 0.095), ("Wood", wood, 0.11), ("Metal", metal, 0.1), ("Mud", mud, 0.1), ("Water", water, 0.11), ("Ladder", ladder, 0.09)]
-track, table, at = [], {}, 0.15
-track.append(np.zeros(int(at * R)))
-for name, make, level in KINDS:
-    marks = []
-    for _ in range(VARIANTS):
-        y = make(); rustle(y, 0.05); fade = np.minimum(1, np.linspace(LONG / 0.08, 0, len(y))); y = y * fade
-        loud = np.sqrt(np.mean(y[: int(0.25 * R)] ** 2)); y = np.tanh(y / loud * level * 1.15) * 0.95
-        marks.append((at, at + LONG)); track += [y, np.zeros(int(0.08 * R))]; at = sum(len(k) for k in track) / R
-    table[name] = marks
-x = np.concatenate(track)
-print("пик", round(np.abs(x).max(), 2), "длина", round(len(x) / R, 1))
-os.makedirs(os.path.join(ROOT, "art", "audio"), exist_ok=True)
-wav = os.path.join(tempfile.gettempdir(), "zone_steps.wav"); sf.write(wav, x, R)
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", "6", os.path.join(ROOT, "art", "audio", "steps.ogg")], check=True)
-with open(os.path.join(ROOT, "ReplicatedStorage", "Zone", "Client", "StepSounds.luau"), "w", encoding="utf-8", newline="\n") as f:
-    f.write("--!strict\n-- Границы шагов в файле Clips.STEPS, секунды. Пишет scripts/audio/steps.py, руками не править.\nreturn {\n")
-    for name, marks in table.items():
-        f.write("\t%s = { %s },\n" % (name, ", ".join("NumberRange.new(%.3f, %.3f)" % m for m in marks)))
-    f.write("} :: { [string]: { NumberRange } }\n")
+def ladder(s):
+    x = noise(700, 5200, 0.4) * s.load(0.8, 0.2) * 0.4 + boot(s, 0.75, 1.25) + weight(s, 90, 0.4, 0.8)
+    x += modes(s.heel, [f * rng.uniform(0.94, 1.06) for f in (236, 371, 588, 905, 1320, 1990)], 0.06, 0.0013, 0.55)
+    return x + crumbs(s.load(1, 0.2), 700, 1500, 5000, 0.001, 2.2, 0.08), 0.6
+
+
+KINDS = [("Ground", ground, 0.1), ("Grass", grass, 0.08), ("Leaves", leaves, 0.09), ("Gravel", gravel, 0.1), ("Stone", stone, 0.095), ("Wood", wood, 0.1), ("Metal", metal, 0.095), ("Mud", mud, 0.095), ("Water", water, 0.1), ("Ladder", ladder, 0.09)]
+ear = butter(2, [170, 6500], "band", fs=R, output="sos")  # громкость сравнивается так, как её слышит ухо
+
+
+def make(kind, run, level):
+    s = Step(run)
+    x, room = kind(s)
+    x = space(x + cloth(0.05 if run else 0.032), room)
+    x = low(sosfilt(butter(2, 38, "high", fs=R, output="sos"), x), 9800, 2)  # уши далеко от земли: самый верх глохнет
+    edge = np.minimum(1, np.arange(N) / 60) * np.minimum(1, (LONG - T) / 0.07)
+    x *= edge
+    heard = sosfilt(ear, x)
+    loud = np.sqrt(np.mean(heard[: int(0.24 * R)] ** 2))
+    return np.tanh(x / loud * level * (1.08 if run else 1)) * 0.95
+
+
+if __name__ == "__main__":
+    track, table, at = [np.zeros(int(0.15 * R))], {}, 0.15
+    for name, kind, level in KINDS:
+        for run, count in ((False, 8), (True, 6)):
+            if name == "Ladder" and run:
+                continue
+            marks = []
+            for _ in range(count):
+                marks.append((at, at + LONG))
+                track += [make(kind, run, level), np.zeros(int(0.08 * R))]
+                at = sum(len(k) for k in track) / R
+            table[name + ("Run" if run else "")] = marks
+    x = np.concatenate(track)
+    print("пик", round(np.abs(x).max(), 2), "длина", round(len(x) / R, 1))
+    os.makedirs(os.path.join(ROOT, "art", "audio"), exist_ok=True)
+    wav = os.path.join(tempfile.gettempdir(), "zone_steps.wav")
+    sf.write(wav, x, R)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", "6", os.path.join(ROOT, "art", "audio", "steps.ogg")], check=True)
+    with open(os.path.join(ROOT, "ReplicatedStorage", "Zone", "Client", "StepSounds.luau"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("--!strict\n-- Границы шагов в файле Clips.STEPS, секунды: ходьба и бег (…Run) отдельно. Пишет scripts/audio/steps.py, руками не править.\nreturn {\n")
+        for name, marks in table.items():
+            f.write("\t%s = {\n%s\t},\n" % (name, "".join("\t\tNumberRange.new(%.3f, %.3f),\n" % m for m in marks)))
+        f.write("} :: { [string]: { NumberRange } }\n")

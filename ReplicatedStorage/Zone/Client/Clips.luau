@@ -16,7 +16,7 @@ local Clips = {
 	ANOMALIES = "105324719231065",
 	ARSENAL = "96755607376832", -- оружие и ранения, границы в ArsenalSounds
 	BATTLE = "107451732332481",
-	STEPS = "114628000913433", -- границы в StepSounds
+	STEPS = "73141180871463", -- границы в StepSounds
 	WHOLE = NumberRange.new(0, 60000), -- весь файл
 	-- имена файлов из VoiceLines
 	FILES = {

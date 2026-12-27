@@ -43,7 +43,8 @@ function Steps.surface(material: Enum.Material): string
 end
 
 -- Случайный кусок, но не тот же, что в прошлый раз.
-local function pick(kind: string): NumberRange
+local function pick(surface: string, running: boolean): NumberRange
+	local kind = if running and Regions[surface .. "Run"] then surface .. "Run" else surface
 	local list = Regions[kind]
 	local i = math.random(#list - 1)
 	if last[kind] and i >= last[kind] then
@@ -63,12 +64,12 @@ function Steps.start()
 		voice.preload(Clips.STEPS)
 	end
 	local turn = 0
-	local function play(kind: string, volume: number)
+	local function play(kind: string, volume: number, running: boolean?)
 		if not audible then
 			return
 		end
 		turn = turn % #own + 1
-		own[turn].play(Clips.STEPS, pick(kind), volume * (0.88 + math.random() * 0.2), pace(kind))
+		own[turn].play(Clips.STEPS, pick(kind, running == true), volume * (0.88 + math.random() * 0.2), pace(kind))
 	end
 
 	local stood = M.Grass -- последняя опора: в прыжке движок сообщает Air
@@ -119,8 +120,8 @@ function Steps.start()
 				if air > 0.18 then -- на ступенях движок тоже «падает», это не прыжок
 					local loud = math.clamp(0.3 + air * 0.6, 0.3, 0.95)
 					local kind = under(h)
-					play(kind, loud)
-					task.delay(0.055, play, kind, loud * 0.7)
+					play(kind, loud, true)
+					task.delay(0.055, play, kind, loud * 0.7, true)
 				end
 			end
 		end)
@@ -163,7 +164,7 @@ function Steps.start()
 		if beat and moving and h.FloorMaterial ~= M.Air then
 			local v = root.AssemblyLinearVelocity
 			if v.X * v.X + v.Z * v.Z > 2 then -- упёрся в стену: ноги стоят
-				play(under(h), LOUD[gait])
+				play(under(h), LOUD[gait], gait == "Run")
 			end
 		end
 	end
@@ -201,7 +202,7 @@ function Steps.other(root: BasePart, floor: number, distance: number, running: b
 	end
 	spot.part.Position = hit.Position
 	local kind = Steps.surface(hit.Material)
-	spot.voice.play(Clips.STEPS, pick(kind), if running then 0.85 else 0.5, pace(kind))
+	spot.voice.play(Clips.STEPS, pick(kind, running), if running then 0.85 else 0.5, pace(kind))
 end
 
 return Steps

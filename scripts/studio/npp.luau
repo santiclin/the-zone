@@ -176,7 +176,7 @@ end
 for _, z in { -1396, -1432 } do station(A, "Tank", CF(-161, B, z) * yaw(if z == -1396 then 0 else 200), FAR) end
 for i = 0, 4 do station(A, "Silo2", CF(-214, B, -1398 - i * 14.5) * yaw(i * 30), FAR) end
 for i = 0, 10 do
-	if i < 5 or i > 7 then station(G, if i == 3 or i == 9 then "RackBroken" else "Rack", CF(-128 + i * 24, B, -1330), FAR) end
+	if i < 5 or i > 7 then station(G, if i == 4 or i == 9 then "RackBroken" else "Rack", CF(-128 + i * 24, B, -1330), FAR) end
 end
 station(G, "RackDown", CF(-20, B, -1330)) -- у ворот эстакада обрывается вниз, чтобы не закрывать вид на саркофаг
 station(G, "RackDown", CF(52, B, -1330) * yaw(180))
@@ -185,7 +185,7 @@ station(G, "RackBend", CF(-146, B, -1330) * yaw(-90))
 station(G, "Rack", CF(-146, B, -1348) * yaw(90), FAR)
 station(G, "RackDown", CF(-146, B, -1360) * yaw(90))
 for i, q in { { 96, -1410, 0 }, { 112, -1409, 4 }, { 206, -1408, -3 } } do station(G, "Shed", CF(q[1], B, q[2]) * yaw(q[3]), FAR) end
-for _, q in { { -46, -1366, 0 }, { -66.4, -1366, 0 }, { -86.8, -1366, 2 }, { 44, -1372, 0 }, { 64.4, -1372, -3 } } do station(G, "LowWall", CF(q[1], B, q[2]) * yaw(q[3])) end
+for _, q in { { -40, -1366, 0 }, { -66.4, -1366, 0 }, { -86.8, -1366, 2 }, { 44, -1372, 0 }, { 72, -1372, -3 } } do station(G, "LowWall", CF(q[1], B, q[2]) * yaw(q[3])) end
 -- прожекторные мачты: часть ещё горит
 for i, q in { { -30, -1300, 20 }, { 62, -1352, -30 }, { -146, -1300, 60 }, { 142, -1388, 180 }, { -176, -1466, 0 } } do
 	local at = CF(q[1], B, q[2]) * yaw(q[3])
@@ -325,7 +325,7 @@ for _, q in { { 6, -1284, 25 }, { 32, -1278, -14 }, { 33, -1310, 5 } } do
 end
 
 -- 10. Техника и мелочи
-prop(G, "Helicopter", CF(-84, Y - 3, -1348) * yaw(40) * CFrame.Angles(0.06, 0, 0.16), C(84, 88, 74))
+prop(G, "Helicopter", CF(-97, Y - 3, -1351) * yaw(84) * CFrame.Angles(0.06, 0, 0.16), C(84, 88, 74))
 prop(G, "Helicopter", CF(-95, B + 28.6, -1414) * yaw(96) * CFrame.Angles(0, 0, -0.1), C(78, 82, 70), false).Name = "RoofHelicopter"
 prop(G, "APC", CF(52, Y, -1306) * yaw(200), C(80, 86, 68))
 prop(G, "Truck", CF(118, Y, -1346) * yaw(80), C(90, 90, 76))
@@ -345,10 +345,11 @@ end
 
 -- 11. Метки: воронка и тайник ушли с градирни к бакам; номера прежние
 copy(H, "Anomaly_cen_vortex_01", "Anomaly_cen_vortex_02", CF(-222, Y + 2.2, -1374), { AnomalyId = "cen_vortex_02" })
-copy(H, "ArtifactSpawn_cen_vortex_01", "ArtifactSpawn_cen_vortex_02", CF(-218, Y + 2.2, -1370), { SpawnId = "art_cen_vortex_02" })
+copy(H, "ArtifactSpawn_cen_vortex_01", "ArtifactSpawn_cen_vortex_02", CF(-216.5, Y + 2.2, -1368.5), { SpawnId = "art_cen_vortex_02" })
+H.ArtifactSpawn_cen_vortex_01:PivotTo(CF(5.5, Y + 2.2, -1326.5)) -- рука достаёт на 8: взять можно, не входя в воронку
 copy(H, "Loot_cen_stash_core", "Loot_cen_stash_cooling", CF(-164, B + 22.6, -1400) * yaw(30), { ContainerId = "cen_stash_cooling", DisplayName = "Тайник на баке" })
 copy(H, "Loot_prip_lobby_01", "Loot_cen_abk_01", CF(146, Y, -1284), { ContainerId = "cen_abk_01", RegionId = "central_zone", Tier = 5, LootTable = "lab_classified", DisplayName = "Ящик у АБК" })
-copy(H, "Loot_prip_lobby_01", "Loot_cen_heli_01", CF(-66, Y, -1346), { ContainerId = "cen_heli_01", RegionId = "central_zone", Tier = 5, LootTable = "military_armory", DisplayName = "Груз с вертолёта" })
+copy(H, "Loot_prip_lobby_01", "Loot_cen_heli_01", CF(-86, Y, -1340), { ContainerId = "cen_heli_01", RegionId = "central_zone", Tier = 5, LootTable = "military_armory", DisplayName = "Груз с вертолёта" })
 do -- по сварной лестнице бака можно подняться
 	local climb = Instance.new("TrussPart")
 	climb.Name, climb.Anchored, climb.Transparency, climb.CastShadow = "LadderClimb", true, 1, false
@@ -374,6 +375,49 @@ for i = 1, 560 do
 		count += 1
 	end
 	if i % 60 == 0 then task.wait() end
+end
+-- в доте у вертолёта (укрытие от выброса) было темно даже днём
+do
+	local F = fresh(A, "ShelterLamp")
+	local function part(size: Vector3, at: Vector3, color: Color3, mat: Enum.Material)
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+		p.Size, p.CFrame, p.Color, p.Material = size, CF(at), color, mat
+		p.Parent = F
+		return p
+	end
+	local at, iron = V3(-57, Y + 9.9, -1340), C(74, 70, 64)
+	part(V3(0.9, 0.16, 0.9), at + V3(0, 1.42, 0), iron, Enum.Material.CorrodedMetal)
+	part(V3(0.12, 1.1, 0.12), at + V3(0, 0.85, 0), iron, Enum.Material.CorrodedMetal)
+	part(V3(0.8, 0.14, 0.8), at + V3(0, 0.33, 0), iron, Enum.Material.CorrodedMetal)
+	for _, s in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		part(V3(0.06, 0.62, 0.06), at + V3(s[1] * 0.24, 0, s[2] * 0.24), iron, Enum.Material.CorrodedMetal).CastShadow = false
+	end
+	local glass = part(V3(0.34, 0.5, 0.34), at, C(255, 196, 120), Enum.Material.Neon)
+	glass.CastShadow = false
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Brightness, l.Shadows = C(255, 184, 110), 24, 1.6, true
+	l.Parent = glass
+end
+-- фонит сам пролом, а не весь двор: иначе любой бой у ворот кончается смертельной дозой
+do
+	local rad = H.RadZone_CentralCore
+	rad.Size, rad.CFrame = V3(90, 50, 50), CF(0, 48, -1374)
+	rad:SetAttribute("FalloffRadius", 40)
+	rad:SetAttribute("RadPerSec", 40)
+	-- охрана не успевает вернуться, пока игрок внутри реактора: иначе она ждёт его у самого выхода
+	for _, name in { "MutantSpawn_CentralShade", "NpcSpawn_CentralChoir", "NpcSpawn_CentralGate", "NpcSpawn_CentralExo" } do
+		H[name]:SetAttribute("RespawnSeconds", 900)
+	end
+	-- оклик слышно на 80: посты разведены, чтобы у ворот не собиралась вся охрана разом
+	H.NpcSpawn_CentralGate:SetAttribute("Count", 2)
+	H.NpcSpawn_CentralGate:SetAttribute("PatrolRadius", 28)
+	H.NpcSpawn_CentralChoir:PivotTo(CF(-52, Y + 2, -1312))
+	H.NpcSpawn_CentralChoir:SetAttribute("PatrolRadius", 30)
+	H.NpcSpawn_CentralExo:SetAttribute("PatrolRadius", 12)
+	-- пси-поле не достаёт до самого пролома: выйти из реактора и обойти его можно вдоль стены
+	H.Anomaly_cen_psi_01:PivotTo(CF(0, Y + 2.2, -1366))
+	H.ArtifactSpawn_cen_psi_01:PivotTo(CF(4, Y + 2.2, -1363))
 end
 local v = WORLD.WorldMarkers.Region_CentralZone
 v:SetAttribute("DisplayName", "ЧАЭС")

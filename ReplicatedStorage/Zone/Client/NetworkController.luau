@@ -9,7 +9,7 @@ local Factions=require(Shared.Factions)
 local Reward=require(Shared.Reward)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->()}
+export type Effects={hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -195,7 +195,6 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.npc=v.name
 		s.trader=v.traderId
 		s.speaker=v.traderId
-		s.look=""
 		s.attitude=v.attitude
 		s.greeting=v.greeting
 		s.choices=v.choices
@@ -238,7 +237,6 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.npc=v.name
 		s.trader=""
 		s.speaker=v.giverId
-		s.look=v.look or ""
 		s.attitude=""
 		s.greeting=v.greeting
 		s.choices=v.choices
@@ -380,6 +378,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.WarSync).OnClientEvent:Connect(war)
 	Net.event(E.TraderOpen).OnClientEvent:Connect(trader)
 	Net.event(E.DialogOpen).OnClientEvent:Connect(dialog)
+	Net.event(E.Phrase).OnClientEvent:Connect(effects.phrase)
 	Net.event(E.LootOpen).OnClientEvent:Connect(function(v:T.LootView)
 		if current()~="" then return end -- пока шёл ответ, открыли другое окно
 		loot(v)

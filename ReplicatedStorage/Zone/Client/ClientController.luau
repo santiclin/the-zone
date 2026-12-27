@@ -24,6 +24,7 @@ local Light=require(script.Parent.LightController)
 local Rain=require(script.Parent.RainController)
 local Anomalies=require(script.Parent.AnomalyController)
 local Voice=require(script.Parent.VoiceController)
+local Phrases=require(script.Parent.PhraseController)
 local Beast=require(script.Parent.BeastController)
 local Lamp=require(script.Parent.LampController)
 local Steps=require(script.Parent.StepController)
@@ -184,6 +185,9 @@ local function start(screen:ScreenGui)
 		boom=feedback.boom,
 		slam=feedback.slam,
 		sleep=function(duration:number,hours:number) panels.show(""); hud.sleep(duration,hours) end,
+		phrase=function(who:Instance?,text:string) -- тела на клиенте может уже не быть
+			if who then Phrases.show(who,text,math.max(voice.phrase(who,text),Phrases.seconds(text))) end
+		end,
 		wound=function(model:Model?,position:Vector3,direction:Vector3,headshot:boolean,killed:boolean)
 			if model then
 				actors.hit(model,position,direction,headshot)

@@ -8,6 +8,7 @@ Piper (модели в .tools/voice/models, источники и лицензи
 --only giver_arena озвучивает одного персонажа в свой файл и меняет в VoiceLines.luau только его раздел:
 пересобирать и загружать заново всех ради нового собеседника незачем.
 --lost озвучивает зомбированных.
+--passers озвучивает фразы прохожих в Client/PasserLines.luau.
 --only <кто> --briefs --new озвучивает только реплики без записи, старые файлы не трогает.
 --limit 100 режет запись на файлы не длиннее ста секунд.
 --only giver_arena --briefs озвучивает реплики его заданий из Data/Briefs.luau, остальные строки раздела сохраняются.
@@ -125,7 +126,7 @@ def briefs():
         m = re.match(r'\t\t(\w+) = "(.*)",$', row)
         if m:
             giver, receiver = owner.get(quest, (quest, quest))
-            out.append((receiver if m.group(1) == "thanks" else giver, m.group(2)))
+            out.append((receiver if m.group(1) in ("thanks", "next") else giver, m.group(2)))
     return out
 
 
@@ -238,7 +239,38 @@ def lost(text):
     return head + "\n-- Крики" + tail
 
 
+def passers():
+    """Фразы прохожих (Data/SmallTalk.luau, Data/Guests.luau) двумя голосами бойцов -> Client/PasserLines.luau."""
+    texts = []
+    for path in ("ServerStorage/ZoneServer/Data/SmallTalk.luau", "ServerStorage/ZoneServer/Data/Guests.luau"):
+        for row in luau(path).split("\n"):
+            if row.lstrip().startswith("--") or re.match(r"\t+(id|guest)\w* = ", row) or "require" in row:
+                continue
+            texts += [t for t in re.findall(r'"((?:[^"\\]|\\.)*)"', row) if re.search("[а-я]", t)]
+    texts = list(dict.fromkeys(texts))
+    jobs = [(FIGHTERS[v], t, 0) for v in FIGHTERS for t in texts]
+    with ProcessPoolExecutor(4) as pool:
+        sounds = list(pool.map(say, *zip(*jobs)))
+    keys = [(v, t) for v in FIGHTERS for t in texts]
+    where = {}
+    for v in FIGHTERS:  # каждый голос в своём файле: модерация смотрит их по отдельности
+        where.update(pack([(k, x) for k, x in zip(keys, sounds) if k[0] == v], f"voice_passer_{v}_"))
+    out = ["--!strict", "-- Создано scripts/audio/voices.py --passers, руками не править. Голос, фраза, файл и границы в секундах.",
+           "local lines: { [string]: { [string]: { file: string, from: number, to: number } } } = {"]
+    for v in FIGHTERS:
+        out.append(f"\t{v} = {{")
+        out += [f'\t\t["{t}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},' for (w, t), (f, a, b) in where.items() if w == v]
+        out.append("\t},")
+    out += ["}", "return lines", ""]
+    with open(os.path.join(ROOT, "ReplicatedStorage/Zone/Client/PasserLines.luau"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(out))
+    print("фраз:", len(texts))
+
+
 def main():
+    if "--passers" in sys.argv:
+        passers()
+        return
     talk = lines()
     if "--stress" in sys.argv:
         for who, text in talk + [("trader_yakov", t) for group in BARKS.values() for t in group]:

@@ -22,7 +22,11 @@ CACHE = os.path.join(ROOT, ".tools", "voice", "eleven")
 API = "https://api.elevenlabs.io"
 MODEL = "eleven_multilingual_v2"
 # роль -> (id голоса, устойчивость, похожесть, манера, скорость). Пусто: роль говорит голосом Piper
-VOICES = {}
+VOICES = {
+    "trader_yakov": ("U2swAVvmpE98PJAkPUMP", 0.42, 0.8, 0.35, 1.0),  # Willy Lübke – Rough & Bold, выбрал владелец
+    "giver_wolf": ("Md2pr26aPP0ssVmChwx5", 0.5, 0.8, 0.25, 1.0),  # Nick – Russian male, спокойный и низкий
+    "giver_tower": ("s0DPr6jqEkdIvCvmnlE6", 0.42, 0.8, 0.35, 1.03),  # Pavel – Friendly and Natural
+}
 ROLES = {
     "trader_yakov": dict(gender="male", age="old", ask=["gravelly hoarse", "grumpy", "raspy old"], line="Короче, Меченый. Я тебя спас и в благородство играть не буду. Выполнишь для меня пару заданий, и мы в расчёте."),
     "giver_wolf": dict(gender="male", age="middle_aged", ask=["deep calm", "confident low", "serious"], line="Меченый? Наслышан. Я Волк, присматриваю тут за порядком. На ногах стоишь, уже хорошо."),

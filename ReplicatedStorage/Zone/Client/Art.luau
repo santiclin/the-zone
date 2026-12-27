@@ -9,8 +9,8 @@ local Art={
 	icons=id("118834171309948"),guns=id("86234837242216"),dolls=id("92395183443677"),faces=id("91951093996039"),crowd=id("106232917039389"),camp=id("82651516552477"),
 	logo=id("75532940234588"),road=id("88102196232557"), -- название (scripts/ui/logo.py) и кадр дороги для экрана загрузки
 	-- Снимок местности: общий вид и шесть чётких листов 2×3 (Roblox ужимает картинки крупнее 1024 px).
-	map=id("91065990773498"),
-	sheets={id("86667979387855"),id("71374802187368"),id("135293453652452"),id("122977516475885"),id("110239659999133"),id("119967401702894")},
+	map=id("111436579147435"),
+	sheets={id("86667979387855"),id("71374802187368"),id("135293453652452"),id("121215185902720"),id("110239659999133"),id("95575302994535")},
 }
 local function index(list:string):{[string]:number}
 	local out:{[string]:number}={}
@@ -54,8 +54,8 @@ function Art.doll(image:ImageLabel,armor:string?)
 	set(image,Art.dolls,dolls[armor or ""] or 0,4,V(200,400))
 end
 -- Седьмой портрет (капюшон): собеседник без своего лица.
-function Art.face(image:ImageLabel,speaker:string,look:string?)
-	local name=looks[speaker] or look or ""
+function Art.face(image:ImageLabel,speaker:string)
+	local name=looks[speaker] or ""
 	local own=camp[name]
 	if own then set(image,Art.camp,own,2,V(200,250)) return end
 	local i=crowd[name]

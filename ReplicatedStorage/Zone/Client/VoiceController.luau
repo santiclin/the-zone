@@ -4,6 +4,7 @@
 local Collection = game:GetService("CollectionService")
 local Clips = require(script.Parent.Clips)
 local Lines = require(script.Parent.VoiceLines)
+local Passers = require(script.Parent.PasserLines)
 
 local RANGE = 110 -- дальше голос не слышен
 local rng = Random.new()
@@ -127,21 +128,8 @@ local function new(options: { [string]: boolean })
 		end
 	end)
 
-	local greeted = ""
 	local turn = 0 -- номер реплики: отложенное продолжение прежней молчит
-	-- Обычные люди Зоны записанных реплик не имеют: здороваются голосом, дальше текст.
-	local function greet(who: string)
-		if greeted == who then
-			return
-		end
-		greeted = who
-		for model in mouths do
-			if model:GetAttribute("NpcId") == who then
-				bark(model, "calm", 1, true)
-				return
-			end
-		end
-	end
+	local extras: { [Instance]: Clips.Voice } = setmetatable({}, { __mode = "k" }) :: any -- гости карты без ИИ
 
 	return {
 		-- Реплика собеседника. Озвучены все строки Dialogs и Traders; незнакомый текст молчит.
@@ -164,13 +152,38 @@ local function new(options: { [string]: boolean })
 				end
 			else
 				speech.stop()
-				greet(who)
 			end
 		end,
 		hush = function()
-			greeted = ""
 			turn += 1
 			speech.stop()
+		end,
+		-- Фраза прохожего из его головы. Возвращает длину записи, без записи ноль.
+		phrase = function(who: Instance, text: string): number
+			local head = who:FindFirstChild("Head")
+			local mouth = mouths[who]
+			local seed = string.byte(who.Name, -1) or 0
+			local letter = if mouth then mouth.voice elseif seed % 2 == 0 then "a" else "b"
+			local clip = Passers[letter] and Passers[letter][text]
+			local file = clip and Clips.FILES[clip.file]
+			if not (options.sound and clip and file and head and head:IsA("BasePart")) then
+				return 0
+			end
+			local sound: Clips.Voice
+			if mouth then
+				if not mouth.sound or mouth.head ~= head then
+					mouth.sound = Clips.on(head, RANGE)
+					mouth.head = head
+				end
+				sound = mouth.sound :: Clips.Voice
+				mouth.quietUntil = os.clock() + 12
+			else
+				sound = extras[who] or Clips.on(head, RANGE)
+				extras[who] = sound
+			end
+			crowdUntil = os.clock() + 14
+			sound.play(file, NumberRange.new(clip.from, clip.to), 1.3, if mouth then mouth.pitch else 1)
+			return clip.to - clip.from
 		end,
 		hit = function(model: Instance, killed: boolean)
 			bark(model, if killed then "death" else "hurt", if killed then 1 else 0.75, true)

@@ -11,7 +11,7 @@ export type Brief={about:string,where:string,why:string,danger:string}
 export type Outcome={turn:boolean,title:string,step:string,text:string?,reward:string?,after:string?}
 export type Faction={id:string,name:string,note:string,value:number,attitude:string,color:Color3}
 export type State = {
-	speaker:string, look:string, choices:{{index:number,text:string}},
+	speaker:string, choices:{{index:number,text:string}},
 	weapon:string, recoil:number, -- множитель отдачи от улучшений
 	fitted:{[string]:string}, -- оружие в руках: id предмета и модификации по слотам
 	bolt:string?, bolts:number, grenade:string?, grenades:number,
@@ -35,7 +35,7 @@ local function item(name:string, price:number, kind:string, note:string):Item
 	return {sell=math.floor(price/2),title=name,name=name,price=price,kind=kind,note=note}
 end
 local function new(preview:boolean):State
-	local s:State={speaker="",look="",choices={},weapon="",recoil=1,fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
+	local s:State={speaker="",choices={},weapon="",recoil=1,fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
 		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},tasks={},track="",trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
 		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",points={},quests={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},loot={},lootName="",lootEnds=0,equipped=nil,
 		cash=0, stats={},accepted=false,known=false}

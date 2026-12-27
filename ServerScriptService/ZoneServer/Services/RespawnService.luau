@@ -441,8 +441,18 @@ local function introDone(player: Player)
 	end
 end
 
+-- Обучение у выхода из бункера показано или пропущено.
+local function guideDone(player: Player)
+	local s = PlayerService.ready(player)
+	if s then
+		s.profile.guideSeen = true
+		player:SetAttribute("ZoneGuide", false)
+	end
+end
+
 function RespawnService.init()
 	Net.onEvent("IntroDone", 1, 2, introDone)
+	Net.onEvent("GuideDone", 1, 2, guideDone)
 	Net.onEvent("Respawn", 2, 3, wake)
 	Net.onInvoke("NewGame", newGame)
 	VitalsService.Died:Connect(onDied)

@@ -368,7 +368,8 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `AnomalyImpulse` | `impulse: Vector3` | **клиент обязан** применить импульс к своему `HumanoidRootPart` (`ApplyImpulse`), потому что физикой персонажа владеет клиент |
 | `TraderOpen` | `TraderView` | игрок открыл торговлю |
 | `DialogOpen` | `DialogView` | игрок заговорил с квестодателем |
-| `InteractionClosed` | — | сервер закрыл торговлю или диалог (отошёл, умер) |
+| `LootOpen` | `LootView` | игрок обыскал убитого человека: `{title, endsAt, items: {key, id, count, condition?, upgrades?}}`; `key` 0 — оружие из рук |
+| `InteractionClosed` | — | сервер закрыл торговлю, диалог или обыск (отошёл, умер, тело исчезло или опустело) |
 | `Death` | `DeathInfo` | смерть: причина, время возрождения, позиция тайника |
 | `Respawned` | — | персонаж возродился |
 | `ReloadState` | `reloading, duration` | перезарядка началась или закончилась |
@@ -386,7 +387,8 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `SetSprint` | `sprinting: boolean` | выносливость и перегруз. `WalkSpeed` выставляет **сервер**. `true` поднимает из приседа |
 | `SetCrouch` | `crouching: boolean` | стойку, скорость и прыжок задаёт **сервер**, см. §5.11 |
 | `SetLamp` | `on: boolean` | живой персонаж; ставит атрибут персонажа `ZoneLamp` |
-| `CloseInteraction` | — | — |
+| `CloseInteraction` | — | закрыто окно торговли, диалога или обыска |
+| `GuideDone` | — | обучение прочитано или закрыто |
 | `Respawn` | — | мёртвый персонаж, не раньше `DeathInfo.respawnAt`: очнуться у костра. Без ответа игрока сервер делает это сам через `Config.Death.ChoiceTime` |
 
 Клиент рисует выстрел сразу (трассер, звук, отдача), а хитмаркер берёт только из `HitConfirm`. `shotId` — монотонный счётчик клиента.
@@ -403,6 +405,9 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `UnequipItem` | `slot` | — |
 | `MoveItem` | `uid, slot: number` | — (если слот занят, предметы меняются местами) |
 | `DropItem` | `uid, count?` | — (на земле появляется `Zone_Stash`) |
+| `LootTake` | `key, itemId, count?` | новый `LootView`; без данных — тело опустело |
+| `LootTakeAll` | — | то же |
+| `LootPut` | `uid, count?` | то же; надетое и ключевые вещи не кладутся |
 | `SplitStack` | `uid, count` | `{ uid = newUid }` |
 | `UnloadWeapon` | `weaponUid` | — (патроны из магазина возвращаются в рюкзак) |
 | `LoadWeapon` | `weaponUid, ammoId` | — (зарядить ствол из рюкзака, занимает `reloadTime`) |
@@ -559,3 +564,4 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 - `ThrowItem` получает `Camera.CFrame.LookVector`; подъём дуги добавляет сервер.
 - Полоса «Сверчок» показывает `ZoneArtifactSignal`, писк учащается с 1.4 до 0.15 с.
 - Демо включается только атрибутом `Preview` у `ClientController` в Studio.
+- **Обыск и обучение (2026-12-27)**: событие `LootOpen`, функции `LootTake`, `LootTakeAll`, `LootPut` — окно обыска только для людей (`createStash{menu=true}`); мутанты, ящики и выброшенные вещи работают как раньше. Событие клиента `GuideDone`, поле профиля `guideSeen`, атрибут игрока `ZoneGuide: boolean` — обучение ещё не показано. В старых сохранениях поля нет, поэтому обучение покажется один раз.

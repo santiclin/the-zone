@@ -128,6 +128,7 @@ local function loadGame(player: Player, kind: any)
 	local ok, err = (pcall :: any)(function()
 		local profile = Profile.open(slot, Quests.get, os.time())
 		profile.saves = saves
+		profile.guideSeen = profile.guideSeen or s.profile.guideSeen -- прочитанное второй раз не показывать
 		LootService.rewind(slot.at)
 		AIService.clearBodies(slot.at)
 		if slot.hour then

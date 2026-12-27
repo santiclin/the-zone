@@ -234,6 +234,7 @@ export type ProfileData = {
 	reputation: { [string]: number },
 	respawnPoint: string?,
 	introSeen: boolean, -- вступление показано, игра начата
+	guideSeen: boolean?, -- обучение у выхода из бункера показано
 	playTime: number,
 	deaths: number,
 	kills: { [string]: number },
@@ -381,6 +382,21 @@ export type DialogView = {
 	questOffers: { QuestView },
 	questTurnIns: { string },
 	questActive: { QuestView }, -- взятые здесь и ещё не сделанные: о них можно переспросить
+}
+
+-- Вещи убитого. key 0 — оружие из рук, дальше номер в списке; с id он уходит обратно в LootTake.
+export type LootItem = {
+	key: number,
+	id: string,
+	count: number,
+	condition: number?,
+	upgrades: { [string]: number }?,
+}
+
+export type LootView = {
+	title: string,
+	endsAt: number, -- workspace:GetServerTimeNow(), когда тело исчезнет
+	items: { LootItem },
 }
 
 export type WorldEventPhase = "Calm" | "Warning" | "Active" | "Aftermath"

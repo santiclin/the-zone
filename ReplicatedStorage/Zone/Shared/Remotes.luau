@@ -25,7 +25,8 @@ Remotes.ServerEvents = {
 	AnomalyImpulse = "AnomalyImpulse", -- (impulse: Vector3) клиент применяет к своему HumanoidRootPart
 	TraderOpen = "TraderOpen", -- (TraderView)
 	DialogOpen = "DialogOpen", -- (DialogView)
-	InteractionClosed = "InteractionClosed", -- () торговля/диалог закрыты сервером (отошёл, умер)
+	LootOpen = "LootOpen", -- (LootView) игрок обыскивает убитого человека
+	InteractionClosed = "InteractionClosed", -- () торговля/диалог/обыск закрыты сервером (отошёл, умер, тело исчезло)
 	NpcHit = "NpcHit", -- (model: Model, position: Vector3, direction: Vector3, headshot: boolean, killed: boolean) в NPC попали: кровь, рывок, вскрик
 	Explosion = "Explosion", -- (position: Vector3, radius: number) вспышка и звук взрыва
 	Slam = "Slam", -- (position: Vector3, radius: number) бегемот ударил ногой по земле: пыль, толчок, гул
@@ -48,7 +49,8 @@ Remotes.ClientEvents = {
 	ThrowItem = "ThrowItem", -- (itemId: string, direction: Vector3) болт или граната из рюкзака
 	Respawn = "Respawn", -- () очнуться у костра после смерти, не раньше DeathInfo.respawnAt
 	IntroDone = "IntroDone", -- () вступление показано или пропущено
-	CloseInteraction = "CloseInteraction", -- () игрок закрыл окно торговли/диалога
+	GuideDone = "GuideDone", -- () обучение прочитано или пропущено
+	CloseInteraction = "CloseInteraction", -- () игрок закрыл окно торговли/диалога/обыска
 }
 
 -- Клиент -> сервер (RemoteFunction, InvokeServer). Ответ: ActionResult.
@@ -59,6 +61,9 @@ Remotes.Functions = {
 	UnequipItem = "UnequipItem", -- (slot: EquipSlot)
 	MoveItem = "MoveItem", -- (uid: string, slot: number) перемещение/обмен в сетке рюкзака
 	DropItem = "DropItem", -- (uid: string, count: number?)
+	LootTake = "LootTake", -- (key: number, itemId: string, count: number?) взять вещь убитого -> LootView
+	LootTakeAll = "LootTakeAll", -- () -> LootView
+	LootPut = "LootPut", -- (uid: string, count: number?) положить свою вещь к убитому -> LootView
 	SplitStack = "SplitStack", -- (uid: string, count: number)
 	AttachMod = "AttachMod", -- (weaponUid: string, modUid: string)
 	DetachMod = "DetachMod", -- (weaponUid: string, slot: ModSlot)

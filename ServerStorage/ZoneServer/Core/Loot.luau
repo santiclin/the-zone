@@ -60,6 +60,20 @@ function Loot.carried(rng: () -> number, id: string, magazine: number, ammo: str
 	}
 end
 
+-- Положить вещь к остальным: простые предметы ложатся в свою стопку, вещи с состоянием — отдельно.
+function Loot.put(drops: { LootDrop }, drop: LootDrop)
+	local plain = drop.condition == nil and drop.mods == nil and drop.upgrades == nil and drop.loaded == nil
+	if plain then
+		for _, d in drops do
+			if d.id == drop.id and d.condition == nil and d.mods == nil and d.upgrades == nil and d.loaded == nil then
+				d.count += drop.count
+				return
+			end
+		end
+	end
+	table.insert(drops, drop)
+end
+
 function Loot.pick(rng: () -> number, entries: { LootEntry }): LootEntry?
 	local total = 0
 	for _, e in entries do

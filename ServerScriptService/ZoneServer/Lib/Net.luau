@@ -83,6 +83,11 @@ function Net.onEvent(name: string, rate: number, burst: number, handler: (Player
 	end)
 end
 
+-- Второй слушатель события, у которого уже есть onEvent с ограничением частоты. Только для дешёвых обработчиков.
+function Net.listen(name: string, handler: (Player) -> ())
+	Remotes.event(name).OnServerEvent:Connect(handler)
+end
+
 -- RemoteFunction. Обработчик возвращает ActionResult; ошибки превращаются в INTERNAL.
 function Net.onInvoke(name: string, handler: (Player, ...any) -> ActionResult)
 	Remotes.func(name).OnServerInvoke = function(player: Player, ...: any): ActionResult

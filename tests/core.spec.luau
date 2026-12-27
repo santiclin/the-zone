@@ -227,6 +227,17 @@ return function(H)
 				expect(d.loadedAmmo).toBe("ammo_9x18")
 			end
 		end)
+		it("things left on a body stack only when they are alike", function()
+			local drops =
+				{ { id = "ammo_9x18", count = 10 }, { id = "pistol_vektor", count = 1, condition = 0.5, loaded = 3 } }
+			Loot.put(drops, { id = "ammo_9x18", count = 5 })
+			expect(#drops).toBe(2)
+			expect(drops[1].count).toBe(15)
+			Loot.put(drops, { id = "pistol_vektor", count = 1, condition = 0.5 })
+			expect(#drops).toBe(3)
+			Loot.put(drops, { id = "med_bandage", count = 2 })
+			expect(drops[4].count).toBe(2)
+		end)
 		it("condition ranges respected", function()
 			local tbl = {
 				rolls = { 20, 20 },
@@ -409,6 +420,9 @@ return function(H)
 			expect(again.inventory.money).toBe(p.inventory.money)
 			expect(again.createdAt).toBe(5)
 			expect(again.introSeen).toBe(false)
+			expect(again.guideSeen).toBe(false)
+			p.guideSeen = true
+			expect(Profile.sanitize(p, Quests.get, 9).guideSeen).toBe(true)
 			expect(Profile.sanitize({ playTime = 7 }, Quests.get, 1).introSeen).toBe(true)
 			local fresh = Profile.sanitize("garbage", Quests.get, 9)
 			expect(fresh.createdAt).toBe(9)

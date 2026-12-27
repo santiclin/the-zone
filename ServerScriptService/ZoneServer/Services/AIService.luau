@@ -725,6 +725,7 @@ local function die(npc: Npc, killer: Player?)
 			adornee = npc.root,
 			label = npc.name,
 			lifetime = A.CorpseLifetime,
+			menu = npc.archetype.kind ~= "Mutant",
 		})
 	end
 	task.delay(A.CorpseLifetime, function()

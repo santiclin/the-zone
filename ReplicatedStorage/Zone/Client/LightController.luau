@@ -344,6 +344,20 @@ end
 
 local UP={Vector3.new(0,1,0),Vector3.new(.7,1,0),Vector3.new(-.7,1,0),Vector3.new(0,1,.7),Vector3.new(0,1,-.7)}
 
+-- Сцена меню и вступления ставит свой свет и свой час. Функция зовётся каждый кадр: вид, погода, час и добавка к яркости.
+type Stage=()->(Look,Weather,number,number)
+local stage:Stage?=nil
+local realHour:number?=nil
+function Light.stage(fn:Stage?)
+	stage=fn
+	if not fn and realHour then
+		Lighting.ClockTime=realHour
+		realHour=nil
+	end
+end
+function Light.mix(a:Look,b:Look,t:number):Look return mixLook(a,b,t) end
+function Light.storm():Weather return WEATHER.HeavyStorm end
+
 function Light.start(zone:Instance)
 	local assets=zone:WaitForChild("WorldAssets",30)
 	local state=assets and assets:WaitForChild("WorldState",30)
@@ -382,6 +396,18 @@ function Light.start(zone:Instance)
 		if not camera then return end
 		local now=os.clock()
 		local eye=camera.CFrame.Position
+		if stage then
+			local scene,sky,hour,extra=stage()
+			-- часы ведёт сервер: его значение запоминается и вернётся, когда сцена кончится
+			if math.abs(Lighting.ClockTime-hour)>.001 then
+				realHour=Lighting.ClockTime
+				Lighting.ClockTime=hour
+			end
+			Light.apply(scene,sky,0)
+			Lighting.ExposureCompensation=scene.exposure+extra
+			fresh,nextLook,nextRoof=true,0,0
+			return
+		end
 		if now>=nextRoof then
 			nextRoof=now+.25
 			local hits=0

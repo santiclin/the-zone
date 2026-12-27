@@ -53,7 +53,7 @@ local function start(screen:ScreenGui)
 	-- Preview is opt-in. A slow server must never open the demo inventory.
 	local s=Data.new(Run:IsStudio() and script:GetAttribute("Preview")==true)
 	local hud=Hud.new(root,s)
-	local cinema=Cinema.new(root)
+	local cinema=Cinema.new(root,s.options)
 	local music=Music.new()
 	local feedback=Feedback.new()
 	local scope=Scope.new()
@@ -109,7 +109,8 @@ local function start(screen:ScreenGui)
 	-- Pages opened from the title keep its camera flight behind them.
 	local nested:{[string]:boolean}={Settings=true,Save=true,Controls=true,NewGame=true}
 	local panels=Panel.new(root,s,click,voice,function(page:string)
-		if page=="Main" then cinema.title()
+		if page=="Loading" then task.defer(cinema.prepare)
+		elseif page=="Main" then cinema.title()
 		elseif page=="Intro" then
 			cinema.intro(function()
 				s.send("IntroDone")
@@ -458,7 +459,7 @@ local function start(screen:ScreenGui)
 	local function mood():Music.Mood
 		local scene=cinema.mode()
 		local page=panels.current()
-		if scene=="intro" then return "intro" end
+		if scene=="intro" then return if cinema.part()=="road" then "intro" else "none" end
 		if scene=="title" or page=="Loading" then return "title" end
 		if page=="Death" or page=="Ending" then return "none" end
 		if s.eventPhase=="Warning" or s.eventPhase=="Active" then return "storm" end
@@ -509,6 +510,8 @@ local function start(screen:ScreenGui)
 		local h=humanoid
 		if not cam then return end
 		local scene=cinema.update(dt,cam)
+		local shown=not menu and not cinema.waking() -- пока герой открывает глаза, приборов не видно
+		if hud.root.Visible~=shown then hud.root.Visible=shown end
 		music.update(dt,s.options.sound and s.options.music)
 		local active=not menu and h~=nil and h.Health>0
 		local reduced=Gui.ReducedMotionEnabled or not s.options.bob
@@ -586,7 +589,7 @@ local function start(screen:ScreenGui)
 		lamp.update(cam,dt)
 		hud.hold(interaction.hold())
 		gun.update(cam,dt,{
-			active=active and s.equipped~=nil,aim=aim,phase=phase,travel=travel,sprint=pace and moving,
+			active=active and s.equipped~=nil and not cinema.waking(),aim=aim,phase=phase,travel=travel,sprint=pace and moving,
 			crouch=crouch,reduced=reduced,ammo=if s.magazine then s.loaded or 0 else 1,
 		},s.weapon,s.fitted)
 		scope.update(if active and gun.scoped() then aim else 0)

@@ -9,6 +9,9 @@ local HEIGHT=24
 local SPEED=78
 
 local Rain={}
+local held:string?=nil
+-- Сцена меню задаёт дождь сама; nil возвращает погоду сервера.
+function Rain.hold(kind:string?) held=kind end
 
 function Rain.start(zone:Instance)
 	local assets=zone:WaitForChild("WorldAssets",30)
@@ -52,7 +55,8 @@ function Rain.start(zone:Instance)
 		local camera=workspace.CurrentCamera
 		if not camera then return end
 		local name=state:GetAttribute("WeatherState")
-		local kind=if type(name)=="string" then name else ""
+		local kind=held or (if type(name)=="string" then name else "")
+		if held then rate=RATE[kind] or 0 end
 		rate+=((RATE[kind] or 0)-rate)*(1-math.exp(-dt*.5))
 		local eye=camera.CFrame.Position
 		local now=os.clock()
@@ -66,7 +70,7 @@ function Rain.start(zone:Instance)
 		end
 		if not falling then return end
 		local ahead=camera.CFrame.LookVector*Vector3.new(1,0,1)
-		sky.CFrame=CFrame.new(eye+ahead*18+Vector3.new(0,HEIGHT,0))
+		sky.CFrame=CFrame.new(eye+ahead*(if held then 27 else 18)+Vector3.new(0,HEIGHT,0))
 	end)
 end
 

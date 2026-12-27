@@ -6,7 +6,7 @@ type Deck={player:AudioPlayer,level:number,target:number,rate:number,volume:numb
 -- Sources and licences: ASSETS.md. Volumes even out the measured loudness of the tracks.
 local lists:{[string]:{Track}}={
 	title={{id="1839442125",volume=.44}},
-	intro={{id="80867441655554",volume=.9}},
+	intro={{id="80867441655554",volume=.4}},
 	calm={{id="9042042428",volume=.42},{id="1838828659",volume=.18},{id="1843820494",volume=.2}},
 	night={{id="9114228148",volume=.8},{id="1843732610",volume=.09},{id="1843958781",volume=.18}},
 	under={{id="9112795583",volume=.5},{id="1836968810",volume=.22}},

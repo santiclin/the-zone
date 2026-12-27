@@ -1,72 +1,59 @@
 --!strict
--- Главное меню: стойка радиостанции с названием, строками и осциллографом.
+-- Главное меню: название и строки прямо поверх ночной дороги. Место названия общее с экраном загрузки и первым
+-- кадром (ReplicatedFirst/ZoneLoading), поэтому при входе оно стоит на месте, а меняется только картинка за ним.
 local W=require(script.Parent.Widgets)
 local Art=require(script.Parent.Art)
-local Run=game:GetService("RunService")
+local Tween=game:GetService("TweenService")
 local UIS=game:GetService("UserInputService")
 local U=UDim2.new
 local O=UDim2.fromOffset
 local rgb=Color3.fromRGB
 export type Entry={text:string,fn:()->(),off:boolean?}
-local BARS=64
+
+-- Прямоугольник названия на экране: x, y, ширина, высота. Те же числа стоят в Curtain.client.luau.
+local function place(size:Vector2):(number,number,number,number)
+	local h=math.clamp(math.min(size.Y*.27,size.X*.8/2.56),70,420)
+	return math.floor(math.max(12,size.X*.045)),math.floor(size.Y*.07),math.floor(h*2.56),math.floor(h)
+end
+local function shade(parent:Instance)
+	local f=W.frame(parent,"Shade",O(-100,-100),U(.62,100,1,200),Color3.new()) -- covers the top bar too
+	local g=Instance.new("UIGradient")
+	g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.18),NumberSequenceKeypoint.new(.45,.5),NumberSequenceKeypoint.new(1,1)})
+	g.Parent=f
+end
+
 local function new(parent:Frame,click:()->())
 	local view=W.box(parent,"Title",U(),U(1,0,1,0))
 	view.Visible=false
-	local shade=W.frame(view,"Shade",O(-100,-100),U(.75,100,1,200),Color3.new()) -- covers the top bar too
-	local gradient=Instance.new("UIGradient")
-	gradient.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.05),NumberSequenceKeypoint.new(.5,.45),NumberSequenceKeypoint.new(1,1)})
-	gradient.Parent=shade
-	local dirt=W.image(view,"Dirt",Art.grunge,O(-100,-100),U(1,200,1,200))
-	dirt.ImageTransparency=.35
-	local rack=W.box(view,"Rack",U(),U())
-	local scale=Instance.new("UIScale")
-	scale.Parent=rack
-	local bars:{Frame}={}
-	local noise=0
+	shade(view)
+	local body=W.box(view,"Body",U(),U(1,0,1,0))
 	local picked=1
+	local fresh=true
+	view:GetPropertyChangedSignal("Visible"):Connect(function() if view.Visible then fresh=true end end)
 	local function draw(entries:{Entry},message:string)
 		local size=view.AbsoluteSize
 		if size.X<1 or size.Y<1 then return end
-		rack:ClearAllChildren()
-		scale=Instance.new("UIScale")
-		scale.Parent=rack
-		table.clear(bars)
-		local flat=size.Y<480 -- телефон боком: название и строки рядом
-		local row=if flat then 40 else 46
-		local listH=#entries*row+24
-		local w,h=if flat then 640 else 400,if flat then math.max(listH+56,270) else 178+listH+118
-		local k=math.clamp(math.min((size.Y-16)/h,(size.X-16)/w),.6,1.6)
-		if not flat then k=math.min(k,math.max(1,size.Y/900)) end
-		scale.Scale=k
-		rack.Size=O(w,h)
-		rack.Position=if size.X<620 or flat then O((size.X-w*k)/2,(size.Y-h*k)/2) else O(math.floor(size.X*.055),(size.Y-h*k)/2)
-		W.plate(rack,U(),U(1,0,1,0))
-		local nameW=if flat then 270 else w-56
-		local name=W.label(rack,"THE ZONE",O(28,if flat then 34 else 30),O(nameW,72),if flat then 56 else 68,rgb(226,214,176),W.head)
-		name.TextWrapped=false
-		name.TextStrokeColor3=rgb(12,12,10)
-		name.TextStrokeTransparency=.2
-		local worn=Instance.new("UIGradient")
-		worn.Rotation=78
-		worn.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,rgb(255,246,214)),ColorSequenceKeypoint.new(.55,rgb(226,190,120)),ColorSequenceKeypoint.new(1,rgb(140,84,44))})
-		worn.Parent=name
-		W.glyph(rack,"radiation",O(28+nameW-50,if flat then 46 else 44),44,rgb(196,150,70)).ImageTransparency=.25
-		local sub=W.strip(rack,O(26,if flat then 110 else 108),O(nameW+4,34))
-		W.label(sub,"ТИХИЙ СИГНАЛ",O(12,0),O(200,34),17,W.brass,W.head)
-		W.label(sub,"146.520",O(nameW-88,0),O(82,34),15,W.sage,W.mono).TextXAlignment=Enum.TextXAlignment.Right
-		local lx,ly=if flat then 316 else 24,if flat then 28 else 154
-		local lw=if flat then w-lx-24 else w-48
-		local well=W.recess(rack,O(lx,ly),O(lw,listH))
-		local list=W.box(well,"Lines",O(12,12),O(lw-24,listH-24))
+		local entering=fresh and view.Visible
+		if entering then fresh=false end
+		body:ClearAllChildren()
+		local x,y,w,h=place(size)
+		W.image(body,"Logo",Art.logo,O(x,y),O(w,h))
+		local k=math.clamp(size.Y/720,.62,1.9)
+		local left=x+w*.04
+		local from=math.max(y+h+26*k,size.Y*.44)
+		local row=math.min(52*k,(size.Y*.9-from)/math.max(1,#entries))
+		local px=math.floor(math.min(31*k,row*.64))
+		local wide=math.min(430*k,size.X-left-12)
+		local list=W.box(body,"Lines",O(left,from),O(wide,row*#entries))
 		list.SelectionGroup=true
 		picked=math.clamp(picked,1,math.max(1,#entries))
 		if entries[picked] and entries[picked].off then picked=1 end
 		local first:TextButton?=nil
-		local paint:{()->()}={}
+		local paint:{(boolean)->()}={}
 		local function over(i:number)
-			if picked~=i then noise=1 end
+			if picked==i then return end
 			picked=i
-			for _,fn in paint do fn() end
+			for _,fn in paint do fn(true) end
 		end
 		for i,entry in entries do
 			local b=Instance.new("TextButton")
@@ -74,25 +61,48 @@ local function new(parent:Frame,click:()->())
 			b.Text=""
 			b.AutoButtonColor=false
 			b.BorderSizePixel=0
-			b.BackgroundColor3=rgb(214,150,60)
+			b.BackgroundColor3=rgb(226,150,62)
 			b.BackgroundTransparency=1
 			b.Position=O(0,(i-1)*row)
-			b.Size=U(1,0,0,row-2)
+			b.Size=U(1,0,0,row-4)
 			b.Active=not entry.off
 			b.Selectable=not entry.off
 			b.Parent=list
 			local fade=Instance.new("UIGradient")
-			fade.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(1,1)})
+			fade.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.85,1),NumberSequenceKeypoint.new(1,1)})
 			fade.Parent=b
-			local lamp=W.frame(b,"Lamp",U(0,2,.5,-7),O(4,14),W.brass)
-			local caption=W.label(b,entry.text,O(18,0),U(1,-24,1,0),if flat then 20 else 23,W.paper,W.head)
-			if i<#entries then W.frame(b,"Rule",U(0,0,1,0),U(1,0,0,1),W.key).BackgroundTransparency=.6 end
-			table.insert(paint,function()
+			local lamp=W.frame(b,"Lamp",O(0,0),U(0,math.ceil(3*k),1,0),W.brass)
+			local caption=W.label(b,entry.text,O(14*k,0),U(1,-14*k,1,0),px,W.paper,W.head)
+			caption.TextWrapped=false
+			caption.TextStrokeColor3=rgb(6,7,9)
+			table.insert(paint,function(smooth:boolean)
 				local on=i==picked and not entry.off
-				b.BackgroundTransparency=if on then .62 else 1
+				local goal={
+					TextColor3=if entry.off then W.dim elseif on then rgb(255,206,122) else rgb(206,202,186),
+					TextTransparency=0,TextStrokeTransparency=.65,Position=O((if on then 22 else 14)*k,0),
+				}
+				local rest={BackgroundTransparency=if on then .72 else 1}
 				lamp.Visible=on
-				caption.TextColor3=if entry.off then W.dim elseif on then rgb(255,232,180) else W.paper
+				if smooth then
+					Tween:Create(caption,TweenInfo.new(.14),goal):Play()
+					Tween:Create(b,TweenInfo.new(.14),rest):Play()
+				else
+					local target=caption :: any
+					for key,value in goal do target[key]=value end
+					b.BackgroundTransparency=rest.BackgroundTransparency
+				end
 			end)
+			if entering then
+				-- строки проступают одна за другой, пока открывается сцена
+				lamp.Visible=false
+				caption.TextTransparency=1
+				caption.TextStrokeTransparency=1
+				caption.TextColor3=rgb(206,202,186)
+				caption.Position=O(-6*k,0)
+				task.delay(.7+i*.12,function() if b.Parent then paint[i](true) end end)
+			else
+				paint[i](false)
+			end
 			if not entry.off then
 				b.MouseEnter:Connect(function() over(i) end)
 				b.SelectionGained:Connect(function() over(i) end)
@@ -100,30 +110,11 @@ local function new(parent:Frame,click:()->())
 				first=first or b
 			end
 		end
-		for _,fn in paint do fn() end
-		local sy=if flat then 152 else ly+listH+8
-		local sw=if flat then nameW+4 else w-48
-		local scope=W.recess(rack,O(if flat then 26 else 24,sy),O(sw,if flat then h-sy-52 else 58))
-		for i=1,BARS do
-			local bar=W.frame(scope,"Bar",U(0,12+(i-1)*(sw-24)/BARS,.5,0),O(2,2),rgb(136,190,104))
-			bar.AnchorPoint=Vector2.new(0,.5)
-			bar.BackgroundTransparency=.25
-			bars[i]=bar
-		end
-		local status=W.label(rack,message,O(30,h-46),O(if flat then nameW else w-60,24),14,W.dim)
+		local status=W.label(body,message,O(left+14*k,size.Y-40*k),O(math.min(size.X*.6,size.X-left-20),24*k),math.floor(15*k),rgb(158,156,140))
+		status.Name="Status"
 		status.TextTruncate=Enum.TextTruncate.AtEnd
 		if UIS.PreferredInput==Enum.PreferredInput.Gamepad and first then W.gui.SelectedObject=first end
 	end
-	Run.Heartbeat:Connect(function(dt:number)
-		if not view.Visible or not parent.Visible then return end
-		noise=math.max(0,noise-dt*1.8)
-		local t=os.clock()
-		for i,bar in bars do
-			local calm=math.abs(math.sin(i*.42+t*1.7)*math.sin(i*.13-t*.6))*(.35+.12*picked)
-			local hiss=math.abs(math.noise(i*.9,t*14))*1.6
-			bar.Size=O(2,2+30*math.clamp(calm*(1-noise)+hiss*noise,0,1))
-		end
-	end)
 	return {view=view,draw=draw}
 end
-return {new=new}
+return {new=new,place=place,shade=shade}

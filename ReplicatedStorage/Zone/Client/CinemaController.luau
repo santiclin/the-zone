@@ -1,76 +1,142 @@
 --!strict
--- Camera flights behind the title menu and the opening scene of a new game.
+-- Фон главного меню и вступление новой игры: дорога смерти, грузовик, удар молнии, потом чёрный экран с голосом Пидоровича.
+-- Картинка идёт по времени звука, поэтому молния и субтитры не расходятся с записью (scripts/audio/intro.py).
 local W=require(script.Parent.Widgets)
+local Road=require(script.Parent.RoadScene)
+local Clips=require(script.Parent.Clips)
+local Lines=require(script.Parent.IntroLines)
 local U=UDim2.new
 local V=Vector3.new
-type Shot={from:Vector3,to:Vector3,look:Vector3,lookTo:Vector3,fov:number,seconds:number}
-type Beat={shot:number?,text:string,seconds:number}
-local shots:{Shot}={
-	{from=V(-2,46,78),to=V(-2,40,46),look=V(-4,18,-60),lookTo=V(-2,18,-90),fov=52,seconds=26},
-	{from=V(18,40,-268),to=V(4,36,-278),look=V(-20,26,-340),lookTo=V(-34,26,-340),fov=56,seconds=26},
-	{from=V(-9,18.5,27),to=V(-5,17,23),look=V(6,14,12),lookTo=V(5,14,12),fov=50,seconds=22},
+local STORM=NumberRange.new(0,24)
+local THUNDER:{[string]:{at:number,wait:number,volume:number}}={ -- границы в scripts/audio/intro.py
+	near={at=24.5,wait=.12,volume=1},
+	roll={at=38.5,wait=1.1,volume=.85},
+	far={at=45.5,wait=2.2,volume=.75},
 }
-local beats:{Beat}={
-	{text="Северный периметр. Из тетради путевого обходчика.",seconds=4.5},
-	{shot=2,text="Эту землю закрыли на три месяца. Потом про неё перестали спрашивать.",seconds=8},
-	{shot=2,text="Станции замолчали одна за другой. В эфире остался один тихий сигнал, и люди пошли на звук.",seconds=9},
-	{shot=1,text="Кто повернул назад, осел у костров. Их зовут бродягами.",seconds=8},
-	{shot=3,text="Вы перешли насыпь ночью. В кармане листок с одним именем: Пидорович.",seconds=8},
-	{text="До лагеря вы не дошли двести шагов. Старый обходчик нашёл вас у путей.",seconds=6},
-	{text="«Живой? Ну, значит, повезло. Вставай, разговор есть».",seconds=5},
-}
-local function new(root:Frame)
+local HAUL_FLASH={.25,11.1,21.9} -- отсветы грозы сквозь закрытые веки
+local LOAD=6 -- сколько ждать звук, прежде чем начать без него
+-- Веки при пробуждении: время и насколько открыты.
+local LIDS={{0,0},{.5,0},{1,.3},{1.45,.04},{2.4,.62},{3.2,1}}
+local WAKE=3.2
+
+local function eyes(t:number):number
+	for i=2,#LIDS do
+		local a,b=LIDS[i-1],LIDS[i]
+		if t<b[1] then
+			local k=(t-a[1])/(b[1]-a[1])
+			return a[2]+(b[2]-a[2])*k*k*(3-2*k)
+		end
+	end
+	return 1
+end
+
+local function new(root:Frame,options:{[string]:boolean})
 	local layer=W.frame(root,"Cinema",U(),U(1,0,1,0),W.ink)
 	layer.BackgroundTransparency=1
 	layer.Visible=false
 	local black=W.frame(layer,"Fade",U(0,-100,0,-100),U(1,200,1,200),Color3.new()) -- covers the top bar too
-	local top=W.frame(layer,"BarTop",U(0,-100,0,-100),U(1,200,.06,100),Color3.new())
-	local bottom=W.frame(layer,"BarBottom",U(0,-100,.88,0),U(1,200,.12,100),Color3.new())
-	local caption=W.label(layer,"",U(.5,0,.86,0),U(.86,0,0,96),22,W.paper)
+	local top=W.frame(layer,"BarTop",U(0,-100,0,-100),U(1,200,.03,100),Color3.new())
+	local bottom=W.frame(layer,"BarBottom",U(0,-100,1,100),U(1,200,.12,100),Color3.new())
+	bottom.AnchorPoint=Vector2.new(0,1)
+	local caption=W.label(layer,"",U(.5,0,.965,0),U(.86,0,0,110),24,W.paper,Enum.Font.RobotoCondensed)
+	caption.Name="Subtitle"
 	caption.AnchorPoint=Vector2.new(.5,1)
 	caption.TextXAlignment=Enum.TextXAlignment.Center
 	caption.TextYAlignment=Enum.TextYAlignment.Bottom
-	caption.TextStrokeTransparency=.55
 	local width=Instance.new("UISizeConstraint")
-	width.MaxSize=Vector2.new(760,96)
+	width.MaxSize=Vector2.new(920,110)
 	width.Parent=caption
+	local who=W.label(layer,"ПИДОРОВИЧ",U(.5,0,.5,-70),U(0,300,0,24),15,W.brass,W.head)
+	who.AnchorPoint=Vector2.new(.5,1)
+	who.TextXAlignment=Enum.TextXAlignment.Center
 	local grade=Instance.new("ColorCorrectionEffect")
 	grade.Name="ZoneCinema"
 	grade.Enabled=false
 	grade.Parent=game:GetService("Lighting")
+	local blur=Instance.new("BlurEffect")
+	blur.Name="ZoneWake"
+	blur.Size=0
+	blur.Enabled=false
+	blur.Parent=game:GetService("Lighting")
+
+	local storm,thunder,truck,tale,rescue=Clips.flat(),Clips.flat(),Clips.flat(),Clips.flat(),Clips.flat()
 	local mode=""
+	local part="" -- вступление: "wait", "road", "haul"
 	local clock=0
-	local index=1
 	local dark=1
+	local waking=false
+	local scene:Road.Scene?=nil
 	local finish:(()->())?=nil
+	local rolls:{{at:number,kind:string}}={}
+	local loud=false -- звучит ли сейчас ливень меню
+	local lastSize=0
+
+	local function stage():Road.Scene?
+		if scene then return scene end
+		local assets=game:GetService("ReplicatedStorage"):FindFirstChild("Zone")
+		local kit=assets and assets:FindFirstChild("WorldAssets")
+		if kit and kit:FindFirstChild("Road") then scene=Road.new(kit) end
+		return scene
+	end
+	local function clear()
+		if scene then scene.destroy(); scene=nil end
+	end
+	local function hush()
+		for _,v in {storm,thunder,truck,tale,rescue} do v.stop() end
+		loud=false
+		table.clear(rolls)
+	end
 	local function complete()
 		local done=finish
 		finish=nil
 		if done then done() end
 	end
-	local skip=W.button(layer,"Пропустить",U(1,-16,1,-12),U(0,124,0,44),complete)
+	local skip=W.button(layer,"Пропустить",U(1,-16,1,-8),U(0,124,0,38),complete)
 	skip.AnchorPoint=Vector2.new(1,1)
+	local function bars(on:boolean)
+		top.Visible,bottom.Visible=on,on
+		top.Size,bottom.Size=U(1,200,.03,100),U(1,200,.12,100) -- сверху ещё полоса Roblox
+	end
 	local function begin(kind:string)
 		mode=kind
 		clock=0
-		index=1
 		dark=1
+		waking=false
+		black.BackgroundColor3=Color3.new()
+		black.BackgroundTransparency=0
+		blur.Enabled=false
 		caption.Text=""
-		caption.TextTransparency=1
+		who.Visible=false
 		layer.Visible=true
 		local intro=kind=="intro"
-		top.Visible,bottom.Visible,skip.Visible=intro,intro,intro
-		grade.Saturation=if intro then -.45 else -.2
-		grade.Contrast=if intro then .14 else .06
+		bars(intro)
+		skip.Visible=intro
+		grade.Saturation=if intro then -.18 else -.1
+		grade.Contrast=if intro then .1 else .05
 		grade.Enabled=true
+		stage()
+	end
+	-- Готовит сцену и звук, пока игрок смотрит на экран загрузки.
+	local function prepare()
+		stage()
+		storm.preload(Clips.INTRO_STORM)
+		thunder.preload(Clips.INTRO_STORM)
+		truck.preload(Clips.INTRO_TRUCK)
 	end
 	local function title()
 		if mode=="title" then return end
 		finish=nil
+		hush()
 		begin("title")
+		tale.preload(Clips.INTRO_ROAD)
+		rescue.preload(Clips.INTRO_HAUL)
 	end
 	local function intro(done:()->())
+		hush()
 		begin("intro")
+		part="wait"
+		tale.preload(Clips.INTRO_ROAD)
+		rescue.preload(Clips.INTRO_HAUL)
 		finish=done
 	end
 	-- Hands the camera back to the player, looking where the character looks.
@@ -86,70 +152,172 @@ local function new(root:Frame)
 			end
 			cam.CameraType=Enum.CameraType.Custom
 		end
+		waking=mode=="intro"
+		hush()
+		clear()
 		finish=nil
 		mode="out"
+		part=""
+		clock=0
 		dark=1
+		black.BackgroundColor3=Color3.new()
+		black.BackgroundTransparency=if waking then 1 else 0
 		caption.Text=""
+		who.Visible=false
+		skip.Visible=false
 		grade.Enabled=false
-		top.Visible,bottom.Visible,skip.Visible=false,false,false
+		bars(waking)
+		if waking then
+			top.Size,bottom.Size=U(1,200,.5,100),U(1,200,.5,100)
+			blur.Size=26
+			blur.Enabled=true
+		end
 	end
-	local function fly(cam:Camera,shot:Shot,t:number)
-		local a=math.clamp(t/shot.seconds,0,1)
+	local function look(cam:Camera,at:CFrame)
 		cam.CameraType=Enum.CameraType.Scriptable
-		cam.CFrame=CFrame.lookAt(shot.from:Lerp(shot.to,a),shot.look:Lerp(shot.lookTo,a))
-		cam.Focus=cam.CFrame
+		cam.CFrame=at
+		cam.Focus=at
 	end
+	local function speak(list:{Lines.Line},t:number,middle:boolean)
+		local line:Lines.Line?=nil
+		for _,l in list do
+			if t>=l.from-.15 and t<l.to+.55 then line=l end
+		end
+		local view=layer.AbsoluteSize
+		local size=math.round(math.clamp(view.Y/720,.75,1.8)*(if middle then 29 else 25))
+		if size~=lastSize then
+			lastSize=size
+			caption.TextSize=size
+			who.TextSize=math.round(size*.62)
+		end
+		caption.Position=if middle then U(.5,0,.5,55) else U(.5,0,.965,0)
+		if not line then
+			caption.Text=""
+			who.Visible=false
+			return
+		end
+		if caption.Text~=line.text then caption.Text=line.text end
+		local open=math.clamp(math.min((t-line.from+.15)/.25,(line.to+.55-t)/.4),0,1)
+		caption.TextTransparency=1-open
+		caption.TextStrokeTransparency=1-.6*open
+		who.Visible=middle
+		who.TextTransparency=1-open
+		who.Position=U(.5,0,.5,55-caption.TextBounds.Y-8)
+	end
+	-- Часы сцены идут ровно и подтягиваются к звуку; без звука идут сами.
+	local function tick(dt:number,voice:Clips.Voice,length:number)
+		clock+=dt
+		local heard=voice.time()
+		if heard and heard>0 and heard<length then
+			local gap=heard-clock
+			clock+=if math.abs(gap)>.5 then gap else gap*math.min(1,dt*3)
+		end
+	end
+	local function play(voice:Clips.Voice,asset:string,length:number)
+		if options.sound then voice.play(asset,NumberRange.new(0,length),1) end
+	end
+
 	-- Returns the field of view while a scene is on, nil when the player owns the camera.
 	local function update(dt:number,cam:Camera):number?
 		if mode=="" then return nil end
-		clock+=dt
 		if mode=="out" then
+			clock+=dt
+			if waking then
+				local open=eyes(clock)
+				top.Size,bottom.Size=U(1,200,.5*(1-open),100*(1-open)),U(1,200,.5*(1-open),100*(1-open))
+				blur.Size=26*(1-math.clamp(clock/WAKE,0,1))
+				if clock>=WAKE then
+					waking=false
+					blur.Enabled=false
+					mode=""
+					layer.Visible=false
+				end
+				return nil
+			end
 			dark=math.max(0,dark-dt/1.6)
 			black.BackgroundTransparency=1-dark
 			if dark==0 then mode=""; layer.Visible=false end
 			return nil
 		end
-		local shot:Shot?=nil
-		local length=0
-		local intoShot=clock
+		local now=if mode=="title" or part=="wait" then stage() else scene
 		if mode=="title" then
-			shot=shots[index]
-			length=shots[index].seconds
-		else
-			local beat=beats[index]
-			length=beat.seconds
-			if beat.shot then
-				shot=shots[beat.shot]
-				local before=beats[index-1]
-				if before and before.shot==beat.shot then intoShot+=before.seconds end
+			if options.sound~=loud then
+				loud=options.sound
+				if loud then storm.play(Clips.INTRO_STORM,STORM,0,1,true) else storm.stop(); thunder.stop(); truck.stop() end
 			end
-			if caption.Text~=beat.text then caption.Text=beat.text end
-			caption.TextTransparency=1-math.clamp(math.min((clock-.5)/.8,(length-clock)/.7),0,1)
-			caption.TextStrokeTransparency=.55+.45*caption.TextTransparency
+			if not now or not now.ready() then
+				look(cam,CFrame.new(0,1300,5200))
+				return 50
+			end
+			clock+=dt
+			dark=math.max(0,dark-dt/1.4)
+			black.BackgroundTransparency=1-dark
+			storm.volume(.55*(1-dark))
+			local at,fov,cue=now.title(dt,false)
+			if cue=="truck" then
+				if loud then truck.play(Clips.INTRO_TRUCK,NumberRange.new(0,14),.8) end
+			elseif cue and THUNDER[cue] then
+				table.insert(rolls,{at=clock+THUNDER[cue].wait,kind=cue})
+			end
+			for i=#rolls,1,-1 do
+				if clock>=rolls[i].at then
+					local roll=THUNDER[rolls[i].kind]
+					table.remove(rolls,i)
+					if loud then thunder.play(Clips.INTRO_STORM,NumberRange.new(roll.at,roll.at+6.5),roll.volume) end
+				end
+			end
+			look(cam,at)
+			return fov
 		end
-		if shot then fly(cam,shot,intoShot) end
-		-- Fade only where the picture changes.
-		local entering,leaving=true,true
-		if mode=="intro" then
-			local before,after=beats[index-1],beats[index+1]
-			entering=before==nil or before.shot~=beats[index].shot
-			leaving=after==nil or after.shot~=beats[index].shot
+		if part=="wait" then
+			clock+=dt
+			look(cam,CFrame.new(0,1300,5200))
+			local heard=not options.sound or tale.ready()
+			if (now==nil or now.ready()) and (heard or clock>LOAD) then
+				part="road"
+				clock=0
+				play(tale,Clips.INTRO_ROAD,Lines.roadEnd)
+			end
+			return 50
 		end
-		local open=1
-		if entering then open=math.min(open,clock/1.2) end
-		if leaving then open=math.min(open,(length-clock)/1.2) end
-		dark=if shot then 1-math.clamp(open,0,1) else 1
-		black.BackgroundTransparency=1-dark
-		if clock>=length then
-			clock=0
-			if mode=="title" then index=index%#shots+1
-			elseif index<#beats then index+=1
-			else complete() end
+		if part=="road" then
+			tick(dt,tale,Lines.roadEnd)
+			speak(Lines.road,clock,false)
+			if clock<Lines.strike+.16 and now then
+				local at,fov=now.road(clock)
+				look(cam,at)
+				local white=clock>=Lines.strike
+				black.BackgroundColor3=if white then Color3.fromRGB(236,242,255) else Color3.new()
+				black.BackgroundTransparency=if white then 0 else math.clamp((clock-1.9)/1.6,0,1)
+				return fov
+			end
+			black.BackgroundColor3=Color3.new()
+			black.BackgroundTransparency=0
+			bars(false)
+			clear()
+			if clock>=Lines.roadEnd-.05 then
+				part="haul"
+				clock=0
+				tale.stop()
+				play(rescue,Clips.INTRO_HAUL,Lines.haulEnd)
+			end
+			return 50
 		end
-		return if shot then shot.fov else 60
+		tick(dt,rescue,Lines.haulEnd)
+		speak(Lines.haul,clock,true)
+		local glow=0
+		for _,at in HAUL_FLASH do
+			local t=clock-at
+			if t>=0 and t<1 then glow=math.max(glow,if t<.07 then 1 elseif t<.14 then .3 else math.exp(-(t-.14)*5)) end
+		end
+		black.BackgroundColor3=Color3.new(.10*glow,.11*glow,.135*glow)
+		if clock>=Lines.haulEnd-.05 then complete() end
+		return 50
 	end
-	return {title=title,intro=intro,stop=stop,update=update,
-		skip=function() if mode=="intro" and clock+index>1.6 then complete() end end,
+	return {prepare=prepare,title=title,intro=intro,stop=stop,update=update,
+		skip=function() if mode=="intro" and (part~="wait" or clock>1) then complete() end end,
+		part=function():string return part end,
+		waking=function():boolean return waking end,
 		mode=function():string return mode end}
 end
-return {new=new,beats=beats,shots=shots}
+return {new=new}

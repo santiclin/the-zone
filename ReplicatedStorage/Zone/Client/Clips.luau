@@ -10,6 +10,8 @@ export type Voice = {
 	preload: (asset: string) -> (),
 	volume: (number) -> (),
 	busy: () -> boolean,
+	ready: () -> boolean, -- файл загружен
+	time: () -> number?, -- секунда файла, пока он звучит
 }
 
 local Clips = {
@@ -17,6 +19,11 @@ local Clips = {
 	ARSENAL = "96755607376832", -- оружие и ранения, границы в ArsenalSounds
 	BATTLE = "107451732332481",
 	STEPS = "120048169155860", -- границы в StepSounds
+	-- меню и вступление (scripts/audio/intro.py)
+	INTRO_ROAD = "113337306891097",
+	INTRO_HAUL = "82868910532259",
+	INTRO_STORM = "80508912264690",
+	INTRO_TRUCK = "72904570538300",
 	WHOLE = NumberRange.new(0, 60000), -- весь файл
 	-- имена файлов из VoiceLines. Файла здесь нет — реплика идёт текстом (часть рассказов отклонила модерация, см. ASSETS.md)
 	FILES = {
@@ -50,6 +57,8 @@ local Clips = {
 		voice_giver_arena_quest_1 = "126923361603702",
 		voice_trader_garrison_quest_1 = "96988146746131",
 		voice_trader_skadovsk_quest_1 = "132074444125588",
+		voice_trader_yakov_new_1_1 = "91570350801614",
+		voice_trader_yakov_new_2_1 = "73107844117184",
 		voice_trader_yakov_quest_1 = "126684006887108",
 		voice_trader_yakov_quest_2 = "71774326114002",
 	} :: { [string]: string },
@@ -87,6 +96,12 @@ local function make(player: AudioPlayer): Voice
 		end,
 		busy = function()
 			return os.clock() < untilAt
+		end,
+		ready = function()
+			return player.IsReady
+		end,
+		time = function()
+			return if player.IsPlaying then player.TimePosition else nil
 		end,
 	}
 end

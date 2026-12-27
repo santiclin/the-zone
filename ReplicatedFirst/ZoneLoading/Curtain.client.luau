@@ -1,9 +1,12 @@
 --!strict
--- Первый кадр игры: тёмный экран с названием, пока грузятся модули интерфейса. Убирает его Boot.client.luau,
--- когда готова страница «Loading» (PanelController): вид и место надписей у них одинаковые.
+-- Первый кадр игры: ночная дорога и название, пока грузятся модули интерфейса. Убирает его Boot.client.luau,
+-- когда готова страница «Loading» (PanelController): картинка и место названия у них одинаковые (TitleScreen.place).
 local First = game:GetService("ReplicatedFirst")
+local Tween = game:GetService("TweenService")
 local player = game:GetService("Players").LocalPlayer
-local GRUNGE = "rbxassetid://99448988985436" -- тот же снимок, что Art.grunge: сам Art ещё не загружен
+-- те же картинки, что Art.road и Art.logo: сам Art ещё не загружен
+local ROAD = "rbxassetid://88102196232557"
+local LOGO = "rbxassetid://75532940234588"
 local GIVE_UP = 60
 
 local screen = Instance.new("ScreenGui")
@@ -15,49 +18,48 @@ screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 local veil = Instance.new("Frame")
 veil.Position = UDim2.fromOffset(-100, -100)
 veil.Size = UDim2.new(1, 200, 1, 200)
-veil.BackgroundColor3 = Color3.fromRGB(17, 20, 17)
+veil.BackgroundColor3 = Color3.fromRGB(10, 12, 15)
 veil.BorderSizePixel = 0
 veil.Parent = screen
 
-local dirt = Instance.new("ImageLabel")
-dirt.Size = UDim2.fromScale(1, 1)
-dirt.BackgroundTransparency = 1
-dirt.Image = GRUNGE
-dirt.ImageTransparency = 0.1
-dirt.Parent = veil
-
-local panel = Instance.new("Frame")
-panel.BackgroundTransparency = 1
-panel.Parent = screen
-local scale = Instance.new("UIScale")
-scale.Parent = panel
-
-local function label(text: string, height: number, px: number, color: Color3): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.Oswald
-	l.Text = text
-	l.TextSize = px
-	l.TextColor3 = color
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.Size = UDim2.fromOffset(420, height)
-	l.Parent = panel
-	return l
+local function picture(parent: Instance, image: string): ImageLabel
+	local i = Instance.new("ImageLabel")
+	i.BackgroundTransparency = 1
+	i.Image = image
+	i.Parent = parent
+	return i
 end
-local name = label("THE ZONE", 80, 72, Color3.fromRGB(220, 190, 130))
-local sub = label("ТИХИЙ СИГНАЛ", 24, 18, Color3.fromRGB(148, 146, 124))
+local road = picture(veil, ROAD)
+road.Size = UDim2.fromScale(1, 1)
+road.ScaleType = Enum.ScaleType.Crop
+local shade = Instance.new("Frame")
+shade.Position = UDim2.fromOffset(-100, -100)
+shade.Size = UDim2.new(0.62, 100, 1, 200)
+shade.BackgroundColor3 = Color3.new()
+shade.BorderSizePixel = 0
+shade.Parent = screen
+local gradient = Instance.new("UIGradient")
+gradient.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.18),
+	NumberSequenceKeypoint.new(0.45, 0.5),
+	NumberSequenceKeypoint.new(1, 1),
+})
+gradient.Parent = shade
+local logo = picture(screen, LOGO)
 
 local function place()
 	local view = screen.AbsoluteSize
 	if view.X < 1 or view.Y < 1 then
 		return
 	end
-	scale.Scale = math.clamp(math.min(view.X / 760, view.Y / 520), 0.62, 1.5)
-	local size = view / scale.Scale
-	panel.Size = UDim2.fromOffset(size.X, size.Y)
-	local left = math.max(24, size.X * 0.08)
-	name.Position = UDim2.fromOffset(left, size.Y * 0.5 - 90)
-	sub.Position = UDim2.fromOffset(left + 4, size.Y * 0.5 - 14)
+	local height = math.clamp(math.min(view.Y * 0.27, view.X * 0.8 / 2.56), 70, 420)
+	logo.Position = UDim2.fromOffset(math.floor(math.max(12, view.X * 0.045)), math.floor(view.Y * 0.07))
+	logo.Size = UDim2.fromOffset(math.floor(height * 2.56), math.floor(height))
+end
+-- проступает из темноты, а не вспыхивает
+for _, image in { road, logo } do
+	image.ImageTransparency = 1
+	Tween:Create(image, TweenInfo.new(0.7), { ImageTransparency = 0 }):Play()
 end
 screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 screen.Parent = player:WaitForChild("PlayerGui")

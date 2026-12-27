@@ -345,20 +345,24 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		local size=cover.AbsoluteSize/scale.Scale
 		panel.Size=O(size.X,size.Y)
 		if page=="Loading" then
-			W.image(panel,"Dirt",Art.grunge,O(-100,-100),U(1,200,1,200)).ImageTransparency=.1
-			local left=math.max(24,size.X*.08)
-			local name=W.label(panel,"THE ZONE",O(left,size.Y*.5-90),O(420,80),72,Color3.fromRGB(220,190,130),W.head)
-			name.TextWrapped=false
-			W.label(panel,"ТИХИЙ СИГНАЛ",O(left+4,size.Y*.5-14),O(360,24),18,W.dim,W.head)
+			local view=cover.AbsoluteSize
+			local k=scale.Scale
+			local back=W.image(panel,"Road",Art.road,O(-100,-100),U(1,200,1,200))
+			back.ScaleType=Enum.ScaleType.Crop
+			Title.shade(panel)
+			local x,y,w,h=Title.place(view)
+			W.image(panel,"Logo",Art.logo,O(x/k,y/k),O(w/k,h/k))
+			local left=(x+w*.04)/k
+			local from=math.max(y+h+26,view.Y*.62)/k
 			local ready=0
 			for i,step in steps() do
 				if step.done then ready+=1 end
-				local y=size.Y*.5+36+(i-1)*24
-				W.frame(panel,"Lamp",O(left+4,y+8),O(8,8),if step.done then W.sage else W.key)
-				W.label(panel,step.text,O(left+24,y),O(size.X-left-40,24),16,if step.done then W.paper else W.dim)
+				local row=from+18+(i-1)*24
+				W.frame(panel,"Lamp",O(left,row+8),O(7,7),if step.done then W.brass else W.key)
+				W.label(panel,step.text,O(left+20,row),O(size.X-left-30,24),16,if step.done then W.paper else W.dim)
 			end
-			W.bar(panel,O(left+4,size.Y*.5+20),O(math.min(360,size.X-left*2),5),W.brass)(ready/3)
-			if os.clock()-opened>20 then W.label(panel,"Сервер отвечает дольше обычного. Подключение продолжается.",O(left+4,size.Y*.5+114),O(size.X-left-24,40),14,W.brass) end
+			W.bar(panel,O(left,from),O(math.min(360,size.X-left*2),3),W.brass)(ready/3)
+			if os.clock()-opened>20 then W.label(panel,"Сервер отвечает дольше обычного. Подключение продолжается.",O(left,from+96),O(size.X-left-24,40),14,W.brass) end
 			return
 		end
 		W.image(panel,"Dirt",Art.grunge,O(-100,-100),U(1,200,1,200)).ImageColor3=Color3.fromRGB(150,70,54)

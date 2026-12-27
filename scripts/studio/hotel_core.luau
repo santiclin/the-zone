@@ -1,4 +1,4 @@
--- Верхние этажи гостиницы «Полесье» пустые: сквозь окна было видно небо за домом. Тёмная сердцевина это закрывает.
+-- Верхние этажи гостиницы «Полісся» пустые: сквозь окна было видно небо за домом. Тёмная сердцевина это закрывает.
 -- Запуск: Edit, можно повторять (после pripyat.luau нужен снова).
 local hotel = workspace.ZoneWorld.Regions.ResidentialDistrict.Architecture.Town:FindFirstChild("Hotel", true)
 local old = hotel:FindFirstChild("DarkCore")

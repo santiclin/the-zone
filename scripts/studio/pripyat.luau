@@ -115,7 +115,7 @@ do
 	furn(I, "Bed", c * CF(24, 1.7, 3) * yaw(80))
 	furn(I, "Rubble", c * CF(-22, 1.7, 3), { solid = false })
 	copy(H, "Loot_prip_lobby_01", "Loot_prip_hotel_01", c * CF(31, 1.7, -8), { ContainerId = "prip_hotel_01", DisplayName = "Чемодан постояльца" })
-	mark(H, "Zone_BlowoutShelter", "Shelter_Hotel", c * CF(0, 6.5, 0), V3(70, 11, 22), { ShelterId = "shelter_res_hotel", RegionId = "residential_district", DisplayName = "Гостиница «Полесье»" })
+	mark(H, "Zone_BlowoutShelter", "Shelter_Hotel", c * CF(0, 6.5, 0), V3(70, 11, 22), { ShelterId = "shelter_res_hotel", RegionId = "residential_district", DisplayName = "Гостиница «Полісся»" })
 end
 task.wait()
 

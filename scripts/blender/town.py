@@ -214,7 +214,7 @@ if PART == "city":
     for z in (30.9, 34.6): bar(k("CorrodedMetal"), (-34, -D / 2 - 5, z), (34, -D / 2 - 5, z), .22)
     letters(k, "Metal", "ЭНЕРГЕТИК", (0, -D / 2 - 5.4, 30.6), 5.4, .7, 62); k.done()
 
-    # гостиница «Полесье»
+    # гостиница «Полісся»
     rng = random.Random(31); k = K("Hotel"); W, D, F, H = 72, 24, 7, 8.4; T = 12 + F * H + 11; f, bk, l, r = walls(k, W, D, T); n = 12; b = W / n
     for i in range(n):
         for q in range(F):

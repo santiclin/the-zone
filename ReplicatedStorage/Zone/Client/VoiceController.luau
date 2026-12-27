@@ -127,6 +127,21 @@ local function new(options: { [string]: boolean })
 		end
 	end)
 
+	local greeted = ""
+	-- Обычные люди Зоны записанных реплик не имеют: здороваются голосом, дальше текст.
+	local function greet(who: string)
+		if greeted == who then
+			return
+		end
+		greeted = who
+		for model in mouths do
+			if model:GetAttribute("NpcId") == who then
+				bark(model, "calm", 1, true)
+				return
+			end
+		end
+	end
+
 	return {
 		-- Реплика собеседника. Озвучены все строки Dialogs и Traders; незнакомый текст молчит.
 		say = function(who: string, text: string)
@@ -135,9 +150,13 @@ local function new(options: { [string]: boolean })
 				speech.play(Clips.FILES[clip.file], NumberRange.new(clip.from, clip.to), 1)
 			else
 				speech.stop()
+				greet(who)
 			end
 		end,
-		hush = speech.stop,
+		hush = function()
+			greeted = ""
+			speech.stop()
+		end,
 		hit = function(model: Instance, killed: boolean)
 			bark(model, if killed then "death" else "hurt", if killed then 1 else 0.75, true)
 		end,

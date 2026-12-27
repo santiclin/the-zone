@@ -16,6 +16,7 @@ export type Ctx={
 	draw:()->(),
 	show:(string)->(),
 	choose:(string,number)->(),
+	menu:(number,InputObject)->(), -- действия с предметом рядом с курсором
 	asked:(string)->boolean, -- ждём ли подтверждения этого действия
 	ask:(string)->(),
 	scroll:(Instance,string,UDim2,UDim2)->ScrollingFrame,

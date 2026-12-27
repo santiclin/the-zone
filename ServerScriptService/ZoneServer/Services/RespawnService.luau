@@ -34,6 +34,9 @@ type Session = PlayerService.Session
 
 local RespawnService = {}
 
+-- Игрок отдохнул у костра: SaveService обновляет автосохранение.
+RespawnService.rested = function(_s: Session) end
+
 local D = Config.Death
 local FALLBACK = CFrame.new(0, 10, 0)
 
@@ -121,6 +124,8 @@ local CAUSE_TEXT: { [string]: string } = {
 	Emission = "выброс",
 }
 
+local wakeAt: { [Player]: number } = {} -- раньше этого у костра не очнуться
+
 local function onDied(s: Session, cause: string, killer: string?, position: Vector3)
 	local inv = s.profile.inventory
 	s.profile.deaths += 1
@@ -173,12 +178,21 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 		.. (if killer then " (" .. killer .. ")" else "")
 	PlayerService.notify(s.player, "Danger", text, D.RespawnDelay)
 
-	task.delay(D.RespawnDelay, function()
-		if s.player.Parent == nil or PlayerService.get(s.player) ~= s then
-			return
+	-- дальше решает игрок: загрузиться или очнуться у костра. Если он молчит, выбирается костёр
+	local life = s.life
+	wakeAt[s.player] = os.clock() + D.RespawnDelay
+	task.delay(D.ChoiceTime, function()
+		if s.dead and s.life == life and s.player.Parent ~= nil and PlayerService.get(s.player) == s then
+			RespawnService.respawn(s)
 		end
-		RespawnService.respawn(s)
 	end)
+end
+
+local function wake(player: Player)
+	local s = PlayerService.get(player)
+	if s and s.loaded and s.dead and os.clock() >= (wakeAt[player] or 0) then
+		RespawnService.respawn(s)
+	end
 end
 
 -- Рюкзак остался на месте смерти. С пустым пистолетом за ним не дойти, поэтому
@@ -211,6 +225,7 @@ local function lendKit(s: Session)
 end
 
 function RespawnService.respawn(s: Session)
+	s.life += 1
 	local st = s.profile.stats
 	st.health = D.RespawnHealth
 	st.food = math.max(st.food, D.RespawnMinFoodWater)
@@ -284,6 +299,7 @@ local function sleep(s: Session, pos: Vector3, hours: number)
 	if PlayerService.alive(player) ~= s then
 		return
 	end
+	RespawnService.rested(s)
 	local saved = PlayerService.save(s, false)
 	PlayerService.notify(player, "Success", if saved then "Утро. Игра сохранена" else "Утро")
 end
@@ -310,6 +326,7 @@ local function rest(player: Player, campfire: Instance)
 	local here = campSpawn(s, pos)
 	VitalsService.heal(s, 15)
 	s.profile.stats.stamina = Config.Survival.MaxStamina
+	RespawnService.rested(s)
 	PlayerService.notify(
 		player,
 		"Success",
@@ -381,7 +398,7 @@ local function usePortal(player: Player, portal: Instance)
 	PlayerService.notify(player, "Warning", "Проход завален")
 end
 
--- ============================================================ меню сохранений
+-- ============================================================ новая игра
 
 local menuCooldown: { [Player]: number } = {}
 
@@ -394,20 +411,6 @@ local function menuReady(player: Player): boolean
 	return true
 end
 
-local function saveGame(player: Player)
-	local s = PlayerService.ready(player)
-	if s == nil then
-		return Net.fail("NOT_READY", "Загрузка профиля…")
-	end
-	if not menuReady(player) then
-		return Net.fail("RATE_LIMITED", "Подождите несколько секунд")
-	end
-	if not PlayerService.save(s, false) then
-		return Net.fail("SAVE_FAILED", "Сохранить не удалось. Попробуйте позже")
-	end
-	return Net.ok(nil, "Сохранено")
-end
-
 local function newGame(player: Player)
 	local s = PlayerService.alive(player)
 	if s == nil then
@@ -418,7 +421,6 @@ local function newGame(player: Player)
 	end
 	PlayerService.resetProfile(s)
 	restCooldown[player] = nil
-	player:SetAttribute("ZoneEnding", "")
 	PlayerService.spawnCharacter(s, RespawnService.spawnPoint(s))
 	PlayerService.save(s, false)
 	return Net.ok(nil, "Новая игра начата")
@@ -433,12 +435,15 @@ local function introDone(player: Player)
 		end
 		s.profile.introSeen = true
 		player:SetAttribute("ZoneNewGame", false)
+		if s.profile.saves == nil then
+			RespawnService.rested(s) -- начало игры: вернуться должно быть куда
+		end
 	end
 end
 
 function RespawnService.init()
 	Net.onEvent("IntroDone", 1, 2, introDone)
-	Net.onInvoke("SaveGame", saveGame)
+	Net.onEvent("Respawn", 2, 3, wake)
 	Net.onInvoke("NewGame", newGame)
 	VitalsService.Died:Connect(onDied)
 	PlayerService.Loaded:Connect(function(s)
@@ -446,6 +451,7 @@ function RespawnService.init()
 	end)
 	PlayerService.Removing:Connect(function(s)
 		restCooldown[s.player] = nil
+		wakeAt[s.player] = nil
 		warnedAt[s.player] = nil
 		menuCooldown[s.player] = nil
 	end)

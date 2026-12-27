@@ -79,6 +79,10 @@ local migrations: { [number]: (any) -> any } = {
 	[3] = function(raw)
 		return raw
 	end,
+	-- 4 → 5: необязательные saves, nests и boxes
+	[4] = function(raw)
+		return raw
+	end,
 }
 
 -- Прежние id архетипов в счётчике убийств.
@@ -107,6 +111,70 @@ function Profile.migrate(raw: any): any
 		raw.version = v
 	end
 	return raw
+end
+
+-- Числа по строковым ключам: живые в логовах, остаток времени у ящиков.
+local function numbers(raw: any, most: number, limit: number): { [string]: number }?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local out: { [string]: number } = {}
+	local n = 0
+	for k, v in raw do
+		if type(k) == "string" and #k <= 80 and type(v) == "number" and v == v and n < limit then
+			out[k] = math.clamp(math.floor(v), 0, most)
+			n += 1
+		end
+	end
+	return out
+end
+
+Profile.Slots = { "manual", "auto" }
+
+-- Слепки проверяются только снаружи: сам профиль внутри чистится при загрузке.
+local function slots(raw: any): { [string]: Types.SaveSlot }?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local out: { [string]: Types.SaveSlot } = {}
+	for _, kind in Profile.Slots do
+		local r = raw[kind]
+		if type(r) == "table" and type(r.at) == "number" and type(r.data) == "table" then
+			local pos: { number }? = nil
+			if type(r.pos) == "table" then
+				local x, y, z = r.pos[1], r.pos[2], r.pos[3]
+				if type(x) == "number" and type(y) == "number" and type(z) == "number" and x + y + z == x + y + z then
+					pos = { x, y, z }
+				end
+			end
+			out[kind] = {
+				at = r.at,
+				place = if type(r.place) == "string" then r.place else nil,
+				pos = pos,
+				hour = if type(r.hour) == "number" then math.clamp(r.hour, 0, 24) else nil,
+				data = r.data,
+			}
+		end
+	end
+	return if next(out) then out else nil
+end
+
+local function copy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for k, v in value do
+		out[k] = copy(v)
+	end
+	return out
+end
+
+-- Профиль из слепка. Сам слепок не меняется: к нему можно вернуться ещё раз.
+function Profile.open(slot: Types.SaveSlot, getQuest: (string) -> Types.QuestDef?, now: number): ProfileData
+	local data = copy(slot.data)
+	data.saves = nil
+	return Profile.sanitize(data, getQuest, now)
 end
 
 function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: number): ProfileData
@@ -138,6 +206,9 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		ending = if type(raw.ending) == "string" and Endings.get(raw.ending) then raw.ending else nil,
 		alife = ALife.sanitize(raw.alife),
 		points = War.sanitize(raw.points),
+		nests = numbers(raw.nests, 12, 400),
+		boxes = numbers(raw.boxes, 86400, 400),
+		saves = slots(raw.saves),
 	}
 end
 

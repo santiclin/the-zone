@@ -209,7 +209,7 @@ return function(H)
 				local sq = world.squads[id]
 				sq.region, sq.timer, sq.online = "railway_station", 1e9, online == true
 			end
-			for _ = 1, 400 do
+			for _ = 1, 1500 do
 				for _, e in ALife.step(world, 1, DAY) do
 					table.insert(events, e)
 				end
@@ -233,19 +233,56 @@ return function(H)
 			expect(#online).toBe(0)
 		end)
 
-		it("a wiped squad stays dead, then returns home", function()
+		it("killed people are replaced by newcomers, but not in front of the player", function()
 			local world = new()
 			only(world, { "drifters_b" })
 			local sq = world.squads.drifters_b
 			expect(ALife.lose(sq, 2)).toBe(false)
 			expect(ALife.lose(sq, 1)).toBe(true)
 			expect(ALife.lose(sq, 1)).toBe(false)
-			ALife.step(world, sq.def.respawn - 10, DAY)
+			ALife.step(world, Config.ALife.NewcomersAfter - 10, DAY)
+			expect(sq.size).toBe(0)
+			ALife.step(world, 20, { hour = 12, emission = "Calm", avoid = { drifters_camp = true } })
 			expect(sq.size).toBe(0)
 			local events = ALife.step(world, 20, DAY)
 			expect(events[1].kind).toBe("Returned")
 			expect(sq.size).toBe(3)
 			expect(sq.region).toBe("drifters_camp")
+		end)
+
+		it("dead mutants never respawn by themselves, only an emission brings new ones", function()
+			local world = new()
+			only(world, { "gnawers_a" })
+			local sq = world.squads.gnawers_a
+			ALife.lose(sq, 99)
+			for _ = 1, 200 do
+				ALife.step(world, 600, DAY)
+			end
+			expect(sq.size).toBe(0)
+			ALife.step(world, 1, { hour = 12, emission = "Aftermath", surge = true })
+			expect(sq.size).toBe(sq.def.size)
+		end)
+
+		it("a quest that needs a trophy hurries the beasts", function()
+			local world = new()
+			only(world, { "gnawers_a" })
+			local sq = world.squads.gnawers_a
+			ALife.lose(sq, 99)
+			local cond = { hour = 12, emission = "Calm", wanted = { mut_gnawer = true } }
+			ALife.step(world, Config.ALife.NewcomersWanted + 1, cond)
+			ALife.step(world, 1, cond)
+			expect(sq.size).toBe(sq.def.size)
+		end)
+
+		it("people keep one walking, beasts may all settle", function()
+			local world = new()
+			local people, beasts = world.squads.scavengers_a, world.squads.gnawers_a
+			expect(ALife.spare(people)).toBe(3)
+			expect(ALife.spare(beasts)).toBe(5)
+			people.to = "railway_station"
+			beasts.online = true
+			expect(ALife.spare(people)).toBe(0)
+			expect(ALife.spare(beasts)).toBe(0)
 		end)
 	end)
 
@@ -377,7 +414,7 @@ return function(H)
 				local back = new(3)
 				ALife.restore(back, ALife.sanitize(ALife.merge(partial, leftover)))
 				expect(back.squads.garrison_a.state).toBe("Dead")
-				expect(back.squads.garrison_a.timer).toBe(1500)
+				expect(back.squads.garrison_a.timer).toBe(Config.ALife.NewcomersAfter)
 				expect(back.squads.drifters_a.size).toBe(1)
 				expect(back.squads.drifters_a.region).toBe("swamps")
 			end

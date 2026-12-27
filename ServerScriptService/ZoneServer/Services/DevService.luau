@@ -441,10 +441,7 @@ local function command(player: Player, text: string)
 	elseif cmd == "/hunt" then
 		require(Services.WorldEventService).nightHunt(s)
 	elseif cmd == "/pack" then
-		local root = s.root
-		require(Services.WorldEventService).mutantPack(
-			if root then root.Position + root.CFrame.LookVector * 60 else nil
-		)
+		require(Services.WorldEventService).mutantPack()
 	elseif cmd == "/drop" then
 		local root = s.root
 		require(Services.WorldEventService).supplyDrop(

@@ -55,7 +55,8 @@ return function(H)
 
 		it("spawners fall asleep further than they wake", function()
 			expect(Config.AI.SleepRange > Config.AI.WakeRange + 60).toBe(true)
-			expect(Config.AI.WakeRange > Config.AI.QuestRange).toBe(true)
+			-- охотники выходят с уже проснувшихся точек
+			expect(Config.AI.WakeRange > Config.Night.HuntFar).toBe(true)
 		end)
 
 		it("map spawners leave room for the squads", function()

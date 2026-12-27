@@ -96,6 +96,26 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			end
 			table.sort(mods,function(a,b) return a.label<b.label end)
 			it.mods=mods
+			-- магазин: сколько в нём и чем из рюкзака его можно набить
+			it.loaded=entry.loaded or 0
+			local size=def.weapon.magazine or 0
+			for _,id in fitted do
+				local mod=Items.get(id)
+				if mod and mod.mod and mod.mod.magazine then size+=mod.mod.magazine end
+			end
+			local feeds:{Data.Feed}={}
+			local takes:{string}=def.weapon.ammoTypes or {}
+			for _,ammo in takes do
+				local have=0
+				for _,other in v.items do if other.id==ammo then have+=other.count end end
+				local round=Items.get(ammo)
+				local swap=(entry.loaded or 0)>0 and entry.loadedAmmo~=ammo
+				local need=if swap then size else size-(entry.loaded or 0)
+				if round and have>0 and need>0 then
+					table.insert(feeds,{label="Зарядить: "..round.name.." ×"..math.min(have,need),ammo=ammo})
+				end
+			end
+			it.feeds=feeds
 		end
 		if current()=="Bag" or current()=="Trade" then refresh() end
 	end
@@ -106,9 +126,11 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		end
 	end
 	local player=game:GetService("Players").LocalPlayer
+	local quiet=0 -- загрузка сохранения с концовкой не показывает её заново
 	local function ending(id:string?)
 		if not id or id=="" or id==s.ending then return end
 		s.ending=id
+		if os.clock()<quiet then return end
 		if s.online and current()~="Death" and current()~="Main" and current()~="Loading" then show("Ending") end
 	end
 	player:GetAttributeChangedSignal("ZoneEnding"):Connect(function()
@@ -221,6 +243,11 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	local function perform(action:string,i:number,j:number?):T.ActionResult
 		local it=s.bag[i]
 		if action=="save" then return invoke(F.SaveGame)
+		elseif action=="loadgame" then
+			quiet=os.clock()+15
+			local response=invoke(F.LoadGame,if i==1 then "manual" else "auto")
+			quiet=os.clock()+3
+			return response
 		elseif action=="newgame" then return invoke(F.NewGame)
 		elseif action=="abandon" and s.sideQuests[i] then
 			return invoke(F.AbandonQuest,s.sideQuests[i].id)
@@ -230,6 +257,12 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			return invoke(F.Upgrade,s.trader,it.uid,it.upgrades[j].id)
 		elseif action=="drop" and it and it.uid then
 			return invoke(F.DropItem,it.uid,1)
+		elseif action=="dropall" and it and it.uid then
+			return invoke(F.DropItem,it.uid) -- без числа сервер берёт всю стопку
+		elseif action=="unload" and it and it.uid then
+			return invoke(F.UnloadWeapon,it.uid)
+		elseif action=="load" and it and it.uid and it.feeds and j and it.feeds[j] then
+			return invoke(F.LoadWeapon,it.uid,it.feeds[j].ammo)
 		elseif (action=="attach" or action=="detach") and it and it.uid and it.mods and j then
 			local change=it.mods[j]
 			local part=if change and change.from then s.bag[change.from] else nil
@@ -249,12 +282,12 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			local q=s.offers[i]
 			return invoke(if q.turn then F.TurnInQuest else F.AcceptQuest,q.id)
 		elseif action=="buy" and s.shop[i] then
-			local bought=invoke(F.Buy,s.trader,s.shop[i].id,1)
+			local bought=invoke(F.Buy,s.trader,s.shop[i].id,j or 1)
 			gesture(s.trader,if bought.ok then "rub" else "tap") -- не хватило денег: стучит пальцем по столу
 			return bought
 		elseif (action=="sell" or action=="move" or action=="use") and it and it.uid then
 			if action=="move" then return invoke(F.MoveItem,it.uid,j)
-			elseif action=="sell" then return invoke(F.Sell,s.trader,it.uid,1)
+			elseif action=="sell" then return invoke(F.Sell,s.trader,it.uid,j or 1)
 			elseif it.worn then return invoke(F.UnequipItem,it.worn)
 			elseif it.slot then return invoke(F.EquipItem,it.uid)
 			else return invoke(F.UseItem,it.uid) end
@@ -323,6 +356,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	end)
 	Net.event(E.Respawned).OnClientEvent:Connect(function()
 		s.respawnAt=0
+		s.stash=nil
 		if current()=="Death" then show("") end
 	end)
 	Net.event(E.ReloadState).OnClientEvent:Connect(function(active:boolean,duration:number) reload(if active then duration else 0) end)

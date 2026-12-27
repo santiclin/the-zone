@@ -46,6 +46,31 @@ local function countFn(s: Session): QuestLogic.CountFn
 	end
 end
 
+-- Где бродят отряды, в которых есть такая цель. Подставляет ALifeService: он зависит от этого модуля.
+QuestService.trails = (function()
+	return {}
+end) :: (target: string) -> { Vector3 }
+
+-- Кого игроку ещё нужно найти, и зачёт целей, которых в Зоне больше нет.
+function QuestService.quarry(s: Session): { QuestLogic.Quarry }
+	return QuestLogic.quarry(s.profile.quests, Quests.get, countFn(s))
+end
+
+function QuestService.credit(s: Session, q: QuestLogic.Quarry, amount: number)
+	local def = Quests.get(q.quest)
+	if def == nil then
+		return
+	end
+	QuestLogic.credit(s.profile.quests, def, q.index, amount)
+	PlayerService.markDirty(s, "Quests")
+	PlayerService.notify(
+		s.player,
+		"Quest",
+		("«%s»: таких в Зоне больше не осталось. Засчитано"):format(def.title),
+		6
+	)
+end
+
 local DEEP = -30 -- ниже этого — подземелья
 
 -- Проходы, через которые попадают в подземное место, от него самого до люка на поверхности.
@@ -109,6 +134,8 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	if target == nil then
 		return nil
 	end
+	-- звери и люди гибнут и уходят, поэтому их места каждый раз ищутся заново
+	local alive = (obj.kind == "Kill" or obj.kind == "Collect") and target ~= "anomaly"
 	local key = obj.kind .. ":" .. target
 	local known = places[key]
 	if known then
@@ -161,13 +188,22 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	else
 		for _, inst in Markers.all(Tags.MutantSpawn) do
 			local a = Npcs.resolveMutant(Markers.str(inst, "MutantType"))
-			check(inst, a ~= nil and (a.id == target or "faction:" .. a.faction == target))
+			check(
+				inst,
+				a ~= nil and (a.id == target or "faction:" .. a.faction == target) and AIService.inhabited(inst)
+			)
 		end
 		for _, inst in Markers.all(Tags.NpcSpawn) do
 			local a = Npcs.resolve(Markers.str(inst, "NpcArchetype"))
 			local faction = Factions.resolve(Markers.str(inst, "Faction")) or (if a then a.faction else "")
-			check(inst, a ~= nil and (a.id == target or "faction:" .. faction == target))
+			check(inst, a ~= nil and (a.id == target or "faction:" .. faction == target) and AIService.inhabited(inst))
 		end
+		if #out == 0 then
+			out = QuestService.trails(target)
+		end
+	end
+	if alive then
+		return out
 	end
 	places[key] = out
 	return out
@@ -472,6 +508,9 @@ function QuestService.init()
 	Net.onInvoke("AbandonQuest", abandon)
 
 	AIService.NpcKilled:Connect(function(killer, archetypeId, faction)
+		for _, s in PlayerService.all() do
+			PlayerService.markDirty(s, "Quests") -- места, где искать цель, могли опустеть
+		end
 		if killer == nil then
 			return
 		end
@@ -483,16 +522,6 @@ function QuestService.init()
 		FactionService.onKill(s, faction)
 		QuestService.record(s, "Kill", { archetypeId, "faction:" .. faction, "any" })
 	end)
-
-	AIService.wanted = function(s, archetypeId, faction)
-		return QuestLogic.wants(
-			s.profile.quests,
-			Quests.get,
-			"Kill",
-			{ archetypeId, "faction:" .. faction },
-			countFn(s)
-		)
-	end
 
 	-- на границе места название не повторяется с каждым шагом туда-обратно
 	local announced: { [Player]: { id: string, at: number } } = setmetatable({}, { __mode = "k" }) :: any

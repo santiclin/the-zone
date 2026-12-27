@@ -24,6 +24,7 @@ local AIService = require(script.Parent.AIService)
 local FactionService = require(script.Parent.FactionService)
 local TraderService = require(script.Parent.TraderService)
 local WorldEventService = require(script.Parent.WorldEventService)
+local QuestService = require(script.Parent.QuestService)
 
 local ALifeService = {}
 
@@ -396,7 +397,8 @@ local function warTick(w: ALife.World, dt: number)
 		elseif e.kind == "Captured" then
 			local archetype = Npcs.get(Points.troop(e.faction) or "")
 			if garrison and archetype then
-				garrison.take(e.faction, archetype)
+				-- смену бродягам присылает лагерь, а чужой отряд оставляет на точке своих (settle)
+				garrison.take(e.faction, archetype, e.byPlayer == true)
 			end
 			if e.byPlayer then
 				for _, s in PlayerService.all() do
@@ -432,12 +434,111 @@ local function warTick(w: ALife.World, dt: number)
 	end
 end
 
+-- Регион, к которому относится точка карты: ближайший по середине.
+local regionOf: { [string]: string } = {}
+local function regionFor(w: ALife.World, v: AIService.Vacancy): string
+	local known = regionOf[v.id]
+	if known then
+		return known
+	end
+	local best, bestDist = "", math.huge
+	for id, r in w.graph do
+		local d = Vector3.new(r.x - v.at.X, 0, r.z - v.at.Z).Magnitude
+		if d < bestDist then
+			best, bestDist = id, d
+		end
+	end
+	regionOf[v.id] = best
+	return best
+end
+
+-- Отряд дошёл до места, где всех перебили: часть бойцов остаётся там жить.
+local function settle(w: ALife.World, dt: number)
+	local chance = 1 - math.exp(-dt / C.SettleTime)
+	local free: { AIService.Vacancy }? = nil
+	for _, id in w.order do
+		local sq = w.squads[id]
+		if ALife.spare(sq) <= 0 or rng:NextNumber() >= chance then
+			continue
+		end
+		local list = free or AIService.vacancies()
+		free = list
+		for i, v in list do
+			local fits = if v.human then v.faction == sq.def.faction else v.archetype == sq.def.archetype
+			if fits and regionFor(w, v) == sq.region and AIService.settle(v.id) then
+				ALife.lose(sq, 1)
+				table.remove(list, i)
+				break
+			end
+		end
+	end
+end
+
+local function matcher(target: string): AIService.Match
+	return function(archetypeId, faction)
+		return archetypeId == target or "faction:" .. faction == target
+	end
+end
+
+-- Мёртвые не возвращаются, а задание «убить» выполнить можно всегда: чего не осталось, то засчитывается.
+-- За добычей с туши звери придут сами, только раньше срока.
+local function quarry(w: ALife.World): { [string]: boolean }
+	local wanted: { [string]: boolean } = {}
+	for _, s in PlayerService.all() do
+		if not s.loaded then
+			continue
+		end
+		for _, q in QuestService.quarry(s) do
+			local match = matcher(q.target)
+			local left = AIService.population(match)
+			for _, sq in w.squads do
+				if not sq.online and match(sq.def.archetype, sq.def.faction) then
+					left += sq.size
+				end
+			end
+			if left < q.left then
+				if q.trophy then
+					wanted[q.target] = true
+				else
+					QuestService.credit(s, q, q.left - left)
+				end
+			end
+		end
+	end
+	return wanted
+end
+
+-- Регионы, у середины которых сейчас игрок.
+local function crowded(w: ALife.World): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for id, r in w.graph do
+		if nearestPlayer(Vector3.new(r.x, r.y, r.z)) < Config.AI.WakeRange then
+			out[id] = true
+		end
+	end
+	return out
+end
+
+local lastPhase = "Calm"
+
 local function tick(w: ALife.World, dt: number)
+	local phase = WorldEventService.emissionPhase()
+	local surge = lastPhase == "Active" and phase ~= "Active"
+	lastPhase = phase
 	local events = ALife.step(w, dt, {
 		hour = Lighting.ClockTime,
-		emission = WorldEventService.emissionPhase(),
+		emission = phase,
 		gate = AIService.gateKeeper(),
+		surge = surge,
+		avoid = crowded(w),
+		wanted = quarry(w),
 	})
+	if surge then
+		tell(
+			"Радиоперехват: выброс выгнал мутантов из глубины Зоны. Занимают пустые логова"
+		)
+	end
+	settle(w, dt)
 	warTick(w, dt)
 	local statuses: { [string]: Status } = {}
 	local distances: { [string]: number } = {}
@@ -512,6 +613,7 @@ local function rebuild(s: PlayerService.Session?)
 			garrison.restore(p.owner, archetype)
 		end
 	end
+	AIService.populate(if s then s.profile.nests else nil)
 	w.fronts = War.fronts(points)
 	world = w
 	syncWar()
@@ -561,7 +663,113 @@ function ALifeService.describe(): string
 			)
 		)
 	end
+	local alive, places = AIService.census()
+	table.insert(lines, ("на точках карты живых %d из %d"):format(alive, places))
+	local thin: { string } = {}
+	for id, left in AIService.nests() do
+		table.insert(thin, id .. "=" .. left)
+	end
+	table.sort(thin)
+	table.insert(lines, "поредели: " .. table.concat(thin, ", "))
 	return table.concat(lines, "\n")
+end
+
+local KINDS: { [string]: string } = {
+	mut_gnawer = "грызуны",
+	mut_howler = "псы",
+	mut_bloater = "пузыри",
+	mut_tusker = "секачи",
+	mut_crawler = "ползуны",
+	mut_shade = "кровососы",
+	mut_puppeteer = "кукловоды",
+	mut_behemoth = "бегемоты",
+}
+
+-- string.lower не знает кириллицы
+local FOLK: { [string]: string } = {
+	Drifters = "бродяги",
+	Garrison = "солдаты Гарнизона",
+	Bulwark = "бойцы Заслона",
+	Researchers = "учёные",
+	Scavengers = "падальщики",
+	Choir = "люди Хора",
+	Mutants = "мутанты",
+}
+
+-- Что люди рассказывают о Зоне: правда, прямо из симуляции. seed выбирает, с чего начать.
+function ALifeService.rumours(seed: number, most: number): { string }
+	local w = world
+	if w == nil then
+		return {}
+	end
+	local all: { string } = {}
+	for _, id in w.order do
+		local sq = w.squads[id]
+		local region = w.graph[sq.region]
+		if region == nil then
+			continue
+		end
+		local beasts = KINDS[sq.def.archetype]
+		local faction = Factions.get(sq.def.faction)
+		local who = beasts or (if faction then FOLK[faction.id] else "люди")
+		local next_ = if sq.to then w.graph[sq.to] else nil
+		if sq.size <= 0 then
+			if not beasts then
+				table.insert(
+					all,
+					("%s: целый отряд полёг. Пока новые соберутся, долго ждать."):format(
+						if faction then faction.name else "Люди"
+					)
+				)
+			end
+		elseif next_ then
+			table.insert(
+				all,
+				("Видели на тропе: %s, голов %d. Шли так: %s, дальше %s."):format(
+					who,
+					sq.size,
+					region.name,
+					next_.name
+				)
+			)
+		elseif beasts then
+			table.insert(
+				all,
+				("%s. Там сейчас %s, штук %d. Идёшь туда — заряди ствол заранее."):format(
+					region.name,
+					who,
+					sq.size
+				)
+			)
+		else
+			table.insert(
+				all,
+				("%s. Там сейчас стоят %s, человек %d."):format(region.name, who, sq.size)
+			)
+		end
+	end
+	for _, p in points do
+		local owner = Factions.get(p.owner)
+		if p.taker then
+			local taker = Factions.get(p.taker)
+			table.insert(
+				all,
+				("Слышал стрельбу? %s: туда лезут %s. Чем кончится, не знаю."):format(
+					p.def.name,
+					if taker then FOLK[taker.id] else "чужие"
+				)
+			)
+		elseif owner then
+			table.insert(all, ("%s. Точку держат %s."):format(p.def.name, FOLK[owner.id]))
+		end
+	end
+	local out: { string } = {}
+	local step = 7
+	while #all > 0 and #out < most do
+		table.insert(out, table.remove(all, seed % #all + 1) :: string)
+		seed += step
+	end
+	return out
 end
 
 -- Поставить отряд в регион с находками и запасом (/squad, только отладка).
@@ -595,17 +803,31 @@ local function warSnapshot(): Types.WarSnapshot
 end
 
 function ALifeService.init()
+	QuestService.trails = function(target)
+		local out: { Vector3 } = {}
+		local w = world
+		if w then
+			local match = matcher(target)
+			for _, sq in w.squads do
+				if sq.size > 0 and match(sq.def.archetype, sq.def.faction) then
+					table.insert(out, squadPosition(w, sq))
+				end
+			end
+		end
+		return out
+	end
 	PlayerService.registerSnapshot("War", "WarSync", warSnapshot, 0.5)
 	PlayerService.Loaded:Connect(claim)
 	PlayerService.Reset:Connect(function(s)
 		if s == owner and world then
-			rebuild(s) -- новая игра: отряды и точки тоже с начала
+			rebuild(s) -- новая игра или загрузка: отряды, точки и логова оттуда же
 		end
 	end)
 	-- игра одиночная: Зона хранится в профиле игрока. Снимок берётся в момент сохранения.
 	PlayerService.onBeforeSave(function(s)
 		if world and s == owner then
 			s.profile.alife = ALife.merge(world, leftovers)
+			s.profile.nests = AIService.nests()
 			local kept: War.Saved = s.profile.points or {}
 			for id, holder in War.save(points) do
 				kept[id] = holder

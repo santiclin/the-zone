@@ -641,6 +641,55 @@ function Inventory.degradeArmor(inv: Inventory, damage: number): boolean
 	return changed
 end
 
+-- ============================================================ магазин
+
+-- Вынуть патроны из магазина в рюкзак. Вес не мешает: они и так при игроке.
+function Inventory.unload(inv: Inventory, uid: string): (boolean, string?, number)
+	local item = inv.items[uid]
+	local loaded = if item then item.loaded or 0 else 0
+	local ammoId = item and item.loadedAmmo
+	if item == nil or ammoId == nil or loaded <= 0 then
+		return false, "EMPTY", 0
+	end
+	local ok, err, _, added = Inventory.add(inv, ammoId, loaded, { force = true, partial = true })
+	if not ok then
+		return false, err, 0
+	end
+	item.loaded = loaded - added
+	return true, nil, added
+end
+
+-- Дозарядить магазин патронами ammoId из рюкзака. Патроны другого типа сперва возвращаются в рюкзак.
+function Inventory.load(inv: Inventory, uid: string, ammoId: string): (boolean, string?, number)
+	local item = inv.items[uid]
+	local def = item and Items.get(item.id)
+	if item == nil or def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
+		return false, "NOT_FOUND", 0
+	end
+	if not table.find(def.weapon.ammoTypes or {}, ammoId) then
+		return false, "NOT_COMPATIBLE", 0
+	end
+	local have = Inventory.countOf(inv, ammoId)
+	if have <= 0 then
+		return false, "NOT_FOUND", 0
+	end
+	if item.loadedAmmo and item.loadedAmmo ~= ammoId and (item.loaded or 0) > 0 then
+		local ok, err = Inventory.unload(inv, uid)
+		if not ok or (item.loaded or 0) > 0 then
+			return false, err or "NO_SPACE", 0
+		end
+	end
+	local magazine = WeaponMods.effective(def.weapon, item.mods, item.upgrades).magazine or 0
+	local take = math.min(magazine - (item.loaded or 0), have)
+	if take <= 0 then
+		return false, "FULL", 0
+	end
+	Inventory.removeById(inv, ammoId, take)
+	item.loaded = (item.loaded or 0) + take
+	item.loadedAmmo = ammoId
+	return true, nil, take
+end
+
 -- ============================================================ модификации оружия
 
 function Inventory.attachMod(inv: Inventory, weaponUid: string, modUid: string): (boolean, string?)

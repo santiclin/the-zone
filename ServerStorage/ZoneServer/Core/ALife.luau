@@ -44,6 +44,9 @@ export type Event = {
 export type Conditions = {
 	hour: number, -- 0..24
 	emission: string, -- WorldEventPhase
+	surge: boolean?, -- выброс только что кончился: Зона выгоняет новых мутантов
+	avoid: { [string]: boolean }?, -- регионы, где сейчас игрок: пришлые у него на глазах не появляются
+	wanted: { [string]: boolean }?, -- архетипы, без которых не выполнить задание
 	gate: string?, -- фракция, которая держит проход под мостом: враждебные ей отряды ждут на своей стороне
 }
 
@@ -292,8 +295,17 @@ end
 local function advance(world: World, sq: Squad, dt: number, cond: Conditions, events: { Event })
 	if sq.size <= 0 then
 		sq.state = "Dead"
-		sq.timer -= dt
-		if sq.timer <= 0 then
+		-- тех же бойцов уже не будет: людей сменяет другая группа с окраины, мутантов приводит выброс
+		local needed = cond.wanted ~= nil and cond.wanted[sq.def.archetype] == true
+		if needed then
+			sq.timer = math.min(sq.timer, C.NewcomersWanted)
+		end
+		if isMutant(sq) and cond.surge then
+			sq.timer = 0
+		elseif needed or not isMutant(sq) then
+			sq.timer = math.max(0, sq.timer - dt)
+		end
+		if sq.timer <= 0 and not (cond.avoid and cond.avoid[sq.def.home]) then
 			sq.size = sq.def.size
 			sq.region = sq.def.home
 			sq.supplies = 1
@@ -347,6 +359,17 @@ local function advance(world: World, sq: Squad, dt: number, cond: Conditions, ev
 	sq.state = "Travel"
 end
 
+-- Боец остаётся жить на пустом месте. Последний из людей не остаётся: отряду ещё ходить.
+function ALife.spare(sq: Squad): number
+	return if sq.online
+			or sq.to ~= nil
+			or sq.engaged
+			or sq.state == "Shelter"
+		then 0
+		elseif isMutant(sq) then sq.size
+		else math.max(0, sq.size - 1)
+end
+
 -- Снять бойцов с отряда. Возвращает true, если отряд уничтожен.
 function ALife.lose(sq: Squad, count: number): boolean
 	if sq.size <= 0 then
@@ -355,7 +378,7 @@ function ALife.lose(sq: Squad, count: number): boolean
 	sq.size = math.max(0, sq.size - count)
 	if sq.size == 0 then
 		sq.state = "Dead"
-		sq.timer = sq.def.respawn
+		sq.timer = C.NewcomersAfter
 		sq.to = nil
 		sq.progress = 0
 		sq.engaged = false
@@ -525,7 +548,7 @@ function ALife.sanitize(raw: any): Saved?
 				region = r.region,
 				to = if type(r.to) == "string" and Regions.get(r.to) then r.to else nil,
 				progress = num(r.progress, 0, 1, 0),
-				timer = num(r.timer, 0, math.max(def.respawn, C.StayMax), 0),
+				timer = num(r.timer, 0, math.max(C.NewcomersAfter, C.StayMax), 0),
 				supplies = num(r.supplies, 0, 1, 1),
 				finds = math.floor(num(r.finds, 0, C.MaxFinds, 0)),
 			}

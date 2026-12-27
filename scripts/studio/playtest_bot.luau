@@ -183,6 +183,7 @@ function Bot.start()
 		Bot.stash=d.stashPosition
 		local r=root()
 		say(("СМЕРТЬ: %s от %s у %s"):format(d.cause,tostring(d.killer),r and tostring(r.Position) or "?"))
+		task.delay(math.max(1,d.respawnAt-workspace:GetServerTimeNow()+1),function() send("Respawn") end)
 	end)
 	Remotes.event("Respawned").OnClientEvent:Connect(function()
 		task.wait(1)

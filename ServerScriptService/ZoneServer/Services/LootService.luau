@@ -70,6 +70,8 @@ type Container = {
 }
 
 local containers: { [Instance]: Container } = {}
+-- Открытые тайники: когда появились (os.time) и как их убрать
+local stashes: { [Instance]: { at: number, close: () -> () } } = {}
 local folder: Folder
 
 local function itemName(id: string): string
@@ -206,10 +208,13 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 			stash.prompt = nil
 		end
 		CollectionService:RemoveTag(holder, Tags.Stash)
+		stashes[holder] = nil
 		if stash.ownsHolder then
 			holder:Destroy()
 		end
 	end
+
+	stashes[holder] = { at = os.time(), close = close }
 
 	-- Забрать оружие убитого. Возвращает (текст полученного, не влезло ли).
 	local function takeWeapon(s: Session): (string, boolean)
@@ -275,12 +280,21 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 	end
 	if opts.lifetime then
 		task.delay(opts.lifetime, function()
-			if holder.Parent then
+			if stashes[holder] then
 				close()
 			end
 		end)
 	end
 	return holder
+end
+
+-- Загрузка слепка: всё, что выпало и было брошено после него, снова в рюкзаке или в живых руках.
+function LootService.rewind(at: number)
+	for _, stash in table.clone(stashes) do
+		if stash.at >= at then
+			stash.close()
+		end
+	end
 end
 
 -- Бросить таблицу лута (для AI/событий).
@@ -294,6 +308,21 @@ function LootService.roll(tableName: string, multiplier: number?): ({ LootDrop }
 end
 
 -- ============================================================ контейнеры карты
+
+-- Ящик пуст ещё left секунд; 0 — полон.
+local function drain(c: Container, left: number)
+	c.contents = nil
+	c.emptyUntil = if left > 0 then os.clock() + left else 0
+	c.inst:SetAttribute("ZoneEmpty", left > 0)
+	if left > 0 then
+		local due = c.emptyUntil
+		task.delay(left, function()
+			if c.inst.Parent and c.emptyUntil == due then
+				c.inst:SetAttribute("ZoneEmpty", false)
+			end
+		end)
+	end
+end
 
 local function searchContainer(c: Container, player: Player)
 	local s = PlayerService.alive(player)
@@ -331,15 +360,31 @@ local function searchContainer(c: Container, player: Player)
 	c.money = 0
 	describeResult(s, text, blocked)
 	if #remaining == 0 then
-		c.contents = nil
-		c.emptyUntil = now + c.respawn
-		c.inst:SetAttribute("ZoneEmpty", true)
-		task.delay(c.respawn, function()
-			if c.inst.Parent then
-				c.inst:SetAttribute("ZoneEmpty", false)
-			end
-		end)
+		drain(c, c.respawn)
 	end
+end
+
+-- Пустые ящики помнит профиль: иначе вход в игру или загрузка наполняли бы их заново.
+local function restoreBoxes(s: Session)
+	local boxes: { [string]: number } = s.profile.boxes or {}
+	for inst, c in containers do
+		c.contents = nil
+		c.money = 0
+		c.locked = Markers.bool(inst, "Locked", false)
+		drain(c, boxes[Markers.str(inst, "ContainerId", "") or ""] or 0)
+	end
+end
+
+local function boxesLeft(): { [string]: number }
+	local out: { [string]: number } = {}
+	local now = os.clock()
+	for inst, c in containers do
+		local id = Markers.str(inst, "ContainerId")
+		if id and c.emptyUntil > now then
+			out[id] = math.ceil(c.emptyUntil - now)
+		end
+	end
+	return out
 end
 
 local function dropItem(player: Player, uid: any, count: any)
@@ -391,15 +436,10 @@ function LootService.init()
 	folder = f
 
 	Net.onInvoke("DropItem", dropItem)
-	-- новая игра: ящики снова полны и заперты
-	PlayerService.Reset:Connect(function()
-		for inst, c in containers do
-			c.contents = nil
-			c.money = 0
-			c.emptyUntil = 0
-			c.locked = Markers.bool(inst, "Locked", false)
-			inst:SetAttribute("ZoneEmpty", false)
-		end
+	PlayerService.Loaded:Connect(restoreBoxes)
+	PlayerService.Reset:Connect(restoreBoxes)
+	PlayerService.onBeforeSave(function(s)
+		s.profile.boxes = boxesLeft()
 	end)
 
 	Markers.each(Tags.LootContainer, function(inst)

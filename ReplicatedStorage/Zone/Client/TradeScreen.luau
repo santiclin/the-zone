@@ -9,6 +9,11 @@ local O=UDim2.fromOffset
 local lastTap=0
 local lastKey=""
 local bench="" -- uid вещи, которую разбирают на верстаке вместо просмотра товара
+-- Патроны берут обоймами, остальное поштучно.
+local PACK=30
+local function pack(it:Data.Item):number
+	return if it.kind=="Ammo" then math.clamp(it.count or 1,1,PACK) else 1
+end
 local function draw(body:Frame,c:Types.Ctx)
 	local s=c.s
 	local width,height=c.size.X,c.size.Y
@@ -62,7 +67,10 @@ local function draw(body:Frame,c:Types.Ctx)
 				local now,tag=os.clock(),side..k
 				if lastKey==tag and now-lastTap<.35 and price then
 					lastTap=0
-					c.request(if side=="shop" then "buy" else "sell",k)
+					if side=="shop" then
+						local n=pack(it)
+						c.request("buy",k,if s.cash>=it.price*n then n else 1)
+					else c.request("sell",k) end
 					return
 				end
 				lastTap,lastKey=now,tag
@@ -86,9 +94,19 @@ local function draw(body:Frame,c:Types.Ctx)
 	if item and pick then
 		if not mine then
 			local enough=s.cash>=item.price
-			table.insert(list,{text=(if enough then "Купить за " else "Не хватает: ")..item.price.." ₽",glyph="money",primary=enough,fn=function() c.request("buy",pick) end})
+			local n=pack(item)
+			if n>1 then
+				local sum=item.price*n
+				local rich=s.cash>=sum
+				table.insert(list,{text=(if rich then "Обойма ×"..n.." за " else "Обойма ×"..n..", нужно ")..sum.." ₽",glyph="bullet",primary=rich,fn=function() c.request("buy",pick,n) end})
+			end
+			table.insert(list,{text=(if not enough then "Не хватает: " elseif n>1 then "Одну штуку за " else "Купить за ")..item.price.." ₽",glyph="money",primary=enough and n==1,fn=function() c.request("buy",pick) end})
 		else
-			if item.sell then table.insert(list,{text="Продать за "..item.sell.." ₽",glyph="money",primary=true,fn=function() c.request("sell",pick) end}) end
+			local count=math.min(item.count or 1,500)
+			if item.sell then
+				table.insert(list,{text=(if count>1 then "Продать одну за " else "Продать за ")..item.sell.." ₽",glyph="money",primary=true,fn=function() c.request("sell",pick) end})
+				if count>1 then table.insert(list,{text="Продать все ×"..count.." за "..item.sell*count.." ₽",glyph="money",fn=function() c.request("sell",pick,count) end}) end
+			end
 			if item.repair then table.insert(list,{text="Починить за "..item.repair.." ₽",glyph="wrench",fn=function() c.request("repair",pick) end}) end
 			if #upgrades>0 then
 				table.insert(list,{text=if working then "Вернуться к товару" else "Улучшить",glyph=if working then "money" else "wrench",fn=function()

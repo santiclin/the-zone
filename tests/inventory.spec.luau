@@ -191,6 +191,43 @@ return function(H)
 			expect(inv.nextUid).toBe(8)
 		end)
 
+		it("magazine is unloaded to the bag and filled back", function()
+			local inv = Inv.new(0)
+			local _, _, uids = Inv.add(inv, "pistol_vektor", 1)
+			local gun = inv.items[uids[1]]
+			Inv.add(inv, "ammo_9x18", 20)
+			local ok, _, moved = Inv.load(inv, gun.uid, "ammo_9x18")
+			expect(ok).toBe(true)
+			expect(moved).toBe(8)
+			expect(gun.loaded).toBe(8)
+			expect(Inv.countOf(inv, "ammo_9x18")).toBe(12)
+			local _, full = Inv.load(inv, gun.uid, "ammo_9x18")
+			expect(full).toBe("FULL")
+			local _, wrong = Inv.load(inv, gun.uid, "ammo_545")
+			expect(wrong).toBe("NOT_COMPATIBLE")
+			local out, _, back = Inv.unload(inv, gun.uid)
+			expect(out).toBe(true)
+			expect(back).toBe(8)
+			expect(gun.loaded).toBe(0)
+			expect(Inv.countOf(inv, "ammo_9x18")).toBe(20)
+			local _, empty = Inv.unload(inv, gun.uid)
+			expect(empty).toBe("EMPTY")
+		end)
+
+		it("a full bag keeps the rounds in the magazine", function()
+			local inv = Inv.new(0)
+			local _, _, uids = Inv.add(inv, "pistol_vektor", 1)
+			local gun = inv.items[uids[1]]
+			gun.loaded, gun.loadedAmmo = 8, "ammo_9x18"
+			while Inv.freeSlotCount(inv) > 0 do
+				Inv.add(inv, "knife_field", 1, { force = true })
+			end
+			local ok, err = Inv.unload(inv, gun.uid)
+			expect(ok).toBe(false)
+			expect(err).toBe("NO_SPACE")
+			expect(gun.loaded).toBe(8)
+		end)
+
 		it("snapshot is sorted and detached", function()
 			local inv = Inv.new(10)
 			Inv.add(inv, "food_bread", 1)

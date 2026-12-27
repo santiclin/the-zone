@@ -22,7 +22,7 @@ local signs:{[string]:string}={Save="journal",Pause="lock",Controls="info",NewGa
 local endingNames:{[string]:string}={tuned="Настройка",silence="Тишина",open_air="Открытый эфир"}
 -- Размер окна на большом экране; остальные страницы занимают LARGE.
 local LARGE=V(980,640)
-local sizes:{[string]:Vector2?}={Pause=V(420,430),Settings=V(560,440),Save=V(560,400),NewGame=V(560,320),Controls=V(760,470),Ending=V(640,460),PDA=V(960,560)}
+local sizes:{[string]:Vector2?}={Pause=V(420,430),Settings=V(560,440),Save=V(560,510),NewGame=V(560,320),Controls=V(760,470),Ending=V(640,460),PDA=V(960,560)}
 -- voice произносит реплики собеседника
 type Voice={say:(string,string)->(),hush:()->()}
 local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)->())
@@ -48,6 +48,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 	local scrolls:{[string]:ScrollingFrame}={}
 	local kept:{[string]:Vector2?}={}
 	local drops:{Target}={}
+	local popup:{k:number,at:Vector2}?=nil -- открытое правой кнопкой меню предмета
 	local opener=""
 	local ctx:Types.Ctx
 	local show:(string)->()
@@ -58,9 +59,10 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		drag=nil
 		scrolling(true)
 	end
-	local function forget() ctx.pick=nil; selectedUid=nil; selectedItem=nil; kept.CardText=nil; kept.CardActions=nil end
+	local function forget() popup=nil; ctx.pick=nil; selectedUid=nil; selectedItem=nil; kept.CardText=nil; kept.CardActions=nil end
 	local function close()
 		if page=="Death" or page=="Main" or page=="Loading" then return end
+		if popup then popup=nil; confirm=""; draw(); return end
 		if confirm~="" then confirm=""; draw(); return end
 		if ctx.pick and ctx.compact then forget(); draw(); return end
 		show(if page=="Settings" or page=="Save" or page=="Controls" or page=="NewGame" then back else "")
@@ -70,12 +72,14 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		if pending or os.clock()<blockedUntil then return end
 		pending=true
 		confirm=""
+		popup=nil
 		local origin=page
 		if footer then footer.Text="Запрос…" end
 		local message=Data.request(s,action,i,j)
 		pending=false
 		blockedUntil=os.clock()+.4
 		if origin~=page then return end
+		if action=="loadgame" and message=="Загружено" then show(""); return end
 		if action=="newgame" and message=="Новая игра начата" then show("Intro"); return end
 		s.message=if message=="Готово" then "" else message
 		draw()
@@ -131,6 +135,11 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			selectedUid=if item then item.uid else nil
 			draw()
 		end,
+		menu=function(k:number,input:InputObject)
+			ctx.choose("bag",k)
+			popup={k=k,at=V(input.Position.X,input.Position.Y)}
+			draw()
+		end,
 		asked=function(token:string) return confirm==token end,
 		ask=function(token:string) confirm=token; if token~="" then draw() end end,
 		scroll=function(parent:Instance,name:string,pos:UDim2,size:UDim2)
@@ -169,6 +178,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		end
 		forget()
 	end
+	local waking=false
 	local opened=os.clock()
 	local shown=""
 	-- Этапы входа: показываем то, что действительно ещё не готово.
@@ -180,6 +190,28 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		}
 	end
 	local function open(name:string) back=page; show(name) end
+	-- Слепки, к которым можно вернуться: 1 — ручной, 2 — автоматический.
+	type Slot={index:number,name:string,at:number,place:string}
+	local function slots():{Slot}
+		local out:{Slot}={}
+		for i,spec in {{"ZoneManual","Загрузить сохранение"},{"ZoneAuto","Загрузить автосохранение"}} do
+			local at,place=player:GetAttribute(spec[1].."At"),player:GetAttribute(spec[1].."Place")
+			if type(at)=="number" and at>0 then
+				table.insert(out,{index=i,name=spec[2],at=at,place=if type(place)=="string" then place else ""})
+			end
+		end
+		return out
+	end
+	local function age(at:number):string
+		local spent=math.max(0,workspace:GetServerTimeNow()-at)
+		if spent<60 then return "только что" end
+		if spent<3600 then return math.floor(spent/60).." мин назад" end
+		if spent<86400 then return math.floor(spent/3600).." ч назад" end
+		return math.floor(spent/86400).." дн назад"
+	end
+	local function describe(slot:Slot):string
+		return slot.name..": "..(if slot.place~="" then slot.place..", " else "")..age(slot.at)
+	end
 	local function drawTitle()
 		local ready=s.preview or s.online
 		local fresh=player:GetAttribute("ZoneNewGame")==true
@@ -190,7 +222,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			table.insert(entries,{text="Продолжить",fn=function() show("") end})
 			if s.online then
 				table.insert(entries,{text="Новая игра",fn=function() open("NewGame") end})
-				table.insert(entries,{text="Сохранение",fn=function() open("Save") end})
+				table.insert(entries,{text="Сохранить и загрузить",fn=function() open("Save") end})
 			end
 		end
 		table.insert(entries,{text="Настройки",fn=function() open("Settings") end})
@@ -225,7 +257,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			local ready=s.preview or s.online
 			press(if ready then "Продолжить" else "Подключение…",function() if s.preview or s.online then show("") end end,true,"run")
 			if s.preview then press("Связаться с проводником",function() s.npc="Седой"; show("Talk") end,false,"chat") end
-			if s.online then press("Сохранение",function() open("Save") end,false,"journal") end
+			if s.online then press("Сохранить и загрузить",function() open("Save") end,false,"journal") end
 			press("Настройки",function() open("Settings") end,false,"wrench")
 			press("Управление",function() open("Controls") end,false,"info")
 			press("Выйти в главное меню",function() show("Main") end,false,"lock")
@@ -238,8 +270,16 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			fact("Деньги",s.cash.." ₽")
 			fact("Последняя запись",if type(saved)=="number" then (if workspace:GetServerTimeNow()-saved<60 then "только что" else math.floor((workspace:GetServerTimeNow()-saved)/60).." мин назад") else "в этом сеансе не было")
 			y+=4
-			text("Сохранение одно. Оно обновляется само каждые две минуты и при выходе.",14,W.dim)
 			press("Сохранить сейчас",function() request("save",0) end,true,"journal")
+			local list=slots()
+			for _,slot in list do
+				local token="loadgame"..slot.index
+				local sure=confirm==token
+				press(if sure then "Загрузить? Всё после этого пропадёт" else describe(slot),function()
+					if sure then request("loadgame",slot.index) else ctx.ask(token) end
+				end,sure,"arrow")
+			end
+			text("Загрузка возвращает вас и Зону к тому моменту. Автосохранение обновляется каждые две минуты, если рядом нет боя, и после отдыха у костра.",14,W.dim)
 			press("Начать заново",function() show("NewGame") end,false,"skull")
 		elseif page=="NewGame" then
 			text("Рюкзак, деньги, задания и репутация будут стёрты. Вернуть их нельзя.",17)
@@ -323,8 +363,58 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			return l
 		end
 		centre("СИГНАЛ ПОТЕРЯН",-44,46,Color3.fromRGB(226,196,170),W.head)
-		centre(if s.stash then "Рюкзак остался там, где вы упали. Место отмечено в КПК." else "Зона забрала ещё одного.",20,17,W.dim)
-		footer=centre("",56,16,W.brass,W.mono)
+		centre(if s.stash then "Загрузите сохранение или очнитесь у костра: рюкзак останется там, где вы упали." else "Зона забрала ещё одного.",20,17,W.dim)
+		local wide=math.min(460,size.X-32)
+		local y=60
+		local function choice(str:string,fn:()->(),primary:boolean?,sign:string)
+			local b=W.button(panel,str,U(.5,-wide/2,.5,y),O(wide,40),function() click(); fn() end,primary,sign)
+			b.Name=str
+			y+=46
+		end
+		for i,slot in slots() do
+			choice(describe(slot),function() request("loadgame",slot.index) end,i==1,"arrow")
+		end
+		local left=s.respawnAt-workspace:GetServerTimeNow()
+		if s.respawnAt>0 and left<=0 then choice("Очнуться у костра",function() s.send("Respawn") end,false,"health") end
+		footer=W.label(panel,s.message,U(.5,-wide/2,.5,y+4),O(wide,24),16,W.brass,W.mono)
+		if footer then footer.TextXAlignment=Enum.TextXAlignment.Center end
+	end
+	-- Меню предмета: те же действия, что на карточке, но рядом с курсором.
+	local function drawPopup()
+		local open=popup
+		local item=if open then s.bag[open.k] else nil
+		if not open or page~="Bag" or not item or ctx.pick~=open.k then popup=nil; return end
+		local list=Bag.actions(ctx,open.k,item)
+		if #list==0 then popup=nil; return end
+		local k=scale.Scale
+		local wide,row=250,34
+		local high=#list*row+44
+		local shade=Instance.new("TextButton") -- нажатие мимо закрывает меню
+		shade.Name="Shade"
+		shade.Text=""
+		shade.AutoButtonColor=false
+		shade.BackgroundTransparency=1
+		shade.Selectable=false
+		shade.Size=U(1,0,1,0)
+		shade.ZIndex=30
+		shade.Parent=panel
+		shade.Activated:Connect(function() popup=nil; confirm=""; draw() end)
+		shade.MouseButton2Click:Connect(function() popup=nil; confirm=""; draw() end)
+		local at=(open.at-panel.AbsolutePosition)/k
+		local size=panel.AbsoluteSize/k
+		local box=W.plate(panel,O(math.clamp(at.X+6,8,math.max(8,size.X-wide-8)),math.clamp(at.Y+6,8,math.max(8,size.Y-high-8))),O(wide,high))
+		box.Name="ItemMenu"
+		box.SliceScale=.3
+		box.ZIndex=31
+		box.Active=true
+		local head=W.label(box,item.title or item.name,O(14,8),O(wide-28,24),16,W.brass,W.head)
+		head.TextTruncate=Enum.TextTruncate.AtEnd
+		for i,a in list do
+			local b=W.button(box,a.text,O(10,36+(i-1)*row),O(wide-20,row-4),function() click(); a.fn() end,a.primary,a.glyph)
+			local caption=b:FindFirstChild("Caption")
+			if caption and caption:IsA("TextLabel") then caption.TextSize=if #a.text>46 then 12 else 14 end
+		end
+		for _,d in box:GetDescendants() do if d:IsA("GuiObject") then d.ZIndex+=32 end end
 	end
 	draw=function()
 		if page=="" or page=="Intro" then return end
@@ -449,6 +539,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			local body=W.box(panel,"Body",O(24,66),O(ctx.size.X,ctx.size.Y))
 			if page=="Bag" then Bag.draw(body,ctx) elseif page=="Trade" then Trade.draw(body,ctx) elseif page=="Talk" then Talk.draw(body,ctx) else simple(body) end
 		end
+		drawPopup()
 		previous=page..ctx.tab
 		if UIS.PreferredInput==Enum.PreferredInput.Gamepad then
 			local found:any=nil
@@ -498,6 +589,9 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 	end
 	cover:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() draw() end)
 	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(function() draw() end)
+	for _,name in {"ZoneManualAt","ZoneAutoAt"} do
+		player:GetAttributeChangedSignal(name):Connect(function() if page=="Save" or page=="Death" then draw() end end)
+	end
 	player:GetAttributeChangedSignal("ZoneNewGame"):Connect(function() if page=="Main" then draw() end end)
 	local function tick()
 		if page=="Loading" then
@@ -508,7 +602,13 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		end
 		if page=="Death" and s.respawnAt>0 and footer then
 			local left=math.max(0,math.ceil(s.respawnAt-workspace:GetServerTimeNow()))
-			footer.Text=if left>0 then "ВОЗРОЖДЕНИЕ ЧЕРЕЗ "..left.." С" else "ВОССТАНОВЛЕНИЕ СВЯЗИ…"
+			if left>0 then
+				footer.Text="ОЧНУТЬСЯ МОЖНО ЧЕРЕЗ "..left.." С"
+				waking=true
+			elseif waking then
+				waking=false
+				draw() -- появилась кнопка «Очнуться у костра»
+			end
 		end
 	end
 	return {show=show,close=close,draw=function() draw() end,tick=tick,current=function() return page end}

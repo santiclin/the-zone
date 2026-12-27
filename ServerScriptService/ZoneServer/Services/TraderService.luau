@@ -90,8 +90,13 @@ local function within(s: Session, position: Vector3): boolean
 end
 
 -- Реплика и варианты ответа для текущего места в разговоре.
+local function treeOf(s: Session, npcId: string): Dialog.Tree?
+	local it = s.interaction
+	return if it and it.id == npcId and it.chat then it.chat.tree else Dialogs.get(npcId)
+end
+
 local function talk(s: Session, npcId: string, fallback: string): (string, { Types.DialogChoice })
-	local tree = Dialogs.get(npcId)
+	local tree = treeOf(s, npcId)
 	if tree == nil then
 		return fallback, {}
 	end
@@ -215,6 +220,19 @@ local function dialogView(s: Session, g: Giver): Types.DialogView
 	}
 end
 
+local function chatView(s: Session, id: string, chat: PlayerService.Chat): Types.DialogView
+	local text, choices = talk(s, id, "…")
+	return {
+		giverId = id,
+		name = chat.name,
+		faction = chat.faction,
+		greeting = text,
+		choices = choices,
+		questOffers = {},
+		questTurnIns = {},
+	}
+end
+
 local function choose(player: Player, npcId: any, index: any)
 	if not Net.isString(npcId) or type(index) ~= "number" or index ~= math.floor(index) then
 		return Net.fail("INVALID_ARGS")
@@ -224,7 +242,7 @@ local function choose(player: Player, npcId: any, index: any)
 	if s == nil or it == nil or it.id ~= npcId or not within(s, it.position) then
 		return Net.fail("TOO_FAR", "Подойдите ближе")
 	end
-	local tree = Dialogs.get(npcId)
+	local tree = treeOf(s, npcId)
 	local node = tree and Dialog.choose(tree, it.node or "root", index, s.profile.quests)
 	if tree == nil or node == nil then
 		return Net.fail("NOT_FOUND", "Разговор изменился")
@@ -240,7 +258,9 @@ local function refresh(s: Session)
 	if it == nil then
 		return
 	end
-	if it.kind == "Trader" then
+	if it.chat then
+		Net.send(s.player, "DialogOpen", chatView(s, it.id, it.chat))
+	elseif it.kind == "Trader" then
 		local t = traders[it.id]
 		if t then
 			Net.send(s.player, "TraderOpen", traderView(s, t))
@@ -294,6 +314,21 @@ local function openGiver(player: Player, g: Giver)
 	s.interaction = { kind = "Dialog", id = g.id, position = anchorPosition(g.inst), node = firstNode(s, g.id) }
 	QuestService.talked(s, g.id)
 	Net.send(player, "DialogOpen", dialogView(s, g))
+end
+
+-- Разговор с обычным человеком (SmallTalkService).
+function TraderService.chat(player: Player, id: string, chat: PlayerService.Chat)
+	local s = PlayerService.alive(player)
+	local at = chat.where()
+	if s == nil or s.held or at == nil then
+		return
+	end
+	if FactionService.isHostile(s, chat.faction) then
+		PlayerService.notify(player, "Danger", chat.name .. " не станет с вами разговаривать")
+		return
+	end
+	s.interaction = { kind = "Dialog", id = id, position = at, node = "root", chat = chat }
+	Net.send(player, "DialogOpen", chatView(s, id, chat))
 end
 
 -- ============================================================ сделки
@@ -626,7 +661,13 @@ function TraderService.start()
 			task.wait(1)
 			for _, s in PlayerService.all() do
 				local it = s.interaction
-				if it and (s.dead or not within(s, it.position)) then
+				local gone = false
+				if it and it.chat then
+					local at = it.chat.where()
+					gone = at == nil
+					it.position = at or it.position
+				end
+				if it and (s.dead or gone or not within(s, it.position)) then
 					closeInteraction(s, true)
 				end
 			end

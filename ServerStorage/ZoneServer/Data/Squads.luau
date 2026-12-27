@@ -9,7 +9,6 @@ export type SquadDef = {
 	home: string,
 	maxTier: number, -- дальше этого уровня опасности отряд сам не идёт
 	nocturnal: boolean?, -- активен ночью, днём отлёживается
-	respawn: number, -- секунд до замены погибшего отряда
 }
 
 -- Бродяги начинают в лагере: со станции они сами расстреливали блокпост у моста, и игроку ничего не оставалось.
@@ -21,7 +20,6 @@ local defs: { SquadDef } = {
 		size = 3,
 		home = "drifters_camp",
 		maxTier = 2,
-		respawn = 900,
 	},
 	{
 		id = "drifters_b",
@@ -30,7 +28,6 @@ local defs: { SquadDef } = {
 		size = 3,
 		home = "drifters_camp",
 		maxTier = 4,
-		respawn = 1200,
 	},
 	{
 		id = "scavengers_a",
@@ -39,7 +36,6 @@ local defs: { SquadDef } = {
 		size = 4,
 		home = "vehicle_graveyard",
 		maxTier = 2,
-		respawn = 900,
 	},
 	{
 		id = "scavengers_b",
@@ -48,7 +44,6 @@ local defs: { SquadDef } = {
 		size = 3,
 		home = "abandoned_factory",
 		maxTier = 3,
-		respawn = 1200,
 	},
 	{
 		id = "garrison_a",
@@ -57,7 +52,6 @@ local defs: { SquadDef } = {
 		size = 4,
 		home = "military_base",
 		maxTier = 3,
-		respawn = 1500,
 	},
 	{
 		id = "bulwark_a",
@@ -66,7 +60,6 @@ local defs: { SquadDef } = {
 		size = 3,
 		home = "dead_forest",
 		maxTier = 5,
-		respawn = 1500,
 	},
 	{
 		id = "choir_a",
@@ -75,7 +68,6 @@ local defs: { SquadDef } = {
 		size = 3,
 		home = "central_zone",
 		maxTier = 5,
-		respawn = 1500,
 	},
 	{
 		id = "gnawers_a",
@@ -84,7 +76,6 @@ local defs: { SquadDef } = {
 		size = 5,
 		home = "railway_station",
 		maxTier = 3,
-		respawn = 600,
 	},
 	{
 		id = "tuskers_a",
@@ -93,7 +84,6 @@ local defs: { SquadDef } = {
 		size = 2,
 		home = "swamps",
 		maxTier = 3,
-		respawn = 900,
 	},
 	{
 		id = "howlers_a",
@@ -103,7 +93,6 @@ local defs: { SquadDef } = {
 		home = "radar",
 		maxTier = 5,
 		nocturnal = true,
-		respawn = 900,
 	},
 	{
 		id = "crawlers_a",
@@ -113,7 +102,6 @@ local defs: { SquadDef } = {
 		home = "residential_district",
 		maxTier = 5,
 		nocturnal = true,
-		respawn = 1200,
 	},
 }
 

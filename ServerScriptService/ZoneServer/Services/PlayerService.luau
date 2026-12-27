@@ -13,6 +13,7 @@ local Config = require(Shared.Config)
 
 local Core = ServerStorage.ZoneServer.Core
 local InventoryCore = require(Core.Inventory)
+local Dialog = require(ServerStorage.ZoneServer.Core.Dialog)
 local Profile = require(Core.Profile)
 local QuestsData = require(ServerStorage.ZoneServer.Data.Quests)
 
@@ -26,6 +27,14 @@ export type Interaction = {
 	id: string,
 	position: Vector3,
 	node: string?, -- где сейчас разговор (Data/Dialogs)
+	chat: Chat?, -- собеседник без товара и заданий: обычный человек Зоны
+}
+
+export type Chat = {
+	name: string,
+	faction: string,
+	tree: Dialog.Tree,
+	where: () -> Vector3?, -- nil: говорить больше не может
 }
 
 export type Session = {
@@ -69,12 +78,13 @@ export type Session = {
 	-- на арене дерутся выданным снаряжением: свои вещи и самочувствие ждут здесь
 	held: { inventory: Types.Inventory, stats: Types.SurvivalStats }?,
 	leaseToken: string?, -- какой арендой профиля владеет эта сессия
+	life: number, -- растёт при смене профиля: отложенное возрождение прежней жизни не сработает
 }
 
 local PlayerService = {}
 
 PlayerService.Loaded = Signal.new() :: Signal.Signal<Session>
-PlayerService.Reset = Signal.new() :: Signal.Signal<Session> -- начата новая игра: профиль чистый
+PlayerService.Reset = Signal.new() :: Signal.Signal<Session> -- профиль сменился: новая игра или загрузка
 PlayerService.CharacterSpawned = Signal.new() :: Signal.Signal<Session>
 PlayerService.Removing = Signal.new() :: Signal.Signal<Session>
 
@@ -324,10 +334,8 @@ function PlayerService.onBeforeSave(fn: (Session) -> ())
 	table.insert(beforeSave, fn)
 end
 
-function PlayerService.save(s: Session, release: boolean): boolean
-	if not s.loaded then
-		return false
-	end
+-- Дописать в профиль состояние остальных сервисов и время в игре.
+local function gather(s: Session)
 	for _, fn in beforeSave do
 		local ok, err = (pcall :: any)(fn, s)
 		if not ok then
@@ -336,6 +344,24 @@ function PlayerService.save(s: Session, release: boolean): boolean
 	end
 	s.profile.playTime += os.clock() - s.joinedAt
 	s.joinedAt = os.clock()
+end
+
+-- Полная копия игры без слепков внутри: из неё делается новый слепок.
+function PlayerService.capture(s: Session): any
+	gather(s)
+	local data = snapshotProfile(s)
+	data.saves = nil
+	return data
+end
+
+-- Перед автосохранением: SaveService обновляет слепок, если игроку сейчас ничего не грозит.
+PlayerService.beforeAutosave = nil :: ((Session) -> ())?
+
+function PlayerService.save(s: Session, release: boolean): boolean
+	if not s.loaded then
+		return false
+	end
+	gather(s)
 	local ok = DataService.save(s.player.UserId, snapshotProfile(s), release)
 	if ok then
 		s.player:SetAttribute("ZoneSavedAt", Workspace:GetServerTimeNow())
@@ -344,11 +370,16 @@ function PlayerService.save(s: Session, release: boolean): boolean
 	return ok
 end
 
--- Начать с чистого профиля в той же сессии. Аренда сохранения остаётся за ней.
-function PlayerService.resetProfile(s: Session)
-	s.profile = Profile.new(os.time())
+-- Сменить профиль в той же сессии: новая игра или загрузка слепка. Аренда сохранения остаётся за ней.
+function PlayerService.adopt(s: Session, profile: Types.ProfileData)
+	s.profile = profile
+	s.life += 1
 	s.held = nil
-	s.player:SetAttribute("ZoneNewGame", true)
+	s.dead = false
+	s.player:SetAttribute("ZoneDead", false)
+	s.player:SetAttribute("ZoneNewGame", not profile.introSeen)
+	s.player:SetAttribute("ZoneEnding", profile.ending or "")
+	s.player:SetAttribute("ZonePlayTime", math.floor(profile.playTime))
 	s.joinedAt = os.clock()
 	s.reloadToken += 1
 	s.reloading = false
@@ -363,6 +394,10 @@ function PlayerService.resetProfile(s: Session)
 		s.dirty[key] = true
 	end
 	PlayerService.Reset:Fire(s)
+end
+
+function PlayerService.resetProfile(s: Session)
+	PlayerService.adopt(s, Profile.new(os.time()))
 end
 
 local function newSession(player: Player): Session
@@ -400,6 +435,7 @@ local function newSession(player: Player): Session
 		lastDamageBy = nil,
 		held = nil,
 		leaseToken = nil,
+		life = 0,
 	}
 end
 
@@ -543,6 +579,12 @@ function PlayerService.start()
 			task.wait(Config.Data.AutosaveInterval)
 			for _, s in sessions do
 				if s.loaded then
+					if PlayerService.beforeAutosave then
+						local ok, err = (pcall :: any)(PlayerService.beforeAutosave, s)
+						if not ok then
+							warn("[Zone] autosave error: " .. tostring(err))
+						end
+					end
 					task.spawn(PlayerService.save, s, false)
 				end
 			end

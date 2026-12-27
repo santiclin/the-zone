@@ -21,6 +21,14 @@ local function actions(c:Types.Ctx,k:number,item:Data.Item):{Types.Action}
 		if text=="Надеть" and (item.kind=="Weapon" or item.kind=="Оружие") then text="Снарядить" end
 		table.insert(out,{text=text,fn=function() c.request("use",k) end,primary=true})
 	end
+	local loaded=item.loaded or 0
+	if s.online and loaded>0 then
+		table.insert(out,{text="Достать патроны ("..loaded..")",fn=function() c.request("unload",k) end,glyph="bullet"})
+	end
+	local feeds:{Data.Feed}=item.feeds or {}
+	for m,feed in feeds do
+		table.insert(out,{text=feed.label,fn=function() c.request("load",k,m) end,glyph="bullet"})
+	end
 	local changes:{Data.ModAction}=item.mods or {}
 	for m,change in changes do
 		table.insert(out,{text=change.label,fn=function() c.request(if change.from then "attach" else "detach",k,m) end})
@@ -34,9 +42,13 @@ local function actions(c:Types.Ctx,k:number,item:Data.Item):{Types.Action}
 		if not item.worn and not Items.isKey(item.id or "") then
 			local token="drop:"..item.uid
 			local sure=c.asked(token)
-			table.insert(out,{text=if sure then "Точно выбросить?" else "Выбросить 1 шт.",primary=sure,fn=function()
+			table.insert(out,{text=if sure then "Точно выбросить?" elseif count>1 then "Выбросить 1 шт." else "Выбросить",primary=sure,fn=function()
 				if sure then c.request("drop",k) else c.ask(token) end
 			end})
+			if count>1 then
+				-- без вопроса: брошенное лежит под ногами, его можно поднять
+				table.insert(out,{text="Выбросить всё ("..count..")",fn=function() c.request("dropall",k) end})
+			end
 		end
 	end
 	return out
@@ -71,6 +83,9 @@ local function draw(body:Frame,c:Types.Ctx)
 		if k then
 			local at=k
 			b.Activated:Connect(function() tap(at) end)
+			b.InputBegan:Connect(function(input:InputObject)
+				if input.UserInputType==Enum.UserInputType.MouseButton2 then c.click(); c.menu(at,input) end
+			end)
 			c.grab(b,at)
 		end
 		c.drop(b,function(from)
@@ -115,19 +130,26 @@ local function draw(body:Frame,c:Types.Ctx)
 			if item then
 				b.Activated:Connect(function() tap(k) end)
 				b.InputBegan:Connect(function(input:InputObject)
-					if input.UserInputType==Enum.UserInputType.MouseButton2 and item.usable~=false then c.click(); c.request("use",k) end
+					if input.UserInputType==Enum.UserInputType.MouseButton2 then c.click(); c.menu(k,input) end
 				end)
 				c.grab(b,k)
 			end
 			c.drop(b,function(from)
-				if from~=k then c.request("move",from,k) end
+				if from==k then return end
+				-- патроны, брошенные на оружие, идут в магазин
+				local rounds=s.bag[from]
+				local feeds:{Data.Feed}=if item and item.feeds then item.feeds else {}
+				for m,feed in feeds do
+					if rounds and rounds.id==feed.ammo then c.request("load",k,m); return end
+				end
+				c.request("move",from,k)
 			end)
 		end
 		c.fit(area,math.ceil(capacity/cols)*px+3)
 	end
 	local list=if picked and c.pick then actions(c,c.pick,picked) else {}
 	local function card(parent:Instance,w:number,h:number,wide:boolean)
-		Card.draw(parent,c,picked,list,w,h,wide,"Выберите предмет. Двойное нажатие надевает или использует его.")
+		Card.draw(parent,c,picked,list,w,h,wide,"Выберите предмет. Двойное нажатие надевает или использует его, правая кнопка открывает действия.")
 	end
 	if not c.compact then
 		local left=310
@@ -190,4 +212,4 @@ local function draw(body:Frame,c:Types.Ctx)
 		grid(W.recess(body,O(left+6,0),O(width-left-6,height)),width-left-6,height,60)
 	end
 end
-return {draw=draw}
+return {draw=draw,actions=actions}

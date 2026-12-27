@@ -137,5 +137,58 @@ return function(H)
 			expect(again.ending).toBe(nil)
 			expect(again.alife).toBe(nil)
 		end)
+
+		it("a hunt for the extinct is counted, a trophy is not", function()
+			local log = QL.newLog()
+			QL.accept(log, Quests.get("story_01_first_steps"), {}, 0)
+			local def = Quests.get("story_01_first_steps")
+			QL.record(log, Quests.get, "Kill", { "mut_gnawer" }, 1)
+			local function none()
+				return 0
+			end
+			local list = QL.quarry(log, Quests.get, none)
+			expect(#list).toBe(1)
+			expect(list[1].left).toBe(2)
+			expect(list[1].trophy).toBe(false)
+			QL.credit(log, def, list[1].index, 2)
+			expect(QL.isComplete(def, log.active[def.id], none)).toBe(true)
+			expect(#QL.quarry(log, Quests.get, none)).toBe(0)
+			log.active.side_hides = { id = "side_hides", progress = {}, acceptedAt = 0 }
+			local hides = QL.quarry(log, Quests.get, none)
+			expect(#hides).toBe(1)
+			expect(hides[1].target).toBe("mut_gnawer")
+			expect(hides[1].trophy).toBe(true)
+		end)
+
+		it("a save slot survives cleaning and opens again and again", function()
+			local p = Profile.new(0)
+			p.inventory.money = 500
+			p.nests = { rail_dogs_01 = 2, junk = "x" }
+			p.boxes = { box = 90.7 }
+			local frozen = Profile.sanitize(p, Quests.get, 1)
+			p.inventory.money = 3
+			p.saves = {
+				manual = { at = 10, place = "Свалка", pos = { 1, 2, 3 }, hour = 5, data = frozen },
+				auto = { at = "soon", data = frozen },
+				other = { at = 1, data = frozen },
+			}
+			local again = Profile.sanitize(p, Quests.get, 1)
+			expect(again.inventory.money).toBe(3)
+			expect(again.nests.rail_dogs_01).toBe(2)
+			expect(again.nests.junk).toBe(nil)
+			expect(again.boxes.box).toBe(90)
+			expect(again.saves.auto).toBe(nil)
+			expect(again.saves.other).toBe(nil)
+			expect(again.saves.manual.pos[3]).toBe(3)
+			for _ = 1, 2 do
+				local back = Profile.open(again.saves.manual, Quests.get, 1)
+				expect(back.inventory.money).toBe(500)
+				expect(back.nests.rail_dogs_01).toBe(2)
+				expect(back.saves).toBe(nil)
+				back.inventory.money = 0 -- загруженная игра слепок не портит
+			end
+			p.saves.manual.pos = { 1, 0 / 0, 3 }
+			expect(Profile.sanitize(p, Quests.get, 1).saves.manual.pos).toBe(nil)
+		end)
 	end)
 end

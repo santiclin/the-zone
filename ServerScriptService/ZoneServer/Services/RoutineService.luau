@@ -166,7 +166,7 @@ local function register(model: Model, posts: { Post })
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
 	table.insert(actors, {
 		model = model,
-		id = Markers.str(model, "TraderId") or Markers.str(model, "GiverId"),
+		id = Markers.str(model, "TraderId") or Markers.str(model, "GiverId") or "guest_" .. model.Name,
 		root = root,
 		humanoid = humanoid,
 		posts = posts,

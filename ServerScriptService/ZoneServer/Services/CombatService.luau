@@ -342,17 +342,14 @@ local function reload(player: Player)
 		if cur and active == cur then
 			s.jammed[uid] = nil
 			if ammoId then
-				-- смена типа патронов: старые возвращаются в рюкзак
-				if cur.loadedAmmo and cur.loadedAmmo ~= ammoId and (cur.loaded or 0) > 0 then
-					InventoryCore.add(inv, cur.loadedAmmo, cur.loaded or 0, { force = true, partial = true })
-					cur.loaded = 0
-				end
-				local need = magazine - (cur.loaded or 0)
-				local have = InventoryCore.countOf(inv, ammoId)
-				local take = math.min(need, have)
-				if take > 0 and InventoryCore.removeById(inv, ammoId, take) then
-					cur.loaded = (cur.loaded or 0) + take
-					cur.loadedAmmo = ammoId
+				local ok, err = InventoryCore.load(inv, uid, ammoId)
+				if not ok and err == "NO_SPACE" then
+					notifyThrottled(
+						s,
+						"noroom",
+						"Warning",
+						"Прежним патронам нет места в рюкзаке"
+					)
 				end
 			end
 			InventoryService.changed(s)

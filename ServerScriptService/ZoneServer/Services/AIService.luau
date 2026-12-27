@@ -40,19 +40,18 @@ type Archetype = Npcs.Archetype
 
 export type NpcState = "Idle" | "Patrol" | "Alert" | "Chase" | "Attack" | "Cover" | "Flee" | "Rest" | "Dead"
 
--- due — обычный срок возвращения, soon — если противник нужен игроку для задания
-type Pending = { due: number, soon: number }
-
+-- Точка карты с обитателями. Убитые сюда не возвращаются: место занимают только те, кто пришёл
+-- из других мест (ALifeService), а число живых хранится в профиле.
 type Spawner = {
+	id: string,
 	marker: Instance,
 	archetype: Archetype,
 	faction: string,
 	count: number,
-	respawn: number,
 	radius: number,
 	assetHint: string?,
 	alive: number,
-	pending: { Pending },
+	pending: { number }, -- кто ещё подойдёт: смена на захваченной точке или боец, которому не хватило места
 	awake: boolean,
 	reserve: number, -- сколько живых ждёт, пока точка спит
 	post: string?, -- GuardPost: бойцы поста, "Gate" — держат проход на север
@@ -159,6 +158,8 @@ export type Npc = {
 	rouse: Vector3?, -- вот-вот вступит: остановился и повернулся на шум
 	spawner: Spawner?,
 	expiresAt: number?,
+	listen: { player: Player, till: number }?, -- игрок с ним разговаривает
+	den: { home: Vector3, till: number }?, -- вышел на охоту: где его логово и когда пора назад
 	alive: boolean,
 	stealthParts: { BasePart },
 	bout: Player?, -- боец арены: ни с кем другим не дерётся, добычи с него нет
@@ -642,15 +643,8 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 end
 
 -- Не получилось сейчас: попробовать позже, а не терять место навсегда
-local function retryLater(sp: Spawner)
-	local at = os.clock() + 5
-	table.insert(sp.pending, { due = at, soon = at })
-end
-
-local function onSpawnerDeath(sp: Spawner)
-	sp.alive = math.max(0, sp.alive - 1)
-	local now = os.clock()
-	table.insert(sp.pending, { due = now + sp.respawn, soon = now + math.min(sp.respawn, A.QuestRespawn) })
+local function retryLater(sp: Spawner, wait: number)
+	table.insert(sp.pending, os.clock() + wait)
 end
 
 local function removed(npc: Npc, died: boolean)
@@ -665,8 +659,10 @@ local function despawn(npc: Npc)
 	npcs[npc.id] = nil
 	npc.alive = false
 	removed(npc, false)
-	if npc.spawner then
-		onSpawnerDeath(npc.spawner)
+	local sp = npc.spawner
+	if sp then -- провалился под карту: это не гибель, он вернётся
+		sp.alive = math.max(0, sp.alive - 1)
+		retryLater(sp, 30)
 	end
 	if npc.model.Parent then
 		npc.model:Destroy()
@@ -694,6 +690,10 @@ local function die(npc: Npc, killer: Player?)
 	npc.humanoid.Health = 0
 	npc.humanoid:MoveTo(npc.root.Position)
 	CollectionService:RemoveTag(npc.model, Tags.Npc)
+	local talk = npc.root:FindFirstChild("ZonePrompt_Talk")
+	if talk then
+		talk:Destroy()
+	end
 	local pos = npc.root.Position
 	-- тело роняет клиент: ему нужны направление и место попадания
 	local wound = npc.wound
@@ -704,8 +704,9 @@ local function die(npc: Npc, killer: Player?)
 	end
 	Rig.lay(npc.model, npc.humanoid, npc.root, Markers.below(pos, { folder }) or pos)
 	CollectionService:AddTag(npc.model, Tags.Corpse)
+	npc.model:SetAttribute("DiedAt", os.time())
 	if npc.spawner then
-		onSpawnerDeath(npc.spawner)
+		npc.spawner.alive = math.max(0, npc.spawner.alive - 1)
 	end
 	local held = npc.model:FindFirstChild("Weapon")
 	local weapon =
@@ -1662,6 +1663,16 @@ local function posted(npc: Npc): boolean
 	return sp ~= nil and sp.post ~= nil and (npc.root.Position - npc.home).Magnitude < A.PostRange
 end
 
+-- Соседние точки живут бок о бок годами: сами друг на друга не ходят, дерутся, лишь столкнувшись вплотную.
+-- Мёртвых никто не заменит, и иначе Зона пустела бы за час без участия игрока.
+local function neighbours(a: Npc, b: Npc): boolean
+	return a.spawner ~= nil
+		and b.spawner ~= nil
+		and a.foe ~= b
+		and b.foe ~= a
+		and (a.root.Position - b.root.Position).Magnitude > A.NeighbourRange
+end
+
 -- DisableCombat действует и на бой NPC между собой. Кто вбежал туда за игроком, защиты не получает.
 local function truce(a: Npc, b: Npc): boolean
 	if posted(a) or posted(b) or a.bout or b.bout then
@@ -1670,6 +1681,9 @@ local function truce(a: Npc, b: Npc): boolean
 	local now = os.clock()
 	if now < a.huntUntil or now < b.huntUntil then
 		return false
+	end
+	if neighbours(a, b) then
+		return true
 	end
 	return EnvironmentService.isCombatDisabled(a.root.Position) or EnvironmentService.isCombatDisabled(b.root.Position)
 end
@@ -2135,6 +2149,44 @@ local function rest(npc: Npc, now: number): boolean
 	return true
 end
 
+-- true — стоит и слушает игрока. Сидящий у костра остаётся сидеть.
+local function attend(npc: Npc, now: number): boolean
+	local listen = npc.listen
+	if listen == nil then
+		return false
+	end
+	local character = listen.player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if now > listen.till or root == nil or not root:IsA("BasePart") then
+		npc.listen = nil
+		return false
+	end
+	local seat = npc.seat
+	if seat and seat.reached then
+		seat.leaveAt = math.max(seat.leaveAt, now + 2)
+		return false
+	end
+	npc.goal = nil
+	stop(npc)
+	face(npc, root.Position)
+	setState(npc, "Idle")
+	return true
+end
+
+function AIService.listen(npc: Npc, player: Player, seconds: number)
+	npc.listen = { player = player, till = os.clock() + seconds }
+end
+
+-- Готов ли этот человек поговорить с игроком.
+function AIService.sociable(npc: Npc, s: Session): boolean
+	return npc.alive
+		and npc.archetype.kind == "Human"
+		and npc.bout == nil
+		and not AIService.inCombat(npc)
+		and (npc.state == "Idle" or npc.state == "Patrol" or npc.state == "Rest")
+		and not isHostileTo(npc, s)
+end
+
 local function patrol(npc: Npc, now: number)
 	if rest(npc, now) then
 		return
@@ -2267,6 +2319,11 @@ local function think(npc: Npc, now: number)
 		return
 	end
 	npc.watch = nil
+	local den = npc.den
+	if den and now > den.till and npc.target == nil and npc.foe == nil then
+		npc.home = den.home -- след потерян, пора в логово
+		npc.den = nil
+	end
 
 	-- бегство
 	if npc.fleeUntil > now then
@@ -2339,7 +2396,7 @@ local function think(npc: Npc, now: number)
 			npc.humanoid.Health = npc.health
 			npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
 		end
-		if runErrand(npc, now) then
+		if attend(npc, now) or runErrand(npc, now) then
 			return
 		end
 		-- далеко от дома — вернуться
@@ -2443,45 +2500,6 @@ local function playerNear(position: Vector3, radius: number): boolean
 	return false
 end
 
--- Точку видно хотя бы одному игроку
-local function inSight(position: Vector3): boolean
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	for _, p in Players:GetPlayers() do
-		local char = p.Character
-		local r = char and char:FindFirstChild("HumanoidRootPart")
-		if char and r and r:IsA("BasePart") then
-			params.FilterDescendantsInstances = { char, folder }
-			local eye = r.Position + Vector3.new(0, 2, 0)
-			if Workspace:Raycast(eye, position + Vector3.new(0, 4, 0) - eye, params) == nil then
-				return true
-			end
-		end
-	end
-	return false
-end
-
--- Кто-то из игроков рядом выполняет задание на такого противника.
--- Проверку заданий подставляет QuestService: он сам зависит от этого модуля.
-AIService.wanted = nil :: ((s: Session, archetypeId: string, faction: string) -> boolean)?
-
-local function wantedNear(sp: Spawner, position: Vector3): boolean
-	local check = AIService.wanted
-	if check == nil then
-		return false
-	end
-	for player, s in PlayerService.all() do
-		local char = player.Character
-		local r = char and char:FindFirstChild("HumanoidRootPart")
-		if r and r:IsA("BasePart") and (r.Position - position).Magnitude < A.QuestRange then
-			if check(s, sp.archetype.id, sp.faction) then
-				return true
-			end
-		end
-	end
-	return false
-end
-
 local SPAWN_GAP = 2.5 -- от середины тела до стены, studs
 
 local function spawnWalls(): RaycastParams
@@ -2501,7 +2519,7 @@ end
 local function spawnFrom(sp: Spawner)
 	-- место для отрядов фоновой симуляции точки карты не занимают
 	if AIService.count() >= A.MaxActiveNpcs - Config.ALife.MaxOnlineNpcs then
-		retryLater(sp)
+		retryLater(sp, 5)
 		return
 	end
 	local center = Markers.position(sp.marker)
@@ -2527,17 +2545,17 @@ local function spawnFrom(sp: Spawner)
 		sp.alive += 1
 	else
 		-- достигнут лимит NPC
-		retryLater(sp)
+		retryLater(sp, 5)
 	end
 end
 
 local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHint: string?, radiusAttr: string)
 	local sp: Spawner = {
+		id = Markers.str(inst, "SpawnId", inst.Name) or inst.Name,
 		marker = inst,
 		archetype = a,
 		faction = faction,
 		count = math.clamp(math.floor(Markers.num(inst, "Count", 1)), 1, 12),
-		respawn = Markers.num(inst, "RespawnSeconds", 300),
 		radius = Markers.num(inst, radiusAttr, 25),
 		assetHint = assetHint,
 		alive = 0,
@@ -2604,43 +2622,178 @@ end
 
 local function updateSpawners(now: number)
 	for _, sp in spawners do
-		if sp.marker.Parent == nil then
+		if #sp.pending == 0 or sp.marker.Parent == nil then
 			continue
 		end
-		if #sp.pending == 0 then
-			continue
-		end
-		if not sp.awake then
-			for i = #sp.pending, 1, -1 do
-				if now >= sp.pending[i].due then
-					table.remove(sp.pending, i)
-					sp.reserve = math.min(sp.reserve + 1, sp.count)
+		for i = #sp.pending, 1, -1 do
+			if now < sp.pending[i] then
+				continue
+			end
+			if not sp.awake then
+				table.remove(sp.pending, i)
+				sp.reserve = math.min(sp.reserve + 1, sp.count)
+				continue
+			end
+			local pos = Markers.position(sp.marker)
+			if pos and not playerNear(pos, A.SpawnDistance) then
+				table.remove(sp.pending, i)
+				if sp.alive < sp.count then
+					spawnFrom(sp)
 				end
 			end
-			continue
-		end
-		local pos = Markers.position(sp.marker)
-		local wanted = pos ~= nil and wantedNear(sp, pos)
-		local i = 1
-		while i <= #sp.pending do
-			if now >= (if wanted then sp.pending[i].soon else sp.pending[i].due) then
-				if
-					pos
-					and (
-						not playerNear(pos, A.SpawnDistance)
-						or (wanted and not playerNear(pos, A.QuestSpawnDistance) and not inSight(pos))
-					)
-				then
-					table.remove(sp.pending, i)
-					if sp.alive < sp.count then
-						spawnFrom(sp)
-					end
-					continue
-				end
-			end
-			i += 1
 		end
 	end
+end
+
+-- ============================================================ население карты
+
+local function living(sp: Spawner): number
+	return (if sp.awake then sp.alive else sp.reserve) + #sp.pending
+end
+
+export type Match = (archetypeId: string, faction: string) -> boolean
+
+-- Сколько подходящих живёт на точках карты и ходит с отрядами рядом с игроком.
+function AIService.population(match: Match): number
+	local n = 0
+	for _, npc in npcs do
+		if npc.alive and npc.bout == nil and match(npc.archetype.id, npc.faction) then
+			n += 1
+		end
+	end
+	for _, sp in spawners do
+		if match(sp.archetype.id, sp.faction) then
+			n += #sp.pending + (if sp.awake then 0 else sp.reserve)
+		end
+	end
+	return n
+end
+
+-- Живых и мест на всех точках карты.
+function AIService.census(): (number, number)
+	local alive, places = 0, 0
+	for _, sp in spawners do
+		alive += living(sp)
+		places += sp.count
+	end
+	return alive, places
+end
+
+-- Есть ли кто живой на точке этого маркера.
+function AIService.inhabited(marker: Instance): boolean
+	for _, sp in spawners do
+		if sp.marker == marker then
+			return living(sp) > 0
+		end
+	end
+	return false
+end
+
+-- Точки, где кого-то убили: SpawnId -> сколько осталось.
+function AIService.nests(): { [string]: number }
+	local out: { [string]: number } = {}
+	for _, sp in spawners do
+		local n = living(sp)
+		if n < sp.count then
+			out[sp.id] = n
+		end
+	end
+	return out
+end
+
+-- Расставить население заново: новая игра или загрузка. Точки проснутся сами, когда игрок подойдёт.
+function AIService.populate(saved: { [string]: number }?)
+	local left: { [string]: number } = saved or {}
+	local old: { Npc } = {}
+	for _, npc in npcs do
+		if npc.spawner then
+			table.insert(old, npc)
+		end
+	end
+	for _, npc in old do
+		npc.spawner = nil
+		despawn(npc)
+	end
+	for _, sp in spawners do
+		sp.alive = 0
+		sp.awake = false
+		sp.pending = {}
+		sp.reserve = math.clamp(left[sp.id] or sp.count, 0, sp.count)
+	end
+end
+
+-- Загрузка слепка: убитые после него снова живы, их тел быть не должно.
+function AIService.clearBodies(at: number)
+	for _, body in CollectionService:GetTagged(Tags.Corpse) do
+		local died = body:GetAttribute("DiedAt")
+		if type(died) == "number" and died >= at then
+			body:Destroy()
+		end
+	end
+end
+
+export type Vacancy = { id: string, at: Vector3, archetype: string, faction: string, human: boolean }
+
+-- Опустевшие места, которые могут занять пришлые. Посты с GuardPost зачищены навсегда.
+function AIService.vacancies(): { Vacancy }
+	local out: { Vacancy } = {}
+	for _, sp in spawners do
+		local at = if sp.marker.Parent then Markers.position(sp.marker) else nil
+		if at and at.Y > DEEP and not sp.awake and sp.post == nil and living(sp) < sp.count then
+			table.insert(out, {
+				id = sp.id,
+				at = at,
+				archetype = sp.archetype.id,
+				faction = sp.faction,
+				human = sp.archetype.kind == "Human",
+			})
+		end
+	end
+	return out
+end
+
+-- Один пришедший остаётся жить на точке.
+function AIService.settle(id: string): boolean
+	for _, sp in spawners do
+		if sp.id == id and not sp.awake and living(sp) < sp.count then
+			sp.reserve += 1
+			return true
+		end
+	end
+	return false
+end
+
+-- Мутанты с окрестных точек идут на след: настоящие, уже живущие рядом. Не дождавшись добычи, возвращаются в логово.
+function AIService.hunt(
+	kinds: { [string]: boolean },
+	target: Vector3,
+	near: number,
+	far: number,
+	most: number,
+	seconds: number
+): { Npc }
+	local found: { { npc: Npc, d: number } } = {}
+	for _, npc in npcs do
+		if npc.alive and npc.spawner and npc.den == nil and kinds[npc.archetype.id] and not AIService.inCombat(npc) then
+			local at = npc.root.Position
+			local d = (at - target).Magnitude
+			if d >= near and d <= far and at.Y > DEEP then
+				table.insert(found, { npc = npc, d = d })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.d < b.d
+	end)
+	local out: { Npc } = {}
+	for i = 1, math.min(most, #found) do
+		local npc = found[i].npc
+		npc.den = { home = npc.home, till = os.clock() + seconds }
+		npc.home = target
+		npc.goal = nil
+		table.insert(out, npc)
+	end
+	return out
 end
 
 -- ============================================================ гарнизоны точек
@@ -2649,7 +2802,8 @@ export type Garrison = {
 	count: () -> number, -- живых сейчас
 	awake: () -> boolean, -- бойцы настоящие, а не запись
 	lose: () -> (), -- минус один в фоновом бою
-	take: (faction: string, archetype: Archetype) -> (), -- точка сменила хозяина: новые бойцы подходят по одному
+	-- точка сменила хозяина. shift — смена подходит по одному; без неё место займут бойцы самого отряда
+	take: (faction: string, archetype: Archetype, shift: boolean) -> (),
 	restore: (faction: string, archetype: Archetype) -> (), -- хозяин из сохранения: гарнизон полный
 }
 
@@ -2723,20 +2877,17 @@ function AIService.garrison(at: Vector3, radius: number): Garrison?
 			for _, sp in mine do
 				if not sp.awake and sp.reserve > 0 then
 					sp.reserve -= 1
-					local due = os.clock() + sp.respawn
-					table.insert(sp.pending, { due = due, soon = due })
 					return
 				end
 			end
 		end,
-		take = function(faction, archetype)
+		take = function(faction, archetype, shift)
 			for _, sp in mine do
 				-- прежние бойцы больше не вернутся, новые подходят по одному
 				hand(sp, faction, archetype)
 				sp.reserve = 0
-				for i = sp.alive + 1, sp.count do
-					local due = os.clock() + (i - 1) * Config.War.Reinforce
-					table.insert(sp.pending, { due = due, soon = due })
+				for i = sp.alive + 1, if shift then sp.count else 0 do
+					table.insert(sp.pending, os.clock() + (i - 1) * Config.War.Reinforce)
 				end
 			end
 		end,
@@ -2852,8 +3003,10 @@ function AIService.start()
 					npcs[npc.id] = nil
 					npc.alive = false
 					removed(npc, false)
-					if npc.spawner then
-						onSpawnerDeath(npc.spawner)
+					local sp = npc.spawner
+					if sp then
+						sp.alive = math.max(0, sp.alive - 1)
+						retryLater(sp, 30)
 					end
 				end
 			end

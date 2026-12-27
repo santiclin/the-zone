@@ -10,6 +10,54 @@ return function(H)
 		return { completed = completed or {}, active = active or {} }
 	end
 
+	describe("SmallTalk", function()
+		local SmallTalk = H.module("ServerStorage.ZoneServer.Data.SmallTalk")
+		local Factions = H.module("ReplicatedStorage.Zone.Shared.Factions")
+		it("everyone can talk about everything and every link leads somewhere", function()
+			for faction in SmallTalk.voices() do
+				expect(Factions.get(faction) ~= nil).toBe(true)
+				for _, news in { {}, { "раз" }, { "раз", "два", "три" } } do
+					for i = 1, 40 do
+						local tree = SmallTalk.build(
+							faction,
+							"Имя " .. i,
+							{ region = "swamps", news = news, night = i % 2 == 0, resting = i % 3 == 0 }
+						)
+						for _, node in tree do
+							expect(type(node.text)).toBe("string")
+							expect(#node.text > 0).toBe(true)
+							for _, o in node.options or {} do
+								if tree[o.to] == nil then
+									error(faction .. ": missing node " .. o.to)
+								end
+							end
+						end
+						expect(tree.tip2 == nil or tree.tip2.text ~= tree.tip.text).toBe(true)
+						expect(tree["news" .. #news] ~= nil or #news == 0).toBe(true)
+					end
+				end
+			end
+		end)
+		it("the same person always tells the same story", function()
+			local ctx = { news = {}, night = false, resting = false }
+			local a = SmallTalk.build("Drifters", "Лёха Шпала", ctx)
+			expect(SmallTalk.build("Drifters", "Лёха Шпала", ctx).story.text).toBe(a.story.text)
+			local other = false
+			for i = 1, 20 do
+				other = other or SmallTalk.build("Drifters", "Гриша " .. i, ctx).story.text ~= a.story.text
+			end
+			expect(other).toBe(true)
+		end)
+		it("every place on the map has something said about it", function()
+			local Regions = H.module("ServerStorage.ZoneServer.Data.Regions")
+			for id in Regions.all() do
+				if SmallTalk.places()[id] == nil then
+					error("nothing to say about " .. id)
+				end
+			end
+		end)
+	end)
+
 	describe("Dialogs", function()
 		it("every line and greeting has a recorded voice", function()
 			local Lines = H.module("ReplicatedStorage.Zone.Client.VoiceLines")

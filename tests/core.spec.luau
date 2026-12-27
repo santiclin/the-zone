@@ -325,28 +325,19 @@ return function(H)
 			QL.finish(log, hides)
 			expect((QL.accept(log, hides, rep, 0))).toBeTruthy() -- повторяемый
 		end)
-		it("wants: only unfinished objectives of active quests", function()
+		it("quarry: a carcass needed for a Collect objective is hunted until the trophy is in the bag", function()
 			local log = QL.newLog()
-			local keys = { "mut_gnawer", "faction:Mutants" }
-			expect(QL.wants(log, Quests.get, "Kill", keys)).toBeFalsy()
-			QL.accept(log, Quests.get("story_01_first_steps"), Rep.new(), 0)
-			expect(QL.wants(log, Quests.get, "Kill", keys)).toBeTruthy()
-			expect(QL.wants(log, Quests.get, "Kill", { "bandit_scout", "faction:Scavengers" })).toBeFalsy()
-			expect(QL.wants(log, Quests.get, "Reach", keys)).toBeFalsy()
-			QL.record(log, Quests.get, "Kill", keys, 3)
-			expect(QL.wants(log, Quests.get, "Kill", keys)).toBeFalsy()
-		end)
-		it("wants: a carcass needed for a Collect objective counts as a kill target", function()
-			local log = QL.newLog()
+			expect(#QL.quarry(log, Quests.get, function()
+				return 0
+			end)).toBe(0)
 			QL.accept(log, Quests.get("side_lab_samples"), Rep.new(), 0)
 			local tusks = 0
 			local function countOf(itemId: string): number
 				return if itemId == "loot_tusk" then tusks else 0
 			end
-			expect(QL.wants(log, Quests.get, "Kill", { "mut_tusker", "faction:Mutants" }, countOf)).toBeTruthy()
-			expect(QL.wants(log, Quests.get, "Kill", { "mut_gnawer", "faction:Mutants" }, countOf)).toBeFalsy()
+			expect(QL.quarry(log, Quests.get, countOf)[1].target).toBe("mut_tusker")
 			tusks = 2
-			expect(QL.wants(log, Quests.get, "Kill", { "mut_tusker", "faction:Mutants" }, countOf)).toBeFalsy()
+			expect(#QL.quarry(log, Quests.get, countOf)).toBe(0)
 		end)
 		it("story quests cannot be abandoned", function()
 			local log = QL.newLog()

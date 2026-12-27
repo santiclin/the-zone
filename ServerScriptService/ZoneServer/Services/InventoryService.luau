@@ -9,6 +9,7 @@ local Items = require(Shared.Items)
 
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local Survival = require(ServerStorage.ZoneServer.Core.Survival)
+local WeaponMods = require(ServerStorage.ZoneServer.Core.WeaponMods)
 
 local Net = require(script.Parent.Parent.Lib.Net)
 local PlayerService = require(script.Parent.PlayerService)
@@ -28,6 +29,8 @@ local ERR_TEXT: { [string]: string } = {
 	NOT_COMPATIBLE = "Не подходит к этому оружию",
 	MOD_SLOT_BUSY = "Это место на оружии занято",
 	DEAD = "Вы мертвы",
+	EMPTY = "В магазине пусто",
+	FULL = "Магазин полон",
 }
 
 function InventoryService.errorText(err: string?): string
@@ -245,7 +248,57 @@ local function changeMods(player: Player, weaponUid: any, arg: any, attach: bool
 	return Net.ok(nil, if attach then "Установлено" else "Снято")
 end
 
+-- Оружие лежит в рюкзаке или в руках: магазин разряжают и набивают прямо из инвентаря.
+-- Набивка занимает столько же, сколько перезарядка, поэтому в бою она не быстрее клавиши R.
+local UNLOAD_TIME = 0.6
+local function changeRounds(player: Player, weaponUid: any, ammoId: string?)
+	local s, fail = guard(player)
+	if s == nil then
+		return fail
+	end
+	if s.reloading or os.clock() < s.busyUntil then
+		return Net.fail("BUSY", ERR_TEXT.BUSY)
+	end
+	local inv = s.profile.inventory
+	local item = InventoryCore.get(inv, weaponUid)
+	local def = item and Items.get(item.id)
+	if item == nil or def == nil or def.weapon == nil then
+		return Net.fail("NOT_FOUND", ERR_TEXT.NOT_FOUND)
+	end
+	local ok: boolean, err: string?, moved: number
+	if ammoId then
+		ok, err, moved = InventoryCore.load(inv, weaponUid, ammoId)
+	else
+		ok, err, moved = InventoryCore.unload(inv, weaponUid)
+	end
+	if not ok then
+		return Net.fail(err or "INVALID_ARGS", InventoryService.errorText(err))
+	end
+	local pause = UNLOAD_TIME
+	if ammoId then
+		pause = WeaponMods.effective(def.weapon, item.mods, item.upgrades).reloadTime or 2
+	end
+	s.busyUntil = os.clock() + pause
+	InventoryService.changed(s)
+	return Net.ok(
+		{ count = moved },
+		(if ammoId then "В магазин: %d патр." else "Из магазина: %d патр."):format(moved)
+	)
+end
+
 function InventoryService.init()
+	Net.onInvoke("UnloadWeapon", function(player, weaponUid)
+		if not Net.isString(weaponUid) then
+			return Net.fail("INVALID_ARGS")
+		end
+		return changeRounds(player, weaponUid, nil)
+	end)
+	Net.onInvoke("LoadWeapon", function(player, weaponUid, ammoId)
+		if not Net.isString(weaponUid) or not Net.isString(ammoId) then
+			return Net.fail("INVALID_ARGS")
+		end
+		return changeRounds(player, weaponUid, ammoId)
+	end)
 	Net.onInvoke("AttachMod", function(player, weaponUid, modUid)
 		return changeMods(player, weaponUid, modUid, true)
 	end)

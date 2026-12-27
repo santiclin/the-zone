@@ -11,7 +11,6 @@ local Types = require(Shared.Types)
 local Config = require(Shared.Config)
 local Tags = require(Shared.Tags)
 
-local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 local Night = require(ServerStorage.ZoneServer.Core.Night)
 
 local Lib = script.Parent.Parent.Lib
@@ -20,7 +19,6 @@ local Markers = require(Lib.Markers)
 local WorldBridge = require(Lib.WorldBridge)
 local PlayerService = require(script.Parent.PlayerService)
 local VitalsService = require(script.Parent.VitalsService)
-local EnvironmentService = require(script.Parent.EnvironmentService)
 local AnomalyService = require(script.Parent.AnomalyService)
 local AIService = require(script.Parent.AIService)
 local LootService = require(script.Parent.LootService)
@@ -203,100 +201,53 @@ local function broadcast(snapshot: Types.WorldEventSnapshot, kind: Types.NotifyK
 	end
 end
 
-function WorldEventService.mutantPack(position: Vector3?)
-	local pos = position or eventPoint()
-	if pos == nil then
-		return
-	end
-	local a = Npcs.get("mut_gnawer")
-	if a == nil then
-		return
-	end
-	local n = rng:NextInteger(3, 5)
-	for _ = 1, n do
-		local offset = Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6))
-		local npc = AIService.spawn(
-			a,
-			pos + offset,
-			{ lifetime = Config.Events.MutantPackLifetime, radius = 40, fromSky = true }
-		)
-		if npc then
-			-- стая сразу идёт на шум ближайшего игрока
-			local nearest: Session? = nil
-			local best = math.huge
-			for _, s in PlayerService.all() do
-				if s.loaded and not s.dead and s.root then
-					local d = ((s.root :: BasePart).Position - pos).Magnitude
-					if d < best then
-						best = d
-						nearest = s
-					end
-				end
-			end
-			if nearest and best < 200 then
-				npc.lastKnown = (nearest.root :: BasePart).Position
-				npc.target = nearest.player
-				npc.lastSeen = os.clock()
-			end
+local PACK: { [string]: boolean } = { mut_howler = true, mut_gnawer = true }
+
+-- Кого сейчас можно выследить: игрок под открытым небом и уже не новичок.
+local function trackable(s: Session): boolean
+	return s.loaded
+		and not s.dead
+		and s.root ~= nil
+		and (s.root :: BasePart).Position.Y > -30
+		and s.profile.quests.completed[N.HuntAfterQuest] ~= nil
+		and not s.inShelter
+		and not s.inSafeZone
+end
+
+-- Живущая поблизости стая сама идёт к игроку. false — рядом никого не осталось.
+function WorldEventService.mutantPack(): boolean
+	for _, s in PlayerService.all() do
+		if not trackable(s) then
+			continue
+		end
+		local target = (s.root :: BasePart).Position
+		local pack = AIService.hunt(PACK, target, 60, N.HuntFar, 5, Config.Events.MutantPackLifetime)
+		if #pack > 0 then
+			broadcast({
+				kind = "MutantPack",
+				phase = "Active",
+				startedAt = now(),
+				endsAt = now() + Config.Events.MutantPackLifetime,
+				position = pack[1].root.Position,
+				message = "Где-то рядом воет стая",
+			}, "Warning", "Где-то рядом воет стая…")
+			return true
 		end
 	end
-	broadcast({
-		kind = "MutantPack",
-		phase = "Active",
-		startedAt = now(),
-		endsAt = now() + Config.Events.MutantPackLifetime,
-		position = pos,
-		message = "Где-то рядом воет стая",
-	}, "Warning", "Где-то рядом воет стая грызунов…")
+	return false
 end
 
 -- ============================================================ ночная охота
 
 local outside: { [Player]: number } = {} -- сколько секунд игрок бродит в темноте
 
--- Место, откуда выйдет стая: точка карты поблизости, но не под носом и не в лагере.
-local function lair(from: Vector3): Vector3?
-	local found: { Vector3 } = {}
-	for _, tag in { Tags.MutantSpawn, Tags.EventPoint } do
-		for _, inst in Markers.all(tag) do
-			local at = Markers.position(inst)
-			if at and at.Y > -30 and not EnvironmentService.isCombatDisabled(at) then
-				local d = (at - from).Magnitude
-				if d >= N.HuntNear and d <= N.HuntFar then
-					table.insert(found, at)
-				end
-			end
-		end
-	end
-	return if #found > 0 then found[rng:NextInteger(1, #found)] else nil
-end
-
--- Псы и грызуны выходят на след игрока. Возвращает, сколько их пришло.
+-- Псы и грызуны из окрестных логовищ выходят на след игрока. Возвращает, сколько их пришло.
 function WorldEventService.nightHunt(s: Session): number
 	local root = s.root
-	local at = if root then lair(root.Position) else nil
-	if root == nil or at == nil then
+	if root == nil then
 		return 0
 	end
-	local n = 0
-	local pack: { [string]: number } = { mut_howler = N.HuntHowlers, mut_gnawer = N.HuntGnawers }
-	for id, count in pack do
-		local a = Npcs.get(id)
-		for _ = 1, if a then count else 0 do
-			local offset = Vector3.new(rng:NextNumber(-7, 7), 0, rng:NextNumber(-7, 7))
-			local npc = AIService.spawn(
-				a :: Npcs.Archetype,
-				at + offset,
-				{ lifetime = N.HuntLifetime, radius = 40, anchor = at }
-			)
-			if npc then
-				-- стая идёт по следу, хотя ещё не видит игрока
-				npc.home = root.Position
-				npc.goal = root.Position
-				n += 1
-			end
-		end
-	end
+	local n = #AIService.hunt(PACK, root.Position, N.HuntNear, N.HuntFar, N.HuntPack, N.HuntLifetime)
 	if n > 0 then
 		PlayerService.notify(s.player, "Danger", "Вой в темноте. Стая взяла ваш след", 6)
 	end
@@ -309,16 +260,7 @@ local function prowl(dt: number)
 		return
 	end
 	for _, s in PlayerService.all() do
-		local root = s.root
-		if not s.loaded or s.dead or root == nil then
-			continue
-		end
-		if
-			s.profile.quests.completed[N.HuntAfterQuest] == nil
-			or root.Position.Y < -30
-			or s.inShelter
-			or s.inSafeZone
-		then
+		if not trackable(s) then
 			continue -- под крышей и в лагере след остывает не сразу, но время не идёт
 		end
 		local t = (outside[s.player] or (N.HuntEvery - N.HuntFirst)) + dt
@@ -397,9 +339,12 @@ function WorldEventService.start()
 			while true do
 				task.wait(rng:NextNumber(Config.Events.IntervalMin, Config.Events.IntervalMax))
 				if emission.phase == "Calm" then
-					local ok, err = (pcall :: any)(
-						if rng:NextNumber() < 0.5 then WorldEventService.mutantPack else WorldEventService.supplyDrop
-					)
+					local ok, err = (pcall :: any)(function()
+						if rng:NextNumber() < 0.5 and WorldEventService.mutantPack() then
+							return
+						end
+						WorldEventService.supplyDrop()
+					end)
 					if not ok then
 						warn("[Zone] world event error: " .. tostring(err))
 					end

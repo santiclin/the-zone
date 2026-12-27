@@ -241,6 +241,17 @@ export type ProfileData = {
 	ending: string?, -- достигнутая концовка
 	alife: { [string]: SavedSquad }?, -- состояние отрядов Зоны
 	points: { [string]: string }?, -- id точки -> группировка, которая её держит
+	nests: { [string]: number }?, -- SpawnId -> сколько там осталось живых (полные точки не пишутся)
+	boxes: { [string]: number }?, -- ContainerId -> через сколько секунд ящик снова наполнится
+	saves: { [string]: SaveSlot }?, -- "manual" и "auto": слепки, к которым игрок может вернуться
+}
+
+export type SaveSlot = {
+	at: number, -- os.time()
+	place: string?, -- название места
+	pos: { number }?, -- где стоял игрок; nil — у костра
+	hour: number?, -- время суток
+	data: any, -- профиль без saves
 }
 
 -- ============================================================ Снимки для клиента (S->C)

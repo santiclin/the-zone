@@ -189,39 +189,42 @@ function QuestLogic.record(
 	return changed
 end
 
--- Есть ли незакрытая цель, которую сдвинуло бы такое событие. Ключи те же, что у record.
--- Для "Kill" считается и добыча с туши (Collect с source): без countOf она нужна, пока задание не сдано.
-function QuestLogic.wants(
-	log: QuestLog,
-	getDef: (string) -> QuestDef?,
-	kind: Types.QuestObjectiveKind,
-	keys: { string },
-	countOf: CountFn?
-): boolean
+export type Quarry = { quest: string, index: number, target: string, left: number, trophy: boolean }
+
+-- На кого игрок сейчас охотится по заданиям и сколько ещё нужно. trophy — нужна добыча с туши, а не само убийство.
+function QuestLogic.quarry(log: QuestLog, getDef: (string) -> QuestDef?, countOf: CountFn): { Quarry }
+	local out: { Quarry } = {}
 	for id, progress in log.active do
 		local def = getDef(id)
-		if def then
-			for i, obj in def.objectives do
-				if
-					obj.kind == kind
-					and (progress.progress[i] or 0) < obj.count
-					and table.find(keys, obj.target) ~= nil
-				then
-					return true
-				end
-				if
-					kind == "Kill"
-					and obj.kind == "Collect"
-					and obj.source ~= nil
-					and table.find(keys, obj.source) ~= nil
-					and (countOf == nil or countOf(obj.target) < obj.count)
-				then
-					return true
-				end
+		if def == nil then
+			continue
+		end
+		for i, obj in def.objectives do
+			local source = if obj.kind == "Collect" then obj.source else nil
+			local trophy = source ~= nil
+			local have = if trophy then countOf(obj.target) else progress.progress[i] or 0
+			if (trophy or obj.kind == "Kill") and have < obj.count then
+				local q: Quarry = {
+					quest = id,
+					index = i,
+					target = source or obj.target,
+					left = obj.count - have,
+					trophy = trophy :: any,
+				}
+				table.insert(out, q)
 			end
 		end
 	end
-	return false
+	return out
+end
+
+-- Засчитать цель, которую больше не выполнить: таких в Зоне не осталось.
+function QuestLogic.credit(log: QuestLog, def: QuestDef, index: number, amount: number)
+	local progress = log.active[def.id]
+	local obj = def.objectives[index]
+	if progress and obj then
+		progress.progress[index] = math.min(obj.count, (progress.progress[index] or 0) + amount)
+	end
 end
 
 -- Ключи, которые игрок уже заслужил: цель с gives выполнена или задание с ключом в награде сдано.

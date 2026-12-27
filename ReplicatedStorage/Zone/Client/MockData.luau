@@ -3,7 +3,7 @@
 export type ModAction = {label:string, from:number?, slot:string?}
 export type Upgrade={id:string,name:string,note:string,level:number,max:number,price:number?,locked:string?}
 export type Feed = {label:string,ammo:string}
-export type Item = {loaded:number?,feeds:{Feed}?,upgrades:{Upgrade}?,usable:boolean?,mods:{ModAction}?,name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string,
+export type Item = {key:number?,loaded:number?,feeds:{Feed}?,upgrades:{Upgrade}?,usable:boolean?,mods:{ModAction}?,name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string,
 	title:string?,condition:number?,weight:number?,rarity:string?,facts:{Fact}?}
 export type Fact={label:string,value:string,good:boolean?}
 export type Quest={id:string,title:string,text:string,story:boolean,ready:boolean,giver:string,reward:string,steps:{{text:string,current:number,required:number,done:boolean,hint:string?,spots:{Vector3}?}},back:Vector3?}
@@ -27,7 +27,8 @@ export type State = {
 	capacity:number,options:{[string]:boolean},fov:number,message:string,npc:string,greeting:string,
 	points:{{name:string,at:Vector3,owner:string,color:Color3,taker:string?}}, -- за что воюют группировки
 	quests:{Quest},finished:number,factions:{Faction},attitude:string,artifactSlots:number,
-	loaded:number?,magazine:number?,reserve:number,gunCondition:number?,preview:boolean, bag:{[number]:Item}, shop:{Item}, equipped:number?,
+	loaded:number?,magazine:number?,reserve:number,gunCondition:number?,preview:boolean, bag:{[number]:Item}, shop:{Item}, loot:{Item}, lootName:string, lootEnds:number, -- вещи убитого, которого обыскивают
+	 equipped:number?,
 	cash:number, stats:{[string]:number}, accepted:boolean, known:boolean,
 }
 local function item(name:string, price:number, kind:string, note:string):Item
@@ -36,7 +37,7 @@ end
 local function new(preview:boolean):State
 	local s:State={speaker="",choices={},weapon="",recoil=1,fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
 		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},tasks={},track="",trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
-		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",points={},quests={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
+		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",points={},quests={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},loot={},lootName="",lootEnds=0,equipped=nil,
 		cash=0, stats={},accepted=false,known=false}
 	if not s.preview then s.npc=""; s.greeting="" end
 	if s.preview then

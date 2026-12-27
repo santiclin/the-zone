@@ -118,7 +118,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			end
 			it.feeds=feeds
 		end
-		if current()=="Bag" or current()=="Trade" then refresh() end
+		if current()=="Bag" or current()=="Trade" or current()=="Loot" then refresh() end
 	end
 	-- торговец в кресле отвечает жестом (DeskPose)
 	local function gesture(traderId:string,act:string)
@@ -220,6 +220,18 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			show("Talk")
 		end
 	end
+	local function loot(v:T.LootView)
+		s.lootName=v.title
+		s.lootEnds=v.endsAt
+		s.loot={}
+		for _,it in v.items do
+			local def=Items.get(it.id)
+			if def then
+				table.insert(s.loot,{key=it.key,id=it.id,name=def.name,title=def.name,price=def.basePrice,kind=def.category,note=def.description,
+					count=it.count,condition=it.condition,weight=def.weight*it.count,rarity=def.rarity,facts=Facts.facts(def,it.upgrades)} :: Data.Item)
+			end
+		end
+	end
 	local function dialog(v:T.DialogView)
 		if current()=="Ending" or current()=="Death" then return end
 		s.npc=v.name
@@ -266,6 +278,15 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			return invoke(F.DropItem,it.uid,1)
 		elseif action=="dropall" and it and it.uid then
 			return invoke(F.DropItem,it.uid) -- без числа сервер берёт всю стопку
+		elseif action=="take" or action=="takeall" or action=="put" then
+			local found=s.loot[i]
+			local response:T.ActionResult
+			if action=="takeall" then response=invoke(F.LootTakeAll)
+			elseif action=="take" and found and found.id then response=invoke(F.LootTake,found.key,found.id,j)
+			elseif action=="put" and it and it.uid then response=invoke(F.LootPut,it.uid,j)
+			else return {ok=false,message="Обновите список"} end
+			if response.ok and response.data then loot(response.data :: T.LootView) end
+			return response
 		elseif action=="unload" and it and it.uid then
 			return invoke(F.UnloadWeapon,it.uid)
 		elseif action=="load" and it and it.uid and it.feeds and j and it.feeds[j] then
@@ -357,8 +378,13 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.WarSync).OnClientEvent:Connect(war)
 	Net.event(E.TraderOpen).OnClientEvent:Connect(trader)
 	Net.event(E.DialogOpen).OnClientEvent:Connect(dialog)
+	Net.event(E.LootOpen).OnClientEvent:Connect(function(v:T.LootView)
+		if current()~="" then return end -- пока шёл ответ, открыли другое окно
+		loot(v)
+		show("Loot")
+	end)
 	Net.event(E.InteractionClosed).OnClientEvent:Connect(function()
-		if current()=="Talk" or current()=="Trade" then show("") end
+		if current()=="Talk" or current()=="Trade" or current()=="Loot" then show("") end
 	end)
 	Net.event(E.Death).OnClientEvent:Connect(function(info:T.DeathInfo)
 		s.respawnAt=info.respawnAt

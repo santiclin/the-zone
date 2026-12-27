@@ -302,7 +302,8 @@ local function start(screen:ScreenGui)
 			return
 		end
 		if menu then
-			if name=="Crouch" and UIS.PreferredInput==Enum.PreferredInput.Gamepad then panels.close() end
+			if name=="Crouch" and UIS.PreferredInput==Enum.PreferredInput.Gamepad then panels.close()
+			elseif name=="Use" and panels.current()=="Loot" then click(); panels.takeAll() end
 			return
 		end
 		if name=="Point" then click(); point(not pointing); return end
@@ -487,6 +488,17 @@ local function start(screen:ScreenGui)
 		local hour=game:GetService("Lighting").ClockTime
 		return if hour<6 or hour>=20 then "night" else "calm"
 	end
+	-- Первый выход из бункера: игрок простоял под небом секунду, вокруг спокойно — открываем обучение.
+	local fromBunker=false
+	local outSince=0
+	local function introduce(at:Vector3)
+		if player:GetAttribute("ZoneGuide")~=true or not s.online then return end
+		if Light.bunker(at)>0 then fromBunker=true; outSince=os.clock(); return end
+		if fromBunker and os.clock()-outSince>1 and os.clock()>dangerUntil and s.eventPhase~="Warning" and s.eventPhase~="Active" then
+			fromBunker=false
+			panels.guide()
+		end
+	end
 	local clock=0
 	local lastHealth=-1
 	local lastDose=-1
@@ -596,6 +608,7 @@ local function start(screen:ScreenGui)
 		panels.tick()
 		music.set(mood())
 		if not active then return end
+		introduce(cam.CFrame.Position)
 		local found=tonumber(player:GetAttribute("ZoneArtifactSignal")) or 0
 		hud.signal(found)
 		feedback.signal(found)

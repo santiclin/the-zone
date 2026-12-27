@@ -8,7 +8,7 @@ export type Ctx={
 	compact:boolean, -- телефон или маленькое окно
 	tall:boolean, -- вертикальный экран
 	pick:number?, -- выбранная ячейка
-	side:string, -- "bag" | "shop": откуда выбор
+	side:string, -- "bag" | "shop" | "loot": откуда выбор
 	tab:number, -- раздел КПК
 	log:{{who:string,text:string,quiet:boolean?}}, -- разговор; who "" — игрок, "*" — сама игра; quiet — ответ уже в ленте
 	brief:string, -- задание, о котором сейчас рассказывают
@@ -24,7 +24,7 @@ export type Ctx={
 	ask:(string)->(),
 	scroll:(Instance,string,UDim2,UDim2)->ScrollingFrame,
 	fit:(ScrollingFrame,number,number?)->(), -- высота содержимого; возвращает прежнюю прокрутку
-	grab:(GuiButton,number)->(), -- из этой ячейки можно тянуть предмет
-	drop:(GuiObject,(number)->())->(), -- сюда можно бросить
+	grab:(GuiButton,number,string?)->(), -- из этой ячейки можно тянуть предмет; без стороны — из рюкзака
+	drop:(GuiObject,(number)->(),string?)->(), -- сюда можно бросить вещь с этой стороны
 }
 return {}

@@ -7,7 +7,7 @@ type Shot={from:Vector3,to:Vector3,look:Vector3,lookTo:Vector3,fov:number,second
 type Beat={shot:number?,text:string,seconds:number}
 local shots:{Shot}={
 	{from=V(-2,46,78),to=V(-2,40,46),look=V(-4,18,-60),lookTo=V(-2,18,-90),fov=52,seconds=26},
-	{from=V(62,40,-250),to=V(38,36,-262),look=V(-20,26,-340),lookTo=V(-34,26,-340),fov=56,seconds=26},
+	{from=V(18,40,-268),to=V(4,36,-278),look=V(-20,26,-340),lookTo=V(-34,26,-340),fov=56,seconds=26},
 	{from=V(-9,18.5,27),to=V(-5,17,23),look=V(6,14,12),lookTo=V(5,14,12),fov=50,seconds=22},
 }
 local beats:{Beat}={

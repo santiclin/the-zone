@@ -7,6 +7,8 @@ local Data=require(script.Parent.MockData)
 local Types=require(script.Parent.ScreenTypes)
 local Bag=require(script.Parent.BagScreen)
 local Trade=require(script.Parent.TradeScreen)
+local Loot=require(script.Parent.LootScreen)
+local Guide=require(script.Parent.GuideScreen)
 local Talk=require(script.Parent.TalkScreen)
 local Pda=require(script.Parent.PdaScreen)
 local UIS=game:GetService("UserInputService")
@@ -14,15 +16,15 @@ local U=UDim2.new
 local O=UDim2.fromOffset
 local V=Vector2.new
 type State=Data.State
-type Drag={index:number,start:Vector2,input:InputObject,ghost:ImageLabel?}
-type Target={gui:GuiObject,fn:(number)->()}
+type Drag={index:number,side:string,start:Vector2,input:InputObject,ghost:ImageLabel?}
+type Target={gui:GuiObject,fn:(number)->(),side:string}
 local player=game:GetService("Players").LocalPlayer
-local titles:{[string]:string}={Loading="THE ZONE",Save="Сохранение",Pause="Пауза",Controls="Управление",NewGame="Новая игра",Bag="Снаряжение",Trade="Обмен",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Тихий сигнал",Death="Сигнал потерян"}
-local signs:{[string]:string}={Save="journal",Pause="lock",Controls="info",NewGame="skull",Bag="stash",Trade="money",PDA="map",Talk="chat",Settings="wrench",Ending="emission",Death="skull"}
+local titles:{[string]:string}={Loading="THE ZONE",Save="Сохранение",Pause="Пауза",Controls="Управление",NewGame="Новая игра",Bag="Снаряжение",Trade="Обмен",Loot="Обыск",Guide="Как выжить в Зоне",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Тихий сигнал",Death="Сигнал потерян"}
+local signs:{[string]:string}={Save="journal",Pause="lock",Controls="info",NewGame="skull",Bag="stash",Trade="money",Loot="stash",Guide="info",PDA="map",Talk="chat",Settings="wrench",Ending="emission",Death="skull"}
 local endingNames:{[string]:string}={tuned="Настройка",silence="Тишина",open_air="Открытый эфир"}
 -- Размер окна на большом экране; остальные страницы занимают LARGE.
 local LARGE=V(980,640)
-local sizes:{[string]:Vector2?}={Pause=V(420,430),Settings=V(560,440),Save=V(560,510),NewGame=V(560,320),Controls=V(760,470),Ending=V(640,460),PDA=V(960,560)}
+local sizes:{[string]:Vector2?}={Pause=V(420,478),Guide=V(940,600),Settings=V(560,440),Save=V(560,510),NewGame=V(560,320),Controls=V(760,470),Ending=V(640,460),PDA=V(960,560)}
 -- voice произносит реплики собеседника
 type Voice={say:(string,string,string?)->(),hush:()->()}
 local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)->())
@@ -65,7 +67,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		if popup then popup=nil; confirm=""; draw(); return end
 		if confirm~="" then confirm=""; draw(); return end
 		if ctx.pick and ctx.compact then forget(); draw(); return end
-		show(if page=="Settings" or page=="Save" or page=="Controls" or page=="NewGame" then back else "")
+		show(if page=="Settings" or page=="Save" or page=="Controls" or page=="NewGame" or page=="Guide" then back else "")
 	end
 	-- Modal не ставим: курсор освобождает одна кнопка CursorUnlock в ClientController, пока открыто меню.
 	local function request(action:string,i:number,j:number?)
@@ -77,7 +79,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		if footer then footer.Text="Запрос…" end
 		local message=Data.request(s,action,i,j)
 		pending=false
-		blockedUntil=os.clock()+.4
+		blockedUntil=os.clock()+(if origin=="Loot" then .08 else .4) -- перекладывают быстро, одно за другим
 		if origin~=page then return end
 		if action=="loadgame" and message=="Загружено" then show(""); return end
 		if action=="newgame" and message=="Новая игра начата" then show("Intro"); return end
@@ -95,7 +97,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		local p=point(input)
 		if not d.ghost and (p-d.start).Magnitude>9 then
 			if d.input.UserInputType==Enum.UserInputType.Touch and math.abs(p.Y-d.start.Y)>math.abs(p.X-d.start.X) then cancel(); return end
-			local item=s.bag[d.index]
+			local item=if d.side=="loot" then s.loot[d.index] else s.bag[d.index]
 			if not item then cancel(); return end
 			scrolling(false)
 			local px=58*scale.Scale
@@ -117,7 +119,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		for _,t in drops do
 			-- Ячейка, прокрученная за край окна, бросок не принимает.
 			local area=t.gui:FindFirstAncestorWhichIsA("ScrollingFrame")
-			if contains(t.gui,p) and (not area or contains(area,p)) then t.fn(d.index); return end
+			if t.side==d.side and contains(t.gui,p) and (not area or contains(area,p)) then t.fn(d.index); return end
 		end
 	end)
 	UIS.WindowFocusReleased:Connect(cancel)
@@ -129,7 +131,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		choose=function(side:string,k:number)
 			forget()
 			confirm=""
-			local item=if side=="shop" then s.shop[k] else s.bag[k]
+			local item=if side=="shop" then s.shop[k] elseif side=="loot" then s.loot[k] else s.bag[k]
 			ctx.side,ctx.pick=side,k
 			selectedItem=item
 			selectedUid=if item then item.uid else nil
@@ -152,21 +154,24 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			local saved=kept[f.Name]
 			if saved then f.CanvasPosition=saved end
 		end,
-		grab=function(b:GuiButton,k:number)
+		grab=function(b:GuiButton,k:number,side:string?)
 			b.InputBegan:Connect(function(input:InputObject)
 				if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
 					cancel()
-					drag={input=input,index=k,start=point(input)}
+					drag={input=input,index=k,side=side or "bag",start=point(input)}
 				end
 			end)
 		end,
-		drop=function(gui:GuiObject,fn:(number)->()) table.insert(drops,{gui=gui,fn=fn}) end,
+		drop=function(gui:GuiObject,fn:(number)->(),side:string?) table.insert(drops,{gui=gui,fn=fn,side=side or "bag"}) end,
 	}
 	-- После запроса предмет мог переехать в другую ячейку или исчезнуть.
 	local function relocate()
 		local k=ctx.pick
 		if not k then return end
-		if ctx.side=="shop" then
+		if ctx.side=="loot" then
+			local was,it=selectedItem,s.loot[k]
+			if was and it and it.id==was.id then return end
+		elseif ctx.side=="shop" then
 			local was=selectedItem
 			for i,it in s.shop do if was and it.id==was.id and it.name==was.name then ctx.pick=i; return end end
 		else
@@ -260,6 +265,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			if s.online then press("Сохранить и загрузить",function() open("Save") end,false,"journal") end
 			press("Настройки",function() open("Settings") end,false,"wrench")
 			press("Управление",function() open("Controls") end,false,"info")
+			press("Как выжить в Зоне",function() Guide.first(); open("Guide") end,false,"quest")
 			press("Выйти в главное меню",function() show("Main") end,false,"lock")
 			y+=4
 			text("Зона не ждёт: пока открыто меню, время идёт.",14,W.dim)
@@ -481,7 +487,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			shut(bar,O(w-24-36,-1),36)
 			ctx.size=V(w-22,h-54)
 			local body=W.box(panel,"Body",O(11,44),O(w-22,h-54))
-			if page=="Bag" then Bag.draw(body,ctx) elseif page=="Trade" then Trade.draw(body,ctx) elseif page=="Talk" then Talk.draw(body,ctx)
+			if page=="Bag" then Bag.draw(body,ctx) elseif page=="Trade" then Trade.draw(body,ctx) elseif page=="Loot" then Loot.draw(body,ctx) elseif page=="Guide" then Guide.draw(body,ctx) elseif page=="Talk" then Talk.draw(body,ctx)
 			elseif page=="PDA" then
 				W.recess(body,O(-3,-3),U(1,6,1,6))
 				ctx.size=V(w-38,h-70)
@@ -537,7 +543,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			footer=W.label(panel,message,O(34,want.Y-44),O(want.X-68,24),15,W.brass)
 			ctx.size=V(want.X-48,want.Y-66-(if want==LARGE then 50 else 46))
 			local body=W.box(panel,"Body",O(24,66),O(ctx.size.X,ctx.size.Y))
-			if page=="Bag" then Bag.draw(body,ctx) elseif page=="Trade" then Trade.draw(body,ctx) elseif page=="Talk" then Talk.draw(body,ctx) else simple(body) end
+			if page=="Bag" then Bag.draw(body,ctx) elseif page=="Trade" then Trade.draw(body,ctx) elseif page=="Loot" then Loot.draw(body,ctx) elseif page=="Guide" then Guide.draw(body,ctx) elseif page=="Talk" then Talk.draw(body,ctx) else simple(body) end
 		end
 		drawPopup()
 		previous=page..ctx.tab
@@ -597,8 +603,11 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		local talking=page=="Talk" or page=="Trade"
 		local talks=nextPage=="Talk" or nextPage=="Trade"
 		if talking and not talks then s.send("CloseInteraction"); voice.hush() end
+		if page=="Loot" and nextPage~="Loot" then s.send("CloseInteraction") end
+		if page=="Guide" and nextPage~="Guide" and player:GetAttribute("ZoneGuide")==true then s.send("GuideDone") end
 		if talks and not talking then ctx.log={}; ctx.brief=""; ctx.heard={}; s.outcome=nil; ctx.side="bag" end
 		if nextPage=="PDA" then Pda.opened() end
+		if nextPage=="Loot" then ctx.side="loot" end
 		forget()
 		cancel()
 		previous=""
@@ -623,6 +632,11 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			state..=tostring(os.clock()-opened>20)
 			if ready and os.clock()-opened>1.5 then show("Main") elseif state~=shown then shown=state; draw() end
 		end
+		if page=="Loot" then
+			local left=panel:FindFirstChild("LootLeft",true)
+			local rest=math.max(0,math.ceil(s.lootEnds-workspace:GetServerTimeNow()))
+			if left and left:IsA("TextLabel") then left.Text=string.format("тело исчезнет через %d:%02d",rest//60,rest%60) end
+		end
 		if page=="Death" and s.respawnAt>0 and footer then
 			local left=math.max(0,math.ceil(s.respawnAt-workspace:GetServerTimeNow()))
 			if left>0 then
@@ -640,6 +654,11 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		ctx.tab=if map then 1 else 2
 		show("PDA")
 	end
-	return {journal=journal,show=show,close=close,draw=function() draw() end,tick=tick,current=function() return page end}
+	local function guide()
+		Guide.first()
+		back=""
+		show("Guide")
+	end
+	return {journal=journal,guide=guide,takeAll=function() request("takeall",0) end,show=show,close=close,draw=function() draw() end,tick=tick,current=function() return page end}
 end
 return {new=new}

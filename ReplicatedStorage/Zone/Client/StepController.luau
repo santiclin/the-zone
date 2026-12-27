@@ -1,5 +1,5 @@
 --!strict
--- Шаги игрока и людей вокруг. Звук свой (scripts/audio/steps.py), стандартные звуки персонажа Roblox выключены.
+-- Шаги игрока и людей вокруг. Звук: живые записи NOX SOUND, CC0 (собирает scripts/audio/steps.py), стандартные звуки персонажа Roblox выключены.
 local Players = game:GetService("Players")
 local Clips = require(script.Parent.Clips)
 local Regions = require(script.Parent.StepSounds)
@@ -9,9 +9,9 @@ local SURFACE: { [Enum.Material]: string } = {
 	[M.Grass] = "Grass",
 	[M.LeafyGrass] = "Leaves",
 	[M.Ground] = "Ground",
-	[M.Sand] = "Ground",
-	[M.Snow] = "Ground",
-	[M.Salt] = "Ground",
+	[M.Sand] = "Sand",
+	[M.Snow] = "Sand",
+	[M.Salt] = "Sand",
 	[M.Fabric] = "Ground",
 	[M.Carpet] = "Ground",
 	[M.Leather] = "Ground",
@@ -27,7 +27,12 @@ local SURFACE: { [Enum.Material]: string } = {
 	[M.CorrodedMetal] = "Metal",
 	[M.DiamondPlate] = "Metal",
 	[M.Foil] = "Metal",
+	[M.CeramicTiles] = "Tile",
+	[M.Marble] = "Tile",
+	[M.Granite] = "Tile",
+	[M.Glass] = "Tile",
 }
+local GAIN = 2 -- файл записан вполовину тише, чтобы удары не сплющивались (QUIET в steps.py)
 local HEARD = 48 -- дальше чужих шагов не слышно
 local POOL = 8
 
@@ -42,9 +47,13 @@ function Steps.surface(material: Enum.Material): string
 	return SURFACE[material] or "Stone"
 end
 
--- Случайный кусок, но не тот же, что в прошлый раз.
-local function pick(surface: string, running: boolean): NumberRange
-	local kind = if running and Regions[surface .. "Run"] then surface .. "Run" else surface
+-- Случайный кусок, но не тот же, что в прошлый раз. Нет записи толчка или приземления — берётся бег.
+type Move = "" | "Run" | "Jump" | "Land"
+local function pick(surface: string, move: Move): NumberRange
+	local kind = surface .. move
+	if not Regions[kind] then
+		kind = if move ~= "" and Regions[surface .. "Run"] then surface .. "Run" else surface
+	end
 	local list = Regions[kind]
 	local i = math.random(#list - 1)
 	if last[kind] and i >= last[kind] then
@@ -64,12 +73,12 @@ function Steps.start()
 		voice.preload(Clips.STEPS)
 	end
 	local turn = 0
-	local function play(kind: string, volume: number, running: boolean?)
+	local function play(kind: string, volume: number, move: Move)
 		if not audible then
 			return
 		end
 		turn = turn % #own + 1
-		own[turn].play(Clips.STEPS, pick(kind, running == true), volume * (0.88 + math.random() * 0.2), pace(kind))
+		own[turn].play(Clips.STEPS, pick(kind, move), GAIN * volume * (0.88 + math.random() * 0.2), pace(kind))
 	end
 
 	local stood = M.Grass -- последняя опора: в прыжке движок сообщает Air
@@ -112,16 +121,14 @@ function Steps.start()
 		local fall = 0
 		h.StateChanged:Connect(function(_, now)
 			if now == Enum.HumanoidStateType.Jumping then
-				play(under(h), 0.3)
+				play(under(h), 0.3, "Jump")
 			elseif now == Enum.HumanoidStateType.Freefall then
 				fall = os.clock()
 			elseif now == Enum.HumanoidStateType.Landed then
 				local air = os.clock() - fall
 				if air > 0.18 then -- на ступенях движок тоже «падает», это не прыжок
-					local loud = math.clamp(0.3 + air * 0.6, 0.3, 0.95)
-					local kind = under(h)
-					play(kind, loud, true)
-					task.delay(0.055, play, kind, loud * 0.7, true)
+					local loud = math.clamp(0.28 + air * 0.4, 0.28, 0.62)
+					play(under(h), loud, "Land")
 				end
 			end
 		end)
@@ -156,7 +163,7 @@ function Steps.start()
 			local y = root.Position.Y
 			if math.abs(y - rung) > 1.7 then
 				rung = y
-				play("Ladder", 0.42)
+				play("Ladder", 0.42, "")
 			end
 			return
 		end
@@ -164,7 +171,7 @@ function Steps.start()
 		if beat and moving and h.FloorMaterial ~= M.Air then
 			local v = root.AssemblyLinearVelocity
 			if v.X * v.X + v.Z * v.Z > 2 then -- упёрся в стену: ноги стоят
-				play(under(h), LOUD[gait], gait == "Run")
+				play(under(h), LOUD[gait], if gait == "Run" then "Run" else "")
 			end
 		end
 	end
@@ -202,7 +209,7 @@ function Steps.other(root: BasePart, floor: number, distance: number, running: b
 	end
 	spot.part.Position = hit.Position
 	local kind = Steps.surface(hit.Material)
-	spot.voice.play(Clips.STEPS, pick(kind, running), if running then 0.85 else 0.5, pace(kind))
+	spot.voice.play(Clips.STEPS, pick(kind, if running then "Run" else ""), GAIN * (if running then 0.85 else 0.5), pace(kind))
 end
 
 return Steps

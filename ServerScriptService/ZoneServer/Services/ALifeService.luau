@@ -684,6 +684,7 @@ local KINDS: { [string]: string } = {
 	mut_puppeteer = "кукловоды",
 	mut_behemoth = "бегемоты",
 	zombie = "зомбированные",
+	deserter = "дезертиры",
 }
 
 -- string.lower не знает кириллицы

@@ -23,6 +23,7 @@ return function(H)
 				"giver_medic",
 				"giver_tower",
 				"giver_tavern",
+				"giver_mole",
 				"giver_arena",
 				"trader_skadovsk",
 			}),
@@ -41,6 +42,7 @@ return function(H)
 				"radar",
 				"dark_valley",
 				"yantar",
+				"agroprom_works",
 				"lab_x18",
 				"lab_x10",
 			}),
@@ -77,6 +79,9 @@ return function(H)
 				"read_yantar_west",
 				"read_yantar_south",
 				"find_yantar_log",
+				"call_works_radio",
+				"light_works_boiler",
+				"find_works_ledger",
 			}),
 			kills = set({
 				"mut_bloater",
@@ -86,6 +91,7 @@ return function(H)
 				"mut_gnawer",
 				"mut_tusker",
 				"zombie",
+				"deserter",
 				"faction:Scavengers",
 			}),
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
@@ -137,7 +143,7 @@ return function(H)
 				"arena_1,arena_2,arena_3,arena_4,arena_5,arena_6,"
 					.. "side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer,"
 					.. LATE
-					.. ",side_scrap_hot,side_valley_ledger,side_x18_journal,side_yantar_probes,side_yantar_zombies,"
+					.. ",side_scrap_hot,side_valley_ledger,side_works_aid,side_works_boiler,side_x18_journal,side_yantar_probes,side_yantar_zombies,"
 					.. ZATON
 					.. ",story_02_depot,story_03_first_artifact,story_04_the_storm,"
 					.. AFTER_SIGNAL

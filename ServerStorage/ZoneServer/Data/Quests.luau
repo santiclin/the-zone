@@ -790,6 +790,81 @@ add({
 })
 
 add({
+	id = "side_works_aid",
+	title = "Помощь Кроту",
+	receiver = "giver_mole",
+	description = "За институтом, на ремонтном заводе «Агропрома», держится группа Крота. К ним ходят дезертиры и с каждым разом злее. Дойдите до завода и помогите отбиться.",
+	giver = "giver_tavern",
+	story = false,
+	requires = { "story_02_depot" },
+	objectives = {
+		{
+			kind = "Reach",
+			target = "agroprom_works",
+			count = 1,
+			text = "Дойти до завода «Агропром»",
+			hint = "Западнее НИИ «Колос». От ворот института к заводу ведёт асфальт, над цехом видно кирпичную трубу",
+		},
+		{
+			kind = "Interact",
+			target = "call_works_radio",
+			count = 1,
+			text = "Вызвать подмогу по радиостанции",
+			hint = "Контора завода, второй этаж, комната справа от лестницы. Передачу услышат не только свои: приготовьтесь заранее",
+		},
+		{
+			kind = "Kill",
+			target = "deserter",
+			count = 6,
+			text = "Отбить облаву дезертиров",
+			hint = "Они придут с севера, через дыру в заборе за цехом. С антресоли цеха видно пролом в стене",
+		},
+	},
+	rewards = {
+		money = 1500,
+		items = { { id = "med_kit_army", count = 1 }, { id = "ammo_545", count = 60 } },
+		reputation = { Drifters = 70 },
+	},
+})
+
+add({
+	id = "side_works_boiler",
+	title = "Тепло для завода",
+	description = "Облава отбита, но ночевать на заводе холодно. Крот просит растопить котёл. Из теплотрассы за котельной кто-то скребётся, и тепло ему тоже понравится.",
+	giver = "giver_mole",
+	story = false,
+	requires = { "side_works_aid" },
+	objectives = {
+		{
+			kind = "Interact",
+			target = "light_works_boiler",
+			count = 1,
+			text = "Растопить котёл",
+			hint = "Кирпичная котельная у высокой трубы, напротив цеха",
+		},
+		{
+			kind = "Kill",
+			target = "mut_crawler",
+			count = 4,
+			text = "Перебить ползунов",
+			hint = "Полезут со склона за котельной. Прыгают на грудь: стойте спиной к стене",
+		},
+		{
+			kind = "Interact",
+			target = "find_works_ledger",
+			count = 1,
+			text = "Забрать журнал директора",
+			hint = "Контора, второй этаж, кабинет слева от лестницы",
+		},
+	},
+	rewards = {
+		money = 1300,
+		items = { { id = "med_kit", count = 2 }, { id = "ammo_12g", count = 24 } },
+		reputation = { Drifters = 50 },
+	},
+})
+
+add({
 	id = "side_yantar_probes",
 	title = "Голос озера",
 	description = "На «Янтаре», за болотами, стоит полевой лагерь учёных. Приборы вокруг озера перестали передавать данные. Вельцу нужны показания со всех трёх.",

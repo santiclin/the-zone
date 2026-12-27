@@ -399,6 +399,35 @@ add({
 	body = humanBody(Color3.fromRGB(85, 100, 70)),
 })
 
+-- Дезертиры: та же форма и те же автоматы, но без приказа и без брони первой свежести.
+add({
+	id = "deserter",
+	name = "Дезертир",
+	faction = "Scavengers",
+	kind = "Human",
+	health = 120,
+	walkSpeed = 5.4,
+	runSpeed = 16,
+	detectRange = 110,
+	fov = 160,
+	hearingRange = 130,
+	attack = {
+		kind = "Ranged",
+		damage = 8,
+		damageType = "Bullet",
+		range = 240,
+		cooldown = 0.32,
+		accuracy = 0.42,
+		weaponId = "rifle_aks74u",
+		rare = { { id = "rifle_kvr", chance = 0.25 }, { id = "shotgun_hound", chance = 0.15 } },
+	},
+	protection = { Bullet = 0.15 },
+	npcDamage = 0.4, -- облаву отбивает игрок, люди Крота только помогают
+	lootTable = "corpse_military",
+	model = "Military_Trooper",
+	body = humanBody(Color3.fromRGB(85, 100, 70)),
+})
+
 -- Старший у ЧАЭС: медленный, не бегает, держит много пуль.
 add({
 	id = "choir_exo",

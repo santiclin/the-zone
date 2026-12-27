@@ -58,6 +58,8 @@ type Spawner = {
 	reserve: number, -- сколько живых ждёт, пока точка спит
 	post: string?, -- GuardPost: бойцы поста, "Gate" — держат проход на север
 	after: string?, -- WakeAfter: до этого шага задания здесь никого
+	assault: boolean, -- Assault: пришли за игроком, а не жить здесь
+	assaultUntil: number, -- до этого времени потерявшие игрока снова идут к нему
 }
 
 export type SpawnOptions = {
@@ -2576,6 +2578,8 @@ local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHi
 		reserve = 0,
 		post = Markers.str(inst, "GuardPost"),
 		after = Markers.str(inst, "WakeAfter"),
+		assault = inst:GetAttribute("Assault") == true,
+		assaultUntil = 0,
 	}
 	sp.reserve = sp.count
 	table.insert(spawners, sp)
@@ -2585,6 +2589,9 @@ end
 -- Иначе большая карта упирается в MaxActiveNpcs и думает за тех, кого никто не видит.
 local function wake(sp: Spawner)
 	sp.awake = true
+	if sp.assault and sp.assaultUntil == 0 then
+		sp.assaultUntil = os.clock() + A.AssaultTime
+	end
 	local n = sp.reserve
 	sp.reserve = 0
 	for _ = 1, n do
@@ -2627,6 +2634,27 @@ local function arrived(sp: Spawner): boolean
 		end
 	end
 	return false
+end
+
+-- Assault: облава идёт к игроку, даже когда ещё не видит его. Убежавшего далеко не преследует.
+local function updateAssault(now: number)
+	for _, npc in npcs do
+		local sp = npc.spawner
+		if sp == nil or now >= sp.assaultUntil or not npc.alive or npc.target or npc.foe then
+			continue
+		end
+		local prey: Session?, near = nil, A.AssaultRange
+		for _, s in PlayerService.all() do
+			local root = if PlayerService.alive(s.player) then s.root else nil
+			local dist = if root then (root.Position - npc.root.Position).Magnitude else math.huge
+			if dist < near then
+				prey, near = s, dist
+			end
+		end
+		if prey and prey.root then
+			AIService.sic(npc, prey.player, prey.root.Position)
+		end
+	end
 end
 
 local function updateSleep()
@@ -2780,12 +2808,12 @@ end
 
 export type Vacancy = { id: string, at: Vector3, archetype: string, faction: string, human: boolean }
 
--- Опустевшие места, которые могут занять пришлые. Посты с GuardPost зачищены навсегда.
+-- Опустевшие места, которые могут занять пришлые. Посты с GuardPost зачищены навсегда, облава здесь и не жила.
 function AIService.vacancies(): { Vacancy }
 	local out: { Vacancy } = {}
 	for _, sp in spawners do
 		local at = if sp.marker.Parent then Markers.position(sp.marker) else nil
-		if at and at.Y > DEEP and not sp.awake and sp.post == nil and living(sp) < sp.count then
+		if at and at.Y > DEEP and not sp.awake and sp.post == nil and not sp.assault and living(sp) < sp.count then
 			table.insert(out, {
 				id = sp.id,
 				at = at,
@@ -3058,6 +3086,7 @@ function AIService.start()
 				end
 			end
 			updateSleep()
+			updateAssault(now)
 			updateSpawners(now)
 			local took = os.clock() - now
 			spent += took

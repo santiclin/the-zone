@@ -165,7 +165,16 @@ add({
 	y = 20,
 	z = -320,
 	tier = 3,
-	links = { "railway_station", "military_base" },
+	links = { "railway_station", "military_base", "agroprom_works" },
+})
+add({
+	id = "agroprom_works",
+	name = "Завод «Агропром»",
+	x = -600,
+	y = 19,
+	z = -334,
+	tier = 2,
+	links = { "research_institute" },
 })
 add({
 	id = "industrial_corridor",

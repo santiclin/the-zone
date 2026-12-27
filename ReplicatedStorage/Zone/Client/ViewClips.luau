@@ -114,8 +114,10 @@ local function long(empty: boolean): Clip
 	return clip
 end
 
--- Магазин в рукояти: старый падает сам, левая рука приносит новый и уходит, пистолет держит одна правая.
-local function pistol(empty: boolean): Clip
+-- Магазин в рукояти: старый падает сам, левая рука приносит новый и возвращается туда, где была:
+-- под рукоять, если пистолет держат двумя руками (both), или вниз.
+local function pistol(empty: boolean, both: boolean): Clip
+	local home = if both then "grip" else "pouch"
 	local k = if empty then 0.78 else 1
 	local clip: Clip = {
 		gun = {
@@ -136,21 +138,21 @@ local function pistol(empty: boolean): Clip
 			{ 0.66 * k, 0, 0, 0, 0, 0, 0 },
 			REST,
 		},
-		left = { { t = 0, at = "pouch" }, { t = 0.26 * k, at = "pouch" }, { t = 0.36 * k, at = "mag" }, { t = 0.7 * k, at = "mag" } },
+		left = { { t = 0, at = home }, { t = 0.04, at = home }, { t = 0.22 * k, at = "pouch" }, { t = 0.26 * k, at = "pouch" }, { t = 0.36 * k, at = "mag" }, { t = 0.7 * k, at = "mag" } },
 		sounds = { { t = 0.14 * k, at = "magOut" }, { t = 0.64 * k, at = "magIn" } },
 	}
 	local left, sounds = clip.left :: Stops, clip.sounds :: Stops
 	if empty then
-		table.insert(clip.gun, { 0.7, -0.12, 0.08, 0.02, 8, 16, 8 })
-		table.insert(clip.gun, { 0.78, -0.12, 0.08, 0.1, 10, 16, 10 })
-		table.insert(clip.gun, { 0.83, -0.08, 0.05, -0.02, 3, 9, 6 })
+		table.insert(clip.gun, { 0.7, -0.1, -0.06, -0.3, 8, 14, 8 })
+		table.insert(clip.gun, { 0.78, -0.1, -0.05, -0.24, 10, 14, 10 })
+		table.insert(clip.gun, { 0.83, -0.07, -0.03, -0.24, 3, 9, 6 })
 		clip.bolt = { { 0, 1 }, { 0.72, 1 }, { 0.78, 1.15 }, { 0.795, 1.15 }, { 0.82, 0 }, { 1, 0 } }
 		table.insert(left, { t = 0.69, at = "bolt" })
 		table.insert(left, { t = 0.8, at = "bolt" })
 		table.insert(sounds, { t = 0.8, at = "slide" })
 	end
 	table.insert(clip.gun, REST)
-	table.insert(left, { t = 0.97, at = "pouch" })
+	table.insert(left, { t = 0.97, at = home })
 	return clip
 end
 
@@ -367,7 +369,7 @@ ViewClips.reload = {
 	rifle_tr301 = { long(false), long(true) },
 	rifle_gauss = { long(false), long(true) },
 	mg_pkm = { belt(false), belt(true) },
-	pistol_hawk = { pistol(false), pistol(true) },
+	pistol_hawk = { pistol(false, false), pistol(true, false) },
 	launcher_rg6 = { revolver(), revolver() },
 	launcher_rpg7 = { rocket, rocket },
 	rifle_val = { long(false), long(true) },
@@ -375,7 +377,7 @@ ViewClips.reload = {
 	rifle_kvr = { long(false), long(true) },
 	smg_kestrel = { long(false), long(true) },
 	dmr_lance = { long(false), long(true) },
-	pistol_vektor = { pistol(false), pistol(true) },
+	pistol_vektor = { pistol(false, true), pistol(true, true) },
 	shotgun_hound = { double, double },
 } :: { [string]: { Clip } }
 

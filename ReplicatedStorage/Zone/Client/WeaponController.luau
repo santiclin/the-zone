@@ -159,6 +159,9 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 	local drum = mods.Magazine ~= nil and Models.fittings[mods.Magazine] ~= nil and spec.mag ~= nil
 	local ready = meshes(id)
 	for _, piece in ready do
+		if piece.Name == "stock" then
+			continue -- приклад у плеча, за камерой: виден только у персонажей
+		end
 		local optic = piece.Name == "scope"
 		if not ((drum or spec.rounds) and piece.Name == "mag") and not (optic and mods.Sight) then
 			local part = mesh(piece, piece.CFrame, if optic then "body" else piece.Name)
@@ -173,7 +176,7 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 		end
 	end
 	for _, piece in spec.parts do
-		if #ready == 0 and not (drum and piece.g == "mag") then
+		if #ready == 0 and piece.g ~= "stock" and not (drum and piece.g == "mag") then
 			place(piece, Vector3.zero)
 		end
 	end
@@ -550,7 +553,7 @@ local function new(cue: ((string, string?) -> ())?)
 			barrel = frame * CFrame.new(spec.hinge) * CFrame.Angles(-0.66 * fold, 0, 0) * CFrame.new(-spec.hinge)
 		end
 		-- затвор: выстрел гонит его назад, на пустом магазине пистолет остаётся открытым
-		local rack = if spec.melee or calm == 0 then 0 else math.clamp(1 - math.abs(sinceShot - 0.035) / 0.035, 0, 1)
+		local rack = if spec.melee or spec.still or calm == 0 then 0 else math.clamp(1 - math.abs(sinceShot - 0.035) / 0.035, 0, 1)
 		if spec.pump and calm > 0 then
 			-- после выстрела левая рука передёргивает цевьё
 			rack = math.clamp(math.min((sinceShot - 0.2) / 0.12, (0.56 - sinceShot) / 0.16), 0, 1)

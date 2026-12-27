@@ -280,9 +280,12 @@ return function(H)
 			expect(Clips.sample(keys, 0.35, {})[1]).toBe(1)
 		end)
 
-		it("the pistol is held with one hand", function()
-			expect(Models.specs.pistol_vektor.hands.grip == nil).toBe(true)
-			expect(Models.specs.pistol_vektor.hands.mag ~= nil).toBe(true)
+		it("the base pistol is held with both hands", function()
+			local hands = Models.specs.pistol_vektor.hands
+			expect(hands.grip ~= nil).toBe(true)
+			expect(hands.mag ~= nil).toBe(true)
+			-- левая ладонь поддерживает снизу, а не висит в стороне
+			expect((hands.grip.p - hands.right.p).Magnitude < 0.5).toBe(true)
 		end)
 
 		it("every grip has angles for all fingers", function()

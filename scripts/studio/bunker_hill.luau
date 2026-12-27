@@ -337,7 +337,7 @@ local function mark(name, cf, size, yaw)
 	end
 	if yaw then p:SetAttribute("FacingYaw", yaw) end
 end
-mark("PlayerSpawn_BunkerInside", CFrame.new(-51.4, LOW + 0.4, 60), nil, 0)
+mark("PlayerSpawn_BunkerInside", CFrame.new(-51.4, LOW + 0.4, 65.6), nil, 0) -- перед окном: каморку ставит trader_den.luau
 mark("PlayerSpawn_BunkerEntrance", CFrame.new(-70, 15.4, 58), nil, 0)
 mark("Shelter_TraderBunker", CFrame.new(-51.4, -5, 59), V(21, 10, 27)) 
 mark("SafeZone_DriftersCamp", CFrame.new(-11.25, 13.5, 3.25), V(177.5, 67, 201.5))

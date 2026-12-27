@@ -64,7 +64,7 @@ function T.view(folderName,name,x,z)
 	c:PivotTo(CFrame.new(x,300+r.Size.Y/2+h.HipHeight,z)*CFrame.Angles(0,math.pi,0)) c.Parent=workspace
 end
 -- Что из чего ставилось (исходники: сгенерированные риги в Workspace, после установки удалены):
--- T.person("A Yakov", "NPCModels", "Trader_Yakov", 5.4, "Calm")
+-- T.person("Sidor B", "NPCModels", "Trader_Yakov", 5.4, "Calm")
 -- T.person("A Scientist", "NPCModels", "Researcher_Scientist", 5.4, "Calm")
 -- T.person("A Nika", "NPCModels", "Drifter_Medic", 5.2, "Calm")
 -- T.person("Drifter Skipper", "NPCModels", "Drifter_Skipper", 5.4, "Calm")

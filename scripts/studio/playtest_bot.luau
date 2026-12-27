@@ -582,7 +582,8 @@ function Bot.press(p):boolean
 	return fired
 end
 function Bot.use(kind:string,where:Vector3):boolean|string
-	local ok=Bot.go(where,6)
+	-- у окна Пидоровича ближе прилавка не подойти, поэтому точка у самого окна
+	local ok=Bot.go(where,if where.Y>-8 and where.Y<-5 then 1.5 else 6)
 	if ok~=true then return ok end
 	task.wait(.4)
 	local p=promptNear(kind,where,16)
@@ -824,7 +825,7 @@ function Bot.me() return state,inv,quests end
 -- ============================================================ сюжет
 local V=Vector3.new
 Bot.givers={
-	yakov={kind="Trade",pos=V(-51,-7,51.5),away=V(-18,15,38.6)},
+	yakov={kind="Trade",pos=V(-51.4,-6.6,62.4),away=V(-18,15,38.6)},
 	gena={kind="Talk",pos=V(-13,14,-90),away=V(-4,15,-60)},
 	velts={kind="Trade",pos=V(-365,9,-71),away=V(-345,9,-60)},
 	somov={kind="Trade",pos=V(-490,26,-590),away=V(-470,25,-570)},
@@ -1028,7 +1029,7 @@ local rats={V(-100,14,-20),V(-140,18,-18),V(-44,15,-150),V(-44,15,-172)}
 -- Побочные задания лагеря и цепочка «Четыре рубильника», в порядке прохождения
 Bot.side={
 	{id="side_hides",giver=G.yakov,work=function() Bot.hunt("side_hides",rats,5) end},
-	{id="side_bunker_radio",giver=G.gena,work=function() fetch("side_bunker_radio",V(-49,-6,53)) end},
+	{id="side_bunker_radio",giver=G.gena,work=function() fetch("side_bunker_radio",V(-50,-6.6,62.4)) end},
 	{id="side_scout_pda",giver=G.yakov,shop=shop,work=function() fetch("side_scout_pda",V(24,14,-172)) end},
 	{id="side_scout_notes",giver=G.nika,work=function() fetch("side_scout_notes",V(35,17,-50)) end},
 	{id="side_medkits",giver=G.nika,work=function()

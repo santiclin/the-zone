@@ -27,7 +27,7 @@ end
 local function art(id: string): Cell return { src = { assets.Artifacts[id] }, turn = three } end
 -- бродяги, кроме Ники, смотрят в другую сторону: у их генератора другая ось модели
 local function npc(name: string, head: boolean): Cell
-	local yaw = (if head then 200 else 194) + (if name:match("^Drifter_") and name ~= "Drifter_Medic" and name ~= "Drifter_Armor" then 180 else 0)
+	local yaw = (if head then 200 else 194) + (if name == "Trader_Yakov" or name:match("^Drifter_") and name ~= "Drifter_Medic" and name ~= "Drifter_Armor" then 180 else 0)
 	return { src = { store.NPCModels:FindFirstChild(name) }, turn = A(0, rad(yaw), 0), head = head, arms = true }
 end
 local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
@@ -92,7 +92,7 @@ local function pose(model: Model)
 	for _, s in { "Left", "Right" } do
 		local up = model:FindFirstChild(s .. "UpperArm", true) :: BasePart
 		local hand = model:FindFirstChild(s .. "Hand", true) :: BasePart
-		local at = (up:FindFirstChild(s .. "ShoulderRigAttachment") :: Attachment).WorldPosition
+		local at = (up:FindFirstChild(s .. "ShoulderRigAttachment", true) :: Attachment).WorldPosition
 		local dir = (hand.Position - at).Unit
 		local angle = math.acos(math.clamp(-dir.Y, -1, 1)) - rad(24)
 		local spin = CFrame.new(at) * CFrame.fromAxisAngle(dir:Cross(-Vector3.yAxis).Unit, angle) * CFrame.new(-at)

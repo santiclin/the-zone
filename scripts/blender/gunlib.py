@@ -181,7 +181,7 @@ def cut(o, tools):
     for i in range(len(tools)): bpy.ops.object.modifier_move_to_index(modifier=o.modifiers[-1].name, index=0)
 
 
-def bake_all(prefix, size, skip=()):
+def bake_all(prefix, size, skip=(), spread=4, margin=.0015, rotate=True):
     """Склеивает детали, разворачивает на один атлас и запекает. Возвращает (детали, материал)."""
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
@@ -198,14 +198,14 @@ def bake_all(prefix, size, skip=()):
     for objs in PARTS.values():
         for o in objs: bpy.data.objects.remove(o)
     for o in [o for o in sc.objects if o not in joined]: bpy.data.objects.remove(o)
-    for i, o in enumerate(joined): o.location = (i * 4, 0, 0)
+    for i, o in enumerate(joined): o.location = (i * spread, 0, 0)
     baked = [o for o in joined if o.name not in skip]
     bpy.ops.object.select_all(action="DESELECT")
     for o in baked: o.select_set(True)
     bpy.context.view_layer.objects.active = baked[0]
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.0015, scale_to_bounds=False)
-    bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.0015, rotate=True)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=margin, scale_to_bounds=False)
+    bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=margin, rotate=rotate)
     bpy.ops.object.mode_set(mode="OBJECT")
 
     sc.render.engine = "CYCLES"; gpu(); sc.render.bake.margin = 6; sc.render.bake.use_clear = True

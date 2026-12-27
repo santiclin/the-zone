@@ -102,6 +102,7 @@ export type Npc = {
 	lastSeen: number,
 	lastKnown: Vector3?,
 	home: Vector3,
+	slot: Vector3, -- своё место в строю: у отряда дом общий, а стоять в одной точке нельзя
 	radius: number,
 	goal: Vector3?,
 	dest: Vector3?, -- куда NPC идёт сейчас
@@ -148,6 +149,7 @@ export type Npc = {
 	standHip: number, -- HipHeight стоящего
 	pace: number, -- нужная скорость; WalkSpeed подходит к ней постепенно
 	nextSpread: number,
+	aside: Vector3?, -- куда отходит от соседа
 	huntedBy: Player?, -- за кем гнался последним: приведённый к своим засчитывается этому игроку
 	huntUntil: number, -- гонится за игроком: мирный лагерь его не останавливает и не защищает
 	strikes: number, -- сколько раз замахнулся: по смене числа клиент показывает удар
@@ -572,6 +574,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		lastSeen = 0,
 		lastKnown = nil,
 		home = ground,
+		slot = CFrame.Angles(0, nextId * 2.399, 0).LookVector * (3 + nextId % 3 * 1.5),
 		radius = o.radius or 20,
 		goal = nil,
 		dest = nil,
@@ -617,6 +620,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		standHip = humanoid.HipHeight,
 		pace = a.walkSpeed,
 		nextSpread = 0,
+		aside = nil,
 		huntUntil = 0,
 		strikes = 0,
 		aggro = {},
@@ -1234,8 +1238,32 @@ local function pressure(npc: Npc): Vector3
 	return if sum.Magnitude > 1 then sum.Unit else sum
 end
 
+-- Занята ли точка: там стоит, сидит или туда идёт другой.
+local function occupied(npc: Npc, point: Vector3, room: number): boolean
+	local function near(at: Vector3): boolean
+		local gap = at - point
+		return math.abs(gap.Y) < 6 and Vector3.new(gap.X, 0, gap.Z).Magnitude < room
+	end
+	for _, other in npcs do
+		if other ~= npc and other.alive then
+			local seat = other.seat
+			if near(if seat then seat.at else other.goal or other.root.Position) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Стоящий вплотную к другому делает шаг в сторону, не отворачиваясь от цели.
 local function spread(npc: Npc, now: number)
+	local aside = npc.aside
+	if aside and now > npc.dodgeUntil then
+		npc.aside = nil
+		if npc.dest == aside then
+			stop(npc) -- отошёл или упёрся: иначе старая цель не даст отойти ещё раз
+		end
+	end
 	if now < npc.nextSpread or npc.dest ~= nil or npc.state == "Rest" or now < npc.staggerUntil then
 		return
 	end
@@ -1254,6 +1282,7 @@ local function spread(npc: Npc, now: number)
 	npc.route = nil
 	npc.pace = npc.archetype.walkSpeed
 	npc.dest = from + step
+	npc.aside = npc.dest
 	npc.needPath = false
 end
 
@@ -1370,10 +1399,11 @@ local function steer(npc: Npc, now: number)
 	end
 	-- идущие рядом расходятся на ходу, а не толкаются плечами
 	local offset = target - pos
-	if route == nil and not npc.needPath and offset.Magnitude > 4 then
+	if npc.aside == nil and not npc.needPath and offset.Magnitude > 2 then
 		local push = pressure(npc)
-		if push.Magnitude > 0.05 then
-			target = pos + offset.Unit * math.min(offset.Magnitude, 12) + push * 7
+		-- по маршруту идут вдоль стен: в стену не сворачивать
+		if push.Magnitude > 0.05 and (route == nil or Markers.raycast(pos, push.Unit * 3, { folder }) == nil) then
+			target = pos + offset.Unit * math.min(offset.Magnitude, 12) + push * (if route then 5 else 7)
 		end
 	end
 	-- MoveTo сам прекращается через 8 с, поэтому цель иногда повторяется
@@ -1976,7 +2006,14 @@ local function findSeat(npc: Npc): Seat?
 				and Markers.isClear(spot, if seat.log then 1 else 1.8, 4, { folder })
 			for _, other in npcs do
 				local taken = other.seat
-				if taken and other ~= npc and (taken.at - spot).Magnitude < 2.5 then
+				-- на месте может просто стоять кто-то, кому сидеть не положено
+				local at = if taken then taken.at elseif other.dest == nil then other.root.Position else nil
+				if
+					at
+					and other ~= npc
+					and ((at - spot) * Vector3.new(1, 0, 1)).Magnitude < 2.5
+					and math.abs(at.Y - spot.Y) < 6
+				then
 					free = false
 					break
 				end
@@ -2074,7 +2111,9 @@ local function rest(npc: Npc, now: number): boolean
 	end
 	local place = seat :: Seat
 	local offset = place.at - npc.root.Position
-	local there = Vector3.new(offset.X, 0, offset.Z).Magnitude < 1.5
+	-- садится на самом месте; если к нему не подойти вплотную, хватит и того, где встал
+	local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude
+	local there = gap < (if place.reached then 2.2 elseif now - npc.stallAt > 1.2 then 1.6 else 0.7)
 	if now > place.leaveAt or (place.reached and not there) then
 		npc.seat = nil
 		npc.nextRestAt = now + restPause(npc)
@@ -2104,6 +2143,10 @@ local function patrol(npc: Npc, now: number)
 		setState(npc, "Patrol")
 		return
 	end
+	if npc.goal then -- пришёл: цель снята, теперь можно посторониться
+		npc.goal = nil
+		stop(npc)
+	end
 	if now < npc.nextMoveAt then
 		setState(npc, "Idle")
 		return
@@ -2113,7 +2156,7 @@ local function patrol(npc: Npc, now: number)
 		local angle = rng:NextNumber() * math.pi * 2
 		local r = rng:NextNumber() * npc.radius
 		local point = npc.home + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
-		if awayFromFire(npc.root.Position, point) and not inHazard(npc, point) then
+		if awayFromFire(npc.root.Position, point) and not inHazard(npc, point) and not occupied(npc, point, 5) then
 			goal = point
 			break
 		end
@@ -2301,8 +2344,9 @@ local function think(npc: Npc, now: number)
 		end
 		-- далеко от дома — вернуться
 		if (npc.root.Position - npc.home).Magnitude > npc.radius * 2.5 then
-			npc.goal = npc.home
-			moveTo(npc, npc.home, false)
+			local place = npc.home + npc.slot
+			npc.goal = place
+			moveTo(npc, place, false)
 			if a.kind == "Human" then
 				npc.pace = A.JogSpeed
 			end

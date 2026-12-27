@@ -16,7 +16,8 @@ export type Look={
 -- Поправка погоды. paint перекрашивает воздух целиком: так сделан выброс.
 export type Weather={
 	sun:number, exposure:number, fog:number, haze:number, cover:number, thick:number, saturation:number,
-	cloud:Color3, tint:Color3, paint:number, air:Color3, decay:Color3,
+	cloud:Color3, tint:Color3, paint:number, air:Color3, decay:Color3, offset:number,
+	night:number, -- добавка к яркости ночью: зарево пожаров под тучами
 }
 -- Отделка кадра: чем снаружи отличается от помещений, кроме самого света.
 export type Finish={
@@ -29,10 +30,10 @@ local BLACK=Color3.new()
 
 local function weather(sun:number,exposure:number,fog:number,haze:number,cover:number,thick:number,saturation:number,cloud:Color3?,tint:Color3?):Weather
 	return {sun=sun,exposure=exposure,fog=fog,haze=haze,cover=cover,thick=thick,saturation=saturation,
-		cloud=cloud or WHITE,tint=tint or WHITE,paint=0,air=BLACK,decay=BLACK}
+		cloud=cloud or WHITE,tint=tint or WHITE,paint=0,air=BLACK,decay=BLACK,offset=0,night=0}
 end
-local function painted(base:Weather,amount:number,air:Color3,decay:Color3):Weather
-	base.paint,base.air,base.decay=amount,air,decay
+local function painted(base:Weather,amount:number,air:Color3,decay:Color3,offset:number?,night:number?):Weather
+	base.paint,base.air,base.decay,base.offset,base.night=amount,air,decay,offset or 0,night or 0
 	return base
 end
 
@@ -84,6 +85,8 @@ local WEATHER:{[string]:Weather}={
 	LightRain=weather(.55,-.05,.08,.6,.95,.86,-.06,rgb(196,202,204),rgb(232,240,244)),
 	HeavyStorm=weather(.35,-.12,.14,1,1,.98,-.1,rgb(138,144,150),rgb(214,226,236)),
 	ClearDusk=weather(1.3,.05,-.06,-.6,.62,.6,.1,rgb(255,248,236)),
+	-- Мгла: свинцовое небо с рваными полосами, солнца нет, даль тонет в темноте. Над ЧАЭС так всегда.
+	Gloom=painted(weather(.19,.14,.05,.5,.7,.92,-.1,rgb(163,165,170),rgb(234,244,255)),1,rgb(92,94,98),rgb(70,72,76),.29,.5),
 	BlowoutWarning=painted(weather(.8,0,.08,1,.96,.92,.12,rgb(230,130,100),rgb(255,216,192)),.75,rgb(166,88,58),rgb(104,40,30)),
 	BlowoutActive=painted(weather(.7,.05,.2,2.6,1,1,.3,rgb(255,92,74),rgb(255,150,128)),.95,rgb(196,48,34),rgb(118,16,22)),
 	BlowoutAftermath=painted(weather(.7,0,.12,1.2,.92,.85,-.08,rgb(214,200,206),rgb(238,230,240)),.5,rgb(120,110,116),rgb(68,58,64)),
@@ -135,17 +138,19 @@ function Light.look(hour:number,w:Weather,roof:number,bunker:number,cave:number)
 	local base=hourly(hour)
 	local day=daylight(base)
 	local out=table.clone(base)
-	out.sun=base.sun*w.sun
-	out.exposure=base.exposure+w.exposure+ADAPT*roof*day
+	-- тучи закрывают солнце целиком, а луну вполовину: иначе в мглу и грозу ночью не видно совсем ничего
+	out.sun=base.sun*(w.sun+math.max(0,1-w.sun)*.7*(1-day))
+	out.exposure=base.exposure+w.exposure+ADAPT*roof*day+w.night*(1-day)
 	out.density=base.density+w.fog
 	out.haze=math.max(0,base.haze+w.haze)
+	out.offset=base.offset+w.offset
 	out.rays=base.rays*math.clamp(w.sun,0,1)
 	out.glare=base.glare*math.clamp(w.sun,0,1)
 	out.saturation=base.saturation+w.saturation
 	out.shift=BLACK:Lerp(base.shift,math.clamp(w.sun,0,1))
 	-- воздух темнеет вместе с тучами, а при выбросе красится целиком
 	local gloom=times(base.air,w.cloud:Lerp(WHITE,.35))
-	local level=.25+.75*day
+	local level=math.clamp(base.air.G/.58,.25,1) -- в сумерках краска гаснет вместе с воздухом
 	out.air=gloom:Lerp(BLACK:Lerp(w.air,level),w.paint)
 	out.decay=times(base.decay,w.cloud:Lerp(WHITE,.35)):Lerp(BLACK:Lerp(w.decay,level),w.paint)
 	out.cloud=times(base.cloud,w.cloud)
@@ -345,8 +350,10 @@ function Light.start(zone:Instance)
 	local tend=lamps(world)
 	local burn=fires(world)
 	local day=0
+	local held=false -- игрок у станции: там мгла при любой погоде, кроме выброса
 	local function target():Weather
 		local name=state:GetAttribute("WeatherState")
+		if held and not (type(name)=="string" and name:find("^Blowout")) then return WEATHER.Gloom end
 		return WEATHER[if type(name)=="string" then name else ""] or WEATHER.Overcast
 	end
 	local from,to=target(),target()
@@ -363,6 +370,7 @@ function Light.start(zone:Instance)
 	params.RespectCanCollide=true
 	params.IgnoreWater=true
 	local roof,covered,cave,bunker=0,0,0,0
+	local station:BasePart?=nil
 	local look:Look?=nil
 	local nextLook,nextRoof=0,0
 	local flash,nextFlash=0,os.clock()+8
@@ -379,6 +387,21 @@ function Light.start(zone:Instance)
 				if workspace:Raycast(eye,up*45,params) then hits+=1 end
 			end
 			covered=hits/#UP
+			if not station then
+				local markers=world:FindFirstChild("WorldMarkers")
+				local found=markers and markers:FindFirstChild("Region_CentralZone")
+				if found and found:IsA("BasePart") then station=found end
+			end
+			if station then
+				-- граница с запасом: у самого края погода не должна мигать туда и обратно
+				local at=station.CFrame:PointToObjectSpace(eye)
+				local spare=if held then 70 else 30
+				local now2=math.abs(at.X)<station.Size.X/2+spare and math.abs(at.Z)<station.Size.Z/2+spare
+				if now2~=held then
+					held=now2
+					turn(if fresh then 0 else 7)
+				end
+			end
 		end
 		local under=if eye.Y<DEEP then 1 else 0
 		local room=Light.bunker(eye)

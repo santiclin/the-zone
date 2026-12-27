@@ -11,6 +11,7 @@ local SOIL: { [Enum.Material]: number } = {
 	[Enum.Material.Mud] = 0.06,
 }
 local HIDDEN = CFrame.new(0, -5000, 0)
+local DULL = Color3.new(0.6, 0.76, 0.74) -- у ЧАЭС трава бурая и тусклая, без осенней рыжины
 
 local function start(assets: Instance)
 	local source = assets:WaitForChild("Grass", 20)
@@ -36,6 +37,15 @@ local function start(assets: Instance)
 	local pools: { { BasePart } } = {}
 	for i in kinds do
 		pools[i] = {}
+	end
+	local station: BasePart? = nil
+	local function tint(at: Vector3): Color3
+		local place = station
+		if not place then
+			return Color3.new(1, 1, 1)
+		end
+		local d = place.CFrame:PointToObjectSpace(at)
+		return if math.abs(d.X) < place.Size.X / 2 + 40 and math.abs(d.Z) < place.Size.Z / 2 + 10 then DULL else Color3.new(1, 1, 1)
 	end
 	-- клетка -> занятый пучок; false: место проверено, травы нет
 	local cells: { [string]: { part: BasePart?, kind: number, x: number, z: number } } = {}
@@ -78,6 +88,11 @@ local function start(assets: Instance)
 		grass.Size = base.Size * scale
 		grass.CFrame = CFrame.new(hit.Position + Vector3.new(0, base.Size.Y * scale * 0.46, 0))
 			* CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0)
+		local skin, first = grass:FindFirstChildOfClass("SurfaceAppearance"), base:FindFirstChildOfClass("SurfaceAppearance")
+		if skin and first then
+			local c, t = first.Color, tint(hit.Position)
+			skin.Color = Color3.new(c.R * t.R, c.G * t.G, c.B * t.B)
+		end
 		return grass, kind
 	end
 
@@ -90,6 +105,12 @@ local function start(assets: Instance)
 		local cx, cz = math.round(eye.X / CELL), math.round(eye.Z / CELL)
 		if math.abs(cx - lastX) + math.abs(cz - lastZ) >= 2 then
 			lastX, lastZ = cx, cz
+			if not station then
+				local world = workspace:FindFirstChild("ZoneWorld")
+				local markers = world and world:FindFirstChild("WorldMarkers")
+				local found = markers and markers:FindFirstChild("Region_CentralZone")
+				station = if found and found:IsA("BasePart") then found else nil
+			end
 			local r = math.floor(RADIUS / CELL)
 			for key, cell in cells do
 				if (cell.x - cx) ^ 2 + (cell.z - cz) ^ 2 > (r + 2) ^ 2 then

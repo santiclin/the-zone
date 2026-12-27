@@ -137,7 +137,7 @@ plate(A, "ТОКАРЬ, ПРОВЕРЬ ОЧКИ!", inside(20, 18.9, 180, 15.6), 
 local function room1(x: number, z: number, deg: number, y: number?): CFrame return office * CF(x, F + (y or 0), z) * yaw(deg) end
 local function room2(x: number, z: number, deg: number, y: number?): CFrame return office * CF(x, 11.82 + (y or 0), z) * yaw(deg) end
 -- диспетчерская Крота
-furn(A, "Desk", room1(14.6, -2, 180)); furn(A, "Papers", room1(13.4, -2, 160, 3.24), { solid = false }); den(A, "Lamp", room1(16.6, -2, 200, 3.24), { solid = false })
+furn(A, "Desk", room1(14.6, -2, 180)); furn(A, "Papers", room1(13.4, -2, 160, 3), { solid = false }); den(A, "Lamp", room1(16.6, -2, 200, 3), { solid = false })
 furn(A, "Radio", room1(8.6, -3, 90)); furn(A, "Bed", room1(11.6, -8.6, 90)); furn(A, "Lantern", room1(16.4, -9.6, 0), { solid = false })
 furn(A, "Locker", room1(20.2, 0.4, -90)); prop(A, "ArmyCrate", room1(19, 8.8, 0), C(92, 98, 76)); prop(A, "WoodCrate", room1(15, 9.2, 12))
 part(A, room1(7.62, 0.6, 90, 5.6), V3(6, 4, 0.12), M.Fabric, C(140, 132, 98), false) -- карта на стене
@@ -149,7 +149,7 @@ furn(A, "Sandbags", room1(-13, 9, 180), { scale = 0.8 })
 -- второй этаж: директор слева, радиостанция справа
 put(A, "Office", room2(-15.4, -3.6, 0)); put(A, "Chair", room2(-15.4, -6.6, 10)); put(A, "Safe", room2(-20, -8.8, 45), { scale = 0.85 }); put(A, "Bookcase", room2(-9.4, -9.4, 0)); put(A, "Files", room2(-12.4, -9.4, 0)); put(A, "PaperSpill", room2(-12, 2, 40)); furn(A, "Rubble", room2(-18, 8, 0), { scale = 0.5, solid = false })
 plate(A, "ДИРЕКТОР", room2(-6.7, 2.4, 90, 6.6), 3, 0.7)
-furn(A, "Desk", room2(17.1, 7.8, 0)); den(A, "ArmyRadio", room2(16.4, 7.8, 0, 3.24), { solid = false }); put(A, "Chair", room2(18.6, 4.6, 190)); furn(A, "Locker", room2(20, -6, -90)); put(A, "Shelving", room2(12, -9.4, 0), { scale = 0.9 }); put(A, "Fusebox", room2(20.7, 1.6, -90, 2))
+furn(A, "Desk", room2(17.1, 7.8, 0)); den(A, "ArmyRadio", room2(16.4, 7.8, 0, 3), { solid = false }); put(A, "Chair", room2(18.6, 4.6, 190)); furn(A, "Locker", room2(20, -6, -90)); put(A, "Shelving", room2(12, -9.4, 0), { scale = 0.9 }); put(A, "Fusebox", room2(20.7, 1.6, -90, 2))
 plate(A, "РАДИОУЗЕЛ", room2(6.7, 2.4, -90, 6.6), 3.2, 0.7)
 rod(A, room2(19.6, 8, 0, 3.4).Position, room2(19.6, 8, 0, 10.2).Position, 0.14, M.Metal, C(120, 116, 106))
 for _, q in { { 14, 2, 0.7, 10.2 }, { -14, 2, 0.5, 10.2 }, { 14, -2, 1.1, 21.4 }, { -14, 0, 0.6, 21.4 } } do

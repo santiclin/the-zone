@@ -1,8 +1,8 @@
 -- ART:motor_pool
--- Автопарк восточнее лагеря: ремонтные боксы, диспетчерская в два этажа, навес, КПП. Держат его бандиты, наверху сидит пленный.
+-- Автопарк восточнее лагеря: ремонтные боксы, диспетчерская в два этажа, навес на четыре машины, КПП. Держат его бандиты, наверху сидит пленный.
 -- Модели: scripts/blender/town.py -- pool. Запуск: Edit, world_kit.luau и lab_kit.luau впереди. Можно повторять.
 -- Рельеф начинается со снимка (ServerStorage.ZoneWorldAssets.PoolBefore), старое здание лежит в ZoneWorldAssets.Retired.
-library(115979688099250, { "PoolGarage", "PoolOffice", "PoolShed" })
+library(97403633886054, { "PoolGarage", "PoolOffice", "PoolShed" })
 local ID = "motor_pool"
 local T = workspace.Terrain
 local CAMP = WORLD.Regions.DriftersCamp
@@ -13,6 +13,8 @@ local A, H = fresh(R, "Architecture"), fresh(R, "GameplayHooks")
 local rng = Random.new(1974)
 local X0, X1, Y0, Y1, Z0, Z1 = 120, 348, -8, 72, -148, 16 -- кратно 4
 local PAD = 15
+-- забор: X 214.6..332.2, Z -97.6..0.4. Машины не шире 9.5, проезды между постройками не уже 14
+local FX0, FX1, FZ0, FZ1 = 214.6, 332.2, -97.6, 0.4
 
 -- ============================================================ 1. Старое здание и площадка
 local store = game.ServerStorage.ZoneWorldAssets
@@ -41,9 +43,9 @@ end
 local function near(x: number, z: number, x0: number, x1: number, z0: number, z1: number, d: number): number
 	return smooth(1 - math.max(x0 - x, x - x1, z0 - z, z - z1, 0) / d)
 end
-local function yard(x: number, z: number): number return near(x, z, 215, 322, -97, -7, 18) end
+local function yard(x: number, z: number): number return near(x, z, 214, 332, -98, 0, 16) end
 local function lot(x: number, z: number): number return near(x, z, 138, 196, -128, -80, 9) end -- где стояло старое здание
-local ROAD = { V3(131, 0, -136), V3(146, 0, -124), V3(163, 0, -104), V3(180, 0, -80), V3(198, 0, -60), V3(214, 0, -52), V3(232, 0, -52) }
+local ROAD = { V3(131, 0, -136), V3(146, 0, -124), V3(163, 0, -104), V3(180, 0, -80), V3(198, 0, -60), V3(214, 0, -51), V3(232, 0, -51) }
 local function road(x: number, z: number): number
 	local best = math.huge
 	for i = 1, #ROAD - 1 do
@@ -77,66 +79,73 @@ for _, m in WORLD:GetDescendants() do
 			if yard(p.X, p.Z) > 0.6 or road(p.X, p.Z) < (if tree then 9 else 5) then
 				m:Destroy()
 			else
+				-- у дерева низ берём по стволу: габарит модели включает ветки
+				local wood = m:FindFirstChild("Wood") :: BasePart?
 				local cf, size = m:GetBoundingBox()
-				m:PivotTo(m:GetPivot() + V3(0, ground(p.X, p.Z) - (if tree then 0.6 else 0.2) - (cf.Position.Y - size.Y / 2), 0))
+				local base = cf.Position.Y - size.Y / 2
+				if tree and wood then
+					local w, s = wood.CFrame, wood.Size / 2
+					base = w.Position.Y - math.abs(w.RightVector.Y) * s.X - math.abs(w.UpVector.Y) * s.Y - math.abs(w.LookVector.Y) * s.Z
+				end
+				m:PivotTo(m:GetPivot() + V3(0, ground(p.X, p.Z) - (if tree then 1 else 0.2) - base, 0))
 			end
 		end
 	end
 end
 paint(ROAD, 9, M.Ground)
-paint({ V3(214, 0, -52), V3(240, 0, -52), V3(290, 0, -50) }, 14, M.Asphalt)
-paint({ V3(244, 0, -57), V3(286, 0, -57) }, 9, M.Asphalt)
-paint({ V3(236, 0, -36), V3(276, 0, -36) }, 9, M.Asphalt)
+paint({ V3(212, 0, -51), V3(306, 0, -51) }, 22, M.Asphalt)
+paint({ V3(232, 0, -37), V3(306, 0, -37) }, 16, M.Asphalt)
+paint({ V3(300, 0, -94), V3(300, 0, -8) }, 14, M.Asphalt)
+paint({ V3(300, 0, -16), V3(326, 0, -16) }, 24, M.Asphalt)
+paint({ V3(223, 0, -52), V3(223, 0, -34) }, 10, M.Asphalt)
 task.wait()
 
 -- ============================================================ 2. Постройки
 local function at(x: number, z: number, deg: number): CFrame return CF(x, ground(x, z), z) * yaw(deg) end
 local BRICK = C(126, 84, 66)
 local RUST = C(108, 80, 62)
-local garage = CF(268, PAD, -78)
+local garage = CF(264, PAD, -80)
 -- смотровая яма ниже земли: грунт под ней вынут
 T:FillBlock(garage * CF(-7.5, -2.4, 0.5), V3(8, 8, 20), M.Air)
 place(A, "PoolGarage", garage, { far = true, see = true, tint = { Brick = BRICK, Plaster = C(150, 156, 140), Concrete = C(126, 122, 112), CorrodedMetal = C(96, 100, 86), Metal = C(110, 104, 92), Glass = C(96, 116, 112) } })
-local office = CF(305, PAD, -46) * yaw(-90)
+local office = CF(318, PAD, -48) * yaw(-90)
 place(A, "PoolOffice", office, { far = true, see = true, tint = { Plaster = C(166, 160, 134), Brick = BRICK, Wood = C(140, 130, 108), CorrodedMetal = RUST, Concrete = C(130, 126, 116), WoodPlanks = C(118, 98, 76), Glass = C(96, 116, 112) } })
-local shed = CF(256, PAD, -24) * yaw(180)
+local shed = CF(262, PAD, -16) * yaw(180)
 place(A, "PoolShed", shed, { far = true, tint = { Brick = BRICK, Plaster = C(150, 146, 126), Metal = C(116, 104, 92), CorrodedMetal = RUST, Concrete = C(128, 124, 114) } })
 local hut = CF(224, PAD, -66)
 place(A, "PoolGate", hut, { far = true, see = true, tint = { Brick = BRICK, Plaster = C(158, 160, 142), Wood = C(140, 130, 108), Concrete = C(130, 126, 116), Glass = C(96, 116, 112) } })
--- забор: ворота на западе, две дыры — за боксами и за навесом
-for i = 0, 10 do
-	local x = 219.5 + i * 9.8
-	if i ~= 8 then place(A, "Fence", CF(x, ground(x, -97.6) - 0.4, -97.6) * yaw(if i % 5 == 2 then 3 else 0), {}) end
-	if i ~= 2 then place(A, "Fence", CF(x, ground(x, -6.4) - 0.4, -6.4) * CFrame.Angles(if i == 6 then 0.14 else 0, 0, 0), {}) end
+-- забор: ворота на западе (между столбами 14), две дыры — за боксами и за навесом
+for i = 0, 11 do
+	local x = FX0 + 4.9 + i * 9.8
+	if i ~= 7 then place(A, "Fence", CF(x, ground(x, FZ0) - 0.4, FZ0) * yaw(if i % 5 == 2 then 3 else 0), {}) end
+	if i ~= 5 then place(A, "Fence", CF(x, ground(x, FZ1) - 0.4, FZ1) * CFrame.Angles(if i == 8 then 0.1 else 0, 0, 0), {}) end
 end
-for i = 0, 8 do
-	local z = -92.9 + i * 9.8
-	place(A, "Fence", CF(322.4, ground(322.4, z) - 0.4, z) * yaw(90), {})
-	if i < 4 then place(A, "Fence", CF(214.6, ground(214.6, z) - 0.4, z) * yaw(90), {}) end
+for i = 0, 9 do
+	local z = FZ0 + 4.9 + i * 9.8
+	place(A, "Fence", CF(FX1, ground(FX1, z) - 0.4, z) * yaw(90), {})
+	if i < 4 or i > 5 then place(A, "Fence", CF(FX0, ground(FX0, z) - 0.4, z) * yaw(if i == 8 then 87 else 90), {}) end
 end
-for i = 0, 3 do
-	local z = -40.5 + i * 9.8
-	if i < 4 then place(A, "Fence", CF(214.6, ground(214.6, z) - 0.4, z) * yaw(if i == 2 then 86 else 90), {}) end
-end
-for _, z in { -59.6, -44.4 } do
-	local y = ground(214.6, z)
-	part(A, CF(214.6, y + 5, z), V3(2.2, 11.4, 2.2), M.Concrete, C(132, 128, 116), true)
-	part(A, CF(214.6, y + 11, z), V3(3, 0.7, 3), M.Concrete, C(108, 106, 98), true)
+local G0, G1 = -58.4, -43.2 -- столбы ворот
+part(A, CF(FX0, PAD + 3.8, -41), V3(0.7, 8.4, 4.4), M.Concrete, C(120, 118, 108), true)
+for _, z in { G0, G1 } do
+	local y = ground(FX0, z)
+	part(A, CF(FX0, y + 5, z), V3(2.2, 11.4, 2.2), M.Concrete, C(132, 128, 116), true)
+	part(A, CF(FX0, y + 11, z), V3(3, 0.7, 3), M.Concrete, C(108, 106, 98), true)
 end
 do -- створка, шлагбаум, вывеска
-	local leaf = CF(217.6, PAD + 4.5, -43.2) * yaw(-16)
+	local leaf = CF(219.4, PAD + 4.5, -42) * yaw(-8)
 	part(A, leaf, V3(7, 8.4, 0.24), M.CorrodedMetal, C(88, 98, 90), true)
 	for i = -1, 1 do part(A, leaf * CF(0, i * 3.6, 0.2), V3(7, 0.4, 0.3), M.CorrodedMetal, RUST, false) end
-	part(A, CF(219, PAD + 1.8, -58.2), V3(0.9, 3.8, 0.9), M.Metal, C(120, 116, 106), true)
-	local a = V3(219, PAD + 3.4, -58.2)
+	part(A, CF(218.4, PAD + 1.8, -59.8), V3(0.9, 3.8, 0.9), M.Metal, C(120, 116, 106), true)
+	local a = V3(218.4, PAD + 3.4, -59.8)
 	local dir = V3(0, 0.86, 0.5).Unit
 	for i = 0, 5 do rod(A, a + dir * (i * 2), a + dir * (i * 2 + 2), 0.32, M.Metal, if i % 2 == 0 then C(150, 48, 38) else C(196, 190, 172)) end
 	part(A, CF(a - dir * 1.4), V3(0.9, 1.3, 1.3), M.Concrete, C(120, 116, 106), false)
-	plate(A, "АВТОПАРК № 4", CF(213.4, PAD + 9, -66) * yaw(-90), 9, 1.4, C(44, 66, 92), C(220, 214, 190))
-	plate(A, "ВЪЕЗД ПОСТОРОННИМ ЗАПРЕЩЁН", CF(213.4, PAD + 7.4, -66) * yaw(-90), 9, 0.9, C(150, 48, 38), C(226, 216, 190))
+	plate(A, "АВТОПАРК № 4", CF(214, PAD + 7, -66) * yaw(-90), 9, 1.4, C(44, 66, 92), C(220, 214, 190))
+	plate(A, "ВЪЕЗД ПОСТОРОННИМ ЗАПРЕЩЁН", CF(214, PAD + 5.4, -66) * yaw(-90), 9, 0.9, C(150, 48, 38), C(226, 216, 190))
 end
-do -- эстакада: колеи на стойках и въезд
-	local g = CF(303, PAD, -19)
+do -- эстакада: колеи на стойках, въезд с севера, от ворот. На ней стоит легковушка
+	local g = CF(223, PAD, -21) * yaw(-90)
 	for _, s in { -1, 1 } do
 		part(A, g * CF(3, 4.5, s * 2.4), V3(17, 0.4, 1.7), M.DiamondPlate, C(92, 90, 84), true)
 		local run = CFrame.lookAt((g * CF(-5.5, 4.5, s * 2.4)).Position, (g * CF(-15.5, 0, s * 2.4)).Position)
@@ -144,6 +153,7 @@ do -- эстакада: колеи на стойках и въезд
 		for _, x in { -5, 0.6, 6, 11 } do part(A, g * CF(x, 2.1, s * 2.4), V3(0.7, 4.6, 0.7), M.CorrodedMetal, RUST, true) end
 		part(A, g * CF(3, 4.9, s * 3.15), V3(17, 0.5, 0.2), M.CorrodedMetal, RUST, false)
 	end
+	prop(A, "Car", g * CF(3.4, 4.7, 0) * yaw(-90), C(110, 104, 92))
 	for _, x in { -5, 6, 11 } do part(A, g * CF(x, 3.9, 0), V3(0.5, 0.5, 5), M.CorrodedMetal, RUST, false) end
 end
 task.wait()
@@ -153,9 +163,9 @@ local function gi(x: number, z: number, deg: number, y: number?): CFrame return 
 local STEEL = { Metal = C(92, 108, 98), CorrodedMetal = C(112, 92, 78), Plastic = C(150, 40, 32) }
 place(A, "Tractor", gi(-21.5, -1, 176), {})
 prop(A, "Car", gi(-7.5, 3.2, 180, 0.2))
-place(A, "Lathe", gi(5, -8.6, 180), { tint = STEEL }); furn(A, "Desk", gi(11, -8.8, 0)); furn(A, "Radio", gi(10.4, -8.8, 170, 3.24), { solid = false })
+place(A, "Lathe", gi(5, -8.6, 180), { tint = STEEL }); furn(A, "Desk", gi(11, -8.8, 0)); furn(A, "Radio", gi(10.4, -8.8, 170, 3), { solid = false })
 furn(A, "Locker", gi(-1.6, -10, 180)); furn(A, "Locker", gi(0.8, -10, 180)); furn(A, "Wheelset", gi(8, -1, 70)); prop(A, "Barrel", gi(11, 3, 0), C(120, 64, 48)); prop(A, "Barrel", gi(-27, 8, 0), C(86, 96, 84))
-place(A, "TyrePile", gi(-26, -7, 0), { scale = 0.6 }); furn(A, "Rubble", gi(-14, -9, 40), { scale = 0.5, solid = false }); furn(A, "Spool", gi(-13.4, 7.4, 10), { scale = 0.8 })
+place(A, "TyrePile", gi(-26.4, -8.6, 0), { scale = 0.42 }); furn(A, "Rubble", gi(-14, -9, 40), { scale = 0.5, solid = false }); furn(A, "Spool", gi(-13.4, 7.4, 10), { scale = 0.8 })
 put(A, "Shelving", gi(27.4, -3, -90)); put(A, "Shelving", gi(24, 9.4, 180), { scale = 0.9 }); furn(A, "Mattress", gi(18, 8, 90), { solid = false }); furn(A, "Lantern", gi(16, 5, 0), { solid = false })
 prop(A, "WoodCrate", gi(27, -9, 10)); prop(A, "WoodCrateIron", gi(16, -9, 30)); put(A, "Fusebox", gi(13.95, 6, 90, 3))
 for _, q in { { -21.5, 3, 1.1 }, { 5, -4, 0.8 }, { 21, 0, 0.9 } } do cage(A, garage.X + q[1], PAD + 12.6, garage.Z + q[2], 0, WARM, q[3], 24) end
@@ -164,12 +174,12 @@ plate(A, "БЕРЕГИ РУКИ!", gi(-22, -10.9, 0, 6.2), 5, 1, C(172, 138, 58)
 -- ============================================================ 4. Диспетчерская: пол 0.62, второй этаж 10.62
 local function o1(x: number, z: number, deg: number, y: number?): CFrame return office * CF(x, 0.62 + (y or 0), z) * yaw(deg) end
 local function o2(x: number, z: number, deg: number, y: number?): CFrame return office * CF(x, 10.62 + (y or 0), z) * yaw(deg) end
-furn(A, "Desk", o1(8.6, 5.8, 180)); furn(A, "Papers", o1(7.6, 5.8, 200, 3.24), { solid = false }); den(A, "Lamp", o1(10.6, 5.8, 200, 3.24), { solid = false })
+furn(A, "Desk", o1(8.6, 5.8, 180)); furn(A, "Papers", o1(7.6, 5.8, 200, 3), { solid = false }); den(A, "Lamp", o1(10.6, 5.8, 200, 3), { solid = false })
 furn(A, "Bed", o1(10.6, -1.4, 90)); furn(A, "Locker", o1(4, 7, 180)); prop(A, "ArmyCrate", o1(12, 2.4, 80), C(92, 98, 76))
 den(A, "Bench", o1(-11.8, 1.6, 90)); furn(A, "Rubble", o1(-11, -5.4, 20), { scale = 0.45, solid = false })
 plate(A, "ДИСПЕТЧЕР", o1(1.6, 3.6, -90, 6), 3, 0.7)
 -- наверху: столовка бандитов и глухая комната пленного
-furn(A, "Desk", o2(9.2, 4.6, 0)); furn(A, "Can", o2(8.2, 4.6, 0, 3.24), { solid = false }); furn(A, "Lantern", o2(10.4, 4.8, 0, 3.24), { solid = false }); put(A, "Chair", o2(12, 1.4, -100)); furn(A, "Mattress", o2(3, 6, 90), { solid = false }); furn(A, "Locker", o2(-7.6, 7.2, 180))
+furn(A, "Desk", o2(9.2, 4.6, 0)); furn(A, "Can", o2(8.2, 4.6, 0, 3), { solid = false }); furn(A, "Lantern", o2(10.4, 4.8, 0, 3), { solid = false }); put(A, "Chair", o2(12, 1.4, -100)); furn(A, "Mattress", o2(3, 6, 90), { solid = false }); furn(A, "Locker", o2(-7.6, 7.2, 180))
 prop(A, "WoodCrate", o2(-11.4, 6.4, 6)); furn(A, "Mattress", o2(-10, -1.4, 90), { solid = false }); put(A, "Chair", o2(-4, 6, 130)); furn(A, "Lantern", o2(-3.4, -1.6, 0), { solid = false }); put(A, "PaperSpill", o2(-6, 4, 30))
 -- батарея, к которой привязан пленный
 for i = 0, 5 do part(A, o2(-12.75, 0.4 + i * 0.5, 0, 1.5), V3(0.5, 2.2, 0.36), M.Metal, C(158, 152, 134), false) end
@@ -182,24 +192,42 @@ end
 
 -- ============================================================ 5. КПП, навес и двор
 local function hi(x: number, z: number, deg: number, y: number?): CFrame return hut * CF(x, 0.42 + (y or 0), z) * yaw(deg) end
-furn(A, "Desk", hi(-0.6, 1.6, 180), { scale = 0.8 }); furn(A, "Lantern", hi(1, 1.6, 0, 2.6), { solid = false }); furn(A, "Locker", hi(-4, -2.2, 90), { scale = 0.9 })
+furn(A, "Desk", hi(-0.6, 1.6, 180), { scale = 0.8 }); furn(A, "Lantern", hi(1, 1.6, 0, 2.4), { solid = false }); furn(A, "Locker", hi(-4, -2.2, 90), { scale = 0.9 })
 local function si(x: number, z: number, deg: number): CFrame return shed * CF(x, 0.16, z) * yaw(deg) end
-prop(A, "Truck", si(18, 1, 0), C(96, 102, 84)); place(A, "Bus", si(-9, 0.6, 90), { tint = { Metal = C(150, 128, 74) } })
-prop(A, "Barrel", si(-23.6, -5, 0), C(120, 64, 48)); prop(A, "Barrel", si(-23.8, -2.4, 0), C(86, 96, 84)); furn(A, "Pallets", si(6.4, -4.4, 8)); prop(A, "WoodCrate", si(6.4, -4.4, 20) + V3(0, 0.7, 0))
-prop(A, "Truck", at(230, -83.5, 4), C(88, 92, 86)); prop(A, "Car", at(290, -20, 70)); prop(A, "Car", at(228, -26, 24), C(110, 104, 92))
-place(A, "TyrePile", at(219.5, -88, 0), { scale = 0.7 }); place(A, "CarStack", at(312, -80, 80), {}); place(A, "ConcreteRings", at(311, -90, 20), { scale = 0.7 }); place(A, "ScrapHeapB", at(222, -14, 40), { scale = 0.45 })
-prop(A, "Transformer", at(316, -26, -90)); furn(A, "Spool", at(284, -34, 0)); furn(A, "Pallets", at(236, -60, 6)); prop(A, "ArmyCrate", at(243, -42, 24), C(92, 98, 76))
-for _, q in { { 232, -45, 80 }, { 256, -60, 178 }, { 287, -54, 84 }, { 222, -36, 100 } } do furn(A, "Sandbags", at(q[1], q[2], q[3])) end
-for i, q in { { 280, -92 }, { 316, -60 }, { 246, -12 } } do furn(A, "Rubble", at(q[1], q[2], i * 71), { scale = 0.7 }) end
-for _, q in { { 234, -62, 0 }, { 293, -30, 180 } } do place(A, "Lamp", CF(q[1], PAD - 0.3, q[2]) * yaw(q[3]), {}) end
+-- машина в натуральную величину по росту людей: грузовик 9.5 на 19, высота 10.8
+local function truck(cf: CFrame, color: Color3)
+	local c = PROPS.Truck:Clone() :: MeshPart
+	c.Size *= 0.8
+	c.Anchored, c.CanCollide, c.CanTouch, c.CanQuery, c.Color = true, true, false, true, color
+	c.CFrame = cf * CF(0, c.Size.Y / 2, 0)
+	c.Parent = A
+end
+-- места под навесом: центры -20.3, -6.8, 6.8, 20.3; ширина места 12.4 в свету
+truck(si(20.3, 0, 180), C(96, 102, 84)); prop(A, "Car", si(-6.8, 1, 4)); prop(A, "Car", si(-20.3, 2, 180), C(86, 100, 104))
+furn(A, "Pallets", si(4.4, -7, 8)); prop(A, "WoodCrate", si(4.4, -7, 20) + V3(0, 0.7, 0)); prop(A, "Barrel", si(8.4, -10.6, 0), C(120, 64, 48)); prop(A, "Barrel", si(10.8, -10.8, 0), C(86, 96, 84)); furn(A, "Wheelset", si(7, 0, 60)); furn(A, "Spool", si(9.6, -4.6, 0), { scale = 0.8 })
+-- автобус в проезде у боксов, носом на выезд; второй грузовик на стоянке у южного забора
+place(A, "Bus", CF(300.2, PAD, -80), { tint = { Metal = C(150, 128, 74) } })
+truck(CF(313, PAD, -15) * yaw(45), C(88, 92, 86))
+for i = 0, 3 do -- разметка стоянки
+	part(A, CF(303 + i * 8.5, PAD + 0.04, -13) * yaw(45), V3(0.35, 0.08, 17), M.Concrete, C(172, 168, 152), false)
+end
+place(A, "CarStack", at(320, -82, 80), {}); place(A, "ConcreteRings", at(323, -91, 20), { scale = 0.6 }); place(A, "TyrePile", at(220, -91, 0), { scale = 0.7 }); place(A, "ScrapHeapB", at(224, -80, 40), { scale = 0.42 })
+prop(A, "Transformer", at(327, -67, -90)); prop(A, "ArmyCrate", at(250, -31.4, 4), C(92, 98, 76))
+for _, q in { { 231.6, -40.6, 80 }, { 254, -60.8, 178 }, { 287, -61, 176 }, { 249.6, -36, 95 } } do furn(A, "Sandbags", at(q[1], q[2], q[3])) end
+for i, q in { { 283, -94.6 }, { 329, -30 }, { 220, -5 } } do furn(A, "Rubble", at(q[1], q[2], i * 71), { scale = 0.7 }) end
+for _, q in { { 231.6, -60.6, 0 }, { 292.4, -32, 180 } } do place(A, "Lamp", CF(q[1], PAD - 0.3, q[2]) * yaw(q[3]), {}) end
 local fire = store.Retired.Campfire_BanditOutpost
 do
 	local c = fire:Clone()
-	c:PivotTo(at(258, -45, 0))
+	c:PivotTo(at(258, -42.4, 0))
+	do -- опора у модели выше камней: сажаем кострище камнями на землю
+		local st = c.FireStones :: BasePart
+		c:PivotTo(c:GetPivot() + Vector3.new(0, at(258, -42.4, 0).Y - (st.Position.Y - st.Size.Y / 2) - 0.12, 0))
+	end
 	c:SetAttribute("RegionId", ID)
 	c.Parent = H
 end
-for _, q in { { 258, -39.4, 2 }, { 252.4, -45, 88 }, { 263.6, -46, 80 } } do furn(A, "Log", at(q[1], q[2], q[3])) end
+for _, q in { { 258, -36.8, 2 }, { 252.8, -42.4, 88 }, { 263.4, -42.8, 80 } } do furn(A, "Log", at(q[1], q[2], q[3])) end
 do -- указатель на развилке
 	local g = at(140, -122, -45)
 	for s = -1, 1, 2 do part(A, g * CF(s * 2.4, 2.6, 0), V3(0.35, 7, 0.35), M.Wood, C(110, 96, 78)) end
@@ -270,7 +298,7 @@ local function on(x: number, z: number): Vector3 return at(x, z, 0).Position end
 local function bandits(id: string, p: Vector3, count: number, radius: number)
 	spawnAt("NpcSpawn_" .. id, p, { SpawnId = id, Faction = "Scavengers", NpcArchetype = "bandit_scout", Count = count, PatrolRadius = radius, DangerTier = 1, GuardPost = "Post", Garrison = ID })
 end
-bandits("pool_gate_01", on(227, -52), 2, 7)
+bandits("pool_gate_01", on(228, -52), 2, 7)
 bandits("pool_yard_01", on(260, -50), 2, 9)
 bandits("pool_garage_01", gi(6, 1, 0).Position, 1, 6)
 bandits("pool_office_01", o1(-6, 1, 0).Position, 1, 5)
@@ -282,7 +310,7 @@ end
 friends("pool_friend_lead", on(178, -98), 1, "veteran_drifter", { NpcName = "Петруха", RallyLine = "Петруха: «Меченый? Волк предупредил. Мы берём ворота, а ты заходи следом и держись стен»" })
 friends("pool_friend_01", on(174, -104), 2, "rookie_drifter", {})
 mark(H, "Zone_EventPoint", "EventPoint_ep_pool", CF(on(246, -54) + V3(0, 1, 0)), V3(2, 1, 2), { EventPointId = "ep_pool", RegionId = ID })
-mark(WORLD.WorldMarkers, "Zone_RegionVolume", "Region_MotorPool", CF(268, 50, -52), V3(114, 100, 96), { RegionId = ID, DisplayName = "Автопарк", DangerTier = 1, AmbientProfile = "industrial", FogDensityBias = 0.06 })
+mark(WORLD.WorldMarkers, "Zone_RegionVolume", "Region_MotorPool", CF(273, 50, -49), V3(122, 100, 102), { RegionId = ID, DisplayName = "Автопарк", DangerTier = 1, AmbientProfile = "industrial", FogDensityBias = 0.06 })
 task.wait()
 
 -- ============================================================ 7. Зелень: двор зарастает, на месте старого здания снова лес

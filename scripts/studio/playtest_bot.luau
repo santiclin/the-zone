@@ -482,7 +482,7 @@ function Bot.go(goal:Vector3,near:number?,peaceful:boolean?)
 	while true do
 		if Bot.dead then return "dead" end
 		local r=root()
-		if flat(r.Position,goal)<=near and math.abs(r.Position.Y-goal.Y)<10 then
+		if flat(r.Position,goal)<=near and math.abs(r.Position.Y-goal.Y)<(Bot.level or 10) then
 			Bot.running=false
 			return true
 		end
@@ -511,7 +511,7 @@ function Bot.go(goal:Vector3,near:number?,peaceful:boolean?)
 			while true do
 				r=root()
 				if Bot.dead or not r then return "dead" end
-				if flat(r.Position,goal)<=near and math.abs(r.Position.Y-goal.Y)<10 then
+				if flat(r.Position,goal)<=near and math.abs(r.Position.Y-goal.Y)<(Bot.level or 10) then
 					Bot.running=false
 					h:MoveTo(r.Position)
 					return true
@@ -888,13 +888,15 @@ Bot.story={
 		Bot.go(V(166,14,-108),6) -- отсюда поднимается Петруха
 		task.wait(6)
 		for _=1,4 do
-			for _,p in {V(222,15,-52),V(250,15,-52),V(274,15.6,-77),V(293,15.6,-52),V(305,15.6,-40)} do
+			for _,p in {V(222,15,-52),V(245,15,-52),V(270,15.6,-77),V(290,15.6,-53),V(306,15.6,-48)} do
 				if Bot.go(p,6)~=true then Bot.alive() Bot.recover() end
 				Bot.care(true)
 			end
 			for _=1,2 do
-				Bot.go(V(303.5,25.6,-54),3)
-				say("пленный: "..tostring(Bot.use("Captive",V(303,26,-57))))
+				Bot.level=5 -- второй этаж: иначе цель «достигнута» под ним
+				Bot.go(V(314.5,28,-55),3)
+				Bot.level=nil
+				say("пленный: "..tostring(Bot.use("Captive",V(316.2,26,-59.5))))
 				task.wait(1.5)
 			end
 			if Bot.ready(id) then return end
@@ -1054,26 +1056,16 @@ end
 Bot.under=under
 local tavern=function() Bot.shop("giver_tavern") end
 local lab=function() Bot.shop("trader_lab") end
-local rats={V(-100,14,-20),V(-140,18,-18),V(-44,15,-150),V(-44,15,-172)}
 -- Побочные задания лагеря и цепочка «Четыре рубильника», в порядке прохождения
 Bot.side={
-	{id="side_hides",giver=G.yakov,work=function() Bot.hunt("side_hides",rats,5) end},
 	{id="side_bunker_radio",giver=G.gena,work=function() fetch("side_bunker_radio",V(-50,-6.6,62.4)) end},
 	{id="side_scout_pda",giver=G.yakov,shop=shop,work=function() fetch("side_scout_pda",V(24,14,-172)) end},
 	{id="side_scout_notes",giver=G.nika,work=function() fetch("side_scout_notes",V(35,17,-50)) end},
-	{id="side_medkits",giver=G.nika,work=function()
-		if Bot.count("med_kit")<2 and Bot.visit("Trade",G.yakov.pos) then
-			Bot.buy("trader_yakov","med_kit",2-Bot.count("med_kit"))
-			Bot.bye(G.yakov.away)
-		end
-	end},
 	{id="side_tusker_hunt",giver=G.nika,work=function() Bot.hunt("side_tusker_hunt",{V(-122,16,-142),V(-105,16,-130)},5) end},
-	{id="side_scav_bounty",giver=G.yakov,shop=shop,work=function() Bot.hunt("side_scav_bounty",{V(50,17,-285),V(66,17,-300),V(80,17,-320),V(150,15,-30)},6) end},
 	{id="side_kolos_docs",giver=G.matvey,shop=tavern,work=function() fetch("side_kolos_docs",V(-440,21,-274)) end},
 	{id="side_kolos_pioneer",giver=G.matvey,shop=tavern,work=under("side_kolos_pioneer",V(-416,19,-344),V(-440,-73,-314),V(-408,-72,-354))},
 	{id="side_behemoth_hunt",giver=G.matvey,shop=tavern,work=function() Bot.hunt("side_behemoth_hunt",{V(-150,21,-575),V(-165,21,-590)},4) end},
 	{id="side_node_beta",giver=G.velts,shop=lab,work=under("side_node_beta",V(-428,9,-138),V(-380,-88,-74),V(-380,-86,-178))},
-	{id="side_lab_samples",giver=G.velts,shop=lab,work=function() Bot.hunt("side_lab_samples",{V(-505,8,-55),V(-520,9,20),V(-410,9,20)},4) end},
 	{id="side_node_gamma",giver=G.velts,shop=lab,work=under("side_node_gamma",V(-195,16,-802),V(-140,-88,-754),V(-140,-85,-875))},
 	{id="side_reactor_heart",giver=G.matvey,shop=tavern,work=under("side_reactor_heart",V(0,29,-1392),V(0,-93,-1372),V(0,-92,-1450),V(62,29,-1386))},
 }

@@ -2,7 +2,9 @@
 -- КПК: карта местности, журнал, справочник и отношения группировок.
 local W=require(script.Parent.Widgets)
 local Art=require(script.Parent.Art)
+local Data=require(script.Parent.MockData)
 local Types=require(script.Parent.ScreenTypes)
+local Card=require(script.Parent.QuestCard)
 local player=game:GetService("Players").LocalPlayer
 local U=UDim2.new
 local O=UDim2.fromOffset
@@ -14,6 +16,8 @@ local tabs={{"Карта","map"},{"Журнал","journal"},{"Справочни
 local zoom=1.6
 local centre:Vector2?=nil
 local quest=""
+local aim:Vector2?=nil -- куда навести карту при следующем показе
+local shown="" -- карточка этого задания открыта на карте
 local article=1
 local function markPlayer():(Vector2?,number)
 	local char=player.Character
@@ -49,7 +53,12 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		sheet.Size=O(mapW,mapH)
 		sheet.Position=O(viewW/2-mid.X*mapW,viewH/2-mid.Y*mapH)
 	end
-	local function look(p:Vector2) centre=p; place() end
+	-- Место в середине карты; если открыта карточка — в середине того, что она не закрыла.
+	local function look(p:Vector2)
+		local aside=if shown~="" and viewW>420 then 152 else 0
+		centre=p-V(aside/(viewW*zoom),0)
+		place()
+	end
 	for _,region in Art.regions do
 		if not region.x or not region.z then continue end
 		local p=Art.project(region.x,region.z)
@@ -68,7 +77,7 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		b.Parent=pins
 		b.Activated:Connect(function() c.click(); look(p) end)
 	end
-	type Pin={text:string,glyph:string,color:Color3,at:Vector2,extra:boolean?}
+	type Pin={text:string,glyph:string,color:Color3,at:Vector2,extra:boolean?,quest:Data.Quest?}
 	local list:{Pin}={}
 	if at then table.insert(list,{text="Вы здесь",glyph="arrow",color=rgb(255,206,96),at=at}) end
 	if s.stash then table.insert(list,{text="Потерянный рюкзак",glyph="stash",color=W.paper,at=Art.project(s.stash.X,s.stash.Z)}) end
@@ -87,34 +96,35 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		W.glyph(flag,"shield",O(3,3),16,W.paper)
 		flag.ZIndex=4
 	end
-	-- где выполняются взятые задания: ближайшие три места
-	if at then
-		for _,q in s.quests do
-			if q.ready and q.back then
-				table.insert(list,{text="Вернуться: "..q.giver,glyph="chat",color=W.brass,at=Art.project(q.back.X,q.back.Z)})
-			end
-			for _,step in q.steps do
-				if step.done or not step.spots then continue end
-				local spots:{Vector3}={}
-				for _,spot in step.spots do
-					if spot.Y>-30 then table.insert(spots,spot) end -- подземное место отмечено своим спуском
-				end
-				local function far(p:Vector3):number return (Art.project(p.X,p.Z)-(at :: Vector2)).Magnitude end
-				table.sort(spots,function(a,b) return far(a)<far(b) end)
-				for i=1,math.min(3,#spots) do
-					table.insert(list,{text=step.text,glyph="quest",color=if q.story then W.brass else W.sage,at=Art.project(spots[i].X,spots[i].Z),extra=i>1})
-				end
-				break
-			end
+	-- Места всех взятых заданий. Подземное место отмечено своим спуском, поэтому смотрим как с поверхности.
+	local followed=Card.focus(s)
+	local stand=Card.here() or Vector3.zero
+	for _,q in s.quests do
+		for _,spot in Card.places(q,Vector3.new(stand.X,0,stand.Z)) do
+			table.insert(list,{text=if spot.glyph=="chat" then "Вернуться: "..q.giver else q.title,glyph=spot.glyph,color=if q==followed then rgb(255,206,96) elseif q.story then W.brass else W.sage,at=Art.project(spot.at.X,spot.at.Z),extra=not spot.first,quest=q})
 		end
 	end
 	for i,pin in list do
-		local back=W.frame(pins,"Pin",U(pin.at.X,0,pin.at.Y,0),O(26,26),rgb(14,16,12))
+		local side=if pin.quest and pin.quest==followed then 32 else 26
+		local back=Instance.new("ImageButton")
+		back.Name="Pin"
+		back.AutoButtonColor=false
+		back.BorderSizePixel=0
+		back.BackgroundColor3=rgb(14,16,12)
+		back.Position=U(pin.at.X,0,pin.at.Y,0)
+		back.Size=O(side,side)
+		back.Parent=pins
 		back.AnchorPoint=V(.5,.5)
 		back.BackgroundTransparency=.3
+		back.Active=pin.quest~=nil
+		back.Interactable=pin.quest~=nil
+		local owner=pin.quest
+		if owner then
+			back.Activated:Connect(function() c.click(); shown=if shown==owner.id then "" else owner.id; if shown~="" then aim=pin.at end; c.draw() end)
+		end
 		Instance.new("UICorner",back).CornerRadius=UDim.new(1,0)
 		W.stroke(back,pin.color,1.5)
-		local g=W.glyph(back,pin.glyph,O(4,4),18,pin.color)
+		local g=W.glyph(back,pin.glyph,O(4,4),side-8,pin.color)
 		if pin.glyph=="arrow" then g.Rotation=turn end
 		back.ZIndex=5+i
 	end
@@ -138,6 +148,21 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		from=now
 		place()
 	end)
+	if aim then look(aim); aim=nil end
+	-- Карточка задания, на значок которого нажали.
+	for _,q in s.quests do
+		if q.id~=shown then continue end
+		local buttons:{Card.Button}={
+			{text=if q==followed then "Отслеживается" else "Отследить",primary=q==followed,glyph="map",fn=function() c.click(); s.track=q.id; c.draw() end},
+			{text="Подробнее в журнале",glyph="journal",fn=function() c.click(); quest=q.id; c.tab=2; c.draw() end},
+			{text="Закрыть",glyph="arrow",fn=function() c.click(); shown=""; c.draw() end},
+		}
+		local wide=math.min(290,viewW-16)
+		Card.draw(view,q,O(8,8),wide,viewH-16,buttons)
+		for _,d in view:GetDescendants() do
+			if d:IsA("GuiObject") and (d.Name=="QuestCard" or d:FindFirstAncestor("QuestCard")) then d.ZIndex+=60 end
+		end
+	end
 	-- Масштаб, список меток, координаты.
 	local lx=if c.tall then 0 else viewW+10
 	local ly=if c.tall then viewH+8 else 0
@@ -151,7 +176,10 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 	for _,pin in list do
 		if pin.extra then continue end -- в списке только ближайшее место, на карте все
 		row+=1
-		local b=W.button(rows,pin.text,O(0,(row-1)*42),O(lw-8,38),function() c.click(); look(pin.at) end,false,pin.glyph)
+		local b=W.button(rows,pin.text,O(0,(row-1)*42),O(lw-8,38),function()
+			c.click()
+			if pin.quest then shown=pin.quest.id; aim=pin.at; c.draw() else look(pin.at) end
+		end,false,pin.glyph)
 		local g=b:FindFirstChild("Glyph")
 		if g and g:IsA("ImageLabel") then g.ImageColor3=pin.color end
 	end
@@ -197,11 +225,12 @@ local function drawJournal(area:Frame,c:Types.Ctx,w:number,h:number)
 	if s.preview and s.accepted and #s.quests==0 then
 		s.quests={{id="preview",title="Пропавший дозор",text="Дозор ушёл к вышке у насыпи и не вернулся.",story=true,ready=false,giver="Седой",reward="",steps={{text="Проверить вышку",current=0,required=1,done=false}}}}
 	end
-	local open=s.quests[1]
+	local followed=Card.focus(s)
+	local open=followed
 	for _,q in s.quests do if q.id==quest then open=q end end
 	local entries:{Entry}={}
 	for _,q in s.quests do
-		table.insert(entries,{text=q.title,glyph=if q.ready then "shield" elseif q.story then "quest" else "journal",on=q==open,fn=function() quest=q.id; c.ask(""); c.draw() end})
+		table.insert(entries,{text=q.title,glyph=if q.ready then "shield" elseif q==followed then "map" elseif q.story then "quest" else "journal",on=q==open,fn=function() quest=q.id; c.ask(""); c.draw() end})
 	end
 	if s.ending then
 		table.insert(entries,{text="Итог: "..(endingNames[s.ending] or "история завершена"),glyph="emission",on=false,fn=function() c.show("Ending") end})
@@ -235,6 +264,21 @@ local function drawJournal(area:Frame,c:Types.Ctx,w:number,h:number)
 		end
 	end
 	if open.ready then add("Всё сделано. Вернитесь: "..open.giver,15,W.sage) end
+	-- За чем следит мини-карта и где это на карте.
+	gap(6)
+	local half=math.min(math.floor((room-8)/2),210)
+	local at=where()
+	W.button(page,if open==followed then "Отслеживается" else "Отследить",O(0,at),O(half,36),function() c.click(); s.track=open.id; c.draw() end,open==followed,"map")
+	W.button(page,"На карте",O(half+8,at),O(half,36),function()
+		c.click()
+		local stand=Card.here() or Vector3.zero
+		local spot=Card.places(open,Vector3.new(stand.X,0,stand.Z))[1]
+		shown=open.id
+		if spot then zoom=math.max(zoom,2.2); aim=Art.project(spot.at.X,spot.at.Z) end
+		c.tab=1
+		c.draw()
+	end,false,"quest")
+	gap(44)
 	if open.reward~="" then
 		gap(4)
 		add("НАГРАДА",12,W.dim,W.mono)
@@ -350,4 +394,4 @@ local function draw(body:Frame,c:Types.Ctx)
 	local pages={drawMap,drawJournal,drawInfo,drawPeople}
 	pages[c.tab](area,c,w,h-high-10)
 end
-return {draw=draw,tabs=tabs,opened=function() centre=nil end}
+return {draw=draw,tabs=tabs,opened=function() centre=nil end,select=function(id:string) quest=id; shown=id end}

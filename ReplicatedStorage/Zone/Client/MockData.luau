@@ -7,6 +7,8 @@ export type Item = {loaded:number?,feeds:{Feed}?,upgrades:{Upgrade}?,usable:bool
 	title:string?,condition:number?,weight:number?,rarity:string?,facts:{Fact}?}
 export type Fact={label:string,value:string,good:boolean?}
 export type Quest={id:string,title:string,text:string,story:boolean,ready:boolean,giver:string,reward:string,steps:{{text:string,current:number,required:number,done:boolean,hint:string?,spots:{Vector3}?}},back:Vector3?}
+export type Brief={about:string,where:string,why:string,danger:string}
+export type Outcome={turn:boolean,title:string,step:string,text:string?,reward:string?,after:string?}
 export type Faction={id:string,name:string,note:string,value:number,attitude:string,color:Color3}
 export type State = {
 	speaker:string, choices:{{index:number,text:string}},
@@ -17,7 +19,11 @@ export type State = {
 	respawnAt:number, stash:Vector3?, useEnds:number, useTime:number,
 	emissionEnds:number, eventName:string, eventPhase:string, eventEnds:number, eventPoint:Vector3?,
 	send:(string,...any)->(), invoke:((string,number,number?)->string)?, online:boolean,
-	offers:{{id:string,label:string,turn:boolean}},trader:string,ammo:string,rpm:number,melee:boolean,automatic:boolean,liveSprint:boolean,crouched:boolean,sideQuests:{{id:string,title:string}},
+	offers:{{id:string,title:string,turn:boolean,reward:string,brief:Brief?}}, -- что можно взять или сдать этому собеседнику
+	tasks:{{title:string,where:string,step:string}}, -- взятое у него и ещё не сделанное
+	outcome:Outcome?, -- что ответили на взятое или сданное задание: страница разговора его прочтёт
+	track:string, -- за каким заданием следит мини-карта
+	trader:string,ammo:string,rpm:number,melee:boolean,automatic:boolean,liveSprint:boolean,crouched:boolean,sideQuests:{{id:string,title:string}},
 	capacity:number,options:{[string]:boolean},fov:number,message:string,npc:string,greeting:string,
 	points:{{name:string,at:Vector3,owner:string,color:Color3,taker:string?}}, -- за что воюют группировки
 	quests:{Quest},finished:number,factions:{Faction},attitude:string,artifactSlots:number,
@@ -29,7 +35,7 @@ local function item(name:string, price:number, kind:string, note:string):Item
 end
 local function new(preview:boolean):State
 	local s:State={speaker="",choices={},weapon="",recoil=1,fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
-		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
+		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},tasks={},track="",trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,message="",npc="Проводник  /  Седой",
 		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",points={},quests={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},equipped=nil,
 		cash=0, stats={},accepted=false,known=false}
 	if not s.preview then s.npc=""; s.greeting="" end

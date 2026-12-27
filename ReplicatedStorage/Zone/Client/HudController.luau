@@ -3,6 +3,7 @@
 local W=require(script.Parent.Widgets)
 local Art=require(script.Parent.Art)
 local Data=require(script.Parent.MockData)
+local Card=require(script.Parent.QuestCard)
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
 local player=game:GetService("Players").LocalPlayer
@@ -10,7 +11,8 @@ local U=UDim2.new
 local O=UDim2.fromOffset
 local V=Vector2.new
 local rgb=Color3.fromRGB
-local SPAN=190 -- сколько studs видно на мини-карте
+local NEAR,FAR=190,420 -- сколько studs видно на мини-карте: обычной и раскрытой
+local GROW=1.75 -- во сколько раз раскрытая больше
 local function new(root:Frame,s:Data.State)
 	local hud=W.box(root,"HUD",U(),U(1,0,1,0))
 	local function group(name:string,size:Vector2,anchor:Vector2):(Frame,UIScale)
@@ -34,10 +36,14 @@ local function new(root:Frame,s:Data.State)
 	lens.Parent=face
 	Instance.new("UICorner",lens).CornerRadius=UDim.new(1,0)
 	local ground=W.ground(lens,rgb(196,204,170))
-	local wide=148*Art.ground.width/SPAN
-	local deep=148*Art.ground.depth/SPAN
-	ground.Size=O(wide,deep)
-	local lost=W.label(face,"НЕТ СИГНАЛА",U(0,0,.5,-10),U(1,0,0,20),14,W.dim,W.head)
+	local span,wide,deep=NEAR,0,0
+	local function zoom(to:number)
+		span=to
+		wide,deep=148*Art.ground.width/span,148*Art.ground.depth/span
+		ground.Size=O(wide,deep)
+	end
+	zoom(NEAR)
+	local lost=W.label(face,"НЕТ СИГНАЛА",U(0,0,1,-40),U(1,0,0,20),13,W.dim,W.head)
 	lost.TextXAlignment=Enum.TextXAlignment.Center
 	local pins=W.box(face,"Pins",U(),U(1,0,1,0))
 	local arrow=W.glyph(face,"arrow",U(.5,-9,.5,-9),18,rgb(255,214,120))
@@ -263,11 +269,8 @@ local function new(root:Frame,s:Data.State)
 		if not hud.Visible then return end
 		local pos,look=camera.CFrame.Position,camera.CFrame.LookVector
 		blind=pos.Y<-30
-		lens.Visible=not blind
-		pins.Visible=not blind
-		arrow.Visible=not blind
+		lens.Visible=not blind -- под землёй снимка нет, но направление на цель видно
 		lost.Visible=blind
-		if blind then return end
 		local at=Art.project(pos.X,pos.Z)
 		ground.Position=O(74-at.X*wide,74-at.Y*deep)
 		arrow.Rotation=math.deg(math.atan2(look.X,-look.Z))
@@ -276,41 +279,91 @@ local function new(root:Frame,s:Data.State)
 	-- Метки на мини-карте: событие, потерянный рюкзак, собеседники рядом ----------
 	local Collection=game:GetService("CollectionService")
 	local pool:{ImageLabel}={}
-	-- Ближайшее место, где выполняется текущая цель.
-	local sides={"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}
+	-- Ближайшее место, где выполняется отслеживаемое задание.
 	local function target():(Vector3?,number,string)
-		local quest=s.quests[1]
-		local char=player.Character
-		if not quest or not char then return nil,0,"" end
-		local from=char:GetPivot().Position
-		local deep=from.Y<-30
-		local spots:{Vector3}=if quest.back then {quest.back} else {}
-		if not quest.ready then
-			for _,q in quest.steps do
-				if not q.done then spots=q.spots or {}; break end
-			end
+		local quest,from=Card.focus(s),Card.here()
+		if not quest or not from then return nil,0,"" end
+		local spot=Card.places(quest,from)[1]
+		if not spot then return nil,0,"" end
+		local far,side=Card.way(from,spot.at)
+		return spot.at,far,side
+	end
+	-- Значки всех взятых заданий. На каждый можно нажать: откроется карточка.
+	type Spot={button:ImageButton,glyph:ImageLabel,edge:UIStroke,quest:string,at:Vector2}
+	local spots:{Spot}={}
+	local picked="" -- чья карточка открыта
+	local expanded=false
+	local showCard=function() end
+	local onPoint:()->()=function() end
+	local function tap(index:number)
+		if not expanded then onPoint(); if not expanded then return end end
+		-- под одним значком может лежать несколько заданий: повторное нажатие берёт следующее
+		local here_:{string}={}
+		for _,m in spots do
+			if m.button.Visible and (m.at-spots[index].at).Magnitude<.07 and not table.find(here_,m.quest) then table.insert(here_,m.quest) end
 		end
-		if #spots>0 then
-			local best:Vector3?,near=nil,math.huge
-			for _,spot in spots do
-				local d=V(spot.X-from.X,spot.Z-from.Z).Magnitude
-				-- под землёй годится только то, что в этом же подземелье
-				local reachable=if deep then spot.Y<-30 and math.abs(spot.Y-from.Y)<35 and d<200 else spot.Y>-30
-				if reachable and d<near then best,near=spot,d end
+		table.sort(here_)
+		local now=table.find(here_,picked)
+		picked=if now then here_[now%#here_+1] else spots[index].quest
+		showCard()
+	end
+	local function questPins(from:Vector3)
+		local used=0
+		local followed=Card.focus(s)
+		local function put(q:Data.Quest,place_:Card.Place)
+			local d=V(place_.at.X-from.X,place_.at.Z-from.Z)/span
+			local r=d.Magnitude
+			if r>.45 then
+				if not place_.first then return end -- у края карты стоит только ближайшее место
+				d*=.45/r
 			end
-			if not best then return nil,0,"" end
-			local angle=math.deg(math.atan2(best.X-from.X,-(best.Z-from.Z)))
-			return best,near,sides[math.floor((angle+22.5)%360/45)+1]
+			used+=1
+			local mine=used
+			if used>#spots then
+				local b=Instance.new("ImageButton")
+				b.Name="QuestPin"
+				b.AutoButtonColor=false
+				b.AnchorPoint=V(.5,.5)
+				b.BackgroundColor3=rgb(14,16,12)
+				b.BackgroundTransparency=.25
+				b.BorderSizePixel=0
+				b.Selectable=false
+				b.Parent=pins
+				Instance.new("UICorner",b).CornerRadius=UDim.new(1,0)
+				local g=W.glyph(b,"quest",U(.16,0,.16,0),14,W.brass)
+				g.Size=U(.68,0,.68,0)
+				table.insert(spots,{button=b,glyph=g,edge=W.stroke(b,W.brass,1),quest=q.id,at=d})
+				b.Activated:Connect(function() tap(mine) end)
+			end
+			local m=spots[used]
+			local main=q==followed
+			local tint=if main then rgb(255,206,96) elseif q.story then W.brass else W.sage
+			m.quest,m.at=q.id,d
+			Art.glyph(m.glyph,place_.glyph)
+			m.glyph.ImageColor3=tint
+			m.edge.Color=if picked==q.id and expanded then rgb(255,250,225) else tint
+			m.edge.Thickness=if main or picked==q.id then 1.6 else .8
+			local size=if main then 20 else 15
+			m.button.Size=O(size,size)
+			m.button.ZIndex=if main then 6 elseif place_.first then 5 else 4
+			m.glyph.ZIndex=m.button.ZIndex
+			m.button.Position=U(.5+d.X,0,.5+d.Y,0)
+			m.button.Visible=true
 		end
-		return nil,0,""
+		for _,q in s.quests do
+			for _,p in Card.places(q,from) do put(q,p) end
+		end
+		for i=used+1,#spots do spots[i].button.Visible=false end
 	end
 	local function radarPins()
 		local cam=workspace.CurrentCamera
-		if not cam or blind then return end
+		if not cam then return end
 		local from=cam.CFrame.Position
 		local used=0
+		questPins(from)
 		local function put(at:Vector3,name:string,color:Color3,clampEdge:boolean)
-			local d=V(at.X-from.X,at.Z-from.Z)/SPAN
+			local d=V(at.X-from.X,at.Z-from.Z)/span
+			if blind then return end
 			local r=d.Magnitude
 			if r>.45 then
 				if not clampEdge then return end
@@ -336,14 +389,69 @@ local function new(root:Frame,s:Data.State)
 		for _,shelter in Collection:GetTagged("Zone_BlowoutShelter") do
 			if (s.eventPhase=="Warning" or s.eventPhase=="Active") and shelter:IsA("PVInstance") and shelter:IsDescendantOf(workspace) then put(shelter:GetPivot().Position,"shelter",W.sage,false) end
 		end
-		local goalAt=target()
-		if goalAt then put(goalAt,"quest",W.brass,true) end
 		if s.stash then put(s.stash,"stash",W.paper,true) end
 		if s.eventPoint and s.eventEnds>workspace:GetServerTimeNow() then put(s.eventPoint,if s.eventName=="SupplyDrop" then "stash" else "skull",W.red,true) end
 		for i=used+1,#pool do pool[i].Visible=false end
 	end
 
-	local function align()
+	-- Раскрытая мини-карта: свободный курсор, крупные значки и карточка задания рядом.
+	local lastCard=""
+	local rim=Instance.new("TextButton") -- нажатие на саму карту раскрывает и закрывает её
+	rim.Name="Open"
+	rim.Text=""
+	rim.AutoButtonColor=false
+	rim.BackgroundTransparency=1
+	rim.Selectable=false
+	rim.Size=U(1,0,1,0)
+	rim.ZIndex=1
+	rim.Parent=pins
+	rim.Activated:Connect(function() onPoint() end)
+	local tell=W.label(radar,"",O(-10,222),O(204,34),12,W.paper,W.body)
+	tell.TextXAlignment=Enum.TextXAlignment.Center
+	tell.TextYAlignment=Enum.TextYAlignment.Top
+	tell.TextStrokeTransparency=.2
+	tell.Visible=false
+	local onJournal:(string)->()=function(_:string) end
+	local function signature():string
+		local out=picked..s.track
+		for _,q in s.quests do if q.id==picked then for _,step in q.steps do out..=step.current end; out..=tostring(q.ready) end end
+		return out
+	end
+	showCard=function()
+		local old=hud:FindFirstChild("QuestCard")
+		if old then old:Destroy() end
+		lastCard=signature()
+		if not expanded then return end
+		for _,q in s.quests do
+			if q.id~=picked then continue end
+			local k=radarScale.Scale/GROW
+			local card=W.box(hud,"QuestCard",O(math.floor(radar.Position.X.Offset+196*radarScale.Scale),radar.Position.Y.Offset),O(300,440))
+			local size=Instance.new("UIScale")
+			size.Scale=math.max(k*1.2,.85)
+			size.Parent=card
+			local main=Card.focus(s)==q
+			Card.draw(card,q,O(0,0),300,math.min(440,math.floor(root.AbsoluteSize.Y/size.Scale)-30),{
+				{text=if main then "Отслеживается" else "Отследить",primary=main,glyph="map",fn=function() s.track=q.id; showCard() end},
+				{text="Открыть в КПК",glyph="journal",fn=function() onJournal(q.id) end},
+			})
+		end
+	end
+	local align=function() end
+	local function point(on:boolean)
+		if on==expanded then return end
+		expanded=on
+		zoom(if on then FAR else NEAR)
+		tell.Visible=on
+		tell.Text=if #s.quests>0 then "Нажмите на значок задания" else "Заданий пока нет"
+		if on then
+			local lead=Card.focus(s)
+			picked=if lead then lead.id else ""
+		end
+		align()
+		showCard()
+		task.defer(function() if hud.Parent then radarPins() end end)
+	end
+	align=function()
 		local cam=workspace.CurrentCamera
 		if not cam then return end
 		local size=root.AbsoluteSize
@@ -356,6 +464,7 @@ local function new(root:Frame,s:Data.State)
 			-- На телефоне мелкие подписи нечитаемы: крупнее шрифт, меньше строк.
 			for _,scale in {hintScale,feedScale,alarmScale,progressScale,gripScale} do scale.Scale=math.max(k,.85) end
 		end
+		if expanded then radarScale.Scale=math.min(k*GROW,size.Y*.8/226) end
 		place.TextSize=if touch then 20 else 14
 		place.Size=U(1,-16,0,if touch then 30 else 16)
 		hour.Visible=not touch
@@ -402,9 +511,9 @@ local function new(root:Frame,s:Data.State)
 		grip.Position=O(center.X,center.Y+76*k)
 		for _,m in marks do m.pivot.Position=O(center.X,center.Y) end
 	end
-	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(align)
-	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(align)
-	task.defer(align)
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() align() end)
+	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(function() align() end)
+	task.defer(function() align() end)
 
 	local function signal(value:number)
 		detector.Visible=value>0
@@ -439,7 +548,7 @@ local function new(root:Frame,s:Data.State)
 		sign("emission",if emission~="" then 3 else 0)
 		alarm.Visible=emission~=""
 		alarmText.Text=emission
-		local quest=s.quests[1]
+		local quest=Card.focus(s)
 		goal.Text,step.Text,tip.Text="","",""
 		if quest then
 			goal.Text=quest.title
@@ -473,8 +582,11 @@ local function new(root:Frame,s:Data.State)
 		ticks+=1
 		if ticks%5==0 then
 			radarPins()
+			if expanded and signature()~=lastCard then showCard() end
 			local _,far,side=target()
-			way.Text=if side=="" then "" elseif far<45 then "Это где-то рядом" else string.format(if s.quests[1] and s.quests[1].ready then "Идти: %d м, %s" else "Ближайшее место: %d м, %s",math.round(far/10)*10,side)
+			local lead=Card.focus(s)
+			local ready=lead~=nil and lead.ready
+			way.Text=if side=="" then "" elseif far<45 then "Это где-то рядом" else string.format(if ready then "Идти: %d м, %s" else "Ближайшее место: %d м, %s",math.round(far/10)*10,side)
 			local high=if step.TextBounds.Y>20 then 40 else 20
 			way.Position=O(0,24+high)
 			tip.Position=O(0,24+high+(if way.Text=="" then 0 else 20))
@@ -513,6 +625,6 @@ local function new(root:Frame,s:Data.State)
 		task.wait(duration*.25)
 		if mine==sleeping then night.Enabled=false end
 	end
-	return {root=hud,sleep=sleep,update=update,signal=signal,hurt=hurt,track=track,hold=hold,spread=spread}
+	return {root=hud,point=point,events=function(open:()->(),journal:(string)->()) onPoint,onJournal=open,journal end,sleep=sleep,update=update,signal=signal,hurt=hurt,track=track,hold=hold,spread=spread}
 end
 return {new=new}

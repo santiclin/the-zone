@@ -6,6 +6,7 @@ local Items=require(Shared.Items)
 local Config=require(Shared.Config)
 local Upgrades=require(Shared.Upgrades)
 local Factions=require(Shared.Factions)
+local Reward=require(Shared.Reward)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
 export type Effects={hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->()}
@@ -137,15 +138,12 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		ending(player:GetAttribute("ZoneEnding"))
 	end)
 	local questTitles:{[string]:string}={}
-	local function reward(r:T.QuestReward):string
-		local out:{string}={}
-		if r.money and r.money>0 then table.insert(out,r.money.." ₽") end
-		local goods:{{id:string,count:number}}=r.items or {}
-		for _,it in goods do
-			local def=Items.get(it.id)
-			if def then table.insert(out,def.name..(if it.count>1 then " ×"..it.count else "")) end
+	-- Первая несделанная цель строкой: «Убить грызунов 1/3».
+	local function goal(q:T.QuestView):string
+		for _,step in q.objectives do
+			if not step.done then return step.text..(if step.required>1 then " "..step.current.."/"..step.required else "") end
 		end
-		return table.concat(out,",  ")
+		return ""
 	end
 	local function quests(v:T.QuestSnapshot)
 		if not v.ending then s.ending=nil; s.endingText=nil end
@@ -156,7 +154,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		for _,q in v.active do
 			questTitles[q.id]=q.title
 			if not q.story then table.insert(s.sideQuests,{id=q.id,title=q.title}) end
-			table.insert(s.quests,{id=q.id,title=q.title,text=q.description,story=q.story,ready=q.ready,giver=q.giverName,reward=reward(q.rewards),steps=q.objectives,back=q.back})
+			table.insert(s.quests,{id=q.id,title=q.title,text=q.description,story=q.story,ready=q.ready,giver=q.giverName,reward=Reward.text(q.rewards),steps=q.objectives,back=q.back})
 		end
 		table.sort(s.quests,function(a,b) return if a.story~=b.story then a.story else a.title<b.title end)
 		if current()=="PDA" then refresh() end
@@ -178,10 +176,19 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		end
 		if current()=="PDA" then refresh() end
 	end
-	local function offers(list:{T.QuestView},turns:{string})
+	local steps:{[string]:string}={}
+	local function offers(list:{T.QuestView},turns:{string},active:{T.QuestView})
 		s.offers={}
-		for _,id in turns do table.insert(s.offers,{id=id,label="Задание выполнено: "..(questTitles[id] or id),turn=true}) end
-		for _,q in list do table.insert(s.offers,{id=q.id,label="Взяться за дело: "..q.title,turn=false}) end
+		s.tasks={}
+		for _,id in turns do table.insert(s.offers,{id=id,title=questTitles[id] or id,turn=true,reward=""}) end
+		for _,q in list do
+			questTitles[q.id]=q.title
+			steps[q.id]=goal(q)
+			table.insert(s.offers,{id=q.id,title=q.title,turn=false,reward=Reward.text(q.rewards),brief=q.brief})
+		end
+		for _,q in active do
+			if q.brief then table.insert(s.tasks,{title=q.title,where=q.brief.where,step=goal(q)}) end
+		end
 	end
 	local function trader(v:T.TraderView)
 		if current()=="Ending" or current()=="Death" then return end
@@ -207,7 +214,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 					count=offer.count,weight=def.weight,rarity=def.rarity,facts=Facts.facts(def)} :: Data.Item)
 			end
 		end
-		offers(v.questOffers,v.questTurnIns)
+		offers(v.questOffers,v.questTurnIns,v.questActive or {})
 		if current()=="Trade" or current()=="Talk" then refresh() else
 			gesture(v.traderId,"shrug")
 			show("Talk")
@@ -221,7 +228,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.attitude=""
 		s.greeting=v.greeting
 		s.choices=v.choices
-		offers(v.questOffers,v.questTurnIns)
+		offers(v.questOffers,v.questTurnIns,v.questActive or {})
 		if current()=="Talk" then refresh() else show("Talk") end
 	end
 	local function invoke(name:string,...:any):T.ActionResult
@@ -280,7 +287,13 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			return response
 		elseif action=="quest" and s.offers[i] then
 			local q=s.offers[i]
-			return invoke(if q.turn then F.TurnInQuest else F.AcceptQuest,q.id)
+			local response=invoke(if q.turn then F.TurnInQuest else F.AcceptQuest,q.id)
+			if response.ok then
+				local said:T.QuestOutcome=response.data or {}
+				s.outcome={turn=q.turn,title=q.title,step=steps[q.id] or "",text=said.text,reward=said.reward,after=said.after}
+				if not q.turn then s.track=q.id end -- за новым заданием карта следит сама
+			end
+			return response
 		elseif action=="buy" and s.shop[i] then
 			local bought=invoke(F.Buy,s.trader,s.shop[i].id,j or 1)
 			gesture(s.trader,if bought.ok then "rub" else "tap") -- не хватило денег: стучит пальцем по столу

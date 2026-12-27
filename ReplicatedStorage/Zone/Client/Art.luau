@@ -65,7 +65,7 @@ Art.regions={
 	dead_forest={name="Мёртвый лес",x=-140,z=-760},residential_district={name="Припять",x=250,z=-1060},central_zone={name="ЧАЭС",x=0,z=-1380},
 	dark_valley={name="Тёмная долина",x=645,z=-630},bloodsucker_village={name="Деревня кровососов",x=-560,z=-795},radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},
 	research_institute={name="НИИ «Колос»",x=-440,z=-320},industrial_corridor={name="Промзона",x=-140,z=-540},crossroads_hub={name="Привал «Перекрёсток»",x=140,z=-640},
-	underground_lab={name="Объект «Глубина»"},institute_collector={name="Подземный коллектор"},vault_beta={name="Бункер «Бета»"},vault_gamma={name="Узел «Гамма»"},
-	silent_reactor_interior={name="Тихий реактор"},choir_control={name="Пульт управления"},
+	underground_lab={name="Объект «Глубина»"},institute_collector={name="Подземелье «Агропрома»"},vault_beta={name="Х-16, узел «Бета»"},vault_gamma={name="Узел «Гамма»"},
+	silent_reactor_interior={name="Саркофаг"},choir_control={name="Управление Монолитом"},lab_x18={name="Лаборатория Х-18"},lab_x10={name="Лаборатория Х-10"},
 } :: {[string]:Region}
 return Art

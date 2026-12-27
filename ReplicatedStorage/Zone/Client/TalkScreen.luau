@@ -4,6 +4,7 @@ local W=require(script.Parent.Widgets)
 local Art=require(script.Parent.Art)
 local Types=require(script.Parent.ScreenTypes)
 local O=UDim2.fromOffset
+local rgb=Color3.fromRGB
 local moods:{[string]:{any}}={Friendly={"Относится дружески",W.sage},Neutral={"Относится ровно",W.dim},Hostile={"Относится враждебно",W.red}}
 local function draw(body:Frame,c:Types.Ctx)
 	local s=c.s
@@ -25,14 +26,72 @@ local function draw(body:Frame,c:Types.Ctx)
 	local w=width-x
 	type Reply={text:string,glyph:string?,fn:()->()}
 	local replies:{Reply}={}
-	for i,choice in s.choices do
-		table.insert(replies,{text=choice.text,fn=function()
-			table.insert(c.log,{who="",text=choice.text})
-			c.request("say",i)
-		end})
+	-- Вопрос и ответ, которые сервер уже прислал вместе с заданием.
+	local function exchange(question:string,answer:string,game:string?)
+		table.insert(c.log,{who="",text=question,quiet=true})
+		if answer~="" then
+			table.insert(c.log,{who=s.npc,text=answer,quiet=true})
+			c.say(answer)
+		end
+		if game then table.insert(c.log,{who="*",text=game,quiet=true}) end
+		c.draw()
 	end
-	for i,q in s.offers do
-		table.insert(replies,{text=q.label,glyph="quest",fn=function() c.request("quest",i) end})
+	local about:number?=nil
+	for i,q in s.offers do if not q.turn and q.id==c.brief and q.brief then about=i end end
+	if about then
+		-- Подробный разговор об одном задании: сначала расспросы, потом решение.
+		local q=s.offers[about]
+		local brief=q.brief :: any
+		for _,ask in {{"where","Куда идти?",brief.where},{"why","Зачем это нужно?",brief.why},{"danger","Чего там опасаться?",brief.danger}} do
+			local token=q.id..":"..ask[1]
+			if not c.heard[token] then
+				table.insert(replies,{text=ask[2],fn=function() c.heard[token]=true; exchange(ask[2],ask[3]) end})
+			end
+		end
+		local pay=q.id..":pay"
+		if not c.heard[pay] then
+			table.insert(replies,{text="Что мне за это будет?",fn=function() c.heard[pay]=true; exchange("Что мне за это будет?","","Награда за задание: "..q.reward) end})
+		end
+		table.insert(replies,{text="Берусь.",glyph="quest",fn=function()
+			table.insert(c.log,{who="",text="Берусь.",quiet=true})
+			c.request("quest",about :: number)
+		end})
+		table.insert(replies,{text="Не сейчас.",glyph="arrow",fn=function()
+			c.brief=""
+			table.insert(c.log,{who="",text="Не сейчас.",quiet=true})
+			c.draw()
+		end})
+	else
+		-- Задания впереди: сдать, взять, переспросить. Затем обычные разговоры.
+		for i,q in s.offers do
+			if q.turn then
+				table.insert(replies,{text="Дело сделано: "..q.title,glyph="shield",fn=function()
+					table.insert(c.log,{who="",text="Дело сделано: "..q.title,quiet=true})
+					c.request("quest",i)
+				end})
+			end
+		end
+		for _,q in s.offers do
+			local brief=q.brief
+			if not q.turn and brief then
+				table.insert(replies,{text="Есть работа? — "..q.title,glyph="quest",fn=function()
+					c.brief=q.id
+					for token in c.heard do if token:sub(1,#q.id+1)==q.id..":" then c.heard[token]=nil end end
+					exchange("Есть работа? — "..q.title,brief.about)
+				end})
+			end
+		end
+		for _,task in s.tasks do
+			table.insert(replies,{text="Напомни, что с делом: "..task.title,glyph="map",fn=function()
+				exchange("Напомни, что с делом: "..task.title,task.where,"«"..task.title:gsub("[«»]","").."». Осталось: "..task.step)
+			end})
+		end
+		for i,choice in s.choices do
+			table.insert(replies,{text=choice.text,fn=function()
+				table.insert(c.log,{who="",text=choice.text})
+				c.request("say",i)
+			end})
+		end
 	end
 	if s.preview then
 		table.insert(replies,{text=if s.accepted then "Напомни маршрут." else "Есть работа?",fn=function()
@@ -42,7 +101,7 @@ local function draw(body:Frame,c:Types.Ctx)
 			c.draw()
 		end})
 	end
-	if s.trader~="" or s.preview then table.insert(replies,{text="Покажи, что есть на обмен.",glyph="money",fn=function() c.show("Trade") end}) end
+	if (s.trader~="" or s.preview) and not about then table.insert(replies,{text="Покажи, что есть на обмен.",glyph="money",fn=function() c.show("Trade") end}) end
 	table.insert(replies,{text="Мне пора.",glyph="arrow",fn=function() c.show("") end})
 	local row=if c.compact then 40 else 32
 	local listHigh=math.min(#replies*row+20,math.floor(height*(if c.compact then .5 else .58)))
@@ -59,6 +118,17 @@ local function draw(body:Frame,c:Types.Ctx)
 	local y=0
 	local room=w-inset-34
 	for _,line in c.log do
+		if line.who=="*" then
+			-- Говорит сама игра, а не собеседник: отдельная плашка без имени.
+			local h=math.ceil(W.tall(line.text,16,room-44)*.86)+14 -- заголовочный шрифт уже
+			local back=W.frame(feed,"Notice",O(2,y),O(room-4,h),rgb(46,42,26))
+			back.BackgroundTransparency=.25
+			W.stroke(back,W.brass,1).Transparency=.45
+			W.glyph(back,if line.text:find("^Награда:") then "money" else "quest",O(9,(h-18)/2),18,W.brass)
+			W.label(back,line.text,O(36,0),O(room-44,h),16,rgb(255,224,150),W.head)
+			y+=h+12
+			continue
+		end
 		local own=line.who==""
 		W.label(feed,if own then "Вы" else line.who,O(0,y),O(room,20),15,if own then W.sage else W.brass,W.head)
 		y+=20
@@ -67,7 +137,7 @@ local function draw(body:Frame,c:Types.Ctx)
 		y+=h+10
 	end
 	feed.CanvasSize=O(0,y)
-	feed.CanvasPosition=Vector2.new(0,math.max(0,y-(talkHigh-20))) -- последняя реплика всегда на виду
+	feed.CanvasPosition=Vector2.new(0,1e5) -- последняя реплика всегда на виду: лишнее обрежет движок
 	local back=W.recess(body,O(x,talkHigh+10),O(w,listHigh))
 	local list=c.scroll(back,"Replies",O(10,9),O(w-16,listHigh-18))
 	for i,r in replies do

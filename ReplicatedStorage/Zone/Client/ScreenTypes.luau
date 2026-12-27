@@ -10,7 +10,10 @@ export type Ctx={
 	pick:number?, -- выбранная ячейка
 	side:string, -- "bag" | "shop": откуда выбор
 	tab:number, -- раздел КПК
-	log:{{who:string,text:string}}, -- разговор
+	log:{{who:string,text:string,quiet:boolean?}}, -- разговор; who "" — игрок, "*" — сама игра; quiet — ответ уже в ленте
+	brief:string, -- задание, о котором сейчас рассказывают
+	heard:{[string]:boolean}, -- о чём игрок уже спросил
+	say:(string)->(), -- произнести реплику собеседника
 	request:(string,number,number?)->(),
 	click:()->(),
 	draw:()->(),

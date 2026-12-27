@@ -95,6 +95,17 @@ local function start(screen:ScreenGui)
 	unlock.Visible=true
 	unlock.Parent=screen
 	local open:(string)->()=function(_:string) end
+	-- Раскрытая мини-карта: курсор свободен, оружие молчит, ходить можно.
+	local pointing=false
+	local function point(on:boolean)
+		if on and (menu or not s.online) then return end
+		pointing=on
+		hud.point(on)
+		if on then reset() end
+		if menu then return end
+		unlock.Visible=on
+		UIS.MouseIconEnabled=on
+	end
 	-- Pages opened from the title keep its camera flight behind them.
 	local nested:{[string]:boolean}={Settings=true,Save=true,Controls=true,NewGame=true}
 	local panels=Panel.new(root,s,click,voice,function(page:string)
@@ -106,6 +117,7 @@ local function start(screen:ScreenGui)
 			end)
 		elseif not nested[page] then cinema.stop() end
 		menu=page~=""
+		if menu then point(false) end
 		unlock.Visible=menu
 		if not menu then entered=true end
 		reset()
@@ -116,6 +128,7 @@ local function start(screen:ScreenGui)
 		game:GetService("ProximityPromptService").Enabled=not menu
 	end)
 	open=panels.show
+	hud.events(function() if not menu then click(); point(not pointing) end end,function(id:string) click(); panels.journal(id,false) end)
 	panels.show(if s.preview then "Main" else "Loading")
 	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)
 	Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Health,false)
@@ -292,6 +305,8 @@ local function start(screen:ScreenGui)
 			if name=="Crouch" and UIS.PreferredInput==Enum.PreferredInput.Gamepad then panels.close() end
 			return
 		end
+		if name=="Point" then click(); point(not pointing); return end
+		if pointing and (name=="Fire" or name=="Aim") then return end -- щелчок достаётся карте
 		held[name]=true
 		if name=="Crouch" then
 			if s.preview then crouch=not crouch else s.send("SetCrouch",not s.crouched) end
@@ -346,7 +361,7 @@ local function start(screen:ScreenGui)
 	local keys:{[string]:{Enum.KeyCode}}={Bag={K.B,K.ButtonY},PDA={K.M,K.DPadUp},Pause={K.P,K.ButtonSelect},
 		Use={K.F,K.DPadDown},Run={K.LeftShift,K.ButtonL3},Crouch={K.C,K.ButtonB},Left={K.Q,K.ButtonL1},Right={K.E,K.ButtonR1},
 		Aim={K.MouseRightButton,K.ButtonL2},Fire={K.MouseLeftButton,K.ButtonR2},Reload={K.R,K.ButtonX},
-		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3},Bolt={K.T},Lamp={K.L},Grenade={K.G},Skip={K.Space,K.ButtonA}}
+		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3},Point={K.N},Bolt={K.T},Lamp={K.L},Grenade={K.G},Skip={K.Space,K.ButtonA}}
 	local W=require(script.Parent.Widgets)
 	local pad=W.frame(hud.root,"Touch",UDim2.new(),UDim2.fromScale(1,1),W.ink)
 	pad.BackgroundTransparency=1

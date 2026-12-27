@@ -24,7 +24,7 @@ local endingNames:{[string]:string}={tuned="Настройка",silence="Тиш�
 local LARGE=V(980,640)
 local sizes:{[string]:Vector2?}={Pause=V(420,430),Settings=V(560,440),Save=V(560,510),NewGame=V(560,320),Controls=V(760,470),Ending=V(640,460),PDA=V(960,560)}
 -- voice произносит реплики собеседника
-type Voice={say:(string,string)->(),hush:()->()}
+type Voice={say:(string,string,string?)->(),hush:()->()}
 local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)->())
 	local cover=W.box(root,"Overlay",U(),U(1,0,1,0))
 	local veil=W.frame(cover,"Veil",O(-100,-100),U(1,200,1,200),W.ink) -- covers the top bar too
@@ -122,7 +122,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 	end)
 	UIS.WindowFocusReleased:Connect(cancel)
 	ctx={
-		s=s,size=V(0,0),compact=false,tall=false,pick=nil,side="bag",tab=1,log={},
+		s=s,size=V(0,0),compact=false,tall=false,pick=nil,side="bag",tab=1,log={},brief="",heard={},say=function(line:string) voice.say(s.speaker,line) end,
 		request=request,click=click,
 		draw=function() draw() end,
 		show=function(name:string) show(name) end,
@@ -317,7 +317,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			elseif input==Enum.PreferredInput.Gamepad then
 				list={{"R2","Выстрел"},{"L2","Прицел"},{"X","Перезарядка"},{"Y","Снаряжение"},{"B","Присесть, назад"},{"L3","Бег"},{"L1 R1","Наклон"},{"▼","Действие"},{"▲","КПК"},{"◀ ▶","Оружие"},{"R3","Нож"},{"Select","Пауза"}}
 			else
-				list={{"W A S D","Движение"},{"Shift","Бег"},{"C","Присесть"},{"L","Фонарь"},{"Пробел","Прыжок"},{"Q  E","Наклон"},{"F","Действие"},{"ЛКМ","Выстрел, удар"},{"ПКМ","Прицел"},{"R","Перезарядка"},{"1  2  3","Оружие"},{"T","Бросить болт"},{"G","Граната"},{"B","Снаряжение"},{"M","КПК"},{"P","Пауза"}}
+				list={{"W A S D","Движение"},{"Shift","Бег"},{"C","Присесть"},{"L","Фонарь"},{"N","Мини-карта"},{"Пробел","Прыжок"},{"Q  E","Наклон"},{"F","Действие"},{"ЛКМ","Выстрел, удар"},{"ПКМ","Прицел"},{"R","Перезарядка"},{"1  2  3","Оружие"},{"T","Бросить болт"},{"G","Граната"},{"B","Снаряжение"},{"M","КПК"},{"P","Пауза"}}
 			end
 			local cols=if room>520 then 2 else 1
 			local cw=room/cols
@@ -553,11 +553,34 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			W.gui.SelectedObject=found or first
 		end
 	end
+	local told="" -- последняя реплика, пришедшая с сервера
 	local function hear()
+		-- Ответ на взятое или сданное задание: слова собеседника, а награду и запись в КПК объявляет игра.
+		local done=s.outcome
+		if done then
+			s.outcome=nil
+			ctx.brief=""
+			told=s.greeting
+			local function add(who:string,text:string?) if text and text~="" then table.insert(ctx.log,{who=who,text=text,quiet=true}) end end
+			if done.turn then
+				if done.reward then add("*","Награда: "..done.reward) end
+				add(s.npc,done.text)
+				add(s.npc,done.after)
+				if done.text then voice.say(s.speaker,done.text,done.after) end
+			else
+				add(s.npc,done.text)
+				local key=if UIS.PreferredInput==Enum.PreferredInput.KeyboardAndMouse then " КПК — клавиша M, мини-карта — N." else " Коснитесь мини-карты, чтобы рассмотреть значки."
+				add("*","Записано в КПК: «"..done.title:gsub("[«»]","").."». Цель: "..done.step..". Место отмечено на карте."..key)
+				if done.text then voice.say(s.speaker,done.text) end
+			end
+			while #ctx.log>24 do table.remove(ctx.log,1) end
+			return
+		end
 		-- Новая реплика собеседника. Повторная рассылка того же приветствия ленту не засоряет.
 		local last=ctx.log[#ctx.log]
 		if s.greeting=="" then return end
-		if not last or last.who=="" or (last.text~=s.greeting and s.greeting~=opener) then
+		if not last or (last.who=="" and not last.quiet) or (told~=s.greeting and last.text~=s.greeting and s.greeting~=opener) then
+			told=s.greeting
 			if not last then opener=s.greeting end
 			table.insert(ctx.log,{who=s.npc,text=s.greeting})
 			voice.say(s.speaker,s.greeting)
@@ -574,7 +597,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		local talking=page=="Talk" or page=="Trade"
 		local talks=nextPage=="Talk" or nextPage=="Trade"
 		if talking and not talks then s.send("CloseInteraction"); voice.hush() end
-		if talks and not talking then ctx.log={}; ctx.side="bag" end
+		if talks and not talking then ctx.log={}; ctx.brief=""; ctx.heard={}; s.outcome=nil; ctx.side="bag" end
 		if nextPage=="PDA" then Pda.opened() end
 		forget()
 		cancel()
@@ -611,6 +634,12 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			end
 		end
 	end
-	return {show=show,close=close,draw=function() draw() end,tick=tick,current=function() return page end}
+	-- Открыть КПК на записи задания или на его месте.
+	local function journal(id:string,map:boolean)
+		Pda.select(id)
+		ctx.tab=if map then 1 else 2
+		show("PDA")
+	end
+	return {journal=journal,show=show,close=close,draw=function() draw() end,tick=tick,current=function() return page end}
 end
 return {new=new}

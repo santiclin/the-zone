@@ -415,6 +415,7 @@ local function start(screen:ScreenGui)
 	UIS.WindowFocusReleased:Connect(reset)
 	Gui.MenuOpened:Connect(reset)
 	local phase,lean,low,travel=0,0,0,0
+	local stride,haste=0,0 -- скорость по земле и доля бега, сглаженные
 	local lastPitch:number?=nil -- куда смотрели после прошлого кадра, градусы
 	local source:Camera?=nil
 	local base=CFrame.identity
@@ -508,10 +509,21 @@ local function start(screen:ScreenGui)
 		low+=((if crouch then 1 else 0)-low)*blend
 		lean+=((if held.Left then -1 elseif held.Right then 1 else 0)-lean)*blend
 		travel+=((if moving and h and h.FloorMaterial~=Enum.Material.Air and not reduced then 1 else 0)-travel)*blend
-		phase+=dt*(if pace then 13 elseif crouch then 6 else 9)
+		-- шаг привязан к настоящей скорости: чем быстрее, тем он длиннее и чаще
+		local mover=if h then h.RootPart else nil
+		local ground=if mover then (mover.AssemblyLinearVelocity*Vector3.new(1,0,1)).Magnitude else 0
+		stride+=(math.min(ground,26)-stride)*blend
+		phase+=dt*math.pi*stride/(2.5+.225*stride)
 		steps.update(h,phase,moving,if pace then "Run" elseif crouch then "Crouch" else "Walk",s.options.sound==true)
-		local sway=math.sin(phase)*travel*.035*(1-aim)
-		local bob=math.sin(phase*2)*travel*.033*(1-aim)
+		-- голова переносится на опорную ногу и чуть проседает на каждом шаге; нижняя точка совпадает со звуком
+		haste+=((if pace then 1 else 0)-haste)*(1-math.exp(-5*dt))
+		local swing=travel*(1-.85*aim)*(1-.35*low)
+		local sway=math.sin(phase)*swing*(.06+.035*haste)
+		local bob=(math.sin(phase*2)-.22*math.cos(phase*4))*swing*(.055+.05*haste)
+		local tilt=CFrame.Angles(
+			math.rad(math.sin(phase*2+.6)*swing*(.22+.3*haste)),
+			math.rad(math.cos(phase)*swing*(.18+.22*haste)),
+			math.rad(-math.sin(phase-.35)*swing*(.42+.45*haste)))
 		local desired=if scene then scene elseif active then s.fov-aim*gun.zoom()+(if pace and not reduced then 6 else 0) else 70
 		if scene then cam.FieldOfView=scene else cam.FieldOfView+=(desired-cam.FieldOfView)*blend end
 		if active and cam.CameraType==Enum.CameraType.Custom then
@@ -531,7 +543,7 @@ local function start(screen:ScreenGui)
 				if result then delta=delta.Unit*math.max(0,result.Distance-.23) end
 			end
 			cam.CFrame=(base+delta)*CFrame.Angles(0,0,if reduced then 0 else -.15*lean)
-			if not reduced then cam.CFrame*=feedback.shake()*CFrame.Angles(math.rad(jolt),0,math.rad(roll)) end
+			if not reduced then cam.CFrame*=tilt*feedback.shake()*CFrame.Angles(math.rad(jolt),0,math.rad(roll)) end
 			applied=cam.CFrame
 		end
 		-- Под открытым меню камера остаётся в голове: без этого видны маски и шлемы аватара.

@@ -476,6 +476,7 @@ local function new(cue: ((string, string?) -> ())?)
 			lagX = math.clamp(lagX - yaw * 0.55, -0.16, 0.16)
 			lagY = math.clamp(lagY - pitch * 0.55, -0.12, 0.12)
 			local drop = math.clamp((look.Position.Y - lastLook.Position.Y) / math.max(dt, 1 / 240), -30, 30)
+			drop -= math.clamp(drop, -2.5, 2.5) -- покачивание головы на ходу оружие не дёргает, прыжок и ступень — да
 			speedY += (-190 * fall - 17 * speedY - drop * 1.5) * dt
 			fall = math.clamp(fall + speedY * dt, -0.14, 0.1)
 		end
@@ -498,7 +499,8 @@ local function new(cue: ((string, string?) -> ())?)
 		running += (run - running) * (1 - math.exp(-8 * dt))
 		lowered += ((if view.crouch then 1 else 0) - lowered) * (1 - math.exp(-8 * dt))
 		local free = 1 - aim * 0.88
-		local step, p = view.travel * free * calm, view.phase
+		-- на ходу качается голова, а оружие в руках лишь плавно плывёт следом с небольшим опозданием
+		local step, p = view.travel * free * calm, view.phase - 0.55
 		local now = os.clock()
 		local breath = free * calm
 
@@ -514,19 +516,19 @@ local function new(cue: ((string, string?) -> ())?)
 			* CFrame.fromOrientation(lagY * free, lagX * free, lagX * 0.5 * free)
 			* CFrame.new(
 				lagX * 0.35 * free
-					+ math.sin(p) * step * (0.03 + 0.05 * running)
+					+ math.sin(p) * step * (0.01 + 0.018 * running)
 					+ math.sin(now * 0.83) * 0.007 * breath
 					- 0.03 * lowered * free,
-				-math.abs(math.sin(p)) * step * (0.03 + 0.045 * running)
+				math.sin(p * 2) * step * (0.006 + 0.014 * running)
 					+ math.sin(now * 1.57) * 0.009 * breath
 					+ fall * free
 					+ 0.03 * lowered * free,
-				math.cos(p * 2) * step * 0.012
+				0
 			)
 			* CFrame.fromOrientation(
-				math.cos(p * 2) * step * (0.012 + 0.03 * running) + math.sin(now * 1.57 + 0.8) * 0.004 * breath,
-				math.sin(p) * step * (0.014 + 0.05 * running),
-				math.sin(p) * step * (0.02 + 0.05 * running) - 0.06 * lowered * free
+				math.sin(p * 2 + 0.6) * step * (0.003 + 0.009 * running) + math.sin(now * 1.57 + 0.8) * 0.004 * breath,
+				math.sin(p) * step * (0.004 + 0.018 * running),
+				math.sin(p) * step * (0.007 + 0.02 * running) - 0.06 * lowered * free
 			)
 			* hip:Lerp(sights, aim)
 			* CFrame.new(dash.p * running)

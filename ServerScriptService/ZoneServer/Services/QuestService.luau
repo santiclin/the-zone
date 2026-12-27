@@ -518,6 +518,7 @@ function QuestService.init()
 			action = Markers.str(inst, "InteractionText", "Осмотреть") or "Осмотреть",
 			object = Markers.str(inst, "DisplayName", "") or "",
 			holdDuration = 1.2,
+			distance = Markers.num(inst, "PromptDistance", 10),
 		})
 		if prompt then
 			Markers.triggered(prompt, function(player)

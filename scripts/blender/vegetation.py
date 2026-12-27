@@ -253,8 +253,17 @@ def at(pts, t):
     return pts[i].lerp(pts[i + 1], x - i), (pts[i + 1] - pts[i]).normalized()
 
 
+def thicken(m, more, p, d, S, n, spread):
+    """Добавочная листва у той же ветки. Свой генератор: ствол и сучья остаются прежними."""
+    for _ in range(n):
+        o = d.normalized() + Vector((more.gauss(0, spread), more.gauss(0, spread), more.gauss(.05, spread * .6)))
+        q = p + Vector((more.gauss(0, .3), more.gauss(0, .3), more.gauss(0, .25)))
+        L = S * more.uniform(.95, 1.3)
+        card(m, q, o, Vector((more.uniform(-.8, .8), more.uniform(-.8, .8), 1)), L, L * .95, more.uniform(-.16, .06))
+
+
 def pine(seed, H, crown):
-    rng = random.Random(seed); wood, leaves = Mesh(), Mesh()
+    rng = random.Random(seed); more = random.Random(seed * 97); wood, leaves = Mesh(), Mesh()
     seg = 12
     trunk = [Vector((0, 0, -1.5))] + grow(rng, (0, 0, 0), (0, 0, 1), H, seg, .035, .05)
     r0 = H * .024
@@ -284,11 +293,12 @@ def pine(seed, H, crown):
             card(leaves, q, out, nrm, S, S * .95, rng.uniform(-.16, .05))
             if j % 2 == 0:
                 card(leaves, q, out, nrm.cross(out), S * .9, S * .8, rng.uniform(-.1, .1))
+            thicken(leaves, more, q, out, S, 2, .55)
     return wood, leaves
 
 
 def birch(seed, H, dens):
-    rng = random.Random(seed); wood, leaves = Mesh(), Mesh()
+    rng = random.Random(seed); more = random.Random(seed * 97); wood, leaves = Mesh(), Mesh()
     seg = 11
     trunk = [Vector((0, 0, -1.5))] + grow(rng, (0, 0, 0), (rng.uniform(-.08, .08), rng.uniform(-.08, .08), 1), H, seg, .06, .05)
     r0 = H * .02
@@ -311,6 +321,9 @@ def birch(seed, H, dens):
                     out = bd + Vector((rng.uniform(-.6, .6), rng.uniform(-.6, .6), rng.uniform(-.75, .1)))
                     S = rng.uniform(1.25, 2.2)
                     card(leaves, c, out, Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(.1, 1))), S, S * .9, rng.uniform(-.2, .1))
+                    thicken(leaves, more, c, out, S, 1, .8)
+                elif more.random() < .3:
+                    thicken(leaves, more, at(s, .15 + .165 * j)[0], at(s, .15 + .165 * j)[1], 1.8, 1, .8)
     return wood, leaves
 
 
@@ -394,12 +407,12 @@ def weed_card():
 
 def poplar(seed, H):
     """Старый голый тополь: толстый ствол, от него почти вертикальные сучья, на концах прутья."""
-    rng = random.Random(seed); wood, twigs = Mesh(), Mesh(); seg = 11
+    rng = random.Random(seed); more = random.Random(seed * 97); wood, twigs = Mesh(), Mesh(); seg = 11
     trunk = [Vector((0, 0, -1.5))] + grow(rng, (0, 0, 0), (rng.uniform(-.06, .06), rng.uniform(-.06, .06), 1), H, seg, .05, .05); r0 = H * .024
     tube(wood, trunk, [r0 * 1.7] + [max(.05, r0 * (1.25 if i == 0 else 1) * (1 - i / seg * .95) ** .8) for i in range(seg + 1)], 10, 1.8); trunk = trunk[1:]
     def ends(b, n, S):
         for _ in range(n):
-            q, d = at(b, rng.uniform(.35, 1)); card(twigs, q, d + Vector((rng.gauss(0, .4), rng.gauss(0, .4), .45)), Vector((rng.gauss(0, 1), rng.gauss(0, 1), .1)), S * rng.uniform(.8, 1.15), S * .8, .06)
+            q, d = at(b, rng.uniform(.35, 1)); thicken(twigs, more, q, d + Vector((0, 0, .45)), S * .8, 1, .45); card(twigs, q, d + Vector((rng.gauss(0, .4), rng.gauss(0, .4), .45)), Vector((rng.gauss(0, 1), rng.gauss(0, 1), .1)), S * rng.uniform(.8, 1.15), S * .8, .06)
     for i in range(19):
         t = .2 + i / 19 * .76; p, _d = at(trunk, t); a = i * 2.399 + rng.uniform(-.4, .4); L = H * rng.uniform(.24, .36) * (1.2 - t * .75); r = r0 * .46 * (1.15 - t * .75)
         b = grow(rng, p, (math.cos(a), math.sin(a), rng.uniform(.9, 1.5)), L, 5, .1, .16); tube(wood, b, [r, r * .8, r * .6, r * .42, r * .25, .03], 5, 1.8); ends(b, 6, H * .16)
@@ -449,6 +462,8 @@ if "weed_rust" in F:
     for i, (s, n, z) in enumerate(((73, 4, 3.3), (74, 5, 4.4)), 1): put("rust", f"Weed{i}", None, tuft(s, n, z), None, "weed_rust")
 for k, obs in sets.items():
     if obs and ("rust" not in ARGS or k == "rust"): export("veg_" + k, obs)
+# одни кроны без картинок: ими scripts/studio/dense_trees.luau заменяет сетки уже посаженных деревьев
+if "rust" not in ARGS: export("veg_crowns", [o for k in ("pine", "birch", "rust") for o in sets[k] if o.name.endswith("_Leaf") and not o.name.startswith("Weed")], "NONE")
 if "preview" in ARGS:
     x = -100; allo = []
     for k, step in (("pine", 16), ("birch", 15), ("dead", 14), ("brush", 7)):

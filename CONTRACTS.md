@@ -387,6 +387,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `SetCrouch` | `crouching: boolean` | стойку, скорость и прыжок задаёт **сервер**, см. §5.11 |
 | `SetLamp` | `on: boolean` | живой персонаж; ставит атрибут персонажа `ZoneLamp` |
 | `CloseInteraction` | — | — |
+| `Respawn` | — | мёртвый персонаж, не раньше `DeathInfo.respawnAt`: очнуться у костра. Без ответа игрока сервер делает это сам через `Config.Death.ChoiceTime` |
 
 Клиент рисует выстрел сразу (трассер, звук, отдача), а хитмаркер берёт только из `HitConfirm`. `shotId` — монотонный счётчик клиента.
 
@@ -403,7 +404,10 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `MoveItem` | `uid, slot: number` | — (если слот занят, предметы меняются местами) |
 | `DropItem` | `uid, count?` | — (на земле появляется `Zone_Stash`) |
 | `SplitStack` | `uid, count` | `{ uid = newUid }` |
-| `SaveGame` | — | — (не чаще раза в 10 с) |
+| `UnloadWeapon` | `weaponUid` | — (патроны из магазина возвращаются в рюкзак) |
+| `LoadWeapon` | `weaponUid, ammoId` | — (зарядить ствол из рюкзака, занимает `reloadTime`) |
+| `SaveGame` | — | — (обновляет слепок `manual`, не чаще раза в 10 с; мёртвому нельзя) |
+| `LoadGame` | `kind: "manual" \| "auto"` | — (вернуть игру к слепку; можно и после смерти) |
 | `NewGame` | — | — (стирает прогресс, персонаж появляется в лагере) |
 | `DialogChoose` | `npcId, index` | `{text, choices: {DialogChoice}}`; `index` из `choices`, 0 — к началу разговора |
 | `Buy` | `traderId, itemId, count` | — |
@@ -490,6 +494,12 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v8, слепки, A-Life без возрождения, разговоры (2026-12-27)**: `ProfileVersion = 5`, новые поля профиля необязательные. Новые remotes: `LoadGame`, `UnloadWeapon`, `LoadWeapon`, `Respawn`.
+  - `saves: { manual?, auto? }` — слепки `SaveSlot { at, place, pos, hour, data }`. Атрибуты игрока `ZoneManualAt/ZoneManualPlace`, `ZoneAutoAt/ZoneAutoPlace` (время `os.time()`, 0 — слепка нет). `auto` обновляется с автосохранением, если рядом нет боя, и у костра.
+  - `nests: { [SpawnId]: число живых }` — только поредевшие точки; `boxes: { [ContainerId]: секунд до наполнения }`. Поэтому `SpawnId` и `ContainerId` на карте должны быть уникальны и не меняться.
+  - У `Zone_NpcSpawn` и `Zone_MutantSpawn` атрибут `RespawnSeconds` больше не читается (у `Zone_LootContainer` работает). Убитые не возвращаются; пустое место занимают бойцы дошедшего отряда (`AIService.vacancies/settle`), кроме точек с `GuardPost`.
+  - Погибший отряд мутантов сменяется после выброса, людей — через `Config.ALife.NewcomersAfter`, и никогда рядом с игроком. Цель `Kill`, для которой в Зоне не осталось живых, засчитывается (`QuestService.credit`). `QuestLogic.wants` заменён на `QuestLogic.quarry`.
+  - `DialogOpen` приходит и для обычных людей: `giverId` — `NpcId` или `guest_<имя модели>`, заданий в нём нет. Подсказку ставит `SmallTalkService`, реплики — `Data/SmallTalk`. Людям без товара и заданий на карте хватает тега `Zone_Actor`.
 - **v7, добыча и свои враги (2026-12-27)**: remotes и `ProfileVersion` не менялись. `QuestLogic.wants(log, getDef, kind, keys, countOf?)`: для `Kill` считается и цель `Collect` с `source`, пока предметов не хватает. Необязательное поле `Archetype.npcDamage`: доля урона от других NPC (у `mut_behemoth` 0.1). `Combat.remaining`: остаток здоровья NPC меньше 1 — смерть.
 - **v7, сдача другому человеку (2026-12-26)**: remotes и `ProfileVersion` не менялись. Необязательное поле `QuestDef.receiver`: id того, кто принимает задание, если это не `giver`. У готового задания `QuestView.giver`, `giverName` и `back` указывают на него. Название места меняется, только когда игрок отошёл от прежнего на 8 studs. Ночная стая не выходит, пока за игроком гонятся (`AIService.hunted`).
 - **v7, «Радар», «Затон», «Свалка», «Тёмная долина» (2026-12-26)**: remotes и `ProfileVersion` не менялись. Торговец `trader_skadovsk`, задания `side_zaton_*`, `side_radar_*`, `side_scrap_hot`, `side_valley_ledger`, регион `dark_valley`, таблицы `scrap_hill` и `valley_boss`. `QuestLogic.did(log, defs, kind, target)` отвечает, выполнен ли шаг; по нему `AnomalyService` раз в секунду гасит поля с `QuietAfter`, поэтому после загрузки сохранения они тоже погашены.

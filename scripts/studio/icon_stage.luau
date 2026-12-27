@@ -27,7 +27,7 @@ end
 local function art(id: string): Cell return { src = { assets.Artifacts[id] }, turn = three } end
 -- бродяги, кроме Ники, смотрят в другую сторону: у их генератора другая ось модели
 local function npc(name: string, head: boolean): Cell
-	local yaw = (if head then 200 else 194) + (if name == "Trader_Yakov" or name == "Bandit_Scout" or name:match("^Drifter_") and name ~= "Drifter_Medic" and name ~= "Drifter_Armor" then 180 else 0)
+	local yaw = (if head then 200 else 194) + (if name == "Trader_Yakov" or name == "Bandit_Scout" or name:match("^Drifter_") and name ~= "Drifter_Medic" and name ~= "Drifter_Armor" and name ~= "Drifter_Wolf" and name ~= "Drifter_Runner" then 180 else 0)
 	return { src = { store.NPCModels:FindFirstChild(name) }, turn = A(0, rad(yaw), 0), head = head, arms = true }
 end
 local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
@@ -71,6 +71,7 @@ local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 		npc("Drifter_Vest", true), npc("Drifter_Rookie", true), npc("Bandit_Scout", true), npc("Military_Trooper", true),
 		npc("Military_Exo", true), npc("Researcher_Scientist", true),
 	} },
+	crowd3 = { cols = 4, rows = 2, cells = { npc("Drifter_Wolf", true), npc("Drifter_Runner", true) } },
 }
 
 local M = {}

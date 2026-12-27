@@ -808,7 +808,8 @@ function Bot.stage(spec):boolean
 			Bot.alive()
 		end
 		if Bot.ready(spec.id) then
-			if Bot.visit(g.kind,g.pos) then
+			local h=spec.to or g -- сдаёт не всегда тому, кто дал
+			if Bot.visit(h.kind,h.pos) then
 				Bot.turnIn(spec.id)
 				task.wait(.6)
 				if spec.after then spec.after() end
@@ -834,6 +835,7 @@ function Bot.me() return state,inv,quests end
 local V=Vector3.new
 Bot.givers={
 	yakov={kind="Trade",pos=V(-51.4,-6.6,62.4),away=V(-18,15,38.6)},
+	wolf={kind="Talk",pos=V(-2,14,13.6),away=V(2,15,22)},
 	gena={kind="Talk",pos=V(-13,14,-90),away=V(-4,15,-60)},
 	velts={kind="Trade",pos=V(-365,9,-71),away=V(-345,9,-60)},
 	somov={kind="Trade",pos=V(-490,26,-590),away=V(-470,25,-570)},
@@ -881,6 +883,25 @@ Bot.story={
 	{id="story_01_first_steps",giver=G.yakov,work=function()
 		Bot.hunt("story_01_first_steps",{V(-100,14,-20),V(-140,18,-18),V(-44,15,-150),V(-44,15,-172)})
 	end},
+	{id="wolf_motor_pool",giver=G.wolf,work=function()
+		local id="wolf_motor_pool"
+		Bot.go(V(166,14,-108),6) -- отсюда поднимается Петруха
+		task.wait(6)
+		for _=1,4 do
+			for _,p in {V(222,15,-52),V(250,15,-52),V(274,15.6,-77),V(293,15.6,-52),V(305,15.6,-40)} do
+				if Bot.go(p,6)~=true then Bot.alive() Bot.recover() end
+				Bot.care(true)
+			end
+			for _=1,2 do
+				Bot.go(V(303.5,25.6,-54),3)
+				say("пленный: "..tostring(Bot.use("Captive",V(303,26,-57))))
+				task.wait(1.5)
+			end
+			if Bot.ready(id) then return end
+			Bot.loot(40)
+		end
+	end},
+	{id="wolf_flash_drive",giver=G.wolf,to=G.yakov,work=function() if Bot.visit(G.yakov.kind,G.yakov.pos) then Bot.bye(G.yakov.away) end end},
 	{id="story_02_depot",giver=G.yakov,shop=shop,work=function()
 		Bot.hunt("story_02_depot",{V(50,17,-285),V(66,17,-300),V(80,17,-320)},6)
 	end,after=function() Bot.equip("shotgun_hound") shop() end},

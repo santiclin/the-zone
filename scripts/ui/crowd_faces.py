@@ -1,6 +1,7 @@
 """Портреты прохожих: 14 обликов, сетка 5x3, ячейка 200x250.
 <python Blender> scripts/ui/crowd_faces.py <кадр crowd1> <кадр crowd2>  ->  art/ui/crowd.png
-Кадры: scripts/studio/icon_stage.luau, листы crowd1 и crowd2, чёрный фон. Порядок имён совпадает с crowd в Client/Art.luau."""
+Кадры: scripts/studio/icon_stage.luau, листы crowd1 и crowd2, чёрный фон. Порядок имён совпадает с crowd в Client/Art.luau.
+Один кадр (лист crowd3) -> art/ui/camp.png: Волк и Шустрый, 2 ячейки, порядок camp в Client/Art.luau."""
 import sys, os
 import numpy as np
 args = sys.argv[1:]
@@ -31,6 +32,11 @@ def cell(shot, i, seed):
     return np.clip(p * v[..., None] + np.array((0.035, 0.045, 0.035)) + 0.012 * np.random.default_rng(seed).normal(0, 1, (H, W))[..., None], 0, 1)
 
 
+if len(args) == 1:  # лист crowd3: Волк и Шустрый -> art/ui/camp.png
+    shot = read(args[0])
+    png("art/ui/camp.png", np.concatenate([cell(shot, i, 20 + i) for i in range(2)], 1))
+    print("camp 2")
+    sys.exit()
 one, two = read(args[0]), read(args[1])
 cells = [cell(one, i, i) for i in range(8)] + [cell(two, i, 8 + i) for i in range(6)]
 cells.append(np.zeros_like(cells[0]))

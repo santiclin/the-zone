@@ -6,11 +6,11 @@ local Art={
 	plate=id("140155626014760"),recess=id("76073166183583"),strip=id("88506468078395"),slot=id("76149278283570"),
 	button=id("79087742940736"),tab=id("111553863852157"),weapon=id("114801239021191"),ring=id("121522729169488"),
 	glass=id("120119336235658"),grunge=id("99448988985436"),glyphs=id("117625580053646"),pda=id("103631109334280"),
-	icons=id("118834171309948"),guns=id("86234837242216"),dolls=id("92395183443677"),faces=id("91951093996039"),crowd=id("106232917039389"),
+	icons=id("118834171309948"),guns=id("86234837242216"),dolls=id("92395183443677"),faces=id("91951093996039"),crowd=id("106232917039389"),camp=id("82651516552477"),
 	logo=id("75532940234588"),road=id("88102196232557"), -- название (scripts/ui/logo.py) и кадр дороги для экрана загрузки
 	-- Снимок местности: общий вид и шесть чётких листов 2×3 (Roblox ужимает картинки крупнее 1024 px).
-	map=id("113305042701351"),
-	sheets={id("86667979387855"),id("71374802187368"),id("135293453652452"),id("122977516475885"),id("110239659999133"),id("120736661326525")},
+	map=id("91065990773498"),
+	sheets={id("86667979387855"),id("71374802187368"),id("135293453652452"),id("122977516475885"),id("110239659999133"),id("119967401702894")},
 }
 local function index(list:string):{[string]:number}
 	local out:{[string]:number}={}
@@ -26,7 +26,8 @@ local dolls=index("armor_jacket armor_drifter armor_garrison armor_hazmat armor_
 local faces:{[string]:number}={trader_yakov=0,giver_tavern=1,giver_medic=2,trader_lab=3,trader_garrison=4,giver_tower=5,trader_skadovsk=7}
 -- Прохожие: портрет по имени модели (scripts/ui/crowd_faces.py).
 local crowd=index("Drifter_Leather Drifter_Green Drifter_Balaclava Drifter_Grey Drifter_Raincoat Drifter_Gasmask Drifter_Armor Drifter_Glasses Drifter_Vest Drifter_Rookie Bandit_Scout Military_Trooper Military_Exo Researcher_Scientist")
-local looks:{[string]:string}={giver_arena="Drifter_Balaclava",giver_mole="Drifter_Armor"} -- заказчики без ячейки в общем листе
+local camp=index("Drifter_Wolf Drifter_Runner") -- второй лист, 2 ячейки
+local looks:{[string]:string}={giver_arena="Drifter_Balaclava",giver_mole="Drifter_Armor",giver_wolf="Drifter_Wolf",guest_shustry="Drifter_Runner"} -- заказчики без ячейки в общем листе
 local function cell(i:number,cols:number,size:Vector2):Vector2
 	return V(i%cols*size.X,math.floor(i/cols)*size.Y)
 end
@@ -54,7 +55,10 @@ function Art.doll(image:ImageLabel,armor:string?)
 end
 -- Седьмой портрет (капюшон): собеседник без своего лица.
 function Art.face(image:ImageLabel,speaker:string,look:string?)
-	local i=crowd[looks[speaker] or look or ""]
+	local name=looks[speaker] or look or ""
+	local own=camp[name]
+	if own then set(image,Art.camp,own,2,V(200,250)) return end
+	local i=crowd[name]
 	if i and faces[speaker]==nil then set(image,Art.crowd,i,5,V(200,250)) return end
 	set(image,Art.faces,faces[speaker] or 6,4,V(208,260))
 end
@@ -67,7 +71,7 @@ end
 export type Region={name:string,x:number?,z:number?}
 Art.regions={
 	drifters_camp={name="Лагерь бродяг",x=0,z=-25},railway_station={name="Станция",x=0,z=-340},swamps={name="Болота",x=-395,z=-85},yantar={name="Янтарь",x=-640,z=200},
-	vehicle_graveyard={name="Свалка",x=450,z=-250},abandoned_factory={name="Завод",x=440,z=-640},military_base={name="Военная база",x=-460,z=-560},
+	motor_pool={name="Автопарк",x=268,z=-52},vehicle_graveyard={name="Свалка",x=450,z=-250},abandoned_factory={name="Завод",x=440,z=-640},military_base={name="Военная база",x=-460,z=-560},
 	dead_forest={name="Мёртвый лес",x=-140,z=-760},residential_district={name="Припять",x=250,z=-1060},central_zone={name="ЧАЭС",x=0,z=-1380},
 	dark_valley={name="Тёмная долина",x=645,z=-630},bloodsucker_village={name="Деревня кровососов",x=-560,z=-795},radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},
 	research_institute={name="НИИ «Колос»",x=-440,z=-320},agroprom_works={name="Завод «Агропром»",x=-615,z=-345},industrial_corridor={name="Промзона",x=-140,z=-540},crossroads_hub={name="Привал «Перекрёсток»",x=140,z=-640},

@@ -124,6 +124,8 @@ local ACTS: { [string]: Act } = {
 	Radio = { right = CFrame.new(0.72, 0.55, -0.3), bend = 0.02, head = -0.1, drift = Vector3.new(0.01, 0.02, 0.01), pace = 1 },
 	-- рука у подбородка
 	Think = { right = CFrame.new(0.12, 0.12, -0.78), left = CFrame.new(0.35, -0.95, -0.72), bend = 0.03, head = -0.12, drift = Vector3.new(0.015, 0.02, 0.01), pace = 0.9 },
+	-- кисти связаны за спиной
+	Bound = { left = CFrame.new(-0.12, -1.55, 0.75), right = CFrame.new(0.12, -1.55, 0.8), bend = 0.1, head = -0.35, drift = Vector3.new(0.03, 0.02, 0.02), pace = 1.3 },
 }
 
 -- Всё ли тело вооружённого человека уже пришло на клиент. Без кисти или плеча рука осталась бы висеть мимо оружия.
@@ -577,7 +579,7 @@ local function start()
 			end
 		end
 		if hands and resting > 0.001 then
-			if not (held and not held.single) then
+			if not (held and not held.single) and duty ~= ACTS.Bound then
 				local left, right = SeatPose.hands(rig, actor.style, actor.clock)
 				for i, goal in { left, right } do
 					local from = hands.target[i]

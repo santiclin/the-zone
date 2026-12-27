@@ -1,5 +1,5 @@
 -- ART:far_quests
--- Задания «Затона» и «Радара»: Борода в кубрике «Скадовска», находки и пси-поля перед антенной.
+-- Задания «Затона» и «Радара»: Кохан в кубрике «Скадовска», находки и пси-поля перед антенной.
 -- Запуск: Edit, world_kit.luau впереди, после zaton.luau и radar.luau. Можно повторять.
 local rng = Random.new(2612)
 
@@ -81,7 +81,7 @@ do
 	local HOST = "Trader_Skadovsk"
 	-- стол отодвинут от борта, хозяин за ним, полка у него под рукой
 	local host = person(Q, "Drifter_Skipper", HOST, stand((c * CF(-2, 0.3, -3.4)).Position, 180), {
-		TraderId = "trader_skadovsk", DisplayName = "Борода", Faction = "Drifters", RegionId = ID,
+		TraderId = "trader_skadovsk", DisplayName = "Кохан", Faction = "Drifters", RegionId = ID,
 		InventoryPool = "skadovsk_supply", BuyMultiplier = 1.2, SellMultiplier = 0.5, CanRepair = true,
 	})
 	host:AddTag("Zone_Trader")

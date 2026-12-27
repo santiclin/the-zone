@@ -239,7 +239,7 @@ function DevService.buildTestMap()
 		InventoryPool = "research_lab",
 	})
 	tag(
-		npcDummy("Фельдшер Ника", at(14, 0, 12), Color3.fromRGB(200, 200, 200)),
+		npcDummy("Мама македонки", at(14, 0, 12), Color3.fromRGB(200, 200, 200)),
 		Tags.QuestGiver,
 		{ GiverId = "giver_medic" }
 	)

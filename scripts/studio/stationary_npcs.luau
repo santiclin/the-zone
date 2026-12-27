@@ -59,7 +59,7 @@ for name, options in CAST do
 	newRoot.Transparency = 1
 	newHum.DisplayName = hum.DisplayName
 	if name == "QuestGiver_giver_medic" then
-		npc:SetAttribute("DisplayName", "Фельдшер Ника")
+		npc:SetAttribute("DisplayName", "Мама македонки")
 	end
 	newHum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	npc:ClearAllChildren()

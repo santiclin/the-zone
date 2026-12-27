@@ -273,7 +273,7 @@ local trees: { [string]: Dialog.Tree } = {
 				ask("Что за место?", "place"),
 				ask("Какие новости?", "news"),
 				ask("Правило дома есть?", "rule"),
-				ask("Что за человек Борода?", "beard", { active = "side_zaton_parcel" }),
+				ask("Что за человек Кохан?", "beard", { active = "side_zaton_parcel" }),
 				ask("Что было в бумагах «Колоса»?", "papers", { done = "side_kolos_docs" }),
 				ask("Почему рубильников четыре?", "four", { done = "side_node_gamma" }),
 				ask("Я был у пульта.", "seat", { done = "side_control_room" }),

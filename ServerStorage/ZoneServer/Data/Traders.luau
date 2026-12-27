@@ -189,7 +189,7 @@ local traders: { [string]: TraderDef } = {
 	},
 	trader_skadovsk = {
 		id = "trader_skadovsk",
-		name = "Борода",
+		name = "Кохан",
 		faction = "Drifters",
 		pool = "skadovsk_supply",
 		greeting = "Заходи на борт, сухопутный. Течёт только в трюме.",
@@ -213,7 +213,7 @@ local traders: { [string]: TraderDef } = {
 local givers: { [string]: GiverDef } = {
 	giver_medic = {
 		id = "giver_medic",
-		name = "Фельдшер Ника",
+		name = "Мама македонки",
 		faction = "Drifters",
 		greeting = "Раненых много, лекарств мало. Поможешь?",
 	},

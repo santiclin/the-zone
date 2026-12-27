@@ -236,7 +236,7 @@ do
 	end
 end
 -- остальные стоят в мировых осях
-local names = { QuestGiver_giver_tower = "Связист Гена", QuestGiver_giver_medic = "Фельдшер Ника" }
+local names = { QuestGiver_giver_tower = "Связист Гена", QuestGiver_giver_medic = "Мама македонки" }
 for n, title in names do
 	W:FindFirstChild(n, true):SetAttribute("DisplayName", title)
 end

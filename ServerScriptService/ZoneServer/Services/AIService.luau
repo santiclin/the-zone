@@ -72,7 +72,7 @@ export type SpawnOptions = {
 
 export type Wound = { position: Vector3, direction: Vector3, headshot: boolean }
 
-type Seat = { at: Vector3, fire: Vector3, leaveAt: number, reached: boolean }
+type Seat = { at: Vector3, look: Vector3, leaveAt: number, reached: boolean }
 type Errand = { at: Vector3, look: Vector3, leaveAt: number, reached: boolean } -- дойти, постоять, вернуться
 
 export type Npc = {
@@ -1918,26 +1918,48 @@ end
 
 -- Свободное место у горящего костра рядом с домом.
 local SEAT_RADIUS = 5
-local BACK = 1.75 -- от середины бревна до сидящего перед ним
--- Углы и расстояния мест вокруг костра: сначала спиной к брёвнам, потом просто по кругу.
-local function seatRing(at: Vector3): { { angle: number, radius: number } }
-	local out = {}
+type Place = { at: Vector3, look: Vector3, log: boolean }
+
+-- Места у костра: сначала на брёвнах, лицом к огню, потом просто на земле по кругу. Высоту потом даёт пол.
+-- Само бревно за спиной находит клиент (SeatPose), сервер лишь ставит человека вплотную перед ним.
+local function seatRing(at: Vector3): { Place }
+	local out: { Place } = {}
 	for _, part in workspace:GetPartBoundsInRadius(at, 11) do
-		if string.find(part.Name, "^CampLog") or (part.Parent and part.Parent.Name == "Log") then
-			local offset = (part.Position - at) * Vector3.new(1, 0, 1)
-			if offset.Magnitude > SEAT_RADIUS then
-				local angle = math.atan2(offset.Z, offset.X)
-				local radius = math.max(offset.Magnitude - BACK, SEAT_RADIUS - 0.5)
-				local half = 1.5 / radius -- двое на бревно
-				table.insert(out, { angle = angle - half, radius = radius })
-				table.insert(out, { angle = angle + half, radius = radius })
+		local trunk = part.Name == "Solid" and part.Parent ~= nil and part.Parent.Name == "Log"
+		if not (trunk or string.find(part.Name, "^CampLog")) then
+			continue
+		end
+		local size = part.Size
+		local long, depth = math.max(size.X, size.Z), math.min(size.X, size.Z)
+		local axis = part.CFrame:VectorToWorldSpace(if size.X >= size.Z then Vector3.xAxis else Vector3.zAxis)
+		local along = axis * Vector3.new(1, 0, 1)
+		if long < 2.5 or along.Magnitude < 0.9 then
+			continue -- пенёк или стоящее торчком
+		end
+		along = along.Unit
+		local front = along:Cross(Vector3.yAxis)
+		if front:Dot(at - part.Position) < 0 then
+			front = -front
+		end
+		local half = long / 2 - 1.1
+		local shifts: { number } = if half > 1.2 then { -1.5, 1.5 } else { 0 }
+		for _, shift in shifts do
+			local spot = part.Position + axis * math.clamp(shift, -half, half) + front * (depth / 2 + 1.1)
+			-- к огню сидят лицом, а не боком и не вплотную
+			local fire = (at - spot) * Vector3.new(1, 0, 1)
+			if fire.Magnitude > 3.2 and fire.Unit:Dot(front) > 0.35 then
+				table.insert(out, { at = spot, look = spot + front * 6, log = true })
 			end
 		end
 	end
 	rng:Shuffle(out)
 	local first = rng:NextInteger(0, 5)
 	for i = 0, 5 do
-		table.insert(out, { angle = (first + i) * math.pi / 3, radius = SEAT_RADIUS })
+		local angle = (first + i) * math.pi / 3
+		table.insert(
+			out,
+			{ at = at + Vector3.new(math.cos(angle), 0, math.sin(angle)) * SEAT_RADIUS, look = at, log = false }
+		)
 	end
 	return out
 end
@@ -1949,13 +1971,9 @@ local function findSeat(npc: Npc): Seat?
 		end
 		local hearth = Markers.floor(at + Vector3.new(0, 2, 0), { folder, fire })
 		for _, seat in seatRing(at) do
-			local angle, radius = seat.angle, seat.radius
-			local spot = Markers.floor(
-				Vector3.new(at.X + math.cos(angle) * radius, hearth.Y + 2, at.Z + math.sin(angle) * radius),
-				{ folder }
-			)
+			local spot = Markers.floor(Vector3.new(seat.at.X, hearth.Y + 2, seat.at.Z), { folder })
 			local free = math.abs(spot.Y - hearth.Y) < 1.2
-				and Markers.isClear(spot, if radius == SEAT_RADIUS then 1.8 else 1, 4, { folder })
+				and Markers.isClear(spot, if seat.log then 1 else 1.8, 4, { folder })
 			for _, other in npcs do
 				local taken = other.seat
 				if taken and other ~= npc and (taken.at - spot).Magnitude < 2.5 then
@@ -1964,7 +1982,7 @@ local function findSeat(npc: Npc): Seat?
 				end
 			end
 			if free and awayFromFire(npc.root.Position, spot) then
-				return { at = spot, fire = at, leaveAt = 0, reached = false }
+				return { at = spot, look = seat.look, leaveAt = 0, reached = false }
 			end
 		end
 	end
@@ -2073,7 +2091,7 @@ local function rest(npc: Npc, now: number): boolean
 		npc.goal = nil
 		stop(npc)
 	end
-	face(npc, place.fire)
+	face(npc, place.look)
 	setState(npc, "Rest")
 	return true
 end

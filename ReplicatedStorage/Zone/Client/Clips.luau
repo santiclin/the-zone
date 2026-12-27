@@ -18,7 +18,7 @@ local Clips = {
 	BATTLE = "107451732332481",
 	STEPS = "120048169155860", -- границы в StepSounds
 	WHOLE = NumberRange.new(0, 60000), -- весь файл
-	-- имена файлов из VoiceLines
+	-- имена файлов из VoiceLines. Файла здесь нет — реплика идёт текстом (часть рассказов отклонила модерация, см. ASSETS.md)
 	FILES = {
 		voice_talk_1 = "81566409238808",
 		voice_talk_2 = "130132444332960",
@@ -29,6 +29,12 @@ local Clips = {
 		voice_trader_lab_1 = "80142046596889",
 		voice_trader_garrison_1 = "73234650429810",
 		voice_giver_tavern_1 = "73163182939677",
+		voice_giver_arena_quest_1 = "126923361603702",
+		voice_trader_garrison_quest_1 = "96988146746131",
+		voice_trader_lab_quest_2 = "86988183301661",
+		voice_trader_skadovsk_quest_1 = "132074444125588",
+		voice_trader_yakov_quest_1 = "126684006887108",
+		voice_trader_yakov_quest_2 = "71774326114002",
 	} :: { [string]: string },
 }
 

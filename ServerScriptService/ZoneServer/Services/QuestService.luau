@@ -9,10 +9,12 @@ local Types = require(Shared.Types)
 local Tags = require(Shared.Tags)
 local Items = require(Shared.Items)
 local Factions = require(Shared.Factions)
+local Reward = require(Shared.Reward)
 
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local QuestLogic = require(ServerStorage.ZoneServer.Core.QuestLogic)
 local Quests = require(ServerStorage.ZoneServer.Data.Quests)
+local Briefs = require(ServerStorage.ZoneServer.Data.Briefs)
 local Traders = require(ServerStorage.ZoneServer.Data.Traders)
 local Endings = require(ServerStorage.ZoneServer.Data.Endings)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
@@ -241,22 +243,46 @@ local function snapshot(s: Session): Types.QuestSnapshot
 	return { active = active, completed = completed, ending = s.profile.ending }
 end
 
--- Задания, доступные у NPC, и готовые к сдаче.
-function QuestService.offersFor(s: Session, giverId: string): ({ Types.QuestView }, { string })
+local function briefed(view: Types.QuestView): Types.QuestView
+	local b = Briefs.get(view.id)
+	if b then
+		view.brief = { about = b.about, where = b.where, why = b.why, danger = b.danger }
+	end
+	return view
+end
+
+-- Задания у NPC: доступные, готовые к сдаче и взятые, но ещё не сделанные.
+function QuestService.offersFor(s: Session, giverId: string): ({ Types.QuestView }, { string }, { Types.QuestView })
 	local offers: { Types.QuestView } = {}
 	local turnIns: { string } = {}
+	local active: { Types.QuestView } = {}
 	local count = countFn(s)
 	for _, def in Quests.byGiver(giverId) do
 		local progress = s.profile.quests.active[def.id]
 		if progress then
 			if (def.receiver or def.giver) == giverId and QuestLogic.isComplete(def, progress, count) then
 				table.insert(turnIns, def.id)
+			elseif def.giver == giverId then
+				table.insert(active, briefed(QuestLogic.view(def, progress, count, Traders.displayName(giverId))))
 			end
 		elseif def.giver == giverId and QuestLogic.isAvailable(s.profile.quests, def, s.profile.reputation) then
-			table.insert(offers, QuestLogic.view(def, nil, count, Traders.displayName(giverId)))
+			table.insert(offers, briefed(QuestLogic.view(def, nil, count, Traders.displayName(giverId))))
 		end
 	end
-	return offers, turnIns
+	return offers, turnIns, active
+end
+
+-- Что собеседник скажет о работе после сдачи задания.
+local function afterwards(s: Session, giverId: string): string?
+	local manner = Briefs.manner(giverId)
+	if manner == nil then
+		return nil
+	end
+	local offers, turnIns, active = QuestService.offersFor(s, giverId)
+	if #offers > 0 or #turnIns > 0 then
+		return manner.more
+	end
+	return if #active > 0 then manner.wait else manner.none
 end
 
 local function notifyProgress(s: Session, changed: { string })
@@ -360,7 +386,9 @@ local function accept(player: Player, questId: any)
 	if QuestService.onOffersChanged then
 		QuestService.onOffersChanged(s)
 	end
-	return Net.ok(nil, "Задание принято: " .. def.title)
+	local brief = Briefs.get(def.id)
+	local outcome: Types.QuestOutcome = { text = if brief then brief.yes else nil }
+	return Net.ok(outcome, "Задание принято: " .. def.title)
 end
 
 local FIRST_DONE = { "FirstQuestDone", "SecondQuestDone", "ThirdQuestDone" }
@@ -435,21 +463,12 @@ local function turnIn(player: Player, questId: any)
 
 	QuestLogic.finish(s.profile.quests, def)
 	report(s, def.id)
-	local gained: { string } = {}
 	if rewards.money and rewards.money > 0 then
 		inv.money += rewards.money
 		Metrics.money(player, rewards.money, inv.money, "Gameplay", def.id)
-		table.insert(gained, tostring(rewards.money) .. " руб.")
 	end
 	for _, r in rewardItems do
-		local ok = InventoryCore.add(inv, r.id, r.count, { force = true })
-		if ok then
-			local itemDef = Items.get(r.id)
-			table.insert(
-				gained,
-				(if itemDef then itemDef.name else r.id) .. (if r.count > 1 then " ×" .. r.count else "")
-			)
-		end
+		InventoryCore.add(inv, r.id, r.count, { force = true })
 	end
 	for faction, delta in rewardRep do
 		FactionService.change(s, faction, delta)
@@ -457,9 +476,6 @@ local function turnIn(player: Player, questId: any)
 	InventoryService.changed(s)
 	PlayerService.markDirty(s, "Quests")
 	PlayerService.notify(player, "Quest", "Задание выполнено: " .. def.title, 5)
-	if #gained > 0 then
-		PlayerService.notify(player, "Success", "Награда: " .. table.concat(gained, ", "), 5)
-	end
 	local ending = if def.ending then Endings.get(def.ending) else nil
 	if ending then
 		s.profile.ending = ending.id
@@ -469,7 +485,14 @@ local function turnIn(player: Player, questId: any)
 	if QuestService.onOffersChanged then
 		QuestService.onOffersChanged(s)
 	end
-	return Net.ok(nil, "Задание выполнено: " .. def.title)
+	-- о награде объявляет разговор: строка от лица игры, затем благодарность и новая работа
+	local brief = Briefs.get(def.id)
+	local outcome: Types.QuestOutcome = {
+		text = if brief then brief.thanks else nil,
+		reward = Reward.text(rewards),
+		after = afterwards(s, receiver),
+	}
+	return Net.ok(outcome, "Задание выполнено: " .. def.title)
 end
 
 local function abandon(player: Player, questId: any)

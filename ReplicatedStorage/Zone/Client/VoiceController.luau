@@ -128,6 +128,7 @@ local function new(options: { [string]: boolean })
 	end)
 
 	local greeted = ""
+	local turn = 0 -- номер реплики: отложенное продолжение прежней молчит
 	-- Обычные люди Зоны записанных реплик не имеют: здороваются голосом, дальше текст.
 	local function greet(who: string)
 		if greeted == who then
@@ -144,10 +145,23 @@ local function new(options: { [string]: boolean })
 
 	return {
 		-- Реплика собеседника. Озвучены все строки Dialogs и Traders; незнакомый текст молчит.
-		say = function(who: string, text: string)
+		-- after — вторая реплика следом за первой.
+		say = function(who: string, text: string, after: string?)
 			local clip = Lines.talk[who] and Lines.talk[who][text]
-			if clip and options.sound then
-				speech.play(Clips.FILES[clip.file], NumberRange.new(clip.from, clip.to), 1)
+			turn += 1
+			local file = clip and Clips.FILES[clip.file]
+			if clip and file and options.sound then
+				speech.play(file, NumberRange.new(clip.from, clip.to), 1)
+				local next = if after then Lines.talk[who][after] else nil
+				local mine = turn
+				local nextFile = next and Clips.FILES[next.file]
+				if next and nextFile then
+					task.delay(clip.to - clip.from + 0.5, function()
+						if mine == turn and options.sound then
+							speech.play(nextFile, NumberRange.new(next.from, next.to), 1)
+						end
+					end)
+				end
 			else
 				speech.stop()
 				greet(who)
@@ -155,6 +169,7 @@ local function new(options: { [string]: boolean })
 		end,
 		hush = function()
 			greeted = ""
+			turn += 1
 			speech.stop()
 		end,
 		hit = function(model: Instance, killed: boolean)

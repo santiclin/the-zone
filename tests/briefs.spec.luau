@@ -1,0 +1,89 @@
+--!nocheck
+-- Подробные рассказы о заданиях и строка награды.
+return function(H)
+	local describe, it, expect = H.describe, H.it, H.expect
+	local Briefs = H.module("ServerStorage.ZoneServer.Data.Briefs")
+	local Quests = H.module("ServerStorage.ZoneServer.Data.Quests")
+	local Traders = H.module("ServerStorage.ZoneServer.Data.Traders")
+	local Reward = H.module("ReplicatedStorage.Zone.Shared.Reward")
+	local Lines = H.module("ReplicatedStorage.Zone.Client.VoiceLines")
+
+	describe("Briefs", function()
+		it("every quest is explained in full and every brief has its quest", function()
+			for id in Quests.all() do
+				local b = Briefs.get(id)
+				if b == nil then
+					error("no brief: " .. id)
+				end
+				for _, key in { "about", "where", "why", "danger", "yes", "thanks" } do
+					local text = b[key]
+					if type(text) ~= "string" or utf8.len(text) < 15 then
+						error(id .. ": empty " .. key)
+					end
+				end
+				if utf8.len(b.about) + utf8.len(b.where) + utf8.len(b.why) + utf8.len(b.danger) < 250 then
+					error(id .. ": too short")
+				end
+			end
+			for id in Briefs.all() do
+				if Quests.get(id) == nil then
+					error("brief without quest: " .. id)
+				end
+			end
+		end)
+
+		it("everyone who gives or receives quests can talk about work", function()
+			for _, q in Quests.all() do
+				for _, who in { q.giver, q.receiver or q.giver } do
+					local m = Briefs.manner(who)
+					if m == nil or m.more == "" or m.wait == "" or m.none == "" then
+						error("no manner: " .. who)
+					end
+					if Traders.get(who) == nil and Traders.giver(who) == nil then
+						error("unknown person " .. who)
+					end
+				end
+			end
+		end)
+
+		it("every line has a recorded voice of the one who says it", function()
+			local function voiced(who, text)
+				local clip = Lines.talk[who] and Lines.talk[who][text]
+				if clip == nil or not (clip.to > clip.from) then
+					error(who .. " has no voice (scripts/audio/voices.py --only " .. who .. " --briefs): " .. text)
+				end
+			end
+			for id, b in Briefs.all() do
+				local q = Quests.get(id)
+				for _, key in { "about", "where", "why", "danger", "yes" } do
+					voiced(q.giver, b[key])
+				end
+				voiced(q.receiver or q.giver, b.thanks)
+			end
+			for who, m in Briefs.manners() do
+				voiced(who, m.more)
+				voiced(who, m.wait)
+				voiced(who, m.none)
+			end
+		end)
+	end)
+
+	describe("Reward", function()
+		it("reads like a sentence", function()
+			expect(Reward.text({ money = 300, items = { { id = "ammo_9x18", count = 20 } } })).toBe(
+				"300 рублей, 20 патронов 9x18"
+			)
+			expect(Reward.text({ money = 901, items = { { id = "med_kit", count = 1 } } })).toBe(
+				"901 рубль, Аптечка"
+			)
+			expect(Reward.item("ammo_545", 62)).toBe("62 патрона 5.45x39")
+			expect(Reward.item("med_kit", 2)).toBe("Аптечка ×2")
+			expect(Reward.text({ reputation = { Drifters = 50, Garrison = -80 } })).toBe(
+				"репутация «Бродяги» +50, репутация «Гарнизон» −80"
+			)
+			expect(Reward.text({})).toBe("")
+			expect(Reward.plural(11, "a", "b", "c")).toBe("c")
+			expect(Reward.plural(3, "a", "b", "c")).toBe("b")
+		end)
+	end)
+end

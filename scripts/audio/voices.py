@@ -7,6 +7,7 @@ Piper (модели в .tools/voice/models, источники и лицензи
 --stress печатает транскрипцию: по ней проверяются ударения.
 --only giver_arena озвучивает одного персонажа в свой файл и меняет в VoiceLines.luau только его раздел:
 пересобирать и загружать заново всех ради нового собеседника незачем.
+--only giver_arena --briefs озвучивает реплики его заданий из Data/Briefs.luau, остальные строки раздела сохраняются.
 """
 import os
 import re
@@ -80,12 +81,33 @@ def lines():
             out.append((who, m.group(1)))
     for m in re.finditer(r'id = "(\w+)",\n\t\tname = .*?greeting = "([^"]*)"', luau("ServerStorage/ZoneServer/Data/Traders.luau"), re.S):
         out.append((m.group(1), m.group(2)))
+    if "--briefs" in sys.argv:
+        out = briefs()
     seen, unique = set(), []
     for item in out:
         if item not in seen and item[0] in CAST:
             seen.add(item)
             unique.append(item)
     return unique
+
+
+def briefs():
+    """Реплики заданий: их говорит заказчик, а благодарит тот, кому сдают."""
+    quests = luau("ServerStorage/ZoneServer/Data/Quests.luau")
+    owner = {}
+    for block in re.split(r"\n(?:add|branch)\(\{", quests)[1:]:
+        one = lambda key: (re.search(rf'\n?\t{key} = "(\w+)"', block) or [None, None])[1]
+        owner[one("id")] = (one("giver"), one("receiver") or one("giver"))
+    out, quest = [], None
+    for row in luau("ServerStorage/ZoneServer/Data/Briefs.luau").split("\n"):
+        m = re.match(r"\t(\w+) = \{$", row)
+        if m:
+            quest = m.group(1)
+        m = re.match(r'\t\t(\w+) = "(.*)",$', row)
+        if m:
+            giver, receiver = owner.get(quest, (quest, quest))
+            out.append((receiver if m.group(1) == "thanks" else giver, m.group(2)))
+    return out
 
 
 def spoken(text):
@@ -174,12 +196,17 @@ def main():
     if "--only" in sys.argv:
         only = sys.argv[sys.argv.index("--only") + 1]
         mine = [q for q in talk if q[0] == only]
-        with ProcessPoolExecutor(4) as pool:
+        suffix = "_quest_" if "--briefs" in sys.argv else "_"
+        with ProcessPoolExecutor(3) as pool:
             sounds = list(pool.map(say, *zip(*[(CAST[only], text, i) for i, (_, text) in enumerate(mine)])))
-        rows = [f'\t\t["{text}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},\n' for (_, text), (f, a, b) in pack(list(zip(mine, sounds)), f"voice_{only}_").items()]
+        rows = [f'\t\t["{text}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},\n' for (_, text), (f, a, b) in pack(list(zip(mine, sounds)), f"voice_{only}{suffix}").items()]
         path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau")
         with open(path, encoding="utf-8") as f:
             text = f.read()
+        if "--briefs" in sys.argv:  # к репликам разговора добавляются реплики заданий
+            old = re.search(rf"\t{only} = \{{\n(.*?)\n\t\}},\n", text, re.S)
+            kept = [r + "\n" for r in (old.group(1).split("\n") if old else []) if "_quest_" not in r]
+            rows = kept + rows
         text = re.sub(rf"\t{only} = \{{\n.*?\n\t\}},\n", "", text, flags=re.S)
         head, tail = text.split("\n}\n-- Крики", 1)
         with open(path, "w", encoding="utf-8", newline="\n") as f:

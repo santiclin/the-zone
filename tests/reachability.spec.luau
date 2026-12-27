@@ -40,9 +40,12 @@ return function(H)
 				"zaton",
 				"radar",
 				"dark_valley",
+				"lab_x18",
+				"lab_x10",
 			}),
 			objectives = set({
 				"steal_institute_docs",
+				"recover_x18_journal",
 				"find_pioneer_flashdrive",
 				"shutdown_beta_emitter",
 				"disable_gamma_array",
@@ -114,7 +117,7 @@ return function(H)
 			w.npcs.trader_lab = nil
 			w.npcs.trader_garrison = nil
 			expect(blocked(w)).toBe(
-				"side_control_room,side_lab_samples," .. LATE .. ",side_valley_ledger," .. AFTER_SIGNAL
+				"side_control_room,side_lab_samples," .. LATE .. ",side_valley_ledger,side_x18_journal," .. AFTER_SIGNAL
 			)
 		end)
 
@@ -125,7 +128,7 @@ return function(H)
 				"arena_1,arena_2,arena_3,arena_4,arena_5,arena_6,"
 					.. "side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer,"
 					.. LATE
-					.. ",side_scrap_hot,side_valley_ledger,"
+					.. ",side_scrap_hot,side_valley_ledger,side_x18_journal,"
 					.. ZATON
 					.. ",story_02_depot,story_03_first_artifact,story_04_the_storm,"
 					.. AFTER_SIGNAL
@@ -138,7 +141,7 @@ return function(H)
 			expect(blocked(w)).toBe(
 				"side_control_room,"
 					.. RADAR
-					.. ",side_valley_ledger,"
+					.. ",side_valley_ledger,side_x18_journal,"
 					.. ZATON
 					.. ",story_04_the_storm,"
 					.. AFTER_SIGNAL

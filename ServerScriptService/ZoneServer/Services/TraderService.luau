@@ -187,7 +187,7 @@ local function traderView(s: Session, t: Trader): Types.TraderView
 			end
 		end
 	end
-	local offers, turnIns = QuestService.offersFor(s, t.id)
+	local offers, turnIns, active = QuestService.offersFor(s, t.id)
 	local text, choices = talk(s, t.id, t.greeting)
 	return {
 		traderId = t.id,
@@ -203,11 +203,12 @@ local function traderView(s: Session, t: Trader): Types.TraderView
 		choices = choices,
 		questOffers = offers,
 		questTurnIns = turnIns,
+		questActive = active,
 	}
 end
 
 local function dialogView(s: Session, g: Giver): Types.DialogView
-	local offers, turnIns = QuestService.offersFor(s, g.id)
+	local offers, turnIns, active = QuestService.offersFor(s, g.id)
 	local text, choices = talk(s, g.id, g.greeting)
 	return {
 		giverId = g.id,
@@ -217,6 +218,7 @@ local function dialogView(s: Session, g: Giver): Types.DialogView
 		choices = choices,
 		questOffers = offers,
 		questTurnIns = turnIns,
+		questActive = active,
 	}
 end
 
@@ -230,6 +232,7 @@ local function chatView(s: Session, id: string, chat: PlayerService.Chat): Types
 		choices = choices,
 		questOffers = {},
 		questTurnIns = {},
+		questActive = {},
 	}
 end
 

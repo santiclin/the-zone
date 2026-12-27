@@ -17,6 +17,8 @@ local Config = require(Shared.Config)
 local Factions = require(Shared.Factions)
 
 local Combat = require(ServerStorage.ZoneServer.Core.Combat)
+local QuestLogic = require(ServerStorage.ZoneServer.Core.QuestLogic)
+local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 local Route = require(ServerStorage.ZoneServer.Core.Route)
 local Night = require(ServerStorage.ZoneServer.Core.Night)
 local Alarm = require(ServerStorage.ZoneServer.Core.Alarm)
@@ -55,6 +57,7 @@ type Spawner = {
 	awake: boolean,
 	reserve: number, -- сколько живых ждёт, пока точка спит
 	post: string?, -- GuardPost: бойцы поста, "Gate" — держат проход на север
+	after: string?, -- WakeAfter: до этого шага задания здесь никого
 }
 
 export type SpawnOptions = {
@@ -2563,6 +2566,7 @@ local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHi
 		awake = false,
 		reserve = 0,
 		post = Markers.str(inst, "GuardPost"),
+		after = Markers.str(inst, "WakeAfter"),
 	}
 	sp.reserve = sp.count
 	table.insert(spawners, sp)
@@ -2602,6 +2606,20 @@ local function sleep(sp: Spawner)
 	end
 end
 
+-- WakeAfter: эти люди приходят, только когда игрок сделал шаг задания.
+local function arrived(sp: Spawner): boolean
+	local target = sp.after
+	if target == nil then
+		return true
+	end
+	for _, s in PlayerService.all() do
+		if s.loaded and QuestLogic.did(s.profile.quests, Quests.all(), "Interact", target) then
+			return true
+		end
+	end
+	return false
+end
+
 local function updateSleep()
 	local woken = 0
 	for _, sp in spawners do
@@ -2613,7 +2631,7 @@ local function updateSleep()
 			if not playerNear(pos, A.SleepRange) then
 				sleep(sp)
 			end
-		elseif woken < A.WakePerTick and playerNear(pos, A.WakeRange) then
+		elseif woken < A.WakePerTick and playerNear(pos, A.WakeRange) and arrived(sp) then
 			wake(sp)
 			woken += 1
 		end
@@ -2683,7 +2701,7 @@ end
 function AIService.inhabited(marker: Instance): boolean
 	for _, sp in spawners do
 		if sp.marker == marker then
-			return living(sp) > 0
+			return living(sp) > 0 and arrived(sp)
 		end
 	end
 	return false

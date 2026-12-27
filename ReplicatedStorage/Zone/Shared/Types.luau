@@ -308,6 +308,17 @@ export type QuestView = {
 	}, -- spots: где это найти; Y ниже -30 — под землёй
 	back: Vector3?, -- где ждёт тот, кто дал задание (когда оно выполнено)
 	rewards: QuestReward,
+	brief: QuestBrief?, -- только в разговоре: что о задании говорит заказчик
+}
+
+-- Подробности задания словами заказчика (Data/Briefs).
+export type QuestBrief = { about: string, where: string, why: string, danger: string }
+
+-- Ответ AcceptQuest и TurnInQuest: что сказал собеседник и что объявляет игра.
+export type QuestOutcome = {
+	text: string?, -- реплика собеседника: согласие или благодарность
+	reward: string?, -- «300 рублей, 20 патронов 9x18»: строка от лица игры, только при сдаче
+	after: string?, -- есть ли ещё работа (при сдаче)
 }
 
 export type QuestSnapshot = {
@@ -358,6 +369,7 @@ export type TraderView = {
 	choices: { DialogChoice },
 	questOffers: { QuestView },
 	questTurnIns: { string },
+	questActive: { QuestView }, -- взятые здесь и ещё не сделанные: о них можно переспросить
 }
 
 export type DialogView = {
@@ -368,6 +380,7 @@ export type DialogView = {
 	choices: { DialogChoice },
 	questOffers: { QuestView },
 	questTurnIns: { string },
+	questActive: { QuestView }, -- взятые здесь и ещё не сделанные: о них можно переспросить
 }
 
 export type WorldEventPhase = "Calm" | "Warning" | "Active" | "Aftermath"

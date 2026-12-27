@@ -514,7 +514,7 @@ local function new(cue: ((string, string?) -> ())?)
 			sights = CFrame.new(0, -current.sight, -current.eye)
 		end
 		local dash = spec.dash
-		local steady = 1 - aim * 0.7 -- в прицеле подъём показывает камера, мушка не должна уходить с линии
+		local steady = 1 - aim * 0.92 -- в прицеле подъём показывает камера: марка и мушка остаются там, куда летит пуля
 		local frame = look
 			* CFrame.fromOrientation(lagY * free, lagX * free, lagX * 0.5 * free)
 			* CFrame.new(

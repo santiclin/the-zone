@@ -25,7 +25,7 @@ local dolls=index("armor_jacket armor_drifter armor_garrison armor_hazmat armor_
 local faces:{[string]:number}={trader_yakov=0,giver_tavern=1,giver_medic=2,trader_lab=3,trader_garrison=4,giver_tower=5,trader_skadovsk=7}
 -- Прохожие: портрет по имени модели (scripts/ui/crowd_faces.py).
 local crowd=index("Drifter_Leather Drifter_Green Drifter_Balaclava Drifter_Grey Drifter_Raincoat Drifter_Gasmask Drifter_Armor Drifter_Glasses Drifter_Vest Drifter_Rookie Bandit_Scout Military_Trooper Military_Exo Researcher_Scientist")
-local looks:{[string]:string}={giver_arena="Drifter_Balaclava"} -- заказчики без ячейки в общем листе
+local looks:{[string]:string}={giver_arena="Drifter_Balaclava",giver_mole="Drifter_Armor"} -- заказчики без ячейки в общем листе
 local function cell(i:number,cols:number,size:Vector2):Vector2
 	return V(i%cols*size.X,math.floor(i/cols)*size.Y)
 end
@@ -69,7 +69,7 @@ Art.regions={
 	vehicle_graveyard={name="Свалка",x=450,z=-250},abandoned_factory={name="Завод",x=440,z=-640},military_base={name="Военная база",x=-460,z=-560},
 	dead_forest={name="Мёртвый лес",x=-140,z=-760},residential_district={name="Припять",x=250,z=-1060},central_zone={name="ЧАЭС",x=0,z=-1380},
 	dark_valley={name="Тёмная долина",x=645,z=-630},bloodsucker_village={name="Деревня кровососов",x=-560,z=-795},radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},
-	research_institute={name="НИИ «Колос»",x=-440,z=-320},industrial_corridor={name="Промзона",x=-140,z=-540},crossroads_hub={name="Привал «Перекрёсток»",x=140,z=-640},
+	research_institute={name="НИИ «Колос»",x=-440,z=-320},agroprom_works={name="Завод «Агропром»",x=-615,z=-345},industrial_corridor={name="Промзона",x=-140,z=-540},crossroads_hub={name="Привал «Перекрёсток»",x=140,z=-640},
 	underground_lab={name="Объект «Глубина»"},institute_collector={name="Подземелье «Агропрома»"},vault_beta={name="Х-16, узел «Бета»"},vault_gamma={name="Узел «Гамма»"},
 	silent_reactor_interior={name="Саркофаг"},choir_control={name="Управление Монолитом"},lab_x18={name="Лаборатория Х-18"},lab_x10={name="Лаборатория Х-10"},
 } :: {[string]:Region}

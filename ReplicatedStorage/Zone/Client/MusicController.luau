@@ -1,8 +1,8 @@
 --!strict
 -- Music by situation: two decks cross-fade, and in calm moments there is silence between tracks.
 export type Mood="title"|"intro"|"calm"|"night"|"under"|"danger"|"storm"|"bunker"|"none"
-type Track={id:string,volume:number}
-type Deck={player:AudioPlayer,level:number,target:number,rate:number,volume:number}
+type Track={id:string,volume:number,spare:Track?}
+type Deck={player:AudioPlayer,level:number,target:number,rate:number,volume:number,spare:Track?,since:number}
 -- Sources and licences: ASSETS.md. Volumes even out the measured loudness of the tracks.
 local lists:{[string]:{Track}}={
 	title={{id="1839442125",volume=.44}},
@@ -12,9 +12,11 @@ local lists:{[string]:{Track}}={
 	under={{id="9112795583",volume=.5},{id="1836968810",volume=.22}},
 	danger={{id="1843867314",volume=.67},{id="1843866957",volume=.42}},
 	storm={{id="102730546164558",volume=3}},
-	bunker={{id="134062884011451",volume=.42}},
+	-- Firelake; the project theme steps in if the track does not load.
+	bunker={{id="71146000372242",volume=.24,spare={id="134062884011451",volume=.42}}},
 }
 -- Pause before the first track of a mood and between tracks, seconds.
+local loadLimit=10 -- seconds a track may take to load before its spare plays
 local waits:{[string]:{number}}={calm={8,70,150},night={8,60,120},under={2,25,60}}
 local function new()
 	local output=Instance.new("AudioDeviceOutput")
@@ -36,7 +38,7 @@ local function new()
 		wire.SourceInstance=player
 		wire.TargetInstance=output
 		wire.Parent=player
-		decks[i]={player=player,level=0,target=0,rate=1,volume=0}
+		decks[i]={player=player,level=0,target=0,rate=1,volume=0,since=0}
 		player.Ended:Connect(function()
 			if i~=active or decks[i].target==0 then return end
 			local wait=waits[mood]
@@ -57,8 +59,10 @@ local function new()
 		deck.player:Stop()
 		deck.player.Asset="rbxassetid://"..track.id
 		deck.player.TimePosition=0
-		deck.player.Looping=mood=="bunker" -- тема бункера сведена бесшовно
+		deck.player.Looping=mood=="bunker"
 		deck.volume=track.volume
+		deck.spare=track.spare
+		deck.since=os.clock()
 		deck.level=0
 		deck.target=1
 		deck.rate=if mood=="danger" or mood=="storm" then .8 else .35
@@ -77,6 +81,18 @@ local function new()
 	local function update(dt:number,enabled:boolean)
 		if enabled and os.clock()>=startAt then start() end
 		for _,deck in decks do
+			local spare=deck.spare
+			if spare and deck.target==1 then
+				if deck.player.IsReady then
+					deck.spare=nil
+				elseif os.clock()-deck.since>loadLimit then
+					deck.spare=nil
+					deck.level=0
+					deck.volume=spare.volume
+					deck.player.Asset="rbxassetid://"..spare.id
+					deck.player:Play()
+				end
+			end
 			local target=if enabled then deck.target else 0
 			local step=deck.rate*dt
 			deck.level+=math.clamp(target-deck.level,-step,step)

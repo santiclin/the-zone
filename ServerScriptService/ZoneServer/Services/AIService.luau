@@ -2792,6 +2792,7 @@ function AIService.populate(saved: { [string]: number }?)
 		sp.alive = 0
 		sp.awake = false
 		sp.pending = {}
+		sp.assaultUntil = 0 -- загружен слепок до облавы: она должна прийти заново
 		sp.reserve = math.clamp(left[sp.id] or sp.count, 0, sp.count)
 	end
 end

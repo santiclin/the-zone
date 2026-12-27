@@ -26,20 +26,20 @@ end
 local LOW = pose(-0.44, -0.54, -0.8, -20, 46, 8)
 local HOLDS: { [string]: Hold } = {
 	pistol_vektor = {
-		right = Vector3.new(0, -0.29, 0.28),
-		left = Vector3.new(-0.08, -0.33, 0.18),
+		right = Vector3.new(0, -0.27, 0.27),
+		left = Vector3.new(-0.08, -0.36, 0.2),
 		palm = false,
 		single = true,
-		muzzle = Vector3.new(0, 0.08, -0.45),
+		muzzle = Vector3.new(0, 0.098, -0.47),
 		aim = pose(-0.42, 0.5, -1.5, 0, 0),
 		ready = pose(0.36, -1.55, -0.55, -68, 0),
 	},
 	smg_kestrel = {
-		right = Vector3.new(0, -0.34, 0.5),
-		left = Vector3.new(0, -0.18, -0.42),
+		right = Vector3.new(0, -0.42, 0.18),
+		left = Vector3.new(0, -0.18, -0.9),
 		palm = true,
-		muzzle = Vector3.new(0, 0.045, -0.8),
-		aim = shouldered(1.25),
+		muzzle = Vector3.new(0, 0, -1.55),
+		aim = shouldered(1.14),
 		ready = LOW,
 	},
 	shotgun_hound = {
@@ -51,11 +51,11 @@ local HOLDS: { [string]: Hold } = {
 		ready = pose(-0.58, -0.56, -0.95, -20, 46, 8),
 	},
 	rifle_kvr = {
-		right = Vector3.new(0, -0.42, 0.2),
-		left = Vector3.new(0, -0.24, -0.9),
+		right = Vector3.new(0, -0.42, 0.18),
+		left = Vector3.new(0, -0.18, -0.95),
 		palm = true,
-		muzzle = Vector3.new(0, -0.09, -1.98),
-		aim = shouldered(1.08),
+		muzzle = Vector3.new(0, 0.01, -2.33),
+		aim = shouldered(1.1),
 		ready = LOW,
 	},
 	rifle_val = {

@@ -41,6 +41,7 @@ CAST = {
     "giver_tavern": ("denis", 0.83, 1.05, 0.4, 0.06),
     "trader_skadovsk": ("dmitri", 0.81, 1.02, 0.6, 0.09),
     "giver_arena": ("dmitri", 0.92, 0.9, 0.7, 0.14),
+    "giver_wolf": ("denis", 0.85, 1.0, 0.35, 0.0),
     "giver_mole": ("denis", 0.89, 1.0, 0.55, 0.07),
 }
 FIGHTERS = {"a": ("denis", 0.96, 0.86, 0.6, 0.0), "b": ("dmitri", 0.94, 0.84, 0.6, 0.0)}
@@ -147,7 +148,20 @@ def model(name):
     return voices[name]
 
 
-def say(cast, text, seed):
+def recorded(who, text):
+    """Реплика голосом ElevenLabs или None, если роли он не назначен (scripts/audio/eleven.py)."""
+    import eleven
+
+    if who not in eleven.VOICES:
+        return None
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", eleven.speak(eleven.VOICES[who], re.sub(r"[«»]", "", text)), "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"], check=True, capture_output=True).stdout
+    return np.frombuffer(raw, np.float32).astype(np.float64)
+
+
+def say(cast, text, seed, who=None):
+    x = recorded(who, text) if who else None
+    if x is not None:
+        return finish(x, 0.0, cast[4], seed)
     from piper import SynthesisConfig
 
     name, pitch, tempo, rasp, room = cast
@@ -157,6 +171,11 @@ def say(cast, text, seed):
     x = np.concatenate([np.concatenate([c, gap]) for c in chunks]).astype(np.float64)
     # смена высоты вместе с тембром: другой рост и другая глотка
     x = resample_poly(x, int(round(RATE / 50 / pitch)), int(round(v.config.sample_rate / 50)))
+    return finish(x, rasp, room, seed)
+
+
+def finish(x, rasp, room, seed):
+    """Обрезать тишину, добавить хрипотцу и эхо комнаты, выровнять громкость."""
     x = sosfilt(butter(2, 75, "high", fs=RATE, output="sos"), x)
     loud = np.abs(x) > 0.02 * np.abs(x).max()
     first, last = np.argmax(loud), len(x) - np.argmax(loud[::-1])
@@ -244,7 +263,7 @@ def main():
             mine = [q for q in mine if f'["{q[1]}"]' not in section.group(1)]
             done = {int(n) for n in re.findall(rf"voice_{only}_new_(\d+)_", section.group(1))}
             with ProcessPoolExecutor(3) as pool:
-                sounds = list(pool.map(say, *zip(*[(CAST[only], t, i) for i, (_, t) in enumerate(mine)])))
+                sounds = list(pool.map(say, *zip(*[(CAST[only], t, i, only) for i, (_, t) in enumerate(mine)])))
             where = pack(list(zip(mine, sounds)), f"voice_{only}_new_{max(done, default=0) + 1}_")
             rows = "".join(f'\n\t\t["{t}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},' for (_, t), (f, a, b) in where.items())
             with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -252,7 +271,7 @@ def main():
             print("новых реплик:", len(mine))
             return
         with ProcessPoolExecutor(3) as pool:
-            sounds = list(pool.map(say, *zip(*[(CAST[only], text, i) for i, (_, text) in enumerate(mine)])))
+            sounds = list(pool.map(say, *zip(*[(CAST[only], text, i, only) for i, (_, text) in enumerate(mine)])))
         rows = [f'\t\t["{text}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},\n' for (_, text), (f, a, b) in pack(list(zip(mine, sounds)), f"voice_{only}{suffix}").items()]
         path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau")
         with open(path, encoding="utf-8") as f:
@@ -268,7 +287,7 @@ def main():
         print("реплик:", len(mine))
         return
     shouts = [(kind, v, i, text) for kind, group in BARKS.items() for i, text in enumerate(group) for v in FIGHTERS]
-    jobs = [(CAST[who], text, i) for i, (who, text) in enumerate(talk)] + [(FIGHTERS[v], text, 0) for _, v, _, text in shouts]
+    jobs = [(CAST[who], text, i, who) for i, (who, text) in enumerate(talk)] + [(FIGHTERS[v], text, 0, None) for _, v, _, text in shouts]
     with ProcessPoolExecutor(4) as pool:
         sounds = list(pool.map(say, *zip(*jobs)))
     spoke = pack(list(zip(talk, sounds)), "voice_talk_")

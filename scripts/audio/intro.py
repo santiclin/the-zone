@@ -153,7 +153,7 @@ def room(x, sec, tone, amount):
 
 def speech(text, seed, tempo=1.06, rasp=0.5):
     name, pitch, _, _, _ = voices.CAST[WHO]
-    return voices.say((name, pitch, tempo, rasp, 0.0), text, seed)
+    return voices.say((name, pitch, tempo, rasp, 0.0), text, seed, WHO)
 
 
 def step(kind, k):

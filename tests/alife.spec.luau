@@ -68,7 +68,8 @@ return function(H)
 
 		it("the rail embankment is crossed only under the bridge", function()
 			-- южнее насыпи: лагерь, болота, свалка и станция
-			local south = { drifters_camp = true, swamps = true, vehicle_graveyard = true, railway_station = true }
+			local south =
+				{ drifters_camp = true, swamps = true, yantar = true, vehicle_graveyard = true, railway_station = true }
 			for id, r in Regions.all() do
 				for _, l in r.links do
 					if south[id] and not south[l] then

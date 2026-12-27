@@ -790,6 +790,76 @@ add({
 })
 
 add({
+	id = "side_yantar_probes",
+	title = "Голос озера",
+	description = "На «Янтаре», за болотами, стоит полевой лагерь учёных. Приборы вокруг озера перестали передавать данные. Вельцу нужны показания со всех трёх.",
+	giver = "trader_lab",
+	story = false,
+	requires = { "story_03_first_artifact" },
+	objectives = {
+		{
+			kind = "Reach",
+			target = "yantar",
+			count = 1,
+			text = "Дойти до «Янтаря»",
+			hint = "Юго-западнее болот, тропа ведёт от костра на дороге. Лагерь учёных стоит на северном берегу озера",
+		},
+		{
+			kind = "Interact",
+			target = "read_yantar_east",
+			count = 1,
+			text = "Снять показания восточного прибора",
+			hint = "Тренога с красным огоньком на склоне к востоку от воды",
+		},
+		{
+			kind = "Interact",
+			target = "read_yantar_west",
+			count = 1,
+			text = "Снять показания западного прибора",
+			hint = "Западный берег, под холмом. Рядом кислота: проверяйте дорогу болтами",
+		},
+		{
+			kind = "Interact",
+			target = "read_yantar_south",
+			count = 1,
+			text = "Снять показания южного прибора",
+			hint = "Южный берег, у насосной. За ней бродят зомбированные: они медленные, но вооружены",
+		},
+	},
+	rewards = { money = 900, items = { { id = "med_antirad", count = 2 } }, reputation = { Researchers = 60 } },
+})
+
+add({
+	id = "side_yantar_zombies",
+	title = "Группа Круглова",
+	description = "Группа Круглова ушла на «Янтарь» и перестала отвечать. Люди живы, но это уже не они. Нужен журнал группы и тишина у насосной.",
+	giver = "trader_lab",
+	story = false,
+	requires = { "side_yantar_probes" },
+	objectives = {
+		{
+			kind = "Kill",
+			target = "zombie",
+			count = 4,
+			text = "Упокоить зомбированных",
+			hint = "Двор насосной на южном берегу «Янтаря». Держите дистанцию: вблизи они попадают чаще",
+		},
+		{
+			kind = "Interact",
+			target = "find_yantar_log",
+			count = 1,
+			text = "Забрать журнал группы",
+			hint = "Стол дежурного внутри насосной, справа от ворот",
+		},
+	},
+	rewards = {
+		money = 1600,
+		items = { { id = "med_kit_army", count = 1 } },
+		reputation = { Researchers = 90, Drifters = 30 },
+	},
+})
+
+add({
 	id = "side_x18_journal",
 	title = "Стучат снизу",
 	description = "В тетради банды была строчка: «за коровником стучат снизу». Под «Тёмной долиной» лежит лаборатория Х-18, где выращивали первых мутантов. Вельцу нужен журнал опытов.",

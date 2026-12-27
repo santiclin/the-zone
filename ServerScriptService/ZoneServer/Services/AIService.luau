@@ -419,11 +419,16 @@ local function setState(npc: Npc, state: NpcState)
 	end
 end
 
+-- Человек в своём уме: прячется, отдыхает, разговаривает. Зомбированный этого не умеет.
+local function thinking(npc: Npc): boolean
+	return npc.archetype.kind == "Human" and not npc.archetype.mindless
+end
+
 -- Имена живых и ещё лежащих на карте людей. Модель удалена — имя снова свободно.
 local usedNames: { [string]: Model } = {}
 
 local function nameFor(a: Archetype, faction: string, model: Model): string
-	if a.kind ~= "Human" then
+	if a.kind ~= "Human" or a.mindless then
 		return a.name
 	end
 	for name, owner in usedNames do
@@ -492,10 +497,13 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	model:SetAttribute("NpcId", id)
 	model:SetAttribute("Look", look or a.model)
 	model:SetAttribute("Archetype", a.id)
+	if a.mindless then
+		model:SetAttribute("Gait", "Shamble")
+	end
 	model:SetAttribute("Faction", faction)
 	model:SetAttribute(
 		"DisplayName",
-		name .. (if factionDef and a.kind == "Human" then " (" .. factionDef.name .. ")" else "")
+		name .. (if factionDef and a.kind == "Human" and not a.mindless then " (" .. factionDef.name .. ")" else "")
 	)
 	model:SetAttribute("ZoneHealth", a.health)
 	model:SetAttribute("ZoneMaxHealth", a.health)
@@ -1509,7 +1517,7 @@ local function holdOrDodge(npc: Npc, threat: Vector3, now: number)
 	if now < npc.dodgeUntil then
 		return
 	end
-	if now - npc.hurtAt < A.HurtMemory and now >= npc.nextDodgeAt and npc.archetype.kind == "Human" then
+	if now - npc.hurtAt < A.HurtMemory and now >= npc.nextDodgeAt and thinking(npc) then
 		npc.nextDodgeAt = now + A.DodgeCooldown
 		local from = npc.root.Position
 		local to = (threat - from) * Vector3.new(1, 0, 1)
@@ -1914,7 +1922,7 @@ local function takeCover(npc: Npc, threat: Vector3, now: number): boolean
 		return true
 	end
 	if
-		npc.archetype.kind ~= "Human"
+		not thinking(npc)
 		or npc.archetype.attack.kind ~= "Ranged"
 		or npc.health / npc.maxHealth > A.CoverHealth
 		or now < npc.nextCoverAt
@@ -2115,7 +2123,7 @@ end
 local function rest(npc: Npc, now: number): boolean
 	local seat = npc.seat
 	if seat == nil then
-		if npc.archetype.kind ~= "Human" or now < npc.nextRestAt then
+		if not thinking(npc) or now < npc.nextRestAt then
 			return false
 		end
 		npc.nextRestAt = now + restPause(npc)
@@ -2184,7 +2192,7 @@ end
 -- Готов ли этот человек поговорить с игроком.
 function AIService.sociable(npc: Npc, s: Session): boolean
 	return npc.alive
-		and npc.archetype.kind == "Human"
+		and thinking(npc)
 		and npc.bout == nil
 		and not AIService.inCombat(npc)
 		and (npc.state == "Idle" or npc.state == "Patrol" or npc.state == "Rest")
@@ -2275,7 +2283,7 @@ end
 
 -- true — тик потрачен на укрытие от выброса.
 local function hide(npc: Npc, now: number): boolean
-	if not emission or npc.bout or npc.archetype.kind ~= "Human" then
+	if not emission or npc.bout or not thinking(npc) then
 		return false
 	end
 	local spots: { Vector3 } = npc.shelters or EnvironmentService.sheltersNear(npc.root.Position, A.ShelterRange)
@@ -2408,7 +2416,7 @@ local function think(npc: Npc, now: number)
 			local place = npc.home + npc.slot
 			npc.goal = place
 			moveTo(npc, place, false)
-			if a.kind == "Human" then
+			if thinking(npc) then
 				npc.pace = A.JogSpeed
 			end
 			setState(npc, "Patrol")
@@ -2850,7 +2858,7 @@ function AIService.garrison(at: Vector3, radius: number): Garrison?
 	local mine: { Spawner } = {}
 	for _, sp in spawners do
 		local pos = Markers.position(sp.marker)
-		if pos and sp.archetype.kind == "Human" and (pos - at).Magnitude <= radius then
+		if pos and sp.archetype.kind == "Human" and not sp.archetype.mindless and (pos - at).Magnitude <= radius then
 			table.insert(mine, sp)
 		end
 	end

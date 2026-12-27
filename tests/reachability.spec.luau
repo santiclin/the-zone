@@ -40,6 +40,7 @@ return function(H)
 				"zaton",
 				"radar",
 				"dark_valley",
+				"yantar",
 				"lab_x18",
 				"lab_x10",
 			}),
@@ -72,6 +73,10 @@ return function(H)
 				"find_radar_roster",
 				"find_hot_container",
 				"find_valley_ledger",
+				"read_yantar_east",
+				"read_yantar_west",
+				"read_yantar_south",
+				"find_yantar_log",
 			}),
 			kills = set({
 				"mut_bloater",
@@ -80,6 +85,7 @@ return function(H)
 				"mut_behemoth",
 				"mut_gnawer",
 				"mut_tusker",
+				"zombie",
 				"faction:Scavengers",
 			}),
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
@@ -117,7 +123,10 @@ return function(H)
 			w.npcs.trader_lab = nil
 			w.npcs.trader_garrison = nil
 			expect(blocked(w)).toBe(
-				"side_control_room,side_lab_samples," .. LATE .. ",side_valley_ledger,side_x18_journal," .. AFTER_SIGNAL
+				"side_control_room,side_lab_samples,"
+					.. LATE
+					.. ",side_valley_ledger,side_x18_journal,side_yantar_probes,side_yantar_zombies,"
+					.. AFTER_SIGNAL
 			)
 		end)
 
@@ -128,7 +137,7 @@ return function(H)
 				"arena_1,arena_2,arena_3,arena_4,arena_5,arena_6,"
 					.. "side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer,"
 					.. LATE
-					.. ",side_scrap_hot,side_valley_ledger,side_x18_journal,"
+					.. ",side_scrap_hot,side_valley_ledger,side_x18_journal,side_yantar_probes,side_yantar_zombies,"
 					.. ZATON
 					.. ",story_02_depot,story_03_first_artifact,story_04_the_storm,"
 					.. AFTER_SIGNAL

@@ -65,7 +65,16 @@ add({
 	y = 6,
 	z = -80,
 	tier = 1,
-	links = { "drifters_camp", "railway_station" },
+	links = { "drifters_camp", "railway_station", "yantar" },
+})
+add({
+	id = "yantar",
+	name = "Янтарь",
+	x = -590,
+	y = 13,
+	z = 200,
+	tier = 2,
+	links = { "swamps" },
 })
 add({
 	id = "vehicle_graveyard",

@@ -62,7 +62,7 @@ local function update(s: Session)
 		return
 	end
 	for id, npc in AIService.all() do
-		if npc.archetype.kind ~= "Human" or npc.bout then
+		if npc.archetype.kind ~= "Human" or npc.archetype.mindless or npc.bout then
 			continue
 		end
 		local prompt: ProximityPrompt? = prompts[id]

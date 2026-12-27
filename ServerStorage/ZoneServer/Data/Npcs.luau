@@ -34,6 +34,7 @@ export type Archetype = {
 	fleeHealth: number?, -- доля здоровья, при которой убегает
 	stealth: boolean?, -- прозрачен, пока не атакует
 	passive: boolean?, -- не нападает первым даже на врагов
+	mindless: boolean?, -- зомбированный: не прячется, не сидит у костра, не разговаривает, бредёт
 	regen: number?, -- доля здоровья в секунду, когда его давно не трогали
 	npcDamage: number?, -- доля урона, которую он получает от других NPC: зверя из задания убивает игрок
 	model: string?, -- имя модели в ServerStorage.ZoneWorldAssets
@@ -443,6 +444,35 @@ add({
 	lootTable = "corpse_scientist",
 	model = "Researcher_Scientist",
 	body = humanBody(Color3.fromRGB(200, 190, 90)),
+})
+
+-- Люди с выжженным разумом. Стреляют плохо и не прячутся, зато и боли не замечают.
+add({
+	id = "zombie",
+	name = "Зомбированный",
+	faction = "Mutants",
+	kind = "Human",
+	health = 130,
+	walkSpeed = 3,
+	runSpeed = 5.6,
+	detectRange = 60,
+	fov = 120,
+	hearingRange = 80,
+	attack = {
+		kind = "Ranged",
+		damage = 7,
+		damageType = "Bullet",
+		range = 110,
+		cooldown = 1.1,
+		accuracy = 0.22,
+		weaponId = "pistol_vektor",
+		rare = { { id = "rifle_aks74u", chance = 0.25 }, { id = "shotgun_hound", chance = 0.15 } },
+	},
+	mindless = true,
+	lootTable = "corpse_drifter",
+	model = "Drifter_Green",
+	looks = { "Drifter_Green", "Drifter_Balaclava", "Drifter_Gasmask", "Drifter_Leather", "Military_Trooper" },
+	body = humanBody(Color3.fromRGB(90, 94, 80)),
 })
 
 -- ============================================================ алиасы значений с карты

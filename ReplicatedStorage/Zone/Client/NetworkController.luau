@@ -195,6 +195,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.npc=v.name
 		s.trader=v.traderId
 		s.speaker=v.traderId
+		s.look=""
 		s.attitude=v.attitude
 		s.greeting=v.greeting
 		s.choices=v.choices
@@ -237,6 +238,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.npc=v.name
 		s.trader=""
 		s.speaker=v.giverId
+		s.look=v.look or ""
 		s.attitude=""
 		s.greeting=v.greeting
 		s.choices=v.choices

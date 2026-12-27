@@ -72,6 +72,15 @@ local function draw(body:Frame,c:Types.Ctx)
 		lastTap,lastIndex=now,k
 		c.choose("bag",k)
 	end
+	-- Патроны, брошенные на оружие, идут в магазин: и в рюкзаке, и в ячейке снаряжения.
+	local function charge(from:number,to:number):boolean
+		local rounds,gun=s.bag[from],s.bag[to]
+		local feeds:{Data.Feed}=if gun and gun.feeds then gun.feeds else {}
+		for m,feed in feeds do
+			if rounds and rounds.id==feed.ammo then c.request("load",to,m); return true end
+		end
+		return false
+	end
 	local function gear(parent:Instance,slotName:string,title:string,sign:string,pos:UDim2,px:number,caption:boolean)
 		local k=worn[slotName]
 		local item=if k then s.bag[k] else nil
@@ -89,6 +98,7 @@ local function draw(body:Frame,c:Types.Ctx)
 			c.grab(b,at)
 		end
 		c.drop(b,function(from)
+			if k and charge(from,k) then return end
 			local it=s.bag[from]
 			if it and not it.worn and it.slot then c.request("use",from) end
 		end)
@@ -136,13 +146,7 @@ local function draw(body:Frame,c:Types.Ctx)
 			end
 			c.drop(b,function(from)
 				if from==k then return end
-				-- патроны, брошенные на оружие, идут в магазин
-				local rounds=s.bag[from]
-				local feeds:{Data.Feed}=if item and item.feeds then item.feeds else {}
-				for m,feed in feeds do
-					if rounds and rounds.id==feed.ammo then c.request("load",k,m); return end
-				end
-				c.request("move",from,k)
+				if not charge(from,k) then c.request("move",from,k) end
 			end)
 		end
 		c.fit(area,math.ceil(capacity/cols)*px+3)

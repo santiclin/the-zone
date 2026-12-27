@@ -27,7 +27,7 @@ end
 local function art(id: string): Cell return { src = { assets.Artifacts[id] }, turn = three } end
 -- бродяги, кроме Ники, смотрят в другую сторону: у их генератора другая ось модели
 local function npc(name: string, head: boolean): Cell
-	local yaw = (if head then 200 else 194) + (if name == "Trader_Yakov" or name:match("^Drifter_") and name ~= "Drifter_Medic" and name ~= "Drifter_Armor" then 180 else 0)
+	local yaw = (if head then 200 else 194) + (if name == "Trader_Yakov" or name == "Bandit_Scout" or name:match("^Drifter_") and name ~= "Drifter_Medic" and name ~= "Drifter_Armor" then 180 else 0)
 	return { src = { store.NPCModels:FindFirstChild(name) }, turn = A(0, rad(yaw), 0), head = head, arms = true }
 end
 local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
@@ -62,6 +62,14 @@ local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 	faces = { cols = 4, rows = 2, cells = {
 		npc("Trader_Yakov", true), npc("Tavern_Keeper", true), npc("Drifter_Medic", true), npc("Researcher_Scientist", true),
 		npc("Military_Trooper", true), npc("Drifter_Vest", true), npc("Drifter_Green", true), npc("Bandit_Scout", true),
+	} },
+	crowd1 = { cols = 4, rows = 2, cells = {
+		npc("Drifter_Leather", true), npc("Drifter_Green", true), npc("Drifter_Balaclava", true), npc("Drifter_Grey", true),
+		npc("Drifter_Raincoat", true), npc("Drifter_Gasmask", true), npc("Drifter_Armor", true), npc("Drifter_Glasses", true),
+	} },
+	crowd2 = { cols = 4, rows = 2, cells = {
+		npc("Drifter_Vest", true), npc("Drifter_Rookie", true), npc("Bandit_Scout", true), npc("Military_Trooper", true),
+		npc("Military_Exo", true), npc("Researcher_Scientist", true),
 	} },
 }
 

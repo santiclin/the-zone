@@ -13,7 +13,7 @@ local function draw(body:Frame,c:Types.Ctx)
 	if not c.compact then
 		local back=W.recess(body,O(0,0),O(side,height))
 		local face=W.image(back,"Face","",O(14,14),O(208,260))
-		Art.face(face,s.speaker)
+		Art.face(face,s.speaker,s.look)
 		W.image(back,"Glass",Art.glass,O(14,14),O(208,260)).ImageTransparency=.45
 		local name=W.strip(back,O(10,284),O(216,40))
 		W.label(name,s.npc,O(10,0),O(196,40),19,W.paper,W.head).TextXAlignment=Enum.TextXAlignment.Center
@@ -111,7 +111,7 @@ local function draw(body:Frame,c:Types.Ctx)
 	if c.compact then
 		local px=math.min(84,talkHigh*.62)
 		local face=W.image(talk,"Face","",O(10,10),O(px,px*1.25))
-		Art.face(face,s.speaker)
+		Art.face(face,s.speaker,s.look)
 		inset=px+22
 	end
 	local feed=c.scroll(talk,"Feed",O(inset,10),O(w-inset-10,talkHigh-20))

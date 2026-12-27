@@ -414,8 +414,8 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `Sell` | `traderId, uid, count` | `{ money = earned }` |
 | `Repair` | `traderId, uid` | `{ cost }` |
 | `Upgrade` | `traderId, uid, upgradeId` | `{ cost }`; что доступно и почём, приходит в `TraderView.upgrades` (uid → `{UpgradeOffer}`) |
-| `AcceptQuest` | `questId` | — |
-| `TurnInQuest` | `questId` | — |
+| `AcceptQuest` | `questId` | `QuestOutcome { text? }`: ответ собеседника на согласие |
+| `TurnInQuest` | `questId` | `QuestOutcome { text?, reward?, after? }`: благодарность, строка награды от лица игры, есть ли ещё работа |
 | `AbandonQuest` | `questId` | — (сюжетные квесты бросить нельзя) |
 
 Коды `err`: `INVALID_ARGS`, `NOT_FOUND`, `NOT_READY`, `DEAD`, `BUSY`, `RATE_LIMITED`, `OVERWEIGHT`, `NO_SPACE`, `NOT_ENOUGH_MONEY`, `OUT_OF_STOCK`, `NOT_EQUIPPABLE`, `EQUIPPED`, `NO_SLOT`, `TOO_FAR`, `HOSTILE`, `NOT_ACCEPTED`, `QUEST_UNAVAILABLE`, `QUEST_INCOMPLETE`, `LOCKED`, `INTERNAL`.
@@ -500,6 +500,8 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - У `Zone_NpcSpawn` и `Zone_MutantSpawn` атрибут `RespawnSeconds` больше не читается (у `Zone_LootContainer` работает). Убитые не возвращаются; пустое место занимают бойцы дошедшего отряда (`AIService.vacancies/settle`), кроме точек с `GuardPost`.
   - Погибший отряд мутантов сменяется после выброса, людей — через `Config.ALife.NewcomersAfter`, и никогда рядом с игроком. Цель `Kill`, для которой в Зоне не осталось живых, засчитывается (`QuestService.credit`). `QuestLogic.wants` заменён на `QuestLogic.quarry`.
   - `DialogOpen` приходит и для обычных людей: `giverId` — `NpcId` или `guest_<имя модели>`, заданий в нём нет. Подсказку ставит `SmallTalkService`, реплики — `Data/SmallTalk`. Людям без товара и заданий на карте хватает тега `Zone_Actor`.
+- **v7, рассказы о заданиях (2026-12-27)**: новых remotes нет, `ProfileVersion` не менялась. `AcceptQuest` и `TurnInQuest` возвращают `QuestOutcome`. В `TraderView` и `DialogView` добавлено `questActive: {QuestView}` (взятое здесь и не сделанное); у `questOffers` и `questActive` есть `brief: QuestBrief { about, where, why, danger }`. Тексты — `Data/Briefs.luau`, каждая реплика озвучена (`tests/briefs.spec.luau`). Уведомления «Награда: …» больше нет: её показывает разговор. Отслеживаемое задание хранит только клиент. Новое задание `side_x18_journal`, регионы `lab_x18`, `lab_x10`.
+  - `Zone_NpcSpawn` и `Zone_MutantSpawn`: необязательный атрибут `WakeAfter: string` (ObjectiveId). Точка пуста, пока игрок не выполнил этот шаг `Interact`.
 - **v7, добыча и свои враги (2026-12-27)**: remotes и `ProfileVersion` не менялись. `QuestLogic.wants(log, getDef, kind, keys, countOf?)`: для `Kill` считается и цель `Collect` с `source`, пока предметов не хватает. Необязательное поле `Archetype.npcDamage`: доля урона от других NPC (у `mut_behemoth` 0.1). `Combat.remaining`: остаток здоровья NPC меньше 1 — смерть.
 - **v7, сдача другому человеку (2026-12-26)**: remotes и `ProfileVersion` не менялись. Необязательное поле `QuestDef.receiver`: id того, кто принимает задание, если это не `giver`. У готового задания `QuestView.giver`, `giverName` и `back` указывают на него. Название места меняется, только когда игрок отошёл от прежнего на 8 studs. Ночная стая не выходит, пока за игроком гонятся (`AIService.hunted`).
 - **v7, «Радар», «Затон», «Свалка», «Тёмная долина» (2026-12-26)**: remotes и `ProfileVersion` не менялись. Торговец `trader_skadovsk`, задания `side_zaton_*`, `side_radar_*`, `side_scrap_hot`, `side_valley_ledger`, регион `dark_valley`, таблицы `scrap_hill` и `valley_boss`. `QuestLogic.did(log, defs, kind, target)` отвечает, выполнен ли шаг; по нему `AnomalyService` раз в секунду гасит поля с `QuietAfter`, поэтому после загрузки сохранения они тоже погашены.
@@ -552,6 +554,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 | Огонь / прицел / перезарядка | ЛКМ / ПКМ / R | R2 / L2 / X |
 | Оружие | 1, 2, 3 | D-Pad ←, →, R3 |
 | Болт / граната | T / G | нет свободных кнопок |
+| Раскрыть мини-карту | N | нет (на телефоне касание) |
 
 - `ThrowItem` получает `Camera.CFrame.LookVector`; подъём дуги добавляет сервер.
 - Полоса «Сверчок» показывает `ZoneArtifactSignal`, писк учащается с 1.4 до 0.15 с.

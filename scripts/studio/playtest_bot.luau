@@ -36,7 +36,7 @@ function Bot.serve()
 		if a:IsDescendantOf(workspace) then
 			local at=if a:IsA("Model") then a:GetPivot() elseif a:IsA("Attachment") then a.WorldCFrame else a.CFrame
 			local r=(a:GetAttribute("Radius") or 10)*2+3
-			volume(CFrame.new(at.Position),Vector3.new(r,16,r),"Anomaly")
+			volume(CFrame.new(at.Position),Vector3.new(r,16,r),if a:GetAttribute("AnomalyType")=="Psi" then "Psi" else "Anomaly")
 		end
 	end
 	for _,z in CS:GetTagged("Zone_RadiationZone") do
@@ -54,7 +54,7 @@ function Bot.serve()
 		for try,radius in {2,1.5,1,1.5} do
 			path=game:GetService("PathfindingService"):CreatePath({
 				AgentRadius=radius,AgentHeight=5,AgentCanJump=true,WaypointSpacing=6,
-				Costs={Anomaly=if try==4 then 30 else math.huge,Rad=3,Water=4,Wall=math.huge},
+				Costs={Anomaly=if try==4 then 30 else math.huge,Psi=10,Rad=3,Water=4,Wall=math.huge},
 			})
 			ok,err=pcall(path.ComputeAsync,path,from,to)
 			if ok and path.Status==Enum.PathStatus.Success then break end
@@ -162,7 +162,7 @@ function Bot.start()
 		say("  · "..n.text)
 	end)
 	Remotes.event("DamageTaken").OnClientEvent:Connect(function(amount,kind)
-		Bot.hitAt=os.clock()
+		if kind~="Fire" and kind~="Psi" and kind~="Electric" and kind~="Gravity" then Bot.hitAt=os.clock() end -- от аномалии не прячутся
 		Bot.stat.damage[kind]=(Bot.stat.damage[kind] or 0)+amount
 		Bot.hurtAt=os.clock()
 	end)
@@ -829,7 +829,7 @@ Bot.givers={
 	velts={kind="Trade",pos=V(-365,9,-71),away=V(-345,9,-60)},
 	somov={kind="Trade",pos=V(-490,26,-590),away=V(-470,25,-570)},
 	nika={kind="Talk",pos=V(-34,14,-55),away=V(-20,15,-40)},
-	matvey={kind="Trade",pos=V(113,17,-667),away=V(125,17,-650)},
+	matvey={kind="Trade",pos=V(113,17,-667),away=V(135,17,-645)},
 }
 local keep={ammo_9x18=true,ammo_12g=true,ammo_545=true,med_kit=true,med_kit_army=true,med_bandage=true,food_bread=true,
 	food_canned=true,drink_water=true,med_antirad=true,tool_bolt=true,grenade_burr=true,helmet_gasmask=true}
@@ -998,12 +998,13 @@ table.insert(Bot.story,{id="story_09_depth",giver=G.velts,work=function()
 	end
 end})
 -- Задание в подземелье: войти порталом, взять предмет, обыскать рядом, выйти
-local function under(id:string,way:Vector3,back:Vector3,thing:Vector3)
+local function under(id:string,way:Vector3,back:Vector3,thing:Vector3,via:Vector3?)
 	return function()
 		for _=1,4 do
 			if Bot.ready(id) then return end
 			Bot.alive()
 			Bot.care(true)
+			if via and Bot.go(via,6)~=true then Bot.alive() Bot.recover() continue end -- обход аномалий, который видит человек
 			if portal(way) then
 				Bot.recover() -- рюкзак мог остаться внизу
 				Bot.care(true)
@@ -1011,6 +1012,7 @@ local function under(id:string,way:Vector3,back:Vector3,thing:Vector3)
 				if Bot.ready(id) then
 					Bot.loot(40,true)
 					portal(back)
+					if via then Bot.go(via,6) end
 					return
 				end
 			end
@@ -1043,7 +1045,7 @@ Bot.side={
 	{id="side_node_beta",giver=G.velts,shop=lab,work=under("side_node_beta",V(-428,9,-138),V(-380,-88,-74),V(-380,-86,-148))},
 	{id="side_lab_samples",giver=G.velts,shop=lab,work=function() Bot.hunt("side_lab_samples",{V(-505,8,-55),V(-520,9,20),V(-410,9,20)},4) end},
 	{id="side_node_gamma",giver=G.velts,shop=lab,work=under("side_node_gamma",V(-195,16,-802),V(-140,-88,-754),V(-140,-84,-860))},
-	{id="side_reactor_heart",giver=G.matvey,shop=tavern,work=under("side_reactor_heart",V(0,29,-1392),V(0,-93,-1372),V(0,-92,-1432))},
+	{id="side_reactor_heart",giver=G.matvey,shop=tavern,work=under("side_reactor_heart",V(0,29,-1392),V(0,-93,-1372),V(0,-92,-1432),V(62,29,-1386))},
 }
 local function finale(id:string,giver)
 	return {id=id,giver=giver,work=function()

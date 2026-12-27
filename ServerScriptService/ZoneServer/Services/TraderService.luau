@@ -228,6 +228,7 @@ local function chatView(s: Session, id: string, chat: PlayerService.Chat): Types
 		giverId = id,
 		name = chat.name,
 		faction = chat.faction,
+		look = chat.look,
 		greeting = text,
 		choices = choices,
 		questOffers = {},

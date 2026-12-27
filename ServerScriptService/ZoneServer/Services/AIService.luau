@@ -490,7 +490,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	model:SetAttribute("NpcId", id)
-	model:SetAttribute("Look", look)
+	model:SetAttribute("Look", look or a.model)
 	model:SetAttribute("Archetype", a.id)
 	model:SetAttribute("Faction", faction)
 	model:SetAttribute(
@@ -2689,6 +2689,25 @@ function AIService.population(match: Match): number
 end
 
 -- Живых и мест на всех точках карты.
+-- Отладка: вид вымер, живых нет ни рядом, ни на спящих точках.
+function AIService.cull(match: Match): number
+	local n = 0
+	for _, sp in spawners do
+		if match(sp.archetype.id, sp.faction) then
+			n += #sp.pending + sp.reserve
+			table.clear(sp.pending)
+			sp.reserve = 0
+		end
+	end
+	for _, npc in table.clone(npcs) do
+		if npc.alive and npc.bout == nil and match(npc.archetype.id, npc.faction) then
+			AIService.damage(npc, 1e6, "Bleeding", nil, nil, nil)
+			n += 1
+		end
+	end
+	return n
+end
+
 function AIService.census(): (number, number)
 	local alive, places = 0, 0
 	for _, sp in spawners do

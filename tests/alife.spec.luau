@@ -274,6 +274,22 @@ return function(H)
 			expect(sq.size).toBe(sq.def.size)
 		end)
 
+		it("beasts for a quest come from next door when the player waits at their den", function()
+			local world = new()
+			only(world, { "tuskers_a" })
+			local sq = world.squads.tuskers_a
+			ALife.lose(sq, 99)
+			local cond = { hour = 12, emission = "Calm", wanted = { mut_tusker = true }, avoid = { swamps = true } }
+			ALife.step(world, Config.ALife.NewcomersWanted + 1, cond)
+			ALife.step(world, 1, cond)
+			expect(sq.size).toBe(sq.def.size)
+			expect(sq.region).toBe("railway_station")
+			ALife.lose(sq, 99)
+			cond.wanted = {} :: any
+			ALife.step(world, 6000, cond)
+			expect(sq.size).toBe(0)
+		end)
+
 		it("people keep one walking, beasts may all settle", function()
 			local world = new()
 			local people, beasts = world.squads.scavengers_a, world.squads.gnawers_a

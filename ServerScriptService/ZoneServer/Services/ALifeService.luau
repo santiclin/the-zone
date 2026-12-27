@@ -512,7 +512,7 @@ end
 local function crowded(w: ALife.World): { [string]: boolean }
 	local out: { [string]: boolean } = {}
 	for id, r in w.graph do
-		if nearestPlayer(Vector3.new(r.x, r.y, r.z)) < Config.AI.WakeRange then
+		if nearestPlayer(Vector3.new(r.x, r.y, r.z)) < C.NewcomersDistance then
 			out[id] = true
 		end
 	end
@@ -789,6 +789,23 @@ function ALifeService.place(id: string, region: string, finds: number, supplies:
 	sq.state, sq.timer = "Patrol", C.StayMax
 	sq.finds, sq.supplies = finds, supplies
 	return true
+end
+
+-- Отладка: истребить вид целиком, вместе с отрядами в пути.
+function ALifeService.cull(target: string): number
+	local w = world
+	if w == nil then
+		return 0
+	end
+	local match = matcher(target)
+	local n = AIService.cull(match)
+	for _, sq in w.squads do
+		if not sq.online and match(sq.def.archetype, sq.def.faction) then
+			n += sq.size
+			sq.size = 0
+		end
+	end
+	return n
 end
 
 local function warSnapshot(): Types.WarSnapshot

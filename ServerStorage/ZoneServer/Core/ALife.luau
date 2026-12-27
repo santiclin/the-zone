@@ -292,6 +292,24 @@ local function stay(world: World, sq: Squad, cond: Conditions)
 	sq.progress = 0
 end
 
+-- Где появится замена: дома, а если там игрок и звери нужны ему для задания, то в соседнем месте.
+local function comeback(world: World, sq: Squad, cond: Conditions, needed: boolean): string?
+	local avoid = cond.avoid or {}
+	local home = sq.def.home
+	if not avoid[home] then
+		return home
+	end
+	local r = world.graph[home]
+	if needed and r then
+		for _, id in r.links do
+			if world.graph[id] and not avoid[id] and ALife.canEnter(world, sq, id) then
+				return id
+			end
+		end
+	end
+	return nil
+end
+
 local function advance(world: World, sq: Squad, dt: number, cond: Conditions, events: { Event })
 	if sq.size <= 0 then
 		sq.state = "Dead"
@@ -305,9 +323,10 @@ local function advance(world: World, sq: Squad, dt: number, cond: Conditions, ev
 		elseif needed or not isMutant(sq) then
 			sq.timer = math.max(0, sq.timer - dt)
 		end
-		if sq.timer <= 0 and not (cond.avoid and cond.avoid[sq.def.home]) then
+		local at = if sq.timer <= 0 then comeback(world, sq, cond, needed) else nil
+		if at then
 			sq.size = sq.def.size
-			sq.region = sq.def.home
+			sq.region = at
 			sq.supplies = 1
 			sq.finds = 0
 			stay(world, sq, cond)

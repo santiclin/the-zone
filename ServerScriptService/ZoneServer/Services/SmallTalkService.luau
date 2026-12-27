@@ -48,6 +48,7 @@ local function open(player: Player, npc: AIService.Npc)
 	TraderService.chat(player, npc.id, {
 		name = npc.name,
 		faction = npc.faction,
+		look = Markers.str(npc.model, "Look"),
 		tree = SmallTalk.build(npc.faction, npc.name, context(at, npc.name, npc.state == "Rest")),
 		where = function()
 			return if AIService.sociable(npc, s) then npc.root.Position else nil
@@ -113,6 +114,7 @@ local function registerGuest(inst: Instance)
 		TraderService.chat(player, "guest_" .. inst.Name, {
 			name = name,
 			faction = faction,
+			look = Markers.str(inst, "Look"),
 			-- имя у гостей общее, характер берётся по модели
 			tree = SmallTalk.build(faction, inst.Name, context(at, inst.Name, false)),
 			where = function()

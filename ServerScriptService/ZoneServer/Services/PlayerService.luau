@@ -33,6 +33,7 @@ export type Interaction = {
 export type Chat = {
 	name: string,
 	faction: string,
+	look: string?, -- имя модели: по нему клиент берёт портрет
 	tree: Dialog.Tree,
 	where: () -> Vector3?, -- nil: говорить больше не может
 }

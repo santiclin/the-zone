@@ -535,6 +535,9 @@ local function command(player: Player, text: string)
 			end
 		end
 		print(("[Zone] толпа: добавлено %d, всего NPC %d"):format(made, AIService.count()))
+	elseif cmd == "/cull" then
+		-- /cull mut_tusker или /cull faction:Mutants
+		print(("[Zone] истреблено %d"):format(require(Services.ALifeService).cull(args[2] or "")))
 	elseif cmd == "/npc" then
 		-- ряд одинаковых NPC перед игроком: посмотреть стойку, оружие, бой
 		local AIService = require(Services.AIService)
@@ -561,7 +564,7 @@ local function command(player: Player, text: string)
 		PlayerService.notify(
 			player,
 			"Info",
-			"/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id, /crowd n, /npc id n, /load",
+			"/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id, /crowd n, /npc id n, /cull id, /load",
 			10
 		)
 	end

@@ -67,6 +67,10 @@
 | `71146000372242` | Firelake, «Dirge for the Planet»: **чужая запись, защищена авторским правом, лицензии у проекта нет**. Файл дал владелец, загружен 27.12 по его просьбе; срезаны последние 0.3 с с посторонним звуком. Перед публикацией места нужно разрешение правообладателя |
 | `123981147662981` | густые кроны сосен, берёз и тополей (27.12.2026), сделаны для проекта: `scripts/blender/vegetation.py`, файл `veg_crowns`; ставит `scripts/studio/dense_trees.luau` |
 
+### Иконка и обложка игры (27.12.2026)
+
+`art/promo/icon.png` (512×512) и `art/promo/thumbnail.png` (1920×1080), в Roblox не загружены. Рендер `scripts/blender/promo.py`: капюшон, противогаз и АК-74 — модели проекта, задник — кадры своей игры. Надпись `scripts/ui/promo_title.py`, шрифт Oswald (OFL).
+
 ### Шаги, небо, частицы, лагерь (26.12.2026)
 
 Сделано для проекта, кроме шагов. Шаги — живые записи **NOX SOUND, «Footsteps – Essentials»** из набора Essentials Series, лицензия **CC0** (указана на странице и в README архива): https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound. Исходники лежат в `art/audio/src/nox_footsteps` (в git не входят).

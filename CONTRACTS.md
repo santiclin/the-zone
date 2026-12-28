@@ -303,6 +303,11 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
   - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
+- **2026-12-28, база, завод, дороги** (у всех впереди `world_kit.luau`, у `military_base`, `plant` и `skadovsk` ещё `lab_kit.luau`):
+  - id контейнеров, спавнов, торговцев, порталов и заданий прежние, координаты новые. `Region_MilitaryBase` расширен.
+  - `plant.luau` → `AbandonedFactory.Architecture.Plant`; `military_base.luau` → `MilitaryBase.Architecture.Base`; `roads.luau` → `ZoneWorld.RoadsAndSignage.Highways`.
+  - Порядок: `crossroads`, `plant`, `military_base`, `roadside`, `pripyat_gate`, затем `roads`. Первые возвращают рельеф к своим снимкам (`PlantBefore`, `BaseBefore`, `ZatonBefore` в `ZoneWorldAssets`), поэтому после любого из них `roads.luau` запускается заново.
+  - Прежние постройки лежат в `ZoneWorldAssets.Retired`.
 - **2026-12-28, «Перекрёсток»** (`scripts/studio/crossroads.luau`, впереди `world_kit.luau` и `lab_kit.luau`, затем `seat.luau`): `CrossroadsHub.Architecture.Factory` и `GameplayHooks.Factory`. Новое укрытие `shelter_hub_hall`; `NpcSpawn_CrossroadsGuards` перенесён к южным воротам (131, −584). Таверна, арена, `SafeZone`, `PlayerSpawn` и костёр на своих местах. `Crossroads_Compound` лежит в `ServerStorage.ZoneWorldAssets.Retired`, исходный рельеф — в `ZoneWorldAssets.HubBefore`: не удалять.
 - **2026-12-28, автопарк и посадка предметов**: планировка `motor_pool.luau` изменена, id спавнов, контейнеров и заданий прежние, координаты новые. `scripts/studio/seat.luau` сажает на опору деревья, кусты, костры, мелочи и предметы заданий; запускать после любой правки карты.
 - **2026-12-27, дорога смерти** (`scripts/studio/death_road.luau`): `ReplicatedStorage/Zone/WorldAssets/Road` — `Truck` (детали с атрибутом `Hub` у колёс и дворников, люди `Driver`, `Body1..3`, `Marked`), `Segment` (160 stud), `Trees`, `Posts`. Тегов нет, на карте ничего не стоит: сцену собирает и убирает клиент (`Client/RoadScene`).

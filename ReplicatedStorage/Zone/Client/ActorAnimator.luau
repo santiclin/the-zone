@@ -13,7 +13,8 @@ local SeatPose = require(script.Parent.SeatPose)
 local DeskPose = require(script.Parent.DeskPose)
 local Steps = require(script.Parent.StepController)
 
-type Set = { idle: string, walk: string, run: string, ready: string?, creep: string? } -- ready и creep: стойка и шаг со вскинутым оружием
+-- creep и dash: шаг и бег со вскинутым оружием, left и right: бег боком, lower: от прицела до опущенного ствола
+type Set = { idle: string, walk: string, run: string, creep: string?, dash: string?, left: string?, right: string?, lower: string? }
 -- Удар: играется от from до stop, в момент hit рука достаёт до цели. Скорость подбирается под замах сервера.
 -- start и finish — какой кусок снятого клипа лежит в MotionData.
 type Blow = { clip: string, start: number, finish: number, from: number, hit: number, stop: number }
@@ -57,6 +58,8 @@ type Actor = {
 	heading: number, -- направление движения относительно взгляда
 	hips: number, -- поворот таза при ходьбе боком
 	hipsRate: number,
+	side: number, -- 1: бежит боком, ноги из клипа бега боком
+	sideRate: number,
 	backward: boolean,
 	yaw: number, -- видимый поворот тела: догоняет настоящий
 	yawRate: number,
@@ -86,9 +89,9 @@ local RANGE = 260
 local LOOK_RANGE = 15 -- ближе этого люди провожают игрока взглядом
 
 local SETS: { [string]: Set } = {
-	Armed = { idle = "idle", walk = "armedWalk", run = "run", ready = "stance", creep = "combatWalk" },
-	Sidearm = { idle = "idle", walk = "calmWalk", run = "run", ready = "stance", creep = "combatWalk" },
-	Calm = { idle = "idle", walk = "calmWalk", run = "run" },
+	Armed = { idle = "mxIdle", walk = "mxWalk", run = "mxRun", creep = "mxCreep", dash = "mxCombatRun", left = "mxRunLeft", right = "mxRunRight", lower = "mxLower" },
+	Sidearm = { idle = "idle", walk = "mxWalk", run = "mxCalmRun", creep = "mxCreep", dash = "mxCombatRun", left = "mxRunLeft", right = "mxRunRight", lower = "mxLower" },
+	Calm = { idle = "idle", walk = "mxWalk", run = "mxCalmRun" },
 	Shamble = { idle = "shambleIdle", walk = "shambleWalk", run = "shambleRun" },
 	Hunter = { idle = "hunterIdle", walk = "hunterWalk", run = "hunterRun" },
 }
@@ -255,7 +258,7 @@ end
 local FLAT = Vector3.new(1, 0, 1)
 local JOG = 7.5 -- быстрее этого бегут: ствол опущен, шаги тяжёлые
 
-local STEP_POSE = Motion.pose() -- черновик шага, общий для всех
+local STEP_POSE, SIDE_POSE = Motion.pose(), Motion.pose() -- черновики шага, общие для всех
 local function blend(pose: Motion.Pose, other: Motion.Pose, weight: number)
 	pose.hip = pose.hip:Lerp(other.hip, weight)
 	for i = 1, 11 do
@@ -347,7 +350,17 @@ local function start()
 		if creep then
 			walkSpeed += (creep.speed * leg - walkSpeed) * alert
 		end
-		local share, rate, stride = Motion.gait(speed, walkSpeed, run.speed * leg, walk.length, run.length)
+		local dash = if set.dash then Motion.clip(set.dash) else nil
+		local runSpeed, runLength = run.speed, run.length
+		if dash then
+			runSpeed += (dash.speed - runSpeed) * alert
+			runLength += (dash.length - runLength) * alert
+		end
+		-- боком ноги целиком из своего клипа, поэтому и длина шага считается по нему
+		local side = math.clamp(actor.side, 0, 1)
+		local walkLength = walk.length + (runLength - walk.length) * side
+		walkSpeed += (runSpeed * leg - walkSpeed) * side
+		local share, rate, stride = Motion.gait(speed, walkSpeed, runSpeed * leg, walkLength, runLength)
 		-- боком и спиной шагают чаще и короче
 		local short = 1 - 0.35 * math.min(math.abs(actor.hips), 1) - (if actor.backward then 0.12 else 0)
 		rate /= short
@@ -366,14 +379,18 @@ local function start()
 		if speed < 0.6 then
 			turn = 0
 		end
+		-- вбок с оружием: таз смотрит вперёд, ноги шагают в сторону
+		local aside = if set.left then Motion.smooth(math.abs(math.sin(actor.heading)), 0.72, 0.95) * Motion.smooth(speed, 1.5, 3) else 0
+		actor.side, actor.sideRate = Motion.damp(actor.side, actor.sideRate, aside, 0.18, dt)
+		turn *= 1 - side
 		-- на бегу вперёд таз не выворачивается
 		actor.hips, actor.hipsRate = Motion.damp(actor.hips, actor.hipsRate, turn, 0.2, dt)
 
 		local idleClip = Motion.clip(set.idle)
 		Motion.mix(pose, idleClip, actor.clock / idleClip.length, 1)
-		if set.ready and alert > 0 then
-			local ready = Motion.clip(set.ready)
-			Motion.mix(pose, ready, actor.clock / ready.length * 0.3, alert)
+		if set.lower and alert > 0 then
+			-- вскидывает и опускает одним движением: клип прокручивается вслед за оружием
+			Motion.mix(pose, Motion.clip(set.lower), 1 - alert, Motion.smooth(alert, 0, 0.35))
 		end
 		if going > 0.001 then
 			-- сначала собрать шаг целиком, потом подмешать к стойке: иначе стопы скользят
@@ -383,11 +400,26 @@ local function start()
 				Motion.mix(step, creep, actor.phase, alert)
 			end
 			if share > 0 then
-				Motion.mix(step, run, actor.phase, share)
+				Motion.mix(step, run, actor.phase, share * (1 - (if dash then alert else 0)))
+				if dash and alert > 0 then
+					Motion.mix(step, dash, actor.phase, share * alert)
+				end
 			end
 			-- ширина шага — от таза, длина — вдоль движения: опорная стопа не едет по земле
 			local spin = CFrame.Angles(0, actor.hips, 0)
 			local along = if speed > 0.3 then actor.velocity / speed else Vector3.zero
+			for i = 1, 2 do
+				step.ankle[i] = Motion.tread(step.ankle[i], walk.way, along, stride, spin)
+			end
+			local sideways = if actor.heading > 0 then set.left else set.right
+			if side > 0.01 and sideways then
+				local clip, other = Motion.clip(sideways), SIDE_POSE
+				Motion.mix(other, clip, actor.phase, 1)
+				for i = 1, 2 do
+					other.ankle[i] = Motion.tread(other.ankle[i], clip.way, along, stride, CFrame.identity)
+				end
+				blend(step, other, side)
+			end
 			for i = 1, 2 do
 				local at = step.ankle[i]
 				-- стопа поднялась и снова пошла вниз до конца: шаг слышен
@@ -401,8 +433,6 @@ local function start()
 					end
 				end
 				actor.sole[i] = math.min(actor.sole[i] + 0.0004, at.Y)
-				local wide = spin * Vector3.new(at.X, 0, 0)
-				step.ankle[i] = wide + along * (-at.Z * stride) + Vector3.new(0, at.Y * (0.55 + 0.45 * math.min(stride, 1.2)), 0)
 			end
 			blend(pose, step, going)
 		end
@@ -440,9 +470,9 @@ local function start()
 
 		-- наклон: при разгоне вперёд, при торможении назад, в повороте внутрь
 		local lean = math.clamp(-actor.push.Z * 0.0055, -0.13, 0.15)
-		local side = math.clamp(actor.push.X * 0.004, -0.1, 0.1)
+		local tilt = math.clamp(actor.push.X * 0.004, -0.1, 0.1)
 		local bank = math.clamp(actor.yawRate * speed * 0.009, -0.16, 0.16)
-		o.base = CFrame.Angles(0, lag, 0) * CFrame.Angles(-lean, 0, bank - side)
+		o.base = CFrame.Angles(0, lag, 0) * CFrame.Angles(-lean, 0, bank - tilt)
 		o.floor = actor.floor - root.Position.Y
 		-- корень на склоне не наклоняется, поэтому высоты пола достаточно
 
@@ -709,6 +739,8 @@ local function start()
 				heading = 0,
 				hips = 0,
 				hipsRate = 0,
+				side = 0,
+				sideRate = 0,
 				backward = false,
 				yaw = select(2, root.CFrame:ToOrientation()),
 				yawRate = 0,

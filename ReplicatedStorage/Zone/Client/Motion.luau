@@ -2,6 +2,7 @@
 --!native
 -- Позы из снятых движений (MotionData). Поза хранится в долях длины ноги, поэтому подходит телу любого роста.
 local Data = require(script.Parent.MotionData)
+local Mixamo = require(script.Parent.MixamoData)
 
 -- rot: 1 таз, 2 поясница, 3 шея, 4–6 левая рука (плечо, локоть, кисть), 7–9 правая, 10–11 стопы
 -- Таз, стопы и колени — в осях корня, остальное — повороты суставов.
@@ -11,13 +12,14 @@ export type Clip = {
 	length: number, -- секунд
 	speed: number, -- длин ноги в секунду, на которых шаг не скользит
 	loop: boolean,
+	way: Vector3, -- куда идёт человек в осях корня
 	frames: { Pose },
 }
 
 local Motion = {}
 local SIZE = 59
 
-local function decode(raw: Data.Raw, loop: boolean): Clip
+local function decode(raw: Data.Raw, loop: boolean, way: Vector3): Clip
 	local at = 0
 	local function num(): number
 		at += 3
@@ -44,14 +46,19 @@ local function decode(raw: Data.Raw, loop: boolean): Clip
 		frames[k] = { hip = hip, rot = r, ankle = { a1, a2 }, knee = { k1, k2 } }
 	end
 	assert(at == raw.n * SIZE * 3, "MotionData")
-	return { n = raw.n, length = raw.length, speed = raw.speed, loop = loop, frames = frames }
+	return { n = raw.n, length = raw.length, speed = raw.speed, loop = loop, way = way, frames = frames }
 end
 
 local clips: { [string]: Clip } = {}
 function Motion.clip(name: string): Clip
 	local found = clips[name]
 	if not found then
-		found = decode(Data[name], name:sub(1, 4) ~= "blow")
+		local new = Mixamo[name]
+		if new then
+			found = decode({ n = new.n, length = new.length, speed = new.speed, data = new.data }, name ~= "mxLower", new.way)
+		else
+			found = decode(Data[name], name:sub(1, 4) ~= "blow", -Vector3.zAxis)
+		end
 		clips[name] = found
 	end
 	return found
@@ -99,6 +106,13 @@ function Motion.mix(pose: Pose, clip: Clip, phase: number, weight: number)
 		pose.ankle[i] = pose.ankle[i]:Lerp(a.ankle[i]:Lerp(b.ankle[i], t), weight)
 		pose.knee[i] = pose.knee[i]:Lerp(a.knee[i]:Lerp(b.knee[i], t), weight)
 	end
+end
+
+-- Где стоит стопа шага: ширина от таза (spin), длина вдоль настоящего движения along, поэтому опорная стопа не едет.
+function Motion.tread(at: Vector3, way: Vector3, along: Vector3, stride: number, spin: CFrame): Vector3
+	local flat = Vector3.new(at.X, 0, at.Z)
+	local ahead = flat:Dot(way)
+	return spin * (flat - way * ahead) + along * (ahead * stride) + Vector3.new(0, at.Y * (0.55 + 0.45 * math.min(stride, 1.2)), 0)
 end
 
 -- Плавно довести значение до цели примерно за time секунд, без рывка в начале и в конце.

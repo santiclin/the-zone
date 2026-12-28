@@ -3,6 +3,7 @@
 
 export type Condition = {
 	done: string?, -- задание выполнено
+	also: string?, -- и это тоже выполнено
 	undone: string?, -- задание ещё не выполнено
 	active: string?, -- задание взято
 	untouched: string?, -- задание ещё не брали
@@ -26,6 +27,9 @@ local function allowed(when: Condition?, log: Log): boolean
 		return true
 	end
 	if when.done and not log.completed[when.done] then
+		return false
+	end
+	if when.also and not log.completed[when.also] then
 		return false
 	end
 	if when.undone and log.completed[when.undone] then

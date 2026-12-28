@@ -31,8 +31,11 @@ return function(H)
 		"story_03_first_artifact",
 		"story_04_the_storm",
 		"story_05_signal",
+		"main_convoy",
 		"story_06_dispatch_log",
 		"story_07_forest_beacon",
+		"main_struck",
+		"side_kolos_pioneer",
 		"story_08_decoder",
 		"story_09_depth",
 	}
@@ -62,6 +65,99 @@ return function(H)
 				end
 			end)
 		end
+
+		it("the main line is numbered in the order it is played", function()
+			for i, id in TRUNK do
+				expect(Quests.step(id)).toBe(i)
+			end
+			for _, path in PATHS do
+				expect(Quests.step(path[1])).toBe(#TRUNK + 1)
+				expect(Quests.step(path[2])).toBe(#TRUNK + 2)
+			end
+			expect(Quests.step("side_scout_pda")).toBe(nil)
+		end)
+
+		it("a save from the middle of the story keeps its place when quests are inserted before it", function()
+			local function load(completed, active)
+				local raw = { completed = {}, active = {} }
+				for _, id in completed do
+					raw.completed[id] = 1
+				end
+				for _, id in active or {} do
+					raw.active[id] = { progress = {}, acceptedAt = 0 }
+				end
+				return QL.sanitize(raw, Quests.get)
+			end
+			local early = { "story_01_first_steps", "wolf_motor_pool", "story_02_depot", "story_03_first_artifact" }
+			-- до вставленных заданий ничего не засчитано, даже если бывшее поручение уже сделано
+			local log = load({ early[1], early[2], early[3], "side_kolos_pioneer" })
+			expect(log.completed.main_struck).toBe(nil)
+			expect(log.completed.main_convoy).toBe(nil)
+			-- взятое задание остаётся взятым, пропущенное перед ним засчитано
+			log = load(
+				{ early[1], early[2], early[3], early[4], "story_04_the_storm", "story_05_signal" },
+				{ "story_06_dispatch_log" }
+			)
+			expect(log.completed.main_convoy).toBe(1)
+			expect(log.completed.main_struck).toBe(nil)
+			expect(log.active.story_06_dispatch_log ~= nil).toBe(true)
+			-- маяк сдан, к Вельцу ещё не ходил: дальше идёт новая глава
+			log = load({ "story_06_dispatch_log", "story_07_forest_beacon" })
+			expect((QL.isAvailable(log, Quests.get("main_struck"), {}))).toBe(true)
+			expect((QL.isAvailable(log, Quests.get("story_08_decoder"), {}))).toBe(false)
+			-- прошёл дальше: ничего не возвращается
+			log = load({ "story_06_dispatch_log", "story_07_forest_beacon", "story_08_decoder" }, { "story_09_depth" })
+			expect(log.completed.main_struck).toBe(1)
+			expect(log.completed.side_kolos_pioneer).toBe(1)
+			expect((QL.isAvailable(log, Quests.get("main_struck"), {}))).toBe(false)
+			-- проходящий новую игру ничего не получает даром
+			log = load(
+				{ early[1], early[2], early[3], early[4], "story_04_the_storm", "story_05_signal" },
+				{ "main_convoy" }
+			)
+			expect(log.completed.main_convoy).toBe(nil)
+		end)
+
+		it("an objective in order waits for the ones before it", function()
+			local log = QL.newLog()
+			local def = Quests.get("main_convoy")
+			log.completed.story_05_signal = 1
+			QL.accept(log, def, {}, 0)
+			QL.record(log, Quests.get, "Event", { "Clear:convoy_raid" })
+			expect(log.active.main_convoy.progress[3]).toBe(0)
+			QL.record(log, Quests.get, "Interact", { "take_convoy_recorder" })
+			QL.record(log, Quests.get, "Interact", { "find_staff_truck" })
+			QL.record(log, Quests.get, "Event", { "Clear:convoy_raid" })
+			expect(QL.isComplete(def, log.active.main_convoy, plenty)).toBe(true)
+		end)
+
+		it("general reputation counts deeds, not factions", function()
+			local Karma = H.module("ServerStorage.ZoneServer.Core.Karma")
+			local Deeds = H.module("ServerStorage.ZoneServer.Data.Deeds")
+			local main, all = 0, 0
+			for id, value in Deeds do
+				local q = Quests.get(id)
+				if q == nil then
+					error("deed without quest: " .. id)
+				end
+				all += value
+				main += if q.story then value else 0
+			end
+			expect(main < Karma.Excellent).toBe(true)
+			expect(all > Karma.Excellent).toBe(true)
+			expect(Karma.name(0)).toBe("нейтрально")
+			expect(Karma.name(Karma.Excellent)).toBe("отлично")
+			expect(Karma.name(Karma.Terrible)).toBe("ужасно")
+			expect(Karma.kill("Hostile")).toBe(0)
+			expect(Karma.kill("Neutral") < 0).toBe(true)
+			-- старое сохранение получает её за сделанное, новое хранит своё число
+			local p = Profile.new(0)
+			p.karma = nil
+			p.quests.completed.side_works_aid = 1
+			expect(Profile.sanitize(p, Quests.get, 1).karma).toBe(Deeds.side_works_aid)
+			p.karma = -300
+			expect(Profile.sanitize(p, Quests.get, 1).karma).toBe(-300)
+		end)
 
 		it("accepting one side locks the rest before completion", function()
 			local log = QL.newLog()

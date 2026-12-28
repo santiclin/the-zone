@@ -82,16 +82,22 @@ return function(H)
 				end
 			end
 			for id, b in Briefs.all() do
+				if H.silent.quests[id] then
+					continue
+				end
 				local q = Quests.get(id)
 				for _, key in { "about", "where", "why", "danger", "yes" } do
 					voiced(q.giver, b[key])
 				end
 				voiced(q.receiver or q.giver, b.thanks)
-				if b.next then
+				if b.next and not H.silent.next[id] then
 					voiced(q.receiver or q.giver, b.next)
 				end
 			end
 			for who, m in Briefs.manners() do
+				if H.silent.people[who] then
+					continue
+				end
 				voiced(who, m.more)
 				voiced(who, m.wait)
 				voiced(who, m.none)

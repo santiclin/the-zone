@@ -254,4 +254,12 @@ function Harness.rng(seed: number): () -> number
 	end
 end
 
+-- Реплики, которые идут текстом, пока владелец не разрешит озвучку новых глав сюжета.
+-- people: собеседник целиком, quests: рассказ о задании, next: только «к кому идти дальше».
+Harness.silent = {
+	people = { giver_voronin = true, giver_lukash = true },
+	quests = { main_convoy = true, main_struck = true, side_kolos_pioneer = true },
+	next = { story_07_forest_beacon = true },
+}
+
 return Harness

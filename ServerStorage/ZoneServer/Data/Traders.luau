@@ -244,6 +244,18 @@ local givers: { [string]: GiverDef } = {
 		faction = "Drifters",
 		greeting = "Тихо. Говори, но от окна отойди.",
 	},
+	giver_voronin = {
+		id = "giver_voronin",
+		name = "Воронин",
+		faction = "Bulwark",
+		greeting = "Стой, где стоишь. Оружие вниз. Теперь говори.",
+	},
+	giver_lukash = {
+		id = "giver_lukash",
+		name = "Лукаш",
+		faction = "Freedom",
+		greeting = "Подсаживайся. Чужие у нас к вечеру тоже свои.",
+	},
 }
 
 -- Временные алиасы значений с карты (CONTRACTS §5.6).

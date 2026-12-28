@@ -176,6 +176,8 @@ export type QuestObjectiveDef = {
 	hint: string?, -- где искать и что делать, простыми словами
 	gives: string?, -- Interact: предмет, который остаётся у игрока (ключ)
 	source: string?, -- Collect: с кого это добывают (archetypeId), чтобы показать место на карте
+	inOrder: boolean?, -- засчитывается только после всех предыдущих целей
+	note: string?, -- Interact: что игрок при этом увидел или услышал
 }
 
 export type QuestReward = {
@@ -192,6 +194,7 @@ export type QuestDef = {
 	receiver: string?, -- кому сдавать, если не тому, кто дал
 	story: boolean,
 	requires: { string }?,
+	since: { string }?, -- задание вставлено в сюжет позже: у кого уже взято или сдано любое из этих, тому оно засчитано
 	excludes: { string }?, -- взятое или выполненное задание из списка закрывает это (развилка)
 	ending: string?, -- id концовки (Data/Endings), наступает при сдаче
 	minReputation: { faction: string, value: number }?,
@@ -231,6 +234,7 @@ export type ProfileData = {
 	inventory: Inventory,
 	quests: QuestLog,
 	reputation: { [string]: number },
+	karma: number, -- общая репутация по поступкам (Core/Karma)
 	respawnPoint: string?,
 	introSeen: boolean, -- вступление показано, игра начата
 	playTime: number,
@@ -328,7 +332,8 @@ export type QuestSnapshot = {
 }
 
 export type ReputationSnapshot = {
-	[string]: { value: number, attitude: "Hostile" | "Neutral" | "Friendly" },
+	-- ключ: id группировки или "Karma" (общая репутация, у неё есть и название)
+	[string]: { value: number, attitude: "Hostile" | "Neutral" | "Friendly", name: string? },
 }
 
 -- Точки, за которые воюют группировки. taker — кто занимает точку прямо сейчас.

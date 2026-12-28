@@ -60,9 +60,20 @@ return function(H)
 					error(who .. ": empty clip")
 				end
 			end
+			local waiting = {} -- «к кому идти» новых заданий повторяет текст из Briefs
+			for id, b in H.module("ServerStorage.ZoneServer.Data.Briefs").all() do
+				if b.next and (H.silent.quests[id] or H.silent.next[id]) then
+					waiting[b.next] = true
+				end
+			end
 			for npc, tree in Dialogs.all() do
+				if H.silent.people[npc] then
+					continue
+				end
 				for _, node in tree do
-					voiced(npc, node.text)
+					if not waiting[node.text] then
+						voiced(npc, node.text)
+					end
 				end
 				voiced(npc, (Traders.get(npc) or Traders.giver(npc)).greeting)
 			end
@@ -181,6 +192,19 @@ return function(H)
 			expect(Dialog.choose(tree, "north", 0, log())).toBe("root")
 			expect(Dialog.choose(tree, "root", index("depth"), log())).toBe(nil)
 			expect(Dialog.choose(tree, "root", 99, log())).toBe(nil)
+			-- «и это тоже выполнено»: Крот пошлёт к Вельцу сам, только если запись Стрелка уже найдена
+			local mole = Dialogs.get("giver_mole")
+			local function sends(l)
+				local _, list = Dialog.view(mole, "root", l)
+				for _, c in list do
+					if c.text == "Кому показать дело Стрелка?" then
+						return true
+					end
+				end
+				return false
+			end
+			expect(sends(log({ main_struck = true }))).toBe(false)
+			expect(sends(log({ main_struck = true, side_kolos_pioneer = true }))).toBe(true)
 			local _, choices = Dialog.view(tree, "north", log())
 			expect(choices[#choices].index).toBe(0)
 		end)

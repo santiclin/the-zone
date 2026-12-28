@@ -79,7 +79,7 @@ end
 -- Сюжет: session одна на прохождение, чтобы новая игра считалась заново.
 function Metrics.story(player: Player, session: string, chapter: number, name: string)
 	send(("story %d %s"):format(chapter, name), function()
-		AnalyticsService:LogFunnelStepEvent(player, "Story", session, chapter, name)
+		AnalyticsService:LogFunnelStepEvent(player, "MainLine", session, chapter, name)
 	end)
 end
 

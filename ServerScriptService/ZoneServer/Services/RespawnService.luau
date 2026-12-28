@@ -368,6 +368,17 @@ local function usePortal(player: Player, portal: Instance)
 	if s == nil then
 		return
 	end
+	-- дверь, которую открывает шаг задания: например, её замок ждёт тока
+	local step = Markers.str(portal, "RequiresObjective")
+	if step and not QuestService.did(s, step) then
+		PlayerService.notify(
+			player,
+			"Warning",
+			Markers.str(portal, "LockedText", "Закрыто") or "Закрыто",
+			6
+		)
+		return
+	end
 	local keyId = Markers.str(portal, "RequiresKeyId")
 	if keyId and not QuestService.hasKey(s, keyId) then
 		local def = Items.get(keyId)

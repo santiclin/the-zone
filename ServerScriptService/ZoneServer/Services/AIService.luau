@@ -2833,6 +2833,16 @@ function AIService.census(): (number, number)
 	return alive, places
 end
 
+-- Тяжело раненный убежал далеко от своей точки: место он больше не держит, гоняться за ним по карте не нужно.
+local function deserted(npc: Npc): boolean
+	local sp, limit = npc.spawner, npc.archetype.fleeHealth
+	local center = if sp then Markers.position(sp.marker) else nil
+	return center ~= nil
+		and limit ~= nil
+		and npc.health / npc.maxHealth <= limit
+		and (npc.root.Position - center).Magnitude > A.DesertRange
+end
+
 -- Сколько живых держит место (Garrison) и где их точки. nil: такого места на карте нет.
 function AIService.holders(garrison: string): (number?, { Vector3 })
 	local left: number? = nil
@@ -2840,6 +2850,11 @@ function AIService.holders(garrison: string): (number?, { Vector3 })
 	for _, sp in spawners do
 		if sp.garrison == garrison then
 			local n = living(sp)
+			for _, npc in npcs do
+				if n > 0 and npc.spawner == sp and npc.alive and deserted(npc) then
+					n -= 1
+				end
+			end
 			left = (left or 0) + n
 			local at = if n > 0 then Markers.position(sp.marker) else nil
 			if at then

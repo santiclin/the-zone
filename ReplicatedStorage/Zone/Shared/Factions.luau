@@ -40,6 +40,14 @@ local defs: { [string]: FactionDef } = {
 		startingReputation = 0,
 		tradable = true,
 	},
+	Freedom = {
+		id = "Freedom",
+		name = "Свобода",
+		description = "Вольный отряд Лукаша. Считают, что Зону нельзя запирать: её нужно узнать.",
+		color = Color3.fromRGB(96, 160, 84),
+		startingReputation = 0,
+		tradable = true,
+	},
 	Researchers = {
 		id = "Researchers",
 		name = "Исследователи",
@@ -76,20 +84,28 @@ local defs: { [string]: FactionDef } = {
 
 -- Отношения фракций между собой: -1 враги, 0 нейтралы, 1 союзники.
 local relations: { [string]: { [string]: number } } = {
-	Drifters = { Garrison = 0, Bulwark = 0, Researchers = 1, Scavengers = -1, Choir = -1, Mutants = -1 },
-	Garrison = { Drifters = 0, Bulwark = 0, Researchers = 0, Scavengers = -1, Choir = -1, Mutants = -1 },
-	Bulwark = { Drifters = 0, Garrison = 0, Researchers = 0, Scavengers = -1, Choir = -1, Mutants = -1 },
-	Researchers = { Drifters = 1, Garrison = 0, Bulwark = 0, Scavengers = -1, Choir = -1, Mutants = -1 },
-	Scavengers = { Drifters = -1, Garrison = -1, Bulwark = -1, Researchers = -1, Choir = -1, Mutants = -1 },
-	Choir = { Drifters = -1, Garrison = -1, Bulwark = -1, Researchers = -1, Scavengers = -1, Mutants = 0 },
-	Mutants = { Drifters = -1, Garrison = -1, Bulwark = -1, Researchers = -1, Scavengers = -1, Choir = 0 },
+	Drifters = { Garrison = 0, Bulwark = 0, Freedom = 0, Researchers = 1, Scavengers = -1, Choir = -1, Mutants = -1 },
+	Garrison = { Drifters = 0, Bulwark = 0, Freedom = -1, Researchers = 0, Scavengers = -1, Choir = -1, Mutants = -1 },
+	Bulwark = { Drifters = 0, Garrison = 0, Freedom = -1, Researchers = 0, Scavengers = -1, Choir = -1, Mutants = -1 },
+	Freedom = { Drifters = 0, Garrison = -1, Bulwark = -1, Researchers = 0, Scavengers = -1, Choir = -1, Mutants = -1 },
+	Researchers = { Drifters = 1, Garrison = 0, Bulwark = 0, Freedom = 0, Scavengers = -1, Choir = -1, Mutants = -1 },
+	Scavengers = {
+		Drifters = -1,
+		Garrison = -1,
+		Bulwark = -1,
+		Freedom = -1,
+		Researchers = -1,
+		Choir = -1,
+		Mutants = -1,
+	},
+	Choir = { Drifters = -1, Garrison = -1, Bulwark = -1, Freedom = -1, Researchers = -1, Scavengers = -1, Mutants = 0 },
+	Mutants = { Drifters = -1, Garrison = -1, Bulwark = -1, Freedom = -1, Researchers = -1, Scavengers = -1, Choir = 0 },
 }
 
 -- Временные алиасы значений атрибута Faction из маркеров карты (CONTRACTS.md §2).
 -- Карта должна перейти на оригинальные id; алиасы будут удалены (см. docs/status/claude.md).
 local aliases: { [string]: string } = {
 	Loners = "Drifters",
-	Freedom = "Drifters",
 	Military = "Garrison",
 	Duty = "Bulwark",
 	Ward = "Bulwark", -- прежний id; встречается в сохранениях

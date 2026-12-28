@@ -201,12 +201,53 @@ add({
 -- Вторая глава: откуда идёт сигнал.
 
 add({
+	id = "main_convoy",
+	title = "Колонна молчит",
+	description = "Ретранслятор ловит ещё и маячок военной колонны, которая четыре года ржавеет на «Свалке». Найдите её штабную машину и принесите Гене самописец.",
+	giver = "giver_tower",
+	story = true,
+	requires = { "story_05_signal" },
+	since = { "story_06_dispatch_log" },
+	objectives = {
+		{
+			kind = "Interact",
+			target = "find_staff_truck",
+			count = 1,
+			text = "Осмотреть штабную машину",
+			hint = "«Свалка», к востоку от лагеря. Штабной автобус с антенной на крыше стоит у подъёмного крана, рядом с бронемашинами",
+			note = "Самописца нет: блок вырвали вместе с проводами. Следы ведут на восток, к будке копателей.",
+		},
+		{
+			kind = "Interact",
+			target = "take_convoy_recorder",
+			count = 1,
+			text = "Забрать самописец у копателей",
+			hint = "Будка копателей стоит за краном, перед холмами мусора. Самописец на ящике у входа. Копатели вооружены",
+			note = "Самописец у вас. На плёнке чужой голос: «Меченый прошёл, пропустите его». Со стороны дороги кто-то бежит.",
+		},
+		{
+			kind = "Event",
+			target = "Clear:convoy_raid",
+			count = 1,
+			inOrder = true,
+			text = "Отбиться от падальщиков",
+			hint = "Они бегут к будке с дороги и от холмов. Не стойте на открытом месте: спрячьтесь за бульдозер или грузовик",
+		},
+	},
+	rewards = {
+		money = 2000,
+		items = { { id = "ammo_545", count = 60 }, { id = "med_kit", count = 2 } },
+		reputation = { Drifters = 80 },
+	},
+})
+
+add({
 	id = "story_06_dispatch_log",
 	title = "Последняя смена",
 	description = "Ретранслятор ожил, и Гена узнал позывной: им пользовалась станция. Найдите журнал диспетчера — в нём должны быть часы передач.",
 	giver = "giver_tower",
 	story = true,
-	requires = { "story_05_signal" },
+	requires = { "main_convoy" },
 	objectives = {
 		{
 			kind = "Interact",
@@ -246,12 +287,86 @@ add({
 })
 
 add({
+	id = "main_struck",
+	title = "Вычеркнутый",
+	description = "Командир «Заслона» ведёт списки всех, кто ходил к реактору. В одном из них имя вычеркнули. Дело этой группы лежит в архиве под заводом «Агропром», а замок архива ждёт тока.",
+	giver = "giver_voronin",
+	receiver = "giver_mole",
+	story = true,
+	requires = { "story_07_forest_beacon" },
+	since = { "story_08_decoder" },
+	objectives = {
+		{
+			kind = "Interact",
+			target = "start_archive_power",
+			count = 1,
+			text = "Дать ток в архив завода",
+			hint = "Завод «Агропром», западнее НИИ «Колос». Щит стоит у трансформатора, в дальнем углу двора за конторой",
+			note = "Щит загудел. За конторой щёлкнул замок архива.",
+		},
+		{
+			kind = "Reach",
+			target = "works_archive",
+			count = 1,
+			text = "Спуститься в архив",
+			hint = "Бетонный домик с надписью «Архив» во дворе завода, за конторой. Без тока дверь не откроется",
+		},
+		{
+			kind = "Interact",
+			target = "take_strelok_file",
+			count = 1,
+			text = "Забрать дело группы",
+			hint = "Дальняя комната архива, стол под лампой. Между стеллажами ползуны: возьмите дробовик",
+			note = "Группа из трёх человек: Стрелок, Клык, Призрак. Первое имя вычеркнуто. Рядом рисунок: метка на руке. Такая же, как у вас.",
+		},
+	},
+	rewards = {
+		money = 2400,
+		items = { { id = "med_kit_army", count = 1 }, { id = "ammo_12g", count = 24 } },
+		reputation = { Bulwark = 150, Drifters = 40 },
+	},
+})
+
+add({
+	id = "side_kolos_pioneer",
+	title = "Первопроходец",
+	description = "Стрелок, чьё имя вычеркнули, раньше всех спустился под институт и оставил там запись. Крот знает, где его нора. Запись нужно найти и отнести доктору Вельцу.",
+	giver = "giver_mole",
+	receiver = "trader_lab",
+	story = true,
+	requires = { "main_struck" },
+	since = { "story_08_decoder" },
+	objectives = {
+		{
+			kind = "Reach",
+			target = "institute_collector",
+			count = 1,
+			text = "Спуститься в коллектор",
+			hint = "Бетонный домик с надписью «Коллектор» во дворе НИИ. Люк внутри",
+		},
+		{
+			kind = "Interact",
+			target = "find_pioneer_flashdrive",
+			count = 1,
+			text = "Найти запись Стрелка",
+			hint = "Зал с упавшими плитами, пролом в правой стене. За ним нора Стрелка. В лужах кислота",
+			note = "«Если ты это слышишь, значит, я опять всё забыл. Узлов два: «Бета» и «Гамма»...» Голос на записи ваш.",
+		},
+	},
+	rewards = {
+		money = 2500,
+		items = { { id = "med_kit_army", count = 1 } },
+		reputation = { Researchers = 80, Drifters = 60 },
+	},
+})
+
+add({
 	id = "story_08_decoder",
 	title = "Чужая азбука",
 	description = "Запись с маяка не похожа ни на один известный код. Доктор Вельц берётся её прочесть, но ему нужны детали декодера.",
 	giver = "trader_lab",
 	story = true,
-	requires = { "story_07_forest_beacon" },
+	requires = { "side_kolos_pioneer" },
 	objectives = {
 		{
 			kind = "Interact",
@@ -581,32 +696,6 @@ add({
 		},
 	},
 	rewards = { money = 3500, items = { { id = "med_kit_army", count = 2 } }, reputation = { Drifters = 90 } },
-})
-
-add({
-	id = "side_kolos_pioneer",
-	title = "Первый, кто спустился",
-	description = "В бумагах есть имя человека, который дошёл до коллектора под институтом раньше всех. Он оставил там тайник. Спуск — через люк во дворе НИИ.",
-	giver = "giver_tavern",
-	story = false,
-	requires = { "side_kolos_docs" },
-	objectives = {
-		{
-			kind = "Reach",
-			target = "institute_collector",
-			count = 1,
-			text = "Спуститься в коллектор",
-			hint = "Бетонный домик с надписью «Коллектор» во дворе НИИ. Люк внутри",
-		},
-		{
-			kind = "Interact",
-			target = "find_pioneer_flashdrive",
-			count = 1,
-			text = "Найти запись первопроходца",
-			hint = "Зал с упавшими плитами, пролом в правой стене. За ним нора Стрелка. В лужах кислота",
-		},
-	},
-	rewards = { money = 1800, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 60 } },
 })
 
 add({
@@ -1262,6 +1351,20 @@ function Quests.byGiver(giverId: string): { QuestDef }
 		end
 	end
 	return out
+end
+
+-- Какое это по счёту задание основной линии. Стороны развилки стоят на одном месте. nil: поручение.
+function Quests.step(id: string): number?
+	local def = defs[id]
+	if def == nil or not def.story then
+		return nil
+	end
+	local before = 0
+	local requires: { string } = def.requires or {}
+	for _, req in requires do
+		before = math.max(before, Quests.step(req) or 0)
+	end
+	return before + 1
 end
 
 return Quests

@@ -24,6 +24,7 @@ return function(H)
 				"giver_tower",
 				"giver_tavern",
 				"giver_mole",
+				"giver_voronin",
 				"giver_wolf",
 				"giver_arena",
 				"trader_skadovsk",
@@ -44,10 +45,15 @@ return function(H)
 				"dark_valley",
 				"yantar",
 				"agroprom_works",
+				"works_archive",
 				"lab_x18",
 				"lab_x10",
 			}),
 			objectives = set({
+				"find_staff_truck",
+				"take_convoy_recorder",
+				"start_archive_power",
+				"take_strelok_file",
 				"steal_institute_docs",
 				"recover_x18_journal",
 				"find_pioneer_flashdrive",
@@ -100,7 +106,7 @@ return function(H)
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
 			shelter = true,
 			arena = true,
-			posts = set({ "motor_pool" }),
+			posts = set({ "motor_pool", "convoy_raid" }),
 		}
 	end
 
@@ -120,6 +126,7 @@ return function(H)
 	-- «Радар» идёт после маяка в лесу, «Затон» после бури; рубильники стоят в алфавите между ними
 	local RADAR = "side_radar_burner,side_radar_group,side_radar_puppeteer,side_radar_roster"
 	local ZATON = "side_zaton_barge,side_zaton_parcel,side_zaton_shore,side_zaton_watch"
+	local NEW = "main_convoy,main_struck," -- вставлены в основную линию позже, стоят раньше по алфавиту
 	local LATE = "side_node_beta,side_node_gamma," .. RADAR .. ",side_reactor_heart"
 
 	describe("Reachability", function()
@@ -133,7 +140,8 @@ return function(H)
 			w.npcs.trader_lab = nil
 			w.npcs.trader_garrison = nil
 			expect(blocked(w)).toBe(
-				"side_control_room,"
+				NEW
+					.. "side_control_room,side_kolos_pioneer,"
 					.. LATE
 					.. ",side_valley_ledger,side_x18_journal,side_yantar_probes,side_yantar_zombies,"
 					.. AFTER_SIGNAL
@@ -145,6 +153,7 @@ return function(H)
 			w.regions.railway_station = nil
 			expect(blocked(w)).toBe(
 				"arena_1,arena_2,arena_3,arena_4,arena_5,arena_6,"
+					.. NEW
 					.. "side_behemoth_hunt,side_control_room,side_kolos_docs,side_kolos_pioneer,"
 					.. LATE
 					.. ",side_scrap_hot,side_valley_ledger,side_works_aid,side_works_boiler,side_x18_journal,side_yantar_probes,side_yantar_zombies,"
@@ -167,8 +176,9 @@ return function(H)
 			local w = fullWorld()
 			w.shelter = false
 			expect(blocked(w)).toBe(
-				"side_control_room,"
-					.. RADAR
+				NEW
+					.. "side_control_room,side_kolos_pioneer,"
+					.. LATE
 					.. ",side_valley_ledger,side_x18_journal,"
 					.. ZATON
 					.. ",story_04_the_storm,"

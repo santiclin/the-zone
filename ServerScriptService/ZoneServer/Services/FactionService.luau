@@ -10,6 +10,8 @@ local Factions = require(Shared.Factions)
 
 local ReputationCore = require(ServerStorage.ZoneServer.Core.Reputation)
 
+local Karma = require(ServerStorage.ZoneServer.Core.Karma)
+
 local PlayerService = require(script.Parent.PlayerService)
 
 type Session = PlayerService.Session
@@ -40,6 +42,24 @@ function FactionService.change(s: Session, faction: string, delta: number)
 			elseif after == "Friendly" then name .. ": теперь вам здесь рады"
 			else name .. ": теперь нейтралитет"
 		PlayerService.notify(s.player, if after == "Hostile" then "Danger" else "Info", text)
+	end
+end
+
+-- Поступок: помощь людям поднимает общую репутацию, убийство мирных опускает.
+function FactionService.deed(s: Session, delta: number)
+	if delta == 0 then
+		return
+	end
+	local before = Karma.name(s.profile.karma)
+	s.profile.karma = Karma.add(s.profile.karma, delta)
+	PlayerService.markDirty(s, "Reputation")
+	local after = Karma.name(s.profile.karma)
+	if after ~= before then
+		PlayerService.notify(
+			s.player,
+			if delta < 0 then "Danger" else "Info",
+			"Общая репутация: " .. after
+		)
 	end
 end
 
@@ -77,6 +97,8 @@ local function snapshot(s: Session): Types.ReputationSnapshot
 			}
 		end
 	end
+	out[Karma.Id] =
+		{ value = s.profile.karma, attitude = Karma.attitude(s.profile.karma), name = Karma.name(s.profile.karma) }
 	return out
 end
 

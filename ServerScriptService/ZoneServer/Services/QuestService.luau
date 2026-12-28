@@ -19,6 +19,9 @@ local Traders = require(ServerStorage.ZoneServer.Data.Traders)
 local Endings = require(ServerStorage.ZoneServer.Data.Endings)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 
+local Karma = require(ServerStorage.ZoneServer.Core.Karma)
+local Deeds = require(ServerStorage.ZoneServer.Data.Deeds)
+
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
 local Metrics = require(Lib.Metrics)
@@ -290,7 +293,7 @@ local function afterwards(s: Session, giverId: string, brief: Briefs.Brief?): st
 		for _, id in lead.to do
 			been = been or log.active[id] ~= nil or log.completed[id] ~= nil
 		end
-		if not been then
+		if not been and (lead.after == nil or log.completed[lead.after]) then
 			return brief.next
 		end
 	end
@@ -348,14 +351,31 @@ local function grantEarned(s: Session)
 	end
 end
 
+-- Делал ли игрок этот шаг какого-нибудь задания.
+function QuestService.did(s: Session, objectiveId: string): boolean
+	return QuestLogic.did(s.profile.quests, Quests.all(), "Interact", objectiveId)
+end
+
 -- Игрок сделал что-то с предметом или человеком на карте. false: заданию это не нужно.
-function QuestService.interact(s: Session, objectiveId: string): boolean
+-- Второе значение: игра уже рассказала, что он нашёл.
+function QuestService.interact(s: Session, objectiveId: string): (boolean, boolean)
 	local changed = QuestLogic.record(s.profile.quests, Quests.get, "Interact", { objectiveId })
 	notifyProgress(s, changed)
 	if #changed > 0 then
 		grantEarned(s)
 	end
-	return #changed > 0
+	local told = false
+	for _, id in changed do
+		local def = Quests.get(id)
+		local objectives: { Types.QuestObjectiveDef } = if def then def.objectives else {}
+		for _, obj in objectives do
+			if obj.kind == "Interact" and obj.target == objectiveId and obj.note then
+				PlayerService.notify(s.player, "Quest", obj.note, 14)
+				told = true
+			end
+		end
+	end
+	return #changed > 0, told
 end
 
 -- Событие мира для одного игрока (например, "EmissionSurvived").
@@ -438,11 +458,11 @@ end
 
 local FIRST_DONE = { "FirstQuestDone", "SecondQuestDone", "ThirdQuestDone" }
 
--- Сюжетные задания идут в воронку по номеру главы, остальные простым счётчиком.
+-- Сюжетные задания идут в воронку по месту в основной линии, остальные простым счётчиком.
 local function report(s: Session, id: string)
-	local chapter = tonumber(string.match(id, "^story_(%d+)"))
+	local chapter = Quests.step(id)
 	if chapter then
-		Metrics.story(s.player, tostring(s.profile.createdAt), chapter, "Chapter" .. chapter)
+		Metrics.story(s.player, tostring(s.profile.createdAt), chapter, "Step" .. chapter)
 	end
 	local first = table.find(FIRST_QUESTS, id)
 	if first then
@@ -508,6 +528,7 @@ local function turnIn(player: Player, questId: any)
 
 	QuestLogic.finish(s.profile.quests, def)
 	report(s, def.id)
+	FactionService.deed(s, Deeds[def.id] or 0)
 	if rewards.money and rewards.money > 0 then
 		inv.money += rewards.money
 		Metrics.money(player, rewards.money, inv.money, "Gameplay", def.id)
@@ -590,6 +611,7 @@ function QuestService.init()
 			return
 		end
 		s.profile.kills[archetypeId] = (s.profile.kills[archetypeId] or 0) + 1
+		FactionService.deed(s, Karma.kill(FactionService.attitude(s, faction)))
 		FactionService.onKill(s, faction)
 		QuestService.record(s, "Kill", { archetypeId, "faction:" .. faction, "any" })
 	end)
@@ -626,8 +648,11 @@ function QuestService.init()
 				if s == nil then
 					return
 				end
-				if QuestService.interact(s, objectiveId) then
-					PlayerService.notify(player, "Quest", "Готово")
+				local useful, told = QuestService.interact(s, objectiveId)
+				if useful then
+					if not told then
+						PlayerService.notify(player, "Quest", "Готово")
+					end
 				else
 					PlayerService.notify(player, "Info", "Ничего интересного")
 				end

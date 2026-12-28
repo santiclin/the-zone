@@ -11,6 +11,7 @@ local InventoryCore = require(script.Parent.Inventory)
 local Survival = require(script.Parent.Survival)
 local ReputationCore = require(script.Parent.Reputation)
 local QuestLogic = require(script.Parent.QuestLogic)
+local Karma = require(script.Parent.Karma)
 local ALife = require(script.Parent.ALife)
 local War = require(script.Parent.War)
 local Endings = require(game:GetService("ServerStorage").ZoneServer.Data.Endings)
@@ -56,6 +57,7 @@ function Profile.new(now: number): ProfileData
 		inventory = inv,
 		quests = QuestLogic.newLog(),
 		reputation = ReputationCore.new(),
+		karma = 0,
 		respawnPoint = nil,
 		introSeen = false,
 		playTime = 0,
@@ -92,6 +94,10 @@ local migrations: { [number]: (any) -> any } = {
 			saves.manual1 = saves.manual1 or saves.manual
 			saves.manual = nil
 		end
+		return raw
+	end,
+	-- 6 → 7: необязательная karma и новые задания в середине сюжета (QuestLogic.catchUp)
+	[6] = function(raw)
 		return raw
 	end,
 }
@@ -203,12 +209,14 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 			end
 		end
 	end
+	local quests = QuestLogic.sanitize(raw.quests, getQuest)
 	return {
 		version = Config.Data.ProfileVersion,
 		stats = Survival.sanitize(raw.stats),
 		inventory = InventoryCore.sanitize(raw.inventory),
-		quests = QuestLogic.sanitize(raw.quests, getQuest),
+		quests = quests,
 		reputation = ReputationCore.sanitize(raw.reputation),
+		karma = Karma.sanitize(raw.karma, quests),
 		respawnPoint = if type(raw.respawnPoint) == "string" then raw.respawnPoint else nil,
 		introSeen = raw.introSeen ~= false, -- в прежних сохранениях поля нет: игра уже начата
 		playTime = if type(raw.playTime) == "number" then math.max(0, raw.playTime) else 0,

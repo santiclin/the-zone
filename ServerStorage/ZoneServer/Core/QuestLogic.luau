@@ -51,7 +51,40 @@ function QuestLogic.sanitize(raw: any, getDef: (string) -> QuestDef?): QuestLog
 			end
 		end
 	end
+	QuestLogic.catchUp(log, getDef)
 	return log
+end
+
+local function reached(log: QuestLog, ids: { string }): boolean
+	for _, id in ids do
+		if log.active[id] or log.completed[id] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Новые задания посреди сюжета не возвращают назад того, кто это место уже прошёл: они засчитаны без награды.
+function QuestLogic.catchUp(log: QuestLog, getDef: (string) -> QuestDef?)
+	local queue: { string } = {}
+	for id in log.active do
+		table.insert(queue, id)
+	end
+	for id in log.completed do
+		table.insert(queue, id)
+	end
+	while #queue > 0 do
+		local def = getDef(table.remove(queue) :: string)
+		local requires: { string } = if def and def.story and def.requires then def.requires else {}
+		for _, id in requires do
+			local before = getDef(id)
+			local since = before and before.since
+			if since and not reached(log, { id }) and reached(log, since) then
+				log.completed[id] = 1
+				table.insert(queue, id)
+			end
+		end
+	end
 end
 
 function QuestLogic.isAvailable(log: QuestLog, def: QuestDef, rep: ReputationCore.ReputationMap): (boolean, string?)
@@ -162,7 +195,7 @@ function QuestLogic.record(
 		for i, obj in def.objectives do
 			if obj.kind == kind and table.find(keys, obj.target) ~= nil then
 				-- «Поговорить» засчитывается только после предыдущих целей (кроме Collect — она по инвентарю)
-				if kind == "Talk" then
+				if kind == "Talk" or obj.inOrder then
 					local blocked = false
 					for j = 1, i - 1 do
 						local prev = def.objectives[j]

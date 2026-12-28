@@ -320,7 +320,7 @@ local function new(root:Frame,s:Data.State)
 		return spot.at,far,side
 	end
 	-- Значки всех взятых заданий. На каждый можно нажать: откроется карточка.
-	type Spot={button:ImageButton,glyph:ImageLabel,edge:UIStroke,quest:string,at:Vector2}
+	type Spot={button:ImageButton,glyph:ImageLabel,edge:UIStroke,corner:UICorner,quest:string,at:Vector2}
 	local spots:{Spot}={}
 	local picked="" -- чья карточка открыта
 	local expanded=false
@@ -360,22 +360,20 @@ local function new(root:Frame,s:Data.State)
 				b.BorderSizePixel=0
 				b.Selectable=false
 				b.Parent=pins
-				Instance.new("UICorner",b).CornerRadius=UDim.new(1,0)
-				local g=W.glyph(b,"quest",U(.16,0,.16,0),14,W.brass)
-				g.Size=U(.68,0,.68,0)
-				table.insert(spots,{button=b,glyph=g,edge=W.stroke(b,W.brass,1),quest=q.id,at=d})
+				local g=W.glyph(b,"quest",U(.13,0,.13,0),14,W.brass)
+				g.Size=U(.74,0,.74,0)
+				local corner=Instance.new("UICorner")
+				corner.Parent=b
+				table.insert(spots,{button=b,glyph=g,edge=W.stroke(b,W.brass,1),corner=corner,quest=q.id,at=d})
 				b.Activated:Connect(function() tap(mine) end)
 			end
 			local m=spots[used]
 			local main=q==followed
-			local tint=if main then rgb(255,206,96) elseif q.story then W.brass else W.sage
 			m.quest,m.at=q.id,d
 			Art.glyph(m.glyph,place_.glyph)
-			m.glyph.ImageColor3=tint
-			m.edge.Color=if picked==q.id and expanded then rgb(255,250,225) else tint
-			m.edge.Thickness=if main or picked==q.id then 1.6 else .8
-			local size=if main then 20 else 15
-			m.button.Size=O(size,size)
+			local chosen=main or picked==q.id and expanded
+			Card.shape(m.button,m.corner,m.glyph,m.edge,q,if main then 21 else 16,chosen)
+			m.edge.Thickness=if chosen then 1.6 else 1
 			m.button.ZIndex=if main then 6 elseif place_.first then 5 else 4
 			m.glyph.ZIndex=m.button.ZIndex
 			m.button.Position=U(.5+d.X,0,.5+d.Y,0)
@@ -588,6 +586,9 @@ local function new(root:Frame,s:Data.State)
 		goal.Text,step.Text,tip.Text="","",""
 		if quest then
 			goal.Text=quest.title
+			goal.TextColor3=Card.tint(quest)
+			Art.glyph(mark,Card.symbol(quest))
+			mark.ImageColor3=goal.TextColor3
 			for _,q in quest.steps do
 				if not q.done then step.Text=q.text..(if q.required>1 then "  "..q.current.."/"..q.required else ""); tip.Text=q.hint or ""; break end
 			end

@@ -26,6 +26,16 @@ local function markPlayer():(Vector2?,number)
 	if at.Position.Y<-30 then return nil,0 end
 	return Art.project(at.Position.X,at.Position.Z),math.deg(math.atan2(at.LookVector.X,-at.LookVector.Z))
 end
+-- Заголовок раздела в списке и цвет строки: основные задания отдельно от побочных.
+local function header(parent:Instance,name:string,color:Color3,y:number,width:number)
+	W.label(parent,name,O(2,y+2),O(width-4,16),12,color,W.mono)
+	W.frame(parent,"HeadLine",O(0,y+20),O(width,1),color).BackgroundTransparency=.45
+end
+local function mark(b:ImageButton,color:Color3)
+	local g=b:FindFirstChild("Glyph")
+	if g and g:IsA("ImageLabel") then g.ImageColor3=color end
+	W.frame(b,"Side",U(0,2,0,5),U(0,3,1,-10),color)
+end
 local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 	local s=c.s
 	local listW=if c.tall then 0 else (if c.compact then 170 else 196)
@@ -101,11 +111,11 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 	local stand=Card.here() or Vector3.zero
 	for _,q in s.quests do
 		for _,spot in Card.places(q,Vector3.new(stand.X,0,stand.Z)) do
-			table.insert(list,{text=if spot.glyph=="chat" then "Вернуться: "..q.giver else q.title,glyph=spot.glyph,color=if q==followed then rgb(255,206,96) elseif q.story then W.brass else W.sage,at=Art.project(spot.at.X,spot.at.Z),extra=not spot.first,quest=q})
+			table.insert(list,{text=if spot.glyph=="chat" then "Вернуться: "..q.giver else q.title,glyph=spot.glyph,color=Card.tint(q),at=Art.project(spot.at.X,spot.at.Z),extra=not spot.first,quest=q})
 		end
 	end
 	for i,pin in list do
-		local side=if pin.quest and pin.quest==followed then 32 else 26
+		local side=if pin.extra then 21 elseif pin.quest and pin.quest==followed then 32 else 26 -- запасные места цели мельче ближайшего
 		local back=Instance.new("ImageButton")
 		back.Name="Pin"
 		back.AutoButtonColor=false
@@ -122,11 +132,15 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		if owner then
 			back.Activated:Connect(function() c.click(); shown=if shown==owner.id then "" else owner.id; if shown~="" then aim=pin.at end; c.draw() end)
 		end
-		Instance.new("UICorner",back).CornerRadius=UDim.new(1,0)
-		W.stroke(back,pin.color,1.5)
-		local g=W.glyph(back,pin.glyph,O(4,4),side-8,pin.color)
+		local corner=Instance.new("UICorner")
+		corner.Parent=back
+		corner.CornerRadius=UDim.new(1,0)
+		local edge=W.stroke(back,pin.color,1.5)
+		local g=W.glyph(back,pin.glyph,U(.5,0,.5,0),side-8,pin.color)
+		g.AnchorPoint=V(.5,.5)
+		if owner then Card.shape(back,corner,g,edge,owner,side,owner==followed) end
 		if pin.glyph=="arrow" then g.Rotation=turn end
-		back.ZIndex=5+i
+		back.ZIndex=if pin.extra then 5 elseif owner and owner==followed then 40 elseif owner and owner.story then 30 else 5+math.min(i,20)
 	end
 	place()
 	local function scale(k:number) zoom=math.clamp(zoom*k,1,4); place() end
@@ -180,19 +194,30 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 	local region=Art.regions[tostring(player:GetAttribute("ZoneRegion") or "")]
 	local rowsY=ly+44
 	local rows=c.scroll(area,"Pins",O(lx,rowsY),O(lw,if c.tall then h-rowsY else h-44-(if c.compact then 0 else 92)))
-	local row=0
-	for _,pin in list do
-		if pin.extra then continue end -- в списке только ближайшее место, на карте все
-		row+=1
-		local b=W.button(rows,pin.text,O(0,(row-1)*42),O(lw-8,38),function()
-			c.click()
-			if pin.quest then shown=pin.quest.id; aim=pin.at; c.draw() else look(pin.at) end
-		end,false,pin.glyph)
-		local g=b:FindFirstChild("Glyph")
-		if g and g:IsA("ImageLabel") then g.ImageColor3=pin.color end
+	local down=0
+	local function group(name:string,color:Color3,fits:(Pin)->boolean)
+		local head=false
+		for _,pin in list do
+			if pin.extra or not fits(pin) then continue end -- в списке только ближайшее место, на карте все
+			if not head then
+				head=true
+				header(rows,name,color,down,lw-8)
+				down+=24
+			end
+			local b=W.button(rows,pin.text,O(0,down),O(lw-8,38),function()
+				c.click()
+				if pin.quest then shown=pin.quest.id; aim=pin.at; c.draw() else look(pin.at) end
+			end,pin.quest~=nil and pin.quest==followed,pin.glyph)
+			mark(b,pin.color)
+			down+=42
+		end
+		if head then down+=6 end
 	end
-	c.fit(rows,row*42)
-	if not at then W.label(rows,"Под землёй сигнала нет.",O(2,row*42),O(lw-10,40),14,W.dim) end
+	group("ОСНОВНЫЕ",Card.MAIN,function(pin) return pin.quest~=nil and pin.quest.story end)
+	group("ПОБОЧНЫЕ",Card.SIDE,function(pin) return pin.quest~=nil and not pin.quest.story end)
+	group("МЕТКИ",W.dim,function(pin) return pin.quest==nil end)
+	c.fit(rows,down)
+	if not at then W.label(rows,"Под землёй сигнала нет.",O(2,down),O(lw-10,40),14,W.dim) end
 	if not c.compact then
 		W.label(area,"МЕСТО",O(lx,h-86),O(lw,16),12,W.dim,W.mono)
 		W.label(area,if region then region.name else "Окраина",O(lx,h-70),O(lw,24),17,W.paper,W.head)
@@ -202,17 +227,37 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 	end
 end
 -- Список записей и открытая запись рядом (или под ним на вертикальном экране).
-type Entry={text:string,glyph:string,on:boolean,fn:()->()}
+type Entry={text:string,glyph:string,on:boolean,fn:()->(),group:string?,color:Color3?,badge:string?}
 local function split(area:Frame,c:Types.Ctx,w:number,h:number,name:string,entries:{Entry}):(ScrollingFrame,number)
 	local listW=if c.tall then w else math.floor(w*(if c.compact then .38 else .34))
-	local listH=if c.tall then math.min(#entries*42+4,h*.36) else h
-	local list=c.scroll(area,name.."List",O(0,0),O(listW,listH))
-	for i,e in entries do
-		local b=W.button(list,e.text,O(0,(i-1)*42),O(listW-10,38),function() c.click(); e.fn() end,e.on,e.glyph)
-		local caption=b:FindFirstChild("Caption")
-		if caption and caption:IsA("TextLabel") then caption.TextTruncate=Enum.TextTruncate.AtEnd end
+	local full,last=0,nil::string?
+	for _,e in entries do
+		full+=42
+		if e.group and e.group~=last then full+=if last then 32 else 24 end
+		last=e.group or last
 	end
-	c.fit(list,#entries*42)
+	local listH=if c.tall then math.min(full+4,h*.36) else h
+	local list=c.scroll(area,name.."List",O(0,0),O(listW,listH))
+	local y=0
+	last=nil
+	for _,e in entries do
+		if e.group and e.group~=last then
+			if last then y+=8 end
+			last=e.group
+			header(list,e.group,e.color or W.dim,y,listW-10)
+			y+=24
+		end
+		local b=W.button(list,e.text,O(0,y),O(listW-10,38),function() c.click(); e.fn() end,e.on,e.glyph)
+		y+=42
+		if e.color then mark(b,e.color) end
+		local caption=b:FindFirstChild("Caption")
+		if caption and caption:IsA("TextLabel") then
+			caption.TextTruncate=Enum.TextTruncate.AtEnd
+			if e.badge then caption.Size-=O(24,0) end
+		end
+		if e.badge then W.glyph(b,e.badge,U(1,-26,.5,-8),16,W.paper) end
+	end
+	c.fit(list,full)
 	if c.tall then
 		W.frame(area,"Rule",O(0,listH+5),O(w,1),W.key)
 		return c.scroll(area,name.."Text",O(0,listH+12),O(w,h-listH-12)),w-14
@@ -238,10 +283,11 @@ local function drawJournal(area:Frame,c:Types.Ctx,w:number,h:number)
 	for _,q in s.quests do if q.id==quest then open=q end end
 	local entries:{Entry}={}
 	for _,q in s.quests do
-		table.insert(entries,{text=q.title,glyph=if q.ready then "shield" elseif q==followed then "map" elseif q.story then "quest" else "journal",on=q==open,fn=function() quest=q.id; c.ask(""); c.draw() end})
+		table.insert(entries,{text=q.title,glyph=Card.symbol(q),group=if q.story then "ОСНОВНЫЕ" else "ПОБОЧНЫЕ",color=Card.tint(q),
+			badge=if q.ready then "chat" elseif q==followed then "map" else nil,on=q==open,fn=function() quest=q.id; c.ask(""); c.draw() end})
 	end
 	if s.ending then
-		table.insert(entries,{text="Итог: "..(endingNames[s.ending] or "история завершена"),glyph="emission",on=false,fn=function() c.show("Ending") end})
+		table.insert(entries,{text="Итог: "..(endingNames[s.ending] or "история завершена"),glyph="emission",group="ИСТОРИЯ",on=false,fn=function() c.show("Ending") end})
 	end
 	local page,room=split(area,c,w,h,"Journal",entries)
 	local add,where,gap=writer(page,room)
@@ -252,8 +298,8 @@ local function drawJournal(area:Frame,c:Types.Ctx,w:number,h:number)
 		c.fit(page,where())
 		return
 	end
-	add(open.title,20,W.brass,W.head)
-	add((if open.story then "Основная линия" else "Поручение").."  •  "..open.giver,14,W.dim)
+	add(open.title,20,Card.tint(open),W.head)
+	add(Card.kind(open).."  •  "..open.giver,14,W.dim)
 	gap(2)
 	add(open.text,15,W.paper)
 	gap(6)

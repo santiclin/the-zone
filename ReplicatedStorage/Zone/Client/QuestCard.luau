@@ -9,6 +9,27 @@ local V=Vector2.new
 local DEEP=-30 -- ниже этого — подземелья
 export type Place={at:Vector3,glyph:string,first:boolean} -- first: ближайшее место своей цели
 local sides={"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}
+-- Основные задания: янтарный ромб с восклицательным знаком. Побочные: голубой круг с записью.
+local MAIN=Color3.fromRGB(255,184,62)
+local SIDE=Color3.fromRGB(122,190,232)
+local function tint(q:Data.Quest):Color3 return if q.story then MAIN else SIDE end
+local function symbol(q:Data.Quest):string return if q.story then "quest" else "journal" end
+local function kind(q:Data.Quest):string return if q.story then "Основное задание" else "Побочное задание" end
+-- Форма значка на карте и мини-карте. Ромб — повёрнутый квадрат, поэтому рисунок внутри повёрнут обратно.
+local function shape(back:ImageButton,corner:UICorner,g:ImageLabel,edge:UIStroke,q:Data.Quest,size:number,chosen:boolean)
+	local color=tint(q)
+	local dark=Color3.fromRGB(20,20,14)
+	corner.CornerRadius=if q.story then UDim.new(0,3) else UDim.new(1,0)
+	back.Rotation=if q.story then 45 else 0
+	g.Rotation=-back.Rotation
+	local px=if q.story then size*.76 else size
+	back.Size=O(px,px)
+	back.BackgroundColor3=if q.story then color else dark
+	back.BackgroundTransparency=if q.story then .05 else .15
+	g.ImageColor3=if q.story then dark else color
+	edge.Color=if chosen then Color3.fromRGB(255,250,225) elseif q.story then dark else color
+	edge.Thickness=if chosen then 2.4 else 1.5
+end
 local function focus(s:Data.State):Data.Quest?
 	for _,q in s.quests do if q.id==s.track then return q end end
 	return s.quests[1]
@@ -37,7 +58,7 @@ local function places(q:Data.Quest,from:Vector3):{Place}
 		table.sort(spots,function(a,b) return flat(a,from)<flat(b,from) end)
 		for i,spot in spots do
 			if i>8 then break end
-			table.insert(out,{at=spot,glyph="quest",first=i==1})
+			table.insert(out,{at=spot,glyph=symbol(q),first=i==1})
 		end
 		break -- следующая цель появится, когда закончена эта
 	end
@@ -64,8 +85,8 @@ local function draw(parent:Instance,q:Data.Quest,at:UDim2,width:number,limit:num
 		W.label(page,str,O(x,y),O(room-x,high),px,color,font).TextYAlignment=Enum.TextYAlignment.Top
 		y+=high+4
 	end
-	add(q.title,18,W.brass,W.head)
-	add((if q.story then "Основная линия" else "Поручение").."  •  "..q.giver,14,soft)
+	add(q.title,18,tint(q),W.head)
+	add(kind(q).."  •  "..q.giver,14,soft)
 	local from=here()
 	local spot=if from then places(q,from)[1] else nil
 	if q.ready then add("Всё сделано. Вернитесь: "..q.giver,15,W.sage) end
@@ -94,4 +115,4 @@ local function draw(parent:Instance,q:Data.Quest,at:UDim2,width:number,limit:num
 	end
 	return high
 end
-return {focus=focus,places=places,way=way,here=here,draw=draw,DEEP=DEEP}
+return {MAIN=MAIN,SIDE=SIDE,tint=tint,symbol=symbol,kind=kind,shape=shape,focus=focus,places=places,way=way,here=here,draw=draw,DEEP=DEEP}

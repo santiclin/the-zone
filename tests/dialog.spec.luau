@@ -40,7 +40,10 @@ return function(H)
 				voiced("a", text)
 				voiced("b", text)
 			end
-			for _, g in H.module("ServerStorage.ZoneServer.Data.Guests").all() do
+			for id, g in H.module("ServerStorage.ZoneServer.Data.Guests").all() do
+				if H.silent.guests[id] then
+					continue
+				end
 				for _, text in { g.hello, g.take, g.early, g.free, table.unpack(g.home) } do
 					voiced("guest", text)
 				end

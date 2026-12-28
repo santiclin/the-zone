@@ -298,7 +298,7 @@ return function(H)
 				return QL.did(log, defs, "Interact", "cut_radar_feeder")
 			end
 			expect(off()).toBe(false)
-			log.completed.side_radar_group = 1
+			log.completed.main_doctor = 1
 			expect((QL.accept(log, burner, Rep.new(), 0))).toBeTruthy()
 			QL.record(log, Quests.get, "Interact", { "stop_radar_console" })
 			expect(off()).toBe(false)

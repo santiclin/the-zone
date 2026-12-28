@@ -25,6 +25,8 @@ return function(H)
 				"giver_tavern",
 				"giver_mole",
 				"giver_voronin",
+				"giver_lukash",
+				"giver_doctor",
 				"giver_wolf",
 				"giver_arena",
 				"trader_skadovsk",
@@ -50,6 +52,14 @@ return function(H)
 				"lab_x10",
 			}),
 			objectives = set({
+				"start_yantar_pump",
+				"take_psi_helmet",
+				"find_ghost_record",
+				"test_decoder",
+				"find_witness",
+				"free_witness",
+				"find_doctor_boat",
+				"doctor_exam",
 				"find_staff_truck",
 				"take_convoy_recorder",
 				"start_archive_power",
@@ -106,7 +116,8 @@ return function(H)
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
 			shelter = true,
 			arena = true,
-			posts = set({ "motor_pool", "convoy_raid" }),
+			posts = set({ "motor_pool", "convoy_raid", "pripyat_echo", "doctor_house" }),
+			escorts = set({ "guest_witness" }),
 		}
 	end
 
@@ -126,7 +137,7 @@ return function(H)
 	-- «Радар» идёт после маяка в лесу, «Затон» после бури; рубильники стоят в алфавите между ними
 	local RADAR = "side_radar_burner,side_radar_group,side_radar_puppeteer,side_radar_roster"
 	local ZATON = "side_zaton_barge,side_zaton_parcel,side_zaton_shore,side_zaton_watch"
-	local NEW = "main_convoy,main_struck," -- вставлены в основную линию позже, стоят раньше по алфавиту
+	local NEW = "main_convoy,main_doctor,main_lake,main_struck,main_witness," -- вставлены в основную линию позже, стоят раньше по алфавиту
 	local LATE = "side_node_beta,side_node_gamma," .. RADAR .. ",side_reactor_heart"
 
 	describe("Reachability", function()
@@ -170,6 +181,10 @@ return function(H)
 			w = fullWorld()
 			w.objectives.free_captive = nil
 			expect(blocked(w):find("wolf_motor_pool", 1, true) ~= nil).toBe(true)
+			w = fullWorld()
+			w.escorts.guest_witness = nil
+			expect(blocked(w):find("main_witness", 1, true) ~= nil).toBe(true)
+			expect(blocked(w):find("story_09_depth", 1, true) ~= nil).toBe(true)
 		end)
 
 		it("emission quest needs a shelter", function()

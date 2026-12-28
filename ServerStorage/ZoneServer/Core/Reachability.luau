@@ -19,6 +19,7 @@ export type WorldInfo = {
 	shelter: boolean, -- есть ли укрытие от выброса
 	arena: boolean, -- есть ли ворота на ринг
 	posts: Set, -- Garrison точек появления: места, которые можно зачистить
+	escorts: Set, -- GuestId людей, которых можно довести до места
 }
 
 local Reachability = {}
@@ -46,6 +47,10 @@ local function objectiveProblem(kind: string, target: string, world: WorldInfo):
 		local post = string.match(target, "^Clear:(.+)$")
 		if post then
 			return if world.posts[post] then nil else "нет точек появления с Garrison=" .. post
+		end
+		local guest = string.match(target, "^Escort:(.+)$")
+		if guest then
+			return if world.escorts[guest] then nil else "некого довести: GuestId=" .. guest
 		end
 		return "неизвестное событие " .. target
 	end

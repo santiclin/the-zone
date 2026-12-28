@@ -169,12 +169,13 @@ export type QuestObjectiveKind = "Kill" | "Collect" | "Reach" | "Talk" | "Event"
 export type QuestObjectiveDef = {
 	kind: QuestObjectiveKind,
 	-- Kill: archetypeId или "faction:<FactionId>"; Collect: itemId; Reach: RegionId; Talk: giverId/traderId;
-	-- Event: id события ("EmissionSurvived") или "Clear:<Garrison>" — место зачищено; Interact: ObjectiveId маркера Zone_QuestObject
+	-- Event: id события ("EmissionSurvived") или "Clear:<Garrison>" — место зачищено, "Escort:<GuestId>" — человек доведён; Interact: ObjectiveId маркера Zone_QuestObject
 	target: string,
 	count: number,
 	text: string,
 	hint: string?, -- где искать и что делать, простыми словами
 	gives: string?, -- Interact: предмет, который остаётся у игрока (ключ)
+	finds: string?, -- Interact: вещь, которую игрок нашёл на этом шаге. Выдаётся один раз
 	source: string?, -- Collect: с кого это добывают (archetypeId), чтобы показать место на карте
 	inOrder: boolean?, -- засчитывается только после всех предыдущих целей
 	note: string?, -- Interact: что игрок при этом увидел или услышал

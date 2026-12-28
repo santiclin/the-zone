@@ -60,6 +60,7 @@ local folder: Folder
 local rng = Random.new()
 local TICK = 0.2
 local nextQuiet = 0
+local WIDE, EDGE = 60, 8 -- поле такого радиуса накрывает целое место; отступ наружу от его края
 
 local function rand(): number
 	return rng:NextNumber()
@@ -246,16 +247,43 @@ function AnomalyService.bite(hazard: Hazard, position: Vector3, dt: number): (nu
 	return a.damage, a.def.damageType
 end
 
--- Болт в точке position. true — аномалия сработала вхолостую.
+-- Болт в точке position. true — аномалия сработала вхолостую. Поле, которое держит установка, болтом не сбить.
 function AnomalyService.discharge(position: Vector3): boolean
 	for inst, a in anomalies do
 		local center = Markers.position(inst)
-		if inst.Parent and center and os.clock() >= a.armedAt and (position - center).Magnitude <= a.radius then
+		if a.quietAfter or inst.Parent == nil or center == nil then
+			continue
+		end
+		if os.clock() >= a.armedAt and (position - center).Magnitude <= a.radius then
 			release(a, math.max(a.cooldown, Config.Throwing.BoltDisarmMin))
 			return true
 		end
 	end
 	return false
+end
+
+-- Точка у края большого поля, если position внутри него: рюкзак погибшего не должен пропасть там, куда не войти.
+function AnomalyService.outside(position: Vector3): Vector3
+	local out = position
+	for inst, a in anomalies do
+		local center = Markers.position(inst)
+		if center == nil or a.quietAfter == nil or a.quiet or a.radius < WIDE then
+			continue
+		end
+		if (out - center).Magnitude < a.radius + EDGE then
+			local away = (out - center) * Vector3.new(1, 0, 1)
+			local dir = if away.Magnitude > 1 then away.Unit else Vector3.zAxis
+			local at = center + dir * (a.radius + EDGE)
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = { Workspace.Terrain }
+			local hit = Workspace:Raycast(at + Vector3.new(0, 150, 0), Vector3.new(0, -300, 0), params)
+			if hit then
+				out = hit.Position + Vector3.new(0, 2, 0)
+			end
+		end
+	end
+	return out
 end
 
 -- Аномалии, которые держит установка: игрок её отключил, и они погасли.

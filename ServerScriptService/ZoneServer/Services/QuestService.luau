@@ -144,6 +144,25 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 		local _, spots = AIService.holders(post)
 		return spots
 	end
+	-- сопровождение: он сам, если отстал, и место, куда его вести
+	local guest = if obj.kind == "Event" then string.match(target, "^Escort:(.+)$") else nil
+	if guest then
+		local spots: { Vector3 } = {}
+		for _, inst in Markers.all(Tags.Captive) do
+			local home = inst:GetAttribute("HomeAt")
+			if Markers.str(inst, "GuestId") == guest and typeof(home) == "CFrame" then
+				local at = Markers.position(inst)
+				local lost = at ~= nil
+				for _, s in PlayerService.all() do
+					if at and s.root and (s.root.Position - at).Magnitude < 75 then
+						lost = false
+					end
+				end
+				table.insert(spots, if at and lost then at else home.Position)
+			end
+		end
+		return spots
+	end
 	-- звери и люди гибнут и уходят, поэтому их места каждый раз ищутся заново
 	local alive = (obj.kind == "Kill" or obj.kind == "Collect") and target ~= "anomaly"
 	local key = obj.kind .. ":" .. target
@@ -369,7 +388,13 @@ function QuestService.interact(s: Session, objectiveId: string): (boolean, boole
 		local def = Quests.get(id)
 		local objectives: { Types.QuestObjectiveDef } = if def then def.objectives else {}
 		for _, obj in objectives do
-			if obj.kind == "Interact" and obj.target == objectiveId and obj.note then
+			if obj.kind ~= "Interact" or obj.target ~= objectiveId then
+				continue
+			end
+			if obj.finds then
+				InventoryService.give(s, obj.finds, 1, { force = true })
+			end
+			if obj.note then
 				PlayerService.notify(s.player, "Quest", obj.note, 14)
 				told = true
 			end

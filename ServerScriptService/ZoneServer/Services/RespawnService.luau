@@ -21,6 +21,7 @@ local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
 local Metrics = require(Lib.Metrics)
 local Markers = require(Lib.Markers)
+local AnomalyService = require(script.Parent.AnomalyService)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
 local VitalsService = require(script.Parent.VitalsService)
@@ -156,7 +157,7 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 	Metrics.money(s.player, -lostMoney, inv.money, "Gameplay", "death")
 	local stashPos: Vector3? = nil
 	if #drops > 0 or lostMoney > 0 then
-		local stash = LootService.createStash(position, drops, lostMoney, {
+		local stash = LootService.createStash(AnomalyService.outside(position), drops, lostMoney, {
 			kind = "Death",
 			owner = s.player,
 			lifetime = D.StashLifetime,

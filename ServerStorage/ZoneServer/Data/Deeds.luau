@@ -9,6 +9,9 @@ local deeds: { [string]: number } = {
 	story_05_signal = 10,
 	main_convoy = 10,
 	main_struck = 20,
+	main_witness = 40,
+	main_doctor = 30,
+	side_radar_burner = 60,
 	-- поручения
 	wolf_flash_drive = 10,
 	side_scout_pda = 30,
@@ -30,7 +33,6 @@ local deeds: { [string]: number } = {
 	side_zaton_barge = 10,
 	side_zaton_watch = 40,
 	side_radar_group = 40,
-	side_radar_burner = 60,
 	side_radar_puppeteer = 50,
 	side_radar_roster = 30,
 }

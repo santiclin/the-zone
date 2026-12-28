@@ -36,7 +36,11 @@ return function(H)
 		"story_07_forest_beacon",
 		"main_struck",
 		"side_kolos_pioneer",
+		"main_lake",
 		"story_08_decoder",
+		"main_witness",
+		"main_doctor",
+		"side_radar_burner",
 		"story_09_depth",
 	}
 	local PATHS = {
@@ -110,6 +114,20 @@ return function(H)
 			expect(log.completed.main_struck).toBe(1)
 			expect(log.completed.side_kolos_pioneer).toBe(1)
 			expect((QL.isAvailable(log, Quests.get("main_struck"), {}))).toBe(false)
+			-- «Глубина» уже взята: вся вторая глава засчитана, поля у станции погашены
+			for _, id in { "main_lake", "main_witness", "main_doctor", "side_radar_burner" } do
+				expect(log.completed[id]).toBe(1)
+			end
+			expect(QL.did(log, Quests.all(), "Interact", "cut_radar_feeder")).toBe(true)
+			-- декодер взят, но не сдан: новые шаги впереди, озеро позади
+			log = load({ "story_07_forest_beacon" }, { "story_08_decoder" })
+			expect(log.completed.main_lake).toBe(1)
+			expect(log.completed.main_witness).toBe(nil)
+			expect(#log.active.story_08_decoder.progress).toBe(3)
+			-- «Выжигатель» взят ещё как поручение: он остаётся взятым, а глава идёт своим чередом
+			log = load({ "story_07_forest_beacon", "side_radar_group" }, { "side_radar_burner" })
+			expect(log.active.side_radar_burner ~= nil).toBe(true)
+			expect(log.completed.main_doctor).toBe(nil)
 			-- проходящий новую игру ничего не получает даром
 			log = load(
 				{ early[1], early[2], early[3], early[4], "story_04_the_storm", "story_05_signal" },

@@ -787,6 +787,22 @@ add({
 	},
 })
 
+add({
+	id = "helmet_psi",
+	name = "Пси-шлем",
+	description = "Самодельный шлем группы Круглова: медная сетка, катушки и провод на затылке. В пси-поле голова остаётся своей.",
+	category = "Helmet",
+	rarity = "Rare",
+	weight = 2.2,
+	basePrice = 2600,
+	maxStack = 1,
+	hasCondition = true,
+	armor = {
+		protection = { Psi = 0.8, Bullet = 0.1 },
+		conditionLossPerHit = 0.01,
+	},
+})
+
 -- ============================================================ Расходники
 
 add({

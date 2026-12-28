@@ -60,6 +60,7 @@ type Spawner = {
 	after: string?, -- WakeAfter: до этого шага задания здесь никого
 	assault: boolean, -- Assault: пришли за игроком, а не жить здесь
 	assaultUntil: number, -- до этого времени потерявшие игрока снова идут к нему
+	assaultAfter: number, -- игрок погиб: облава даёт ему прийти в себя и только потом идёт снова
 	garrison: string?, -- Garrison: чьё это место, для целей «Clear:<id>»
 	quest: string?, -- ForQuest: люди приходят на помощь, пока задание взято, и остаются после него
 	rallyAt: Vector3?, -- RallyAt: куда идут, когда игрок подойдёт к месту сбора
@@ -2597,6 +2598,7 @@ local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHi
 		after = Markers.str(inst, "WakeAfter"),
 		assault = inst:GetAttribute("Assault") == true,
 		assaultUntil = 0,
+		assaultAfter = 0,
 		garrison = Markers.str(inst, "Garrison"),
 		quest = Markers.str(inst, "ForQuest"),
 		rallyAt = nil,
@@ -2679,6 +2681,23 @@ end
 
 -- Assault: облава идёт к игроку, даже когда ещё не видит его. Убежавшего далеко не преследует.
 local function updateAssault(now: number)
+	for _, sp in spawners do
+		local center = if sp.assault
+				and sp.awake
+				and sp.assaultUntil == 0
+				and now >= sp.assaultAfter
+			then Markers.position(sp.marker)
+			else nil
+		if center == nil or sp.alive == 0 then
+			continue
+		end
+		for _, s in PlayerService.all() do
+			local root = if PlayerService.alive(s.player) then s.root else nil
+			if root and (root.Position - center).Magnitude < A.AssaultRange then
+				sp.assaultUntil = now + A.AssaultTime
+			end
+		end
+	end
 	for _, npc in npcs do
 		local sp = npc.spawner
 		if sp == nil or now >= sp.assaultUntil or not npc.alive or npc.target or npc.foe then
@@ -3131,6 +3150,12 @@ function AIService.init()
 
 	-- смерть игрока закрывает счёты: иначе в лагере его ждали бы у точки возрождения
 	VitalsService.Died:Connect(function(s: Session)
+		for _, sp in spawners do
+			if sp.assault then
+				sp.assaultUntil = 0
+				sp.assaultAfter = os.clock() + A.AssaultPause
+			end
+		end
 		for _, npc in npcs do
 			npc.aggro[s.player] = nil
 			npc.joinAt[s.player] = nil

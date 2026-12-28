@@ -1,6 +1,6 @@
 """Припять и ЧАЭС: здания, вывески, парк, электростанция. Каждая сетка: <Предмет>__<Материал>.
 Перед здания смотрит в -Y, основание на z = 0. Стены с проёмами, столкновения ставит Studio (scripts/studio/pripyat.luau, npp.luau).
-blender -b --factory-startup --python scripts/blender/town.py -- city|park|npp|wild|stadium|hamlet|arena|scrap|farm|lake|works|pool|hub|tavern|stele"""
+blender -b --factory-startup --python scripts/blender/town.py -- city|park|npp|wild|stadium|hamlet|arena|scrap|farm|lake|works|pool|hub|tavern|stele|ship|base|plant"""
 import sys, os, random
 sys.path.insert(0, os.path.dirname(__file__))
 from zonelib import *
@@ -21,7 +21,7 @@ class K:
             bpy.ops.object.shade_smooth_by_angle(angle=angle); items.setdefault(s.name, []).append(o)
 
 
-FLUSH = PART in ("works", "pool", "hub")   # раздвигать грани, лёгшие в одну плоскость
+FLUSH = PART in ("works", "pool", "hub", "ship", "base", "plant")   # раздвигать грани, лёгшие в одну плоскость
 boxes = 0
 def box(m, c, s, r=(0, 0, 0), j=0.0, skip=()):
     global boxes
@@ -623,7 +623,7 @@ if PART == "stadium":
     for x in (-8, 0, 8): box(r_, (x, 1.4, .8), (.3, 1.6, 1.6))
     k.done()
 
-if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele"):   # общее; упоры печатаются в art/out/town_<часть>_solid.txt
+if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant"):   # общее; упоры печатаются в art/out/town_<часть>_solid.txt
     SOL = {}
     def sol(c, s, yaw=0.0): SOL.setdefault(k.name, []).append((c[0], c[2], -c[1], s[0], s[2], s[1], yaw))
     def runs(wl, holes, pad=0.0):
@@ -1288,7 +1288,7 @@ if PART == "lake":   # «Янтарь»: полевая лаборатория, 
     for s in (-1, 1): sol((s * HW, 0, 2.7), (.6, LT, 5.8)); sol((s * 5.3, -LT / 2, 3.6), (5.2, .5, 7.4))
     sol((0, LT / 2, 4.5), (2 * HW, .5, 9)); k.done()
 
-if PART in ("works", "pool", "hub"):   # проёмы, рамы в клетку, створки
+if PART in ("works", "pool", "hub", "ship", "base", "plant"):   # проёмы, рамы в клетку, створки
     def jambs(w_, h, m, d):
         x0, z0, x1, z1 = h[:4]; A = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
         for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]):
@@ -2147,11 +2147,147 @@ if PART == "stele":   # въезд в Припять: знак по фотогр
         a0 = math.pi / 2 + math.pi / 3 + i * math.tau / 3 - math.pi / 6; q = [(math.cos(a0 + j * math.pi / 15), math.sin(a0 + j * math.pi / 15)) for j in range(6)]; prism(t_, [(x * .26, 4.32 + z * .26) for x, z in q][::-1] + [(x * .82, 4.32 + z * .82) for x, z in q], -.15, -.11)
     k.done()
 
-if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele"):
+if PART == "ship":   # «Скадовск» заново: закрытый корпус, палубы, трапы, каюта и рубка. Нос в -X, палуба на 15, кубрик 34 x 20 вокруг (41, 0)
+    rng = random.Random(1962); k = K("Ship"); h, r_, c, d, y_ = k("Metal"), k("CorrodedMetal"), k("Plaster"), k("WoodPlanks"), k("Plastic"); W, n = 13, 31; DK = 15
+    V = lambda *a: Vector(a)
+    def out(m, pts, to):   # грань лицом наружу
+        a = (pts[1] - pts[0]).cross(pts[2] - pts[0]); m.face(pts if a.dot(V(*to)) > 0 else pts[::-1], [(0, 0)] * len(pts))
+    X = [-62 + 124 * i / n for i in range(n + 1)]; half = lambda t: W * (min(1, t / .27) ** .6 if t < .27 else 1 - max(0, (t - .9) / .1) ** 2 * .06)
+    Z = (0, 1.4, 4, 7, 7.5, 11, DK, 17.4); F = (.62, .82, .95, .99, .992, 1, 1, 1)
+    def P(i, j, s):   # i — шпангоут, j — пояс, s — борт
+        t = i / n; w = max(.35, half(t)); z = Z[j]; f = F[j]; nose = max(0, 1 - t / .22)
+        return V(X[i] + 9 * nose * (1 - z / 17.4), s * w * (f - nose * .35 * max(0, 1 - z / 11)), z + 4.5 * nose ** 2 * z / 17.4)
+    gate = lambda i, s: s < 0 and i in (13, 14)   # проём под сходни
+    for s in (-1, 1):
+        for i in range(n):
+            for j in range(6): out(r_ if j < 3 else c if j == 3 else h, [P(i, j, s), P(i + 1, j, s), P(i + 1, j + 1, s), P(i, j + 1, s)], (0, s, 0))
+            a, b_, a1, b1 = P(i, 6, s), P(i + 1, 6, s), P(i, 7, s), P(i + 1, 7, s); q = V(0, -s * .35, 0)
+            if gate(i, s): continue
+            out(h, [a, b_, b1, a1], (0, s, 0)); out(h, [a + q, b_ + q, b1 + q, a1 + q], (0, -s, 0)); o = V(0, s * .22, 0); u = V(0, 0, .28); T = [a1 + o, b1 + o, b1 + q * 1.7, a1 + q * 1.7]
+            out(r_, [v + u for v in T], (0, 0, 1)); out(r_, [T[0], T[1], T[1] + u, T[0] + u], (0, s, 0)); out(r_, [T[2], T[3], T[3] + u, T[2] + u], (0, -s, 0)); out(r_, T, (0, 0, -1))
+            for e, v in ((a, a1), (b_, b1)):
+                if (gate(i - 1, s) and v is a1) or (gate(i + 1, s) and v is b1): box(r_, (e.x, e.y - s * .2, (e.z + v.z) / 2 + .1), (.4, .8, v.z - e.z + .3))
+            if i % 2 == 0 and i > 3: box(h, (a.x, a.y - s * .6, DK + 1.1), (.18, .7, 2.2))   # стойки фальшборта
+    for i in range(n):
+        out(r_, [P(i, 0, -1), P(i + 1, 0, -1), P(i + 1, 0, 1), P(i, 0, 1)], (0, 0, -1)); out(d, [P(i, 6, -1), P(i + 1, 6, -1), P(i + 1, 6, 1), P(i, 6, 1)], (0, 0, 1))
+    for i, s_ in ((n, 1), (0, -1)):
+        for j in range(7): out(r_ if j < 3 else c if j == 3 else h, [P(i, j, -1), P(i, j, 1), P(i, j + 1, 1), P(i, j + 1, -1)], (s_, 0, 0))
+    e = P(n, 6, 1); box(h, (62 - .2, 0, 16.2), (.4, 2 * e.y, 2.5)); box(r_, (61.95, 0, 17.55), (1, 2 * e.y + .8, .3))   # корма
+    # швы обшивки, привальный брус, иллюминаторы, клюзы, грузовая марка
+    for s in (-1, 1):
+        for i in range(1, n):
+            if i % 3 == 0:
+                for j in range(3, 6): bar(h, P(i, j, s), P(i, j + 1, s), .14)
+            bar(r_, P(i, 5, s) + V(0, s * .1, 0), P(i + 1, 5, s) + V(0, s * .1, 0), .5); bar(r_, P(i, 6, s) + V(0, s * .08, -.2), P(i + 1, 6, s) + V(0, s * .08, -.2), .4)
+        for x in range(26, 60, 7): t = (x + 62) / 124; y = s * half(t); lathe(h, (x, y - s * .1, 12.9), (x, y + s * .22, 12.9), ((0, .95), (1, .95)), 14); lathe(k("Slate"), (x, y, 12.9), (x, y + s * .26, 12.9), ((0, .66), (1, .66)), 14)
+        t = 5.2 / n; q = P(4, 5, s); lathe(r_, q + V(1, -s * .4, 1), q + V(1, s * .5, 1), ((0, 1), (1, 1)), 12); a = q + V(1.2, s * .8, -.4); bar(r_, a + V(0, 0, 1.4), a - V(0, 0, 3.4), .5); box(r_, a - V(0, 0, 3.4), (4.4, .6, .7)); [box(r_, a + V(w * 2.2, 0, -2.6), (.6, .7, 2)) for w in (-1, 1)]
+        for _ in range(22): i = rng.randrange(6, n - 1); z = rng.uniform(8, 14); q = P(i, 5, s); box(r_, (q.x + rng.uniform(0, 3), q.y + (0 if s > 0 else 0), z), (rng.uniform(.6, 2.4), .07, rng.uniform(.6, 2.6)))
+    def text(t, c_, size, ang, w):   # надпись лицом к (sin ang, -cos ang)
+        kk = K("tmp"); letters(kk, "Plaster", t, (0, 0, 0), size, .24, w); R = Matrix.Rotation(ang, 3, "Z"); src = kk.m["Plaster"]
+        for f in src.f: c.face([V(*c_) + R @ Vector(src.v[i]) for i in f], [(0, 0)] * len(f))
+    text("СКАДОВСК", (-26, -13.05, 11.6), 2.5, 0, 17); text("СКАДОВСК", (-26, 13.05, 11.6), 2.5, math.pi, 17); text("СКАДОВСК", (62.1, 0, 11.9), 1.9, math.pi / 2, 14); text("ОДЕССА", (62.1, 0, 9.6), 1.1, math.pi / 2, 7)
+    # трюмы под крышками
+    for x in (-24, 1):
+        for a, b_, w, e in ((0, -7.5, 20.4, .4), (0, 7.5, 20.4, .4), (-10, 0, .4, 15), (10, 0, .4, 15)): box(r_, (x + a, b_, DK + 1.3), (w, e, 2.6)) if e < 1 or w < 1 else None
+        for i in range(5): box(h, (x - 8 + i * 4, 0, DK + 2.8 + (i % 2) * .07), (3.95, 14.8, .4)); [box(r_, (x - 8 + i * 4, y, DK + 3.1), (.9, .16, .3)) for y in (-5, 5)]
+        for i in range(6): [box(r_, (x - 9 + i * 3.6, s * 7.8, DK + 1.2), (.25, .5, 2.2)) for s in (-1, 1)]
+        sol((x, 0, DK + 1.5), (20.6, 15.2, 3))
+    # мачты с грузовыми стрелами, лебёдки, вентиляторы, кнехты, шпиль
+    for x, dr in ((-37.5, 1), (-11.5, 1), (15, -1)):
+        lathe(r_, (x, 0, DK), (x, 0, 41), ((0, .75), (.6, .55), (1, .4)), 10); bar(r_, (x, -3.4, 36), (x, 3.4, 36), .4); box(h, (x, 0, DK + .5), (2.6, 2.6, 1)); sol((x, 0, DK + 6), (1.5, 1.5, 12))
+        for s in (-1, 1): t = V(x + dr * 13, s * 3, 33); bar(r_, (x, s * .7, DK + 3.4), t, .5); bar(k("Rubber"), t, (x, s * 3.2, 36), .1); bar(k("Rubber"), t, t - V(0, 0, 7 + s), .08); box(r_, t - V(0, 0, 7.4 + s), (.6, .5, .9)); bar(k("Rubber"), (x, 0, 40.6), (x - dr * 6, s * 12.6, 17.6), .08)
+        lathe(h, (x + dr * 0, -4.4, DK + 1.2), (x, -2.2, DK + 1.2), ((0, .9), (.1, .9), (.1, .5), (.9, .5), (.9, .9), (1, .9)), 12); box(r_, (x, -3.3, DK + .3), (1.6, 3.4, .6)); sol((x, -3.3, DK + 1), (1.8, 3.4, 2))
+    for x, y in ((-37, 6), (-11.5, 6), (15.5, 8.6)): lathe(h, (x, y, DK), (x, y, DK + 3.6), ((0, .55), (1, .55)), 10); lathe(h, (x, y, DK + 3.6), (x - 1.1, y, DK + 4.4), ((0, .55), (.5, .8), (1, 1.05)), 10); sol((x, y, DK + 2), (1.2, 1.2, 4))
+    for x, s in ((-44, 0), (20.5, 11.3), (20.5, -11.3), (-34, 10.6), (-34, -10.6), (60, 8), (60, -8)):
+        if s: [cyl(r_, (x + q, s, DK), (x + q, s, DK + 1.2), .38, 10) for q in (-.8, .8)]; box(r_, (x, s, DK + .1), (3, 1.2, .24)); sol((x, s, DK + .6), (2.6, 1, 1.2))
+        else: lathe(r_, (x, 0, DK), (x, 0, DK + 2.6), ((0, 1.5), (.2, 1.5), (.25, .9), (.8, .9), (.85, 1.4), (1, 1.2)), 14); sol((x, 0, DK + 1.3), (2.4, 2.4, 2.6)); [bar(r_, (x, 0, DK + .6), (x - 9, q * 4, DK + 1.6), .3) for q in (-1, 1)]
+    # ------------------------------------------------------------ надстройка: кубрик, над ним каюта, над ней рубка
+    def lamp_(x, y, z): lathe(k("Glass"), (x, y, z), (x, y, z + .7), ((0, .3), (.5, .4), (1, .2)), 8)
+    f, bk, l, r2 = wl = walls(k, 34, 20, 10, DK, "Plaster", 41, 0)
+    for w_ in (f, bk):
+        for i in range(5): w_.hole(4 + 6.5 * i, 6, 2.6, 2.6, "cut")
+    l.hole(10, 4.05, 5, 8, "cut")
+    for w_ in wl:
+        w_.done(); w_.beam(r_, w_.W / 2, .3, .06, w_.W, .6, .2)
+        for q in w_.holes: jambs(w_, q, c, .6); [w_.beam(r_, (q[0] + q[2]) / 2 + a, (q[1] + q[3]) / 2 + b_, .08, *sz) for a, b_, sz in ((0, 1.4, (3, .25, .3)), (0, -1.4, (3, .25, .3)), (1.4, 0, (.25, 3, .3)), (-1.4, 0, (.25, 3, .3)))] if q[1] > .5 else None
+    for x in (7.3, 12.7): l.beam(r_, x, 4.2, .1, .4, 8.4, .4)
+    l.beam(r_, 10, 8.3, .1, 5.8, .4, .4); R = Matrix.Rotation(2.75, 3, "Z"); o = V(23.7, 2.6, DK + .15); q = o + R @ V(2.4, 0, 4); box(h, q, (4.8, .25, 7.8), (0, 0, 2.75)); [box(r_, o + R @ V(2.4, 0, z), (4.6, .4, .3), (0, 0, 2.75)) for z in (1, 4, 7)]; sol(q, (4.8, .3, 7.8), 2.75)
+    def deck(x0, x1, y1, z, hole=None):   # палуба с кромкой, леером и проёмом под трап
+        parts = [(x0, x1, -y1, y1)] if not hole else [(x0, hole[0], -y1, y1), (hole[1], x1, -y1, y1), (hole[0], hole[1], -y1, hole[2]), (hole[0], hole[1], hole[3], y1)]
+        for a, b_, e, g in parts:
+            if b_ - a > .05 and g - e > .05: box(h, ((a + b_) / 2, (e + g) / 2, z), (b_ - a, g - e, .6)); sol(((a + b_) / 2, (e + g) / 2, z), (b_ - a, g - e, .6))
+        for s in (-1, 1): box(r_, ((x0 + x1) / 2, s * y1, z), (x1 - x0 + .3, .25, .8))
+        for x in (x0, x1): box(r_, (x, 0, z), (.25, 2 * y1, .8))
+    def rail(a, b_, z):   # леер на стойках, стоящих на палубе
+        a, b_ = V(*a, z), V(*b_, z); L = (b_ - a).length; m_ = max(1, round(L / 3)); [bar(h, a.lerp(b_, i / m_), a.lerp(b_, i / m_) + V(0, 0, 3.2), .18) for i in range(m_ + 1)]; [bar(h, a + V(0, 0, q), b_ + V(0, 0, q), .16 if q > 3 else .1) for q in (3.2, 2.1, 1.1)]
+        sol((a + b_) / 2 + V(0, 0, 1.6), (L, .25, 3.2), math.atan2(b_.y - a.y, b_.x - a.x))
+    def stair(x0, x1, y, z0, z1, w=3.4):   # трап вдоль X от (x0, z0) к (x1, z1): ступени, косоуры, поручни
+        m_ = math.ceil((z1 - z0) / .7); dx, dz = (x1 - x0) / m_, (z1 - z0) / m_
+        for i in range(m_): zt = z0 + dz * (i + 1); xx = x0 + dx * (i + .5); box(k("DiamondPlate"), (xx, y, zt - .08), (abs(dx) + .12, w - .3, .16)); sol((xx, y, zt - .35), (abs(dx) + .1, w, .7))
+        for s in (-1, 1):
+            a, b_ = V(x0, y + s * w / 2, z0), V(x1, y + s * w / 2, z1); L = (b_ - a).length; box(r_, (a + b_) / 2 + V(0, 0, -.15), (L, .16, .9), (0, -math.atan2(z1 - z0, x1 - x0) if x1 > x0 else math.atan2(z1 - z0, x0 - x1), 0))
+            bar(h, a + V(0, 0, 3), b_ + V(0, 0, 3), .16); [bar(h, a.lerp(b_, q), a.lerp(b_, q) + V(0, 0, 3), .14) for q in (0, .33, .66, 1)]
+    A2, A3 = DK + 10.3, DK + 20
+    deck(21.4, 61, 12.4, A2); stair(9.6 + 1, 21.4, -10.2, DK, A2 + .3, 3.6)
+    for a, b_ in (((21.6, -8.2), (21.6, 12.2)), ((21.6, 12.2), (60.8, 12.2)), ((60.8, 12.2), (60.8, -12.2)), ((60.8, -12.2), (21.6, -12.2))): rail(a, b_, A2 + .3)
+    f, bk, l, r2 = wl = walls(k, 28, 18, 9.1, A2 + .3, "Plaster", 44, 0)   # каюта капитана
+    for w_ in (f, bk):
+        for i in range(4): w_.hole(4 + 6.6 * i, 5, 2.4, 2.4, "cut")
+    l.hole(9, 3.9, 4.6, 7.8, "cut"); l.hole(3.2, 5, 2.4, 2.4, "cut"); l.hole(14.8, 5, 2.4, 2.4, "cut"); r2.hole(9, 5, 3, 2.4, "cut")
+    def fit(wl, H_):
+        for w_ in wl:
+            w_.done(); w_.beam(r_, w_.W / 2, .25, .06, w_.W, .5, .2); inner(w_, "Wood", .5); solids(w_, .5)
+            for q in w_.holes:
+                jambs(w_, q, c, .5)
+                if q[1] > .3: w, hh = q[2] - q[0], q[3] - q[1]; cx, cz = (q[0] + q[2]) / 2, (q[1] + q[3]) / 2; [w_.beam(r_, cx, cz + s * hh / 2, .06, w + .5, .24, .28) for s in (-1, 1)]; [w_.beam(r_, cx + s * w / 2, cz, .06, .24, hh + .5, .28) for s in (-1, 1)]; sol(w_.at(cx, cz, -.25), (w, .16, hh), math.atan2(w_.u.y, w_.u.x)); (w_.quad(k("Glass"), q[0], q[1], q[2], q[3], -.3), w_.k("Glass").face([w_.at(x, z, -.32) for x, z in ((q[0], q[1]), (q[0], q[3]), (q[2], q[3]), (q[2], q[1]))], Q)) if rng.random() < .7 else None
+    fit(wl, 9.1)
+    deck(26.5, 59.5, 11, A3, (43, 49.6, 4.7, 8.6)); stair(53, 43, 6.65, A2 + .3, A3 + .3, 3.4)
+    for a, b_ in (((26.7, -10.8), (59.3, -10.8)), ((59.3, -10.8), (59.3, 10.8)), ((59.3, 10.8), (26.7, 10.8)), ((26.7, 10.8), (26.7, -10.8))): rail(a, b_, A3 + .3)
+    f, bk, l, r2 = wl = walls(k, 21, 19, 8.6, A3 + .3, "Plaster", 40, 0)   # рубка
+    for i in range(5): l.hole(19 * (i + .5) / 5, 5.3, 3, 3.4, "cut")
+    for w_ in (f, bk): [w_.hole(x if w_ is f else 21 - x, 5.3, 3.6, 3.4, "cut") for x in (3, 7.8)]
+    f.hole(15.5, 3.9, 4.4, 7.8, "cut"); r2.hole(5, 5.3, 3, 3, "cut"); fit(wl, 8.6)
+    ZR = A3 + 9.2; box(h, (40, 0, ZR), (25, 22.4, .6)); box(c, (40, 0, ZR - .36), (20.8, 18.8, .1)); sol((40, 0, ZR), (25, 22.4, .6)); [box(r_, (40, s * 11.2, ZR), (25.2, .25, .8)) for s in (-1, 1)]; [box(r_, (40 + s * 12.5, 0, ZR), (.25, 22.6, .8)) for s in (-1, 1)]
+    # труба, мачта с огнями, локатор, прожектор, шлюпка на балках, спасательные круги
+    lathe(r_, (55.6, 0, A3), (55.6, 0, 50), ((0, 2.8), (.55, 2.6), (.55, 2.7), (.72, 2.7), (.72, 2.6), (.97, 2.5), (.97, 2.8), (1, 2.8)), 18); lathe(k("Slate"), (55.6, 0, 49.9), (55.6, 0, 50.02), ((0, 2.4), (1, 2.4)), 16); lathe(y_, (55.6, 0, 42), (55.6, 0, 44), ((0, 2.72), (1, 2.7)), 18); sol((55.6, 0, 42), (5, 5, 15)); [bar(k("Rubber"), (55.6, s * 2, 49), (59, s * 10.6, A3 + .4), .08) for s in (-1, 1)]
+    lathe(r_, (42, 0, ZR), (42, 0, 63), ((0, .5), (1, .22)), 8); bar(r_, (42, -5.4, 56), (42, 5.4, 56), .3); bar(r_, (42, -3, 59.6), (42, 3, 59.6), .22); [lamp_(42, y, z) for y, z in ((-5.2, 56.1), (5.2, 56.1), (0, 63))]; [bar(k("Rubber"), (42, 0, 60), q, .08) for q in ((29, 10, ZR), (29, -10, ZR), (52, 10, ZR), (52, -10, ZR))]; box(h, (42, 0, 52), (1, 6, .8), (0, 0, .5)); box(r_, (42, 0, 51.2), (1, 1, 1)); lathe(h, (31, -7, ZR + 1.6), (29.6, -7, ZR + 1.6), ((0, .5), (.3, .9), (1, 1)), 12); lathe(k("Glass"), (29.7, -7, ZR + 1.6), (29.56, -7, ZR + 1.6), ((0, .86), (1, .8)), 12); bar(r_, (30.4, -7, ZR), (30.4, -7, ZR + 1), .3)
+    for s in (1,):   # шлюпка на правом борту
+        S = [(-6.2, .15, 1.9), (-4.4, 1.25, .5), (-1.5, 1.75, .1), (1.5, 1.75, .1), (4.4, 1.3, .4), (6, .7, 1)]; o = V(41, s * 10.7, A2 + 2.4)
+        for (a, w, b_), (e, w2, g) in zip(S, S[1:]):
+            for q in (-1, 1): out(c, [o + V(a, q * w, 2.6), o + V(e, q * w2, 2.6), o + V(e, q * w2 * .45, g * .6), o + V(a, q * w * .45, b_ * .6)], (0, q, -.4)); bar(r_, o + V(a, q * w, 2.6), o + V(e, q * w2, 2.6), .22)
+            out(c, [o + V(a, -w * .45, b_ * .6), o + V(e, -w2 * .45, g * .6), o + V(e, w2 * .45, g * .6), o + V(a, w * .45, b_ * .6)], (0, 0, -1)); out(k("Fabric"), [o + V(a, -w, 2.64), o + V(e, -w2, 2.64), o + V(e, 0, 3.3), o + V(a, 0, 3.3)], (0, -.3, 1)); out(k("Fabric"), [o + V(a, w, 2.64), o + V(e, w2, 2.64), o + V(e, 0, 3.3), o + V(a, 0, 3.3)], (0, .3, 1))
+        for x in (-4, 4): bar(r_, (41 + x, 9.4, A2 + .3), (41 + x, 9.4, A2 + 6.6), .4); bar(r_, (41 + x, 9.4, A2 + 6.6), (41 + x, 11, A2 + 7.4), .4); bar(k("Rubber"), (41 + x, 10.8, A2 + 7.3), (41 + x, 10.7, A2 + 5), .1); box(r_, (41 + x, 10.7, A2 + 1.3), (.5, 2.4, 2))
+        sol((41, 10.7, A2 + 3), (12, 3, 4.8))
+    for x in (29, 53): [lathe(y_, (x, -12.36, A2 + 2), (x, -12.66, A2 + 2), ((0, 1.1), (0, .62), (1, .62), (1, 1.1), (0, 1.1)), 16, False)]
+    # ------------------------------------------------------------ каюта и рубка внутри
+    z = A2 + .3; b2 = k("Fabric")
+    box(d, (50.6, -6.2, z + 1.5), (6.4, 3.6, .4)); box(b2, (50.6, -6.2, z + 1.95), (6.2, 3.4, .5)); box(c, (53, -6.2, z + 2.4), (1.4, 2.6, .5)); [box(d, (50.6 + s * 3.1, -6.2, z + 1.3), (.3, 3.8, 2.6)) for s in (-1, 1)]; sol((50.6, -6.2, z + 1.1), (6.6, 3.8, 2.2))
+    box(d, (38, -7, z + 2.9), (6, 2.8, .25)); [box(d, (38 + s * 2.4, -7, z + 1.4), (1.2, 2.5, 2.8)) for s in (-1, 1)]; box(c, (37.4, -7, z + 3.05), (1.6, 1.2, .04), (0, 0, .2)); box(d, (38.6, -4.2, z + 1.8), (1.7, 1.7, .2)); [bar(d, (38.6 + a, -4.2 + b_, z), (38.6 + a, -4.2 + b_, z + 1.8), .2) for a in (-.7, .7) for b_ in (-.7, .7)]; box(d, (38.6, -3.4, z + 3), (1.7, .16, 2)); sol((38, -7, z + 1.5), (6, 2.8, 3))
+    box(d, (34, 7.4, z + 3.4), (5, 1.6, 6.8)); [box(k("Slate"), (34, 6.55, z + q), (4.6, .1, 1.6)) for q in (1.2, 3.2, 5.2)]; [box(rng.choice((b2, c, r_, k("Brick"))), (32 + i * .36, 6.7, z + q), (.28, .7, rng.uniform(1, 1.4)), (0, 0, 0)) for i in range(11) for q in (3.1, 5.1)]; sol((34, 7.4, z + 3.4), (5, 1.6, 6.8)); box(r_, (56, 2.5, z + 1.5), (2, 2.4, 3)); box(h, (54.95, 2.5, z + 1.6), (.12, 1.8, 2.2)); sol((56, 2.5, z + 1.5), (2, 2.4, 3))
+    z = A3 + .3; box(h, (32.6, 0, z + 1.9), (2.2, 13, 3.8)); box(k("Slate"), (32.9, 0, z + 3.9), (2.6, 13.2, .3), (0, .22, 0)); sol((32.6, 0, z + 2), (2.4, 13, 4)); [lathe(c, (33 + 0, y, z + 4), (33.05, y, z + 4.2), ((0, .5), (1, .5)), 12) for y in (-5.4, -4, -2.6, 3, 4.6)]; [box(rng.choice((y_, r_, c)), (33.5, -1.5 + i * .5, z + 3.95), (.25, .25, .25)) for i in range(7)]
+    lathe(d, (35.7, 0, z), (35.7, 0, z + 3.4), ((0, .7), (.1, .4), (1, .4)), 10); sol((35.7, 0, z + 2), (1.4, 2, 4)); o = V(36.3, 0, z + 3.7)   # штурвал
+    for i in range(16): a, b_ = i * math.tau / 16, (i + 1) * math.tau / 16; bar(d, o + V(0, math.cos(a) * 1.5, math.sin(a) * 1.5), o + V(0, math.cos(b_) * 1.5, math.sin(b_) * 1.5), .22)
+    for i in range(8): a = i * math.tau / 8; bar(d, o, o + V(0, math.cos(a) * 2, math.sin(a) * 2), .16)
+    lathe(y_, (33.8, -7.6, z), (33.8, -7.6, z + 3.4), ((0, .5), (.7, .4), (.75, .9), (1, .9)), 12); sol((33.8, -7.6, z + 1.7), (1.4, 1.4, 3.4)); bar(r_, (33.8, -7.6, z + 3), (33.1, -7.6, z + 4.4), .2)   # телеграф
+    box(d, (47.4, -6.6, z + 1.6), (3.6, 4.6, 3.2)); box(c, (47.4, -6.6, z + 3.24), (3, 3.8, .05), (0, 0, .1)); sol((47.4, -6.6, z + 1.6), (3.6, 4.6, 3.2)); box(r_, (39, 8.4, z + 4.6), (3.4, 1.2, 2)); box(k("Glass"), (39, 7.75, z + 4.8), (1.4, .06, 1)); [box(d, (39 + s * 1.4, 8.6, z + 3.4), (.2, .8, .5)) for s in (-1, 1)]; [lathe(k("Rubber"), (39.7 + q, 7.8, z + 4.3), (39.7 + q, 7.6, z + 4.3), ((0, .2), (1, .2)), 8) for q in (0, .6)]
+    # ограждение проёма трапа в рубке
+    for a, b_ in (((43, 4.6), (49.6, 4.6)),): rail(a, b_, z)
+    # упоры корпуса
+    for i in range(n):
+        a, b_ = P(i, 6, 1), P(i + 1, 6, 1); w = min(a.y, b_.y); sol(((a.x + b_.x) / 2, 0, (a.z + .0) / 2), (b_.x - a.x + .02, 2 * w, a.z))
+        for s in (-1, 1):
+            if not gate(i, s): m_ = (P(i, 6, s) + P(i + 1, 7, s)) / 2; dv = P(i + 1, 7, s) - P(i, 7, s); sol(m_ + V(0, -s * .1, 0), (V(dv.x, dv.y, 0).length + .1, .5, 2.9), math.atan2(dv.y, dv.x))
+    sol((62, 0, 16.4), (.5, 2 * e.y if hasattr(e, "y") else 24, 3)); k.done(.6)
+
+if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant"):
     with open(os.path.join(OUT, "town_%s_solid.txt" % PART), "w") as fh:
         for n, L_ in SOL.items(): fh.write("\t%s = {\n" % n + "".join("\t\t{ " + ", ".join("%g" % round(v, 2) for v in (s if s[6] else s[:6])) + " },\n" for s in L_) + "\t},\n")
 
 objs = [o for L in items.values() for o in L]; big = 0
+if PART in ("ship", "base", "plant"):   # центры сеток для CEN в world_kit.luau
+    with open(os.path.join(OUT, "town_%s_centers.txt" % PART), "w") as fh:
+        for o in sorted(objs, key=lambda o: o.name):
+            v = [p.co for p in o.data.vertices]; q = [(min(p[a] for p in v) + max(p[a] for p in v)) / 2 for a in range(3)]; fh.write('\t["%s"]=Vector3.new(%.4f,%.4f,%.4f),\n' % (o.name, q[0], q[2], -q[1]))
 for o in objs:
     n = tris(o); big = max(big, n)
     if n > 4000: print("TRIS", o.name, n)
@@ -2178,3 +2314,10 @@ if PART == "tavern":   # изнутри: все детали вместе
     cam.data.lens = 18; cam.data.clip_start = .05; sc.render.resolution_x, sc.render.resolution_y = 1400, 800
     for i, (p, q) in enumerate((((-3, -6, 0), (14, 8, -2)), ((-20, -8.4, 1), (4, 6, -2)), ((0, -15, 5), (4, -12.5, 3)), ((-5, -13, 5), (-22, -12.5, -.5)), ((14, -7, 0), (-12, 8, -2)), ((-10, 2, 0), (-23, 3, -1)), ((3, -1, -.3), (12, 12, -1)), ((0, -30, 6), (0, -17, 4)))):
         cam.location = p; cam.rotation_euler = (Vector(q) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); sc.render.filepath = os.path.join(OUT, "town", "tavern_in%d.jpg" % i); bpy.ops.render.render(write_still=True)
+VIEWS = {"Ship": (((-50, -90, 30), (0, 0, 14)), ((110, 60, 40), (30, 0, 16)), ((8, -11, 21), (24, 1, 20)), ((52, -8, 30.5), (36, 2, 28)), ((47, 8, 40.5), (33, -2, 38)), ((60, -40, 60), (35, 0, 20)))}
+if os.environ.get("VIEWS"):   # ещё ракурсы: VIEWS="Ship"
+    for name in os.environ["VIEWS"].split():
+        for o in objs: o.hide_render = o not in items[name]
+        cam.data.clip_start = .1; sc.render.resolution_x, sc.render.resolution_y = 1100, 700
+        for i, (a, b) in enumerate(VIEWS[name]):
+            cam.data.lens = 22; cam.location = a; cam.rotation_euler = (Vector(b) - Vector(a)).to_track_quat("-Z", "Y").to_euler(); sc.render.filepath = os.path.join(OUT, "town", "%s_%d.jpg" % (name, i)); bpy.ops.render.render(write_still=True)

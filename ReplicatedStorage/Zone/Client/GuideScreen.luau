@@ -18,7 +18,7 @@ local index=1
 local pads:{[string]:string}={F="▼",N="карта",M="▲",B="Y",C="B",R="X",T="болт",G="граната",L="фонарь",P="Select",Shift="L3",["Q E"]="L1 R1",["1 2 3"]="◀ ▶",["ЛКМ"]="R2",["ПКМ"]="L2"}
 -- Обычная клавиша -> действия: игрок мог назначить другие.
 local actions:{[string]:{string}}={F={"Use"},N={"Point"},M={"PDA"},B={"Bag"},C={"Crouch"},R={"Reload"},T={"Bolt"},G={"Grenade"},L={"Lamp"},P={"Pause"},Shift={"Run"},
-	["Q E"]={"Left","Right"},["1 2 3"]={"Primary","Secondary","Melee"},["ЛКМ"]={"Fire"},["ПКМ"]={"Aim"},F1={"Bandage"},F2={"Medkit"},F3={"Energy"}}
+	["Q E"]={"Left","Right"},["1 2 3"]={"Primary","Secondary","Melee"},["ЛКМ"]={"Fire"},["ПКМ"]={"Aim"},F1={"Bandage"},F2={"Medkit"},F3={"Energy"},F5={"QuickSave"},F8={"QuickLoad"}}
 local function key(name:string):string
 	if UIS.PreferredInput==Enum.PreferredInput.Gamepad then return pads[name] or name end
 	local ids=actions[name]
@@ -231,7 +231,7 @@ local pages:{Page}={
 		lines=function() return {
 			"После сигнала до выброса "..Config.Emission.WarningDuration.." секунд. Подвал, бункер и тоннель спасают, открытое небо убивает.",
 			"У горящего костра ночью можно проспать до утра: раны затянутся, но захочется есть и пить.",
-			"Игра сохраняется сама, когда рядом нет боя. Быстро: "..K(Keys.text("QuickSave")).." — сохранить, "..K(Keys.text("QuickLoad")).." — загрузить. Пять ячеек — в меню паузы "..K("P")..".",
+			"Игра сохраняется сама, когда рядом нет боя. Быстро: "..K("F5").." — сохранить, "..K("F8").." — загрузить. Пять ячеек — в меню паузы "..K("P")..".",
 			"Если погибнете, рюкзак останется на месте смерти "..math.round(Config.Death.StashLifetime/60).." минут, а надетое будет при вас.",
 		} end},
 }

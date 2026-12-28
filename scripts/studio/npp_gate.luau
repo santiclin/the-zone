@@ -48,4 +48,6 @@ p:SetAttribute("InteractionText", "Войти в Саркофаг")
 p:SetAttribute("DisplayName", "Затвор «Саркофага»")
 -- «Голос Хора» лежал в проёме на земле: теперь на левой площадке у перил
 H.Quest_cen_wish_beacon:PivotTo(CF(-11, B + 1, F - 9) * H.Quest_cen_wish_beacon:GetPivot().Rotation)
+H.Quest_cen_wish_beacon:SetAttribute("DisplayName", "Щит связи")
+H.Quest_cen_wish_beacon:SetAttribute("InteractionText", "Подключиться к передатчику")
 return #g:GetDescendants()

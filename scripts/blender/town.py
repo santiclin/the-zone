@@ -82,6 +82,7 @@ class Wall:
         A = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
         for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]): m.face([s.at(bx, bz), s.at(bx, bz, -d), s.at(ax, az, -d), s.at(ax, az)], Q)  # откос лицом внутрь проёма: наизнанку его не видно, в доме щели
         if kind == "open": return
+        if kind == "gone": rng.random(); return   # выбито насквозь, рама не нужна
         if kind == "loggia":
             s.quad(k("Plaster"), x0, z0, x1, z1, -d)
             side = 1 if rng.random() < .5 else -1; wx = cx + side * w * .18
@@ -623,7 +624,7 @@ if PART == "stadium":
     for x in (-8, 0, 8): box(r_, (x, 1.4, .8), (.3, 1.6, 1.6))
     k.done()
 
-if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant", "gates"):   # общее; упоры печатаются в art/out/town_<часть>_solid.txt
+if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant", "gates", "hotel"):   # общее; упоры печатаются в art/out/town_<часть>_solid.txt
     SOL = {}
     def sol(c, s, yaw=0.0): SOL.setdefault(k.name, []).append((c[0], c[2], -c[1], s[0], s[2], s[1], yaw))
     def runs(wl, holes, pad=0.0):
@@ -1288,7 +1289,7 @@ if PART == "lake":   # «Янтарь»: полевая лаборатория, 
     for s in (-1, 1): sol((s * HW, 0, 2.7), (.6, LT, 5.8)); sol((s * 5.3, -LT / 2, 3.6), (5.2, .5, 7.4))
     sol((0, LT / 2, 4.5), (2 * HW, .5, 9)); k.done()
 
-if PART in ("works", "pool", "hub", "ship", "base", "plant", "gates"):   # проёмы, рамы в клетку, створки
+if PART in ("works", "pool", "hub", "ship", "base", "plant", "gates", "hotel"):   # проёмы, рамы в клетку, створки
     def jambs(w_, h, m, d):
         x0, z0, x1, z1 = h[:4]; A = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
         for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]):
@@ -2279,7 +2280,7 @@ if PART == "ship":   # «Скадовск» заново: закрытый ко�
             if not gate(i, s): m_ = (P(i, 6, s) + P(i + 1, 7, s)) / 2; dv = P(i + 1, 7, s) - P(i, 7, s); sol(m_ + V(0, -s * .1, 0), (V(dv.x, dv.y, 0).length + .1, .5, 2.9), math.atan2(dv.y, dv.x))
     sol((62, 0, 16.4), (.5, 2 * e.y if hasattr(e, "y") else 24, 3)); k.done(.6)
 
-if PART in ("base", "plant", "gates"):   # общее для военной базы и завода
+if PART in ("base", "plant", "gates", "hotel"):   # общее для военной базы и завода
     V = lambda *a: Vector(a)
     def out(m, pts, to):
         pts = [Vector(p) for p in pts]; a = (pts[1] - pts[0]).cross(pts[2] - pts[0]); m.face(pts if a.dot(V(*to)) > 0 else pts[::-1], [(0, 0)] * len(pts))
@@ -2945,13 +2946,56 @@ if PART == "gates":   # шахта выхода из подземелья, тр�
     [bx(k("WoodPlanks"), (x, y, .3 + h / 2), (w, w, h), (0, 0, t)) for x, y, w, h, t in ((11.4, 15, 2.4, 2.2, .2), (11.2, 18.4, 2, 1.8, -.3))]
     k.done()
 
-if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant", "gates"):
+if PART == "hotel":   # гостиница «Полісся»: проём в плите под лестницу на второй этаж, лестница, вещи номера 26. Оси дома: начало в центре, перед в -Y
+    _src = open(os.path.abspath(__file__), encoding="utf-8").read()
+    _h = _src.split("    # гостиница «Полісся»\n")[1].split("    letters(k")[0]
+    _h = _h.replace("12 + (q + .5) * H, 4.7, 5.4)", '12 + (q + .5) * H, 4.7, 5.4, "gone" if wl is f and i == 6 and q == 0 else "window")')   # окно номера 26 над козырьком
+    _h = _h.replace("for z in (11.6, T - 10.2, T - .6):", "for z in (T - 10.2, T - .6):")
+    exec("if True:\n" + _h[:_h.index("    for x in range(-24, 13, 6)")])
+    X0, X1, Y0, Y1 = -34.7, -29.3, -3.5, 6.2; hw, hd = (W + 2.4) / 2, (D + 2.4) / 2
+    for a0, a1, b0, b1 in ((-hw, X0, -hd, hd), (X1, hw, -hd, hd), (X0, X1, -hd, Y0), (X0, X1, Y1, hd)):
+        box(k("Concrete"), ((a0 + a1) / 2, (b0 + b1) / 2, 11.6), (a1 - a0, b1 - b0, 1.1))
+    k.done()
+
+    k = K("HotelStair")
+    flight((-32, -7.2, 1.7), (-32, 6.2, 12.15), 4.6, k("Concrete"), rails=(1, 0))
+    fence((X1 - .1, Y0), (X1 - .1, 6.2), 12.15); fence((X0 + .3, Y0), (X1 - .1, Y0), 12.15); k.done()
+
+    k = K("TapeDeck"); b_ = k("Metal")   # бобинный магнитофон, стоит на столе
+    box(k("WoodPlanks"), (0, 0, .28), (2.1, 1.7, .56)); box(b_, (0, 0, .59), (1.96, 1.56, .08))
+    for x in (-.5, .5): lathe(k("Slate"), (x, .24, .62), (x, .24, .76), ((0, .42), (1, .42)), 18); lathe(k("Plastic"), (x, .24, .76), (x, .24, .79), ((0, .46), (1, .46)), 18, True); lathe(b_, (x, .24, .79), (x, .24, .88), ((0, .1), (1, .08)), 8)
+    bar(k("Slate"), (-.5, -.16, .7), (.5, -.16, .7), .05); box(k("Rubber"), (0, -.2, .7), (.5, .2, .18))
+    for i in range(5): box(k("Rubber"), (-.7 + i * .28, -.58, .67), (.2, .2, .1))
+    lathe(b_, (.72, -.56, .62), (.72, -.56, .74), ((0, .13), (1, .11)), 10); box(k("Glass"), (.0, -.87, .3), (.7, .04, .26))
+    k.done()
+
+    k = K("VentNiche")   # отдушина у пола: начало на стене, фасад в -Y. Решётка висит на одном винте
+    fr = k("CorrodedMetal")
+    for x in (-1.3, 1.3): box(fr, (x, -.06, 1.1), (.22, .16, 2.2))
+    for z in (.1, 2.1): box(fr, (0, -.06, z), (2.8, .16, .22))
+    box(k("Slate"), (0, .02, 1.1), (2.4, .04, 1.8))
+    a = .62; ca, sa = math.cos(a), math.sin(a); o = V(-1.2, -.2, 2.0)
+    def p_(u, w): return o + V(u * ca + w * sa, 0, u * sa * -1 + w * ca)
+    for i in range(10): bar(k("Metal"), p_(.1 + i * .25, -1.75), p_(.1 + i * .25, -.05), .1)
+    for w_ in (-1.8, 0): bar(k("Metal"), p_(0, w_), p_(2.45, w_), .14)
+    for u_ in (0, 2.45): bar(k("Metal"), p_(u_, -1.8), p_(u_, 0), .14)
+    k.done()
+
+    k = K("DecoderCase")   # прибор Стрелка: корпус от полевого телефона, катушки, клавиши, антенна
+    c_ = k("Metal"); box(c_, (0, 0, .42), (1.5, 1, .84)); box(k("Rubber"), (0, 0, .06), (1.6, 1.1, .12)); box(k("CorrodedMetal"), (0, -.51, .62), (1.3, .05, .3))
+    for i in range(3):
+        for j in range(3): box(k("Plastic"), (-.46 + i * .24, -.52, .16 + j * .16), (.17, .08, .11))
+    for x in (.2, .52): lathe(k("Copper" if "Copper" in globals() else "CorrodedMetal"), (x, .1, .84), (x, .1, 1.2), ((0, .16), (.1, .2), (.9, .2), (1, .16)), 10)
+    bar(c_, (-.6, .36, .8), (-.75, .5, 2.5), .06); bar(k("Rubber"), (.2, .1, 1.18), (.52, .1, 1.18), .06); box(k("Glass"), (.36, -.53, .3), (.42, .05, .3))
+    k.done()
+
+if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant", "gates", "hotel"):
     with open(os.path.join(OUT, "town_%s_solid.txt" % PART), "w") as fh:
         for n, L_ in SOL.items(): fh.write("\t%s = {\n" % n + "".join("\t\t{ " + ", ".join("%g" % round(v, 2) for v in (s if s[6] else s[:6])) + " },\n" for s in L_) + "\t},\n")
 
 for L in items.values(): L[:] = [o for o in L if o.data.vertices]   # материал взят, но не пригодился
 objs = [o for L in items.values() for o in L]; big = 0
-if PART in ("ship", "base", "plant", "gates"):   # центры сеток для CEN в world_kit.luau
+if PART in ("ship", "base", "plant", "gates", "hotel"):   # центры сеток для CEN в world_kit.luau
     with open(os.path.join(OUT, "town_%s_centers.txt" % PART), "w") as fh:
         for o in sorted(objs, key=lambda o: o.name):
             v = [p.co for p in o.data.vertices]; q = [(min(p[a] for p in v) + max(p[a] for p in v)) / 2 for a in range(3)]; fh.write('\t["%s"]=Vector3.new(%.4f,%.4f,%.4f),\n' % (o.name, q[0], q[2], -q[1]))

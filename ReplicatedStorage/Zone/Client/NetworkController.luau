@@ -163,9 +163,10 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.factions={}
 		for id,r in v do
 			local def=Factions.get(id)
-			table.insert(s.factions,{id=id,name=if def then def.name else id,note=if def then def.description else "",value=r.value,attitude=r.attitude :: string,color=if def then def.color else Color3.new(1,1,1)})
+			local own=id=="Karma" -- не группировка, а то, что о вас говорят все
+			table.insert(s.factions,{id=id,mood=r.name,name=if own then "Общая репутация" elseif def then def.name else id,note=if own then "Растёт, когда вы помогаете людям. Падает, если убиваете тех, кто на вас не нападал." elseif def then def.description else "",value=r.value,attitude=r.attitude :: string,color=if def then def.color else Color3.new(1,1,1)})
 		end
-		table.sort(s.factions,function(a,b) return a.value>b.value end)
+		table.sort(s.factions,function(a,b) return if (a.id=="Karma")~=(b.id=="Karma") then a.id=="Karma" else a.value>b.value end)
 		if current()=="PDA" then refresh() end
 	end
 	local function war(v:T.WarSnapshot)

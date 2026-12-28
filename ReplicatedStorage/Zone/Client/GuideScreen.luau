@@ -125,7 +125,7 @@ local pages:{Page}={
 			for _,v in {R.HostileBelow,R.FriendlyAbove} do centre(area,(if v>0 then "+" else "")..v,O(at(v)-30,y+12),O(60,18),13,W.paper,W.mono) end
 			-- откуда начинает новичок
 			-- подписи расходятся по высоте и в стороны, чтобы соседи не налезали друг на друга
-			local pins:{{any}}={{"Scavengers",30,0},{"Garrison",30,-1},{"Bulwark",54,0},{"Researchers",54,1},{"Drifters",30,1}}
+			local pins:{{any}}={{"Scavengers",30,0},{"Garrison",30,-1},{"Bulwark",54,0},{"Freedom",78,0},{"Researchers",54,1},{"Drifters",30,1}}
 			for _,pin in pins do
 				local def=Factions.get(pin[1] :: string)
 				if def then

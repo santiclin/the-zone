@@ -360,7 +360,7 @@ local function drawPeople(area:Frame,c:Types.Ctx,w:number,h:number)
 		W.frame(card,"Colour",U(),U(0,4,1,0),f.color)
 		W.label(card,f.name,O(14,4),O(cw-130,24),17,W.paper,W.head)
 		local mood=attitudes[f.attitude] or attitudes.Neutral
-		local value=W.label(card,mood[1].."  "..(if f.value>0 then "+" else "")..math.round(f.value),O(cw-126,4),O(118,24),14,mood[2])
+		local value=W.label(card,(f.mood or mood[1] :: string).."  "..(if f.value>0 then "+" else "")..math.round(f.value),O(cw-126,4),O(118,24),14,mood[2])
 		value.TextXAlignment=Enum.TextXAlignment.Right
 		-- Шкала от −1000 до +1000 с нулём посередине.
 		local track=W.frame(card,"Track",O(14,34),O(cw-28,5),rgb(8,10,8))

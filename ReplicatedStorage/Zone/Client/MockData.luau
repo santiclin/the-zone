@@ -9,7 +9,7 @@ export type Fact={label:string,value:string,good:boolean?}
 export type Quest={id:string,title:string,text:string,story:boolean,ready:boolean,giver:string,reward:string,steps:{{text:string,current:number,required:number,done:boolean,hint:string?,spots:{Vector3}?}},back:Vector3?}
 export type Brief={about:string,where:string,why:string,danger:string}
 export type Outcome={turn:boolean,title:string,step:string,text:string?,reward:string?,after:string?}
-export type Faction={id:string,name:string,note:string,value:number,attitude:string,color:Color3}
+export type Faction={id:string,mood:string?,name:string,note:string,value:number,attitude:string,color:Color3}
 export type State = {
 	speaker:string, choices:{{index:number,text:string}},
 	weapon:string, recoil:number, -- множитель отдачи от улучшений

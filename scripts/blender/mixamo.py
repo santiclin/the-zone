@@ -21,7 +21,7 @@ CLIPS = {
     "mxCombatRun": ("Rifle Run Forward", 20, "step", {}),
     "mxRunLeft": ("Rifle Run Left", 20, "step", {}),
     "mxRunRight": ("Rifle Run Right", 20, "step", {}),
-    "mxCalmRun": ("Run", 24, "step", {}),
+    "mxCalmRun": ("Run", 24, "step", {"straight": True}),
     "mxLower": ("Rifle Aim To Down", 24, "once", {}),
 }
 # Blender: лицом в -Y, вверх Z. Roblox: лицом в -Z, вверх Y, вправо X
@@ -116,6 +116,39 @@ def apart(a, b):
     return math.sqrt(s)
 
 
+def average(ms):
+    first = ms[0].to_quaternion()
+    s = [0.0] * 4
+    for m in ms:
+        q = m.to_quaternion()
+        k = 1 if q.dot(first) >= 0 else -1
+        s = [a + b * k for a, b in zip(s, q)]
+    return Quaternion(s).normalized().to_matrix()
+
+
+def heading(m):  # поворот вокруг вертикали: куда смотрит -Z
+    d = m @ Vector((0, 0, -1))
+    return math.atan2(-d.x, -d.z)
+
+
+def level(frames, straight):
+    """Голова смотрит по ходу, живым остаётся только её покачивание. straight: человек снят вполоборота, корпус тоже ставим прямо."""
+    chests = [f.pelvis @ f.waist for f in frames]
+    heads = [c @ f.neck for c, f in zip(chests, frames)]
+    upright = lambda m: Matrix.Rotation(-heading(m), 3, "Y")
+    if straight:
+        hips, trunk = upright(average([f.pelvis for f in frames])), upright(average(chests))
+        feet = [upright(average([f.foot[i] for f in frames])) for i in range(2)]
+        for f in frames:
+            f.pelvis = hips @ f.pelvis
+            f.knee = [hips @ k for k in f.knee]
+            f.foot = [feet[i] @ f.foot[i] for i in range(2)]
+        chests = [trunk @ c for c in chests]
+    fix = Matrix.Rotation(math.radians(-5), 3, "X") @ average(heads).transposed()
+    for f, c, h in zip(frames, chests, heads):
+        f.waist, f.neck = f.pelvis.transposed() @ c, c.transposed() @ fix @ h
+
+
 def bake(name, file, n, kind, extra):
     frames, fps, leg, ankle = load(file)
     if extra.get("flip"):
@@ -163,6 +196,7 @@ def bake(name, file, n, kind, extra):
         speed, way = travel.length / length / leg, travel.normalized()
         lead = max(range(len(list_)), key=lambda k: (list_[k].ankle[0] - list_[k].hip).dot(way))  # фаза 0: левая дальше всего по ходу
         list_ = list_[lead:] + list_[:lead]
+        level(list_, extra.get("straight"))
     out = []
     vec = lambda p: out.extend(pack(q) for q in (p.x / leg, (p.y - ankle) / leg, p.z / leg))
 

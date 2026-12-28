@@ -787,6 +787,11 @@ function Bot.visit(kind:string,where:Vector3)
 	return nil
 end
 -- Полный цикл задания: взять, выполнить, сдать. spec={id,giver={kind,pos,away},work=function,shop=function?}
+-- Дальняя дорога уже проверена раньше: к месту переносимся
+function Bot.hop(where:Vector3)
+	Bot.alive()
+	if (root().Position-where).Magnitude>150 then Bot.warp(where) end
+end
 function Bot.stage(spec):boolean
 	local g=spec.giver
 	local t=os.clock()
@@ -794,6 +799,7 @@ function Bot.stage(spec):boolean
 	for _=1,4 do
 		if Bot.done(spec.id) then break end
 		if not Bot.taken(spec.id) then
+			if spec.hop then Bot.hop(g.away) end
 			if Bot.visit(g.kind,g.pos) then
 				if spec.shop then spec.shop() end
 				Bot.accept(spec.id)
@@ -809,6 +815,7 @@ function Bot.stage(spec):boolean
 		end
 		if Bot.ready(spec.id) then
 			local h=spec.to or g -- сдаёт не всегда тому, кто дал
+			if spec.hop then Bot.hop(h.away) end
 			if Bot.visit(h.kind,h.pos) then
 				Bot.turnIn(spec.id)
 				task.wait(.6)
@@ -844,6 +851,8 @@ Bot.givers={
 	voronin={kind="Talk",pos=V(211,17.6,-598.4),away=V(190,17.6,-592)},
 	mole={kind="Talk",pos=V(-563,20,-367.6),away=V(-560,20,-360)},
 	lukash={kind="Talk",pos=V(527,18,-541),away=V(512,18,-520)},
+	kohan={kind="Trade",pos=V(379,21,-1366),away=V(372,20,-1372)},
+	doctor={kind="Talk",pos=V(661.7,10,-1425.4),away=V(646,9,-1430)},
 }
 local keep={ammo_9x18=true,ammo_12g=true,ammo_545=true,med_kit=true,med_kit_army=true,med_bandage=true,food_bread=true,
 	food_canned=true,drink_water=true,med_antirad=true,tool_bolt=true,grenade_burr=true,helmet_gasmask=true}
@@ -1050,7 +1059,101 @@ table.insert(Bot.story,{id="side_kolos_pioneer",giver=G.mole,to=G.velts,work=fun
 		end
 	end
 end})
-table.insert(Bot.story,{id="story_08_decoder",giver=G.velts,work=function() Bot.rest("crossroads") fetch("story_08_decoder",V(270,22,-1032)) end})
+table.insert(Bot.story,{id="main_lake",giver=G.velts,hop=true,work=function()
+	local id="main_lake"
+	for _=1,3 do
+		if Bot.ready(id) then return end
+		Bot.hop(V(-640,11,285))
+		say("люк до насоса: "..tostring(Bot.use("Portal",V(-640,11.4,266))))
+		fetch0(V(-645,14,267))
+		if Bot.portal(V(-640,11.4,266)) then
+			fetch0(V(-645,-71,294))
+			Bot.equip("helmet_psi")
+			task.wait(.5)
+			local was=state.health
+			Bot.go(V(-636,-73,232),4)
+			say(("тоннель: здоровье %d -> %d"):format(was,state.health))
+			Bot.alive()
+			fetch0(V(-643,-73.5,188.5))
+			Bot.portal(V(-634,-73,299))
+		end
+		Bot.alive()
+		Bot.recover()
+	end
+end})
+-- Дождаться и отбить налёт: стоять на месте, пока цель не закроется
+function Bot.hold(id:string,where:Vector3,limit:number)
+	local t=os.clock()
+	while os.clock()-t<limit and not Bot.ready(id) and not Bot.dead do
+		if not Bot.fight() then Bot.care(true) Bot.go(where,8) end
+		task.wait(.3)
+	end
+	say(("оборона %s: %s за %d с, здоровье %d"):format(id,tostring(Bot.ready(id)),os.clock()-t,state.health))
+	Bot.alive()
+end
+table.insert(Bot.story,{id="story_08_decoder",giver=G.velts,hop=true,work=function()
+	local id="story_08_decoder"
+	for _=1,4 do
+		if Bot.ready(id) then return end
+		Bot.hop(V(300,22,-1060))
+		fetch0(V(270,22,-1032))
+		fetch0(V(232,28,-1153))
+		Bot.hold(id,V(240,22,-1148),90)
+		Bot.recover()
+	end
+end})
+table.insert(Bot.story,{id="main_witness",giver=G.lukash,hop=true,work=function()
+	local id="main_witness"
+	for _=1,4 do
+		if Bot.ready(id) then return end
+		Bot.hop(V(584,17,-690))
+		Bot.go(V(616,16,-692),6)
+		Bot.go(V(660,16,-692),6)
+		say("расспросить: "..tostring(Bot.use("Captive",V(680.6,16,-687.6))))
+		task.wait(1.5)
+		say("развязать: "..tostring(Bot.use("Captive",V(680.6,16,-687.6))))
+		task.wait(1.5)
+		local t=os.clock()
+		for _,p in {V(610,16,-692),V(590,16,-650),V(560,17,-633),V(530,17,-600),V(512,18,-545),V(508,18,-528)} do
+			if Bot.ready(id) then break end
+			Bot.go(p,6)
+			Bot.care(true)
+			task.wait(3)
+			Bot.alive()
+		end
+		local s=os.clock()
+		while os.clock()-s<20 and not Bot.ready(id) do task.wait(.5) end
+		say(("довёл: %s за %d с"):format(tostring(Bot.ready(id)),os.clock()-t))
+		Bot.recover()
+	end
+end})
+table.insert(Bot.story,{id="main_doctor",giver=G.kohan,to=G.doctor,hop=true,work=function()
+	local id="main_doctor"
+	for _=1,4 do
+		if Bot.ready(id) then return end
+		Bot.hop(V(350,11,-1478))
+		fetch0(V(363,9.8,-1466))
+		Bot.portal(V(368,10.8,-1470))
+		Bot.go(V(654.6,10,-1427.4),2.5)
+		fetch0(V(657,12,-1425.4))
+		Bot.hold(id,V(654,10,-1430),90)
+		Bot.recover()
+	end
+end})
+table.insert(Bot.story,{id="side_radar_burner",giver=G.doctor,to=G.velts,hop=true,work=function()
+	local id="side_radar_burner"
+	for _=1,4 do
+		if Bot.ready(id) then return end
+		Bot.hop(V(-580,26,-1236))
+		if Bot.portal(V(-589,25,-1246)) then
+			Bot.recover()
+			fetch0(V(-475,-70.5,-1225))
+			Bot.portal(V(-475,-73.3,-1080))
+			Bot.recover()
+		end
+		fetch0(V(-474,27.7,-1300))
+	end
+end})
 table.insert(Bot.story,{id="story_09_depth",giver=G.velts,work=function()
 	local id="story_09_depth"
 	Bot.rest("crossroads")

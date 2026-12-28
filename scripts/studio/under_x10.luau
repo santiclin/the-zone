@@ -44,7 +44,7 @@ plate(g, "ПСИ-УСТАНОВКА. ОСТАНОВ ТОЛЬКО ПО ПРИКА
 
 local G = hooks("LabX10")
 hatch(G, "Portal_X10ToRadar", CF(-475, Y + 0.9, -1080), { PortalId = "portal_x10_radar_exit", TargetPortalId = "portal_radar_x10_entry", RegionId = "lab_x10", InteractionText = "Подняться к антенне", DisplayName = "Выход к «Радару»", RequiresKeyId = "" })
-mutant("LabX10", "x10_shades_01", "MutantSpawn_X10Shades", -475, Y, -1188, "Shade", 2, 26, 4, 600)
+mutant("LabX10", "x10_shades_01", "MutantSpawn_X10Shades", -475, Y, -1188, "Shade", 1, 26, 4, 600)
 mutant("LabX10", "x10_shade_02", "MutantSpawn_X10ShadeArchive", -412, Y, -1158, "Shade", 1, 14, 4, 600)
 mark(G, "Zone_NpcSpawn", "NpcSpawn_X10Choir", CF(-475, Y + 1, -1143), V3(4, 2, 4), { SpawnId = "x10_choir_01", Faction = "Choir", NpcArchetype = "military_patrol", Count = 3, PatrolRadius = 16, PatrolRouteId = "", RespawnSeconds = 1200, DangerTier = 5, RegionId = "lab_x10", WakeAfter = "stop_radar_console" })
 copy(G, "Loot_valley_office_01", "Loot_x10_archive", CF(-399.6, Y, -1172) * yaw(-90), { ContainerId = "x10_archive_01", RegionId = "lab_x10", DisplayName = "Шкаф в архиве Х-10", Tier = 4, LootTable = "locked_lab" })

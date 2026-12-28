@@ -61,8 +61,7 @@ Config.Inventory = {
 	HardWeightBonus = 20, -- сверх MaxWeight можно нести, но очень медленно
 	GridSlots = 40,
 	StartingMoney = 500,
-	DefaultArtifactSlots = 1,
-	MaxArtifactSlots = 3,
+	BeltShieldMax = 0.8, -- больше излучения артефактов костюм не гасит
 }
 
 Config.Combat = {
@@ -345,6 +344,7 @@ Config.Data = {
 	SessionLockTimeout = 360, -- три автосейва: столько живёт аренда упавшего сервера
 	MaxLoadAttempts = 5,
 	ManualCooldown = 10, -- пауза между ручными сохранениями
+	QuickCooldown = 2, -- между быстрыми: слепок сразу в памяти, в хранилище уходит не чаще ManualCooldown
 	LoadCooldown = 4,
 	AutoHealth = 25, -- с меньшим здоровьем автосохранение слепок не обновляет: загружать его было бы нечестно
 }

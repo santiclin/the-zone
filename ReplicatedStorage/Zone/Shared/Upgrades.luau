@@ -27,7 +27,7 @@ export type Upgrade = {
 	-- костюм и шлем
 	protect: { [string]: number }?, -- доля оставшегося урона, которую снимает ступень
 	carry: number?,
-	containers: number?,
+	beltShield: number?, -- доля излучения артефактов
 }
 
 local GUN = { Weapon = true }
@@ -108,14 +108,14 @@ local list: { Upgrade } = {
 	},
 	{
 		id = "container",
-		name = "Контейнер под артефакт",
-		note = "ещё одна ячейка на поясе",
+		name = "Свинцовый пояс",
+		note = "артефакты излучают на 30% меньше",
 		kinds = { Armor = true },
 		max = 1,
 		tier = 2,
 		cost = { 0.45 },
 		least = { 2500 },
-		containers = 1,
+		beltShield = 0.3,
 	},
 }
 
@@ -134,8 +134,7 @@ function Upgrades.fits(def: ItemDef, u: Upgrade): boolean
 	if u.kinds[def.category] ~= true or (def.weapon and def.weapon.kind ~= "Firearm") then
 		return false
 	end
-	local pockets = if def.armor then def.armor.artifactSlots or 0 else 0
-	return u.containers == nil or pockets + u.containers <= Config.Inventory.MaxArtifactSlots
+	return true
 end
 
 -- Всё, что можно сделать с предметом, в постоянном порядке.
@@ -259,8 +258,8 @@ function Upgrades.armor(stats: Types.ArmorStats, levels: Levels?): Types.ArmorSt
 		if u.carry then
 			out.carryBonus = (out.carryBonus or 0) + u.carry * level
 		end
-		if u.containers then
-			out.artifactSlots = (out.artifactSlots or 0) + u.containers * level
+		if u.beltShield then
+			out.beltShield = math.min((out.beltShield or 0) + u.beltShield * level, Config.Inventory.BeltShieldMax)
 		end
 	end
 	out.protection = protection :: any

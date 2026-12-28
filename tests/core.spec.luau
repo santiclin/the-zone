@@ -457,6 +457,11 @@ return function(H)
 			expect(prefs.sens).toBe(2)
 			expect(prefs.fov).toBe(75)
 			expect(prefs.keys.Use).toBe("Y")
+			-- быстрое сохранение появилось позже, а F5 игрок уже отдал сумке
+			p.prefs.keys.QuickSave, p.prefs.keys.Bag = nil, "F5"
+			prefs = Profile.sanitize(p, Quests.get, 9).prefs
+			expect(prefs.keys.Bag).toBe("F5")
+			expect(prefs.keys.QuickSave).toBe("F4")
 			p.prefs.keys.Bag = "Y" -- две команды на одной клавише
 			expect(Profile.sanitize(p, Quests.get, 9).prefs.keys.Use).toBe("F")
 			expect(Profile.sanitize({ playTime = 7 }, Quests.get, 1).introSeen).toBe(true)

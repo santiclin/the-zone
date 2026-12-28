@@ -270,6 +270,18 @@ Harness.silent = {
 	},
 	guests = { guest_witness = true },
 	next = { story_07_forest_beacon = true },
+	-- слова, после смены которых старая запись не подходит: Волк стал Крейном, Котелок — Бодягом
+	names = { "Крейн", "Бодяг" },
 }
+
+-- В реплике новое имя: она ждёт записи и идёт текстом.
+function Harness.renamed(text)
+	for _, name in Harness.silent.names do
+		if string.find(text, name, 1, true) then
+			return true
+		end
+	end
+	return false
+end
 
 return Harness

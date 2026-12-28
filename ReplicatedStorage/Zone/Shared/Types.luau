@@ -7,7 +7,17 @@
 export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary"
 export type ItemCategory = "Weapon" | "Ammo" | "Armor" | "Helmet" | "Consumable" | "Artifact" | "Misc" | "Quest"
 export type WeaponSlot = "Primary" | "Secondary" | "Melee"
-export type EquipSlot = "Primary" | "Secondary" | "Melee" | "Armor" | "Helmet" | "Artifact1" | "Artifact2" | "Artifact3"
+export type EquipSlot =
+	"Primary"
+	| "Secondary"
+	| "Melee"
+	| "Armor"
+	| "Helmet"
+	| "Artifact1"
+	| "Artifact2"
+	| "Artifact3"
+	| "Artifact4"
+	| "Artifact5"
 
 export type DamageType =
 	"Bullet"
@@ -63,7 +73,7 @@ export type AmmoStats = {
 export type ArmorStats = {
 	protection: Protection,
 	conditionLossPerHit: number,
-	artifactSlots: number?,
+	beltShield: number?, -- какую долю излучения артефактов на поясе гасит свинцовая подкладка
 	speedMultiplier: number?,
 	carryBonus: number?,
 	noSprint: boolean?, -- в этом костюме не бегают
@@ -247,7 +257,7 @@ export type ProfileData = {
 	points: { [string]: string }?, -- id точки -> группировка, которая её держит
 	nests: { [string]: number }?, -- SpawnId -> сколько там осталось живых (полные точки не пишутся)
 	boxes: { [string]: number }?, -- ContainerId -> через сколько секунд ящик снова наполнится
-	saves: { [string]: SaveSlot }?, -- "manual1".."manual5" и "auto": слепки, к которым игрок может вернуться
+	saves: { [string]: SaveSlot }?, -- "manual1".."manual5", "quick" (F5) и "auto": слепки, к которым игрок может вернуться
 	prefs: any, -- личные настройки (Shared/Prefs); от хода игры не зависят
 }
 
@@ -290,7 +300,7 @@ export type InventorySnapshot = {
 	maxWeight: number,
 	hardWeight: number,
 	gridSlots: number,
-	artifactSlots: number,
+	artifactSlots: number, -- ячеек на поясе
 }
 
 export type QuestView = {

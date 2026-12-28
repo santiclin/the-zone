@@ -43,6 +43,8 @@ Prefs.ACTIONS = {
 	{ id = "Bandage", label = "Бинт", key = "F1" },
 	{ id = "Medkit", label = "Аптечка", key = "F2" },
 	{ id = "Energy", label = "Энергетик", key = "F3" },
+	{ id = "QuickSave", label = "Быстрое сохранение", key = "F5" },
+	{ id = "QuickLoad", label = "Быстрая загрузка", key = "F8" },
 	{ id = "Lamp", label = "Фонарь", key = "L" },
 	{ id = "Bag", label = "Снаряжение", key = "B" },
 	{ id = "PDA", label = "КПК", key = "M" },
@@ -65,6 +67,9 @@ local RESERVED: { [string]: boolean } = {
 	RightSuper = true,
 	Menu = true,
 }
+
+-- Чем заменить обычную клавишу новой команды, если игрок отдал её другой.
+local SPARE = { "F5", "F8", "F4", "F6", "F7", "F10", "J", "K", "U", "O", "Y", "H" }
 
 function Prefs.keys(): { [string]: string }
 	local out: { [string]: string } = {}
@@ -131,11 +136,31 @@ function Prefs.sanitize(raw: any): Prefs
 		local keys: { [string]: string } = {}
 		for id, default in out.keys do
 			local key = raw.keys[id]
+			if key == nil then
+				continue
+			end
 			keys[id] = if type(key) == "string" and Prefs.allowed(key) then key else default
 			if used[keys[id]] then
 				return out -- две команды на одной клавише: раскладка испорчена, берём обычную
 			end
 			used[keys[id]] = true
+		end
+		-- команда появилась позже, чем игрок настроил клавиши: её обычная клавиша может быть занята
+		for _, a in Prefs.ACTIONS do
+			if keys[a.id] then
+				continue
+			end
+			local pick = a.key
+			for _, spare in SPARE do
+				if not used[pick] then
+					break
+				end
+				pick = spare
+			end
+			if used[pick] then
+				return out
+			end
+			keys[a.id], used[pick] = pick, true
 		end
 		out.keys = keys
 	end

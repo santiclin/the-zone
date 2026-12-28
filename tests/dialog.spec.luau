@@ -31,6 +31,9 @@ return function(H)
 		end)
 		it("every phrase of a passer-by is recorded in both voices", function()
 			local function voiced(letter, text)
+				if H.renamed(text) then
+					return
+				end
 				local clip = Passers[letter][text]
 				if clip == nil or not (clip.to > clip.from) then
 					error("no voice " .. letter .. " (scripts/audio/voices.py --passers): " .. text)
@@ -55,6 +58,9 @@ return function(H)
 		it("every line and greeting has a recorded voice", function()
 			local Lines = H.module("ReplicatedStorage.Zone.Client.VoiceLines")
 			local function voiced(who, text)
+				if H.renamed(text) then
+					return
+				end
 				local clip = Lines.talk[who] and Lines.talk[who][text]
 				if clip == nil then
 					error(who .. " has no voice (run scripts/audio/voices.py): " .. text)

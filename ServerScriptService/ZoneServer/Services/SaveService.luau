@@ -28,6 +28,8 @@ type Session = PlayerService.Session
 local SaveService = {}
 
 local readyAt: { [Player]: number } = {}
+local storeAt: { [Player]: number } = {} -- раньше этого в хранилище не пишем
+local storing: { [Player]: boolean } = {}
 local loading: { [Player]: boolean } = {}
 
 -- Меню узнаёт о слепках из атрибутов игрока.
@@ -77,6 +79,29 @@ local function auto(s: Session)
 	end
 end
 
+-- Быстрый слепок уже в памяти, загрузить его можно сразу. В хранилище он уходит, как только можно.
+local function storeLater(s: Session)
+	local player = s.player
+	if storing[player] then
+		return
+	end
+	storing[player] = true
+	task.delay(math.max(0, (storeAt[player] or 0) - os.clock()), function()
+		storing[player] = nil
+		if player.Parent == nil or not s.loaded then
+			return -- при выходе профиль записывает PlayerService
+		end
+		storeAt[player] = os.clock() + Config.Data.ManualCooldown
+		if not PlayerService.save(s, false) then
+			PlayerService.notify(
+				player,
+				"Warning",
+				"Быстрое сохранение пока только в памяти: хранилище не ответило"
+			)
+		end
+	end)
+end
+
 local function saveGame(player: Player, kind: any)
 	if not Net.isString(kind) or kind == "auto" or table.find(Profile.Slots, kind) == nil then
 		return Net.fail("INVALID_ARGS")
@@ -92,7 +117,16 @@ local function saveGame(player: Player, kind: any)
 	if now < (readyAt[player] or 0) then
 		return Net.fail("RATE_LIMITED", "Подождите несколько секунд")
 	end
-	readyAt[player] = now + Config.Data.ManualCooldown
+	if kind == "quick" then
+		readyAt[player] = now + Config.Data.QuickCooldown
+		take(s, kind)
+		storeLater(s)
+		return Net.ok(nil, "Быстрое сохранение")
+	end
+	if now < (storeAt[player] or 0) then
+		return Net.fail("RATE_LIMITED", "Подождите несколько секунд")
+	end
+	storeAt[player] = now + Config.Data.ManualCooldown
 	take(s, kind)
 	if not PlayerService.save(s, false) then
 		return Net.fail("SAVE_FAILED", "Сохранить не удалось. Попробуйте позже")
@@ -146,7 +180,7 @@ local function loadGame(player: Player, kind: any)
 		warn("[Zone] load slot error: " .. tostring(err))
 		return Net.fail("LOAD_FAILED", "Загрузить не удалось")
 	end
-	task.spawn(PlayerService.save, s, false)
+	storeLater(s)
 	return Net.ok(nil, "Загружено")
 end
 
@@ -169,6 +203,8 @@ function SaveService.init()
 	end)
 	PlayerService.Removing:Connect(function(s)
 		readyAt[s.player] = nil
+		storeAt[s.player] = nil
+		storing[s.player] = nil
 		loading[s.player] = nil
 	end)
 end

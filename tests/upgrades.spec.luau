@@ -50,14 +50,17 @@ return function(H)
 			expect(Upgrades.jam(nil)).toBe(1)
 		end)
 
-		it("a better suit protects more, carries more and holds one more artifact", function()
+		it("a better suit protects more, carries more and shields from artifacts", function()
 			local inv, uid = bagWith("armor_jacket", 0)
 			Inv.equip(inv, uid)
 			local weight, bullet = Inv.maxWeight(inv), Inv.protection(inv).Bullet
 			inv.items[uid].upgrades = { plates = 2, harness = 2, container = 1 }
 			expect(Inv.maxWeight(inv)).toBe(weight + 6)
 			expect(Inv.protection(inv).Bullet > bullet + 0.1).toBe(true)
-			expect(Inv.artifactSlots(inv)).toBe(2)
+			local _, _, art = Inv.add(inv, "art_cinder", 1)
+			Inv.equip(inv, art[1])
+			local dose = Items.get("art_cinder").artifact.radiationPerSecond
+			expect(math.abs(Inv.artifactEffects(inv).radiationPerSecond - dose * 0.7) < 1e-6).toBe(true)
 		end)
 
 		it("survive saving, broken data does not", function()

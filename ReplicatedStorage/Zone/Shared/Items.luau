@@ -586,7 +586,6 @@ add({
 	armor = {
 		protection = { Bullet = 0.05, Claw = 0.12, Melee = 0.1, Fire = 0.05, Chemical = 0.05 },
 		conditionLossPerHit = 0.01,
-		artifactSlots = 1,
 		speedMultiplier = 1.0,
 	},
 })
@@ -612,7 +611,7 @@ add({
 			Radiation = 0.2,
 		},
 		conditionLossPerHit = 0.008,
-		artifactSlots = 2,
+		beltShield = 0.2,
 		speedMultiplier = 0.97,
 		carryBonus = 5,
 	},
@@ -639,7 +638,6 @@ add({
 			Radiation = 0.1,
 		},
 		conditionLossPerHit = 0.006,
-		artifactSlots = 1,
 		speedMultiplier = 0.9,
 	},
 })
@@ -668,7 +666,7 @@ add({
 			Emission = 0.15,
 		},
 		conditionLossPerHit = 0.007,
-		artifactSlots = 3,
+		beltShield = 0.4,
 		speedMultiplier = 0.95,
 	},
 })
@@ -694,7 +692,6 @@ add({
 			Radiation = 0.2,
 		},
 		conditionLossPerHit = 0.009,
-		artifactSlots = 1,
 		speedMultiplier = 1.0,
 	},
 })
@@ -702,7 +699,7 @@ add({
 add({
 	id = "armor_assault",
 	name = "Бронекостюм ПСЗ-9д",
-	description = "Чёрно-красная броня для тех, кто идёт первым. Держит пули и когти, на поясе два контейнера.",
+	description = "Чёрно-красная броня для тех, кто идёт первым. Держит пули и когти, пояс для артефактов выложен свинцом.",
 	category = "Armor",
 	rarity = "Rare",
 	weight = 8.0,
@@ -721,7 +718,7 @@ add({
 			Radiation = 0.2,
 		},
 		conditionLossPerHit = 0.006,
-		artifactSlots = 2,
+		beltShield = 0.2,
 		speedMultiplier = 0.94,
 	},
 })
@@ -748,7 +745,6 @@ add({
 			Radiation = 0.3,
 		},
 		conditionLossPerHit = 0.004,
-		artifactSlots = 1,
 		speedMultiplier = 0.92,
 		carryBonus = 30,
 		noSprint = true,

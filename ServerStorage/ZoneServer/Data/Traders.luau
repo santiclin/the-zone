@@ -182,7 +182,7 @@ local traders: { [string]: TraderDef } = {
 	-- Раньше только давал задания, поэтому id остался прежним: он записан в сохранениях.
 	giver_tavern = {
 		id = "giver_tavern",
-		name = "Матвей Котелок",
+		name = "Матвей Бодяг",
 		faction = "Drifters",
 		pool = "tavern_supply",
 		greeting = "Садись, грейся. Патроны и бинты — под стойкой.",
@@ -228,7 +228,7 @@ local givers: { [string]: GiverDef } = {
 	},
 	giver_wolf = {
 		id = "giver_wolf",
-		name = "Волк",
+		name = "Крейн",
 		faction = "Drifters",
 		greeting = "Садись к огню. Спрашивай, пока время есть.",
 	},

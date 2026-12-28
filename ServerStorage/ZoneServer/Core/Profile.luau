@@ -146,7 +146,7 @@ local function numbers(raw: any, most: number, limit: number): { [string]: numbe
 	return out
 end
 
-Profile.Slots = { "manual1", "manual2", "manual3", "manual4", "manual5", "auto" }
+Profile.Slots = { "manual1", "manual2", "manual3", "manual4", "manual5", "quick", "auto" }
 
 -- Слепки проверяются только снаружи: сам профиль внутри чистится при загрузке.
 local function slots(raw: any): { [string]: Types.SaveSlot }?

@@ -36,7 +36,7 @@ export type AddOptions = {
 
 local Inventory = {}
 
-local ARTIFACT_SLOTS = { "Artifact1", "Artifact2", "Artifact3" }
+local ARTIFACT_SLOTS = { "Artifact1", "Artifact2", "Artifact3", "Artifact4", "Artifact5" }
 local WEAPON_SLOTS = { Primary = true, Secondary = true, Melee = true }
 local ALL_SLOTS = {
 	Primary = true,
@@ -47,6 +47,8 @@ local ALL_SLOTS = {
 	Artifact1 = true,
 	Artifact2 = true,
 	Artifact3 = true,
+	Artifact4 = true,
+	Artifact5 = true,
 }
 
 function Inventory.new(money: number?): Inventory
@@ -124,15 +126,7 @@ function Inventory.weight(inv: Inventory): number
 	return math.floor(total * 100 + 0.5) / 100
 end
 
-function Inventory.artifactSlots(inv: Inventory): number
-	local suit = wornArmor(inv, "Armor")
-	local slots = Config.Inventory.DefaultArtifactSlots
-	if suit and suit.artifactSlots then
-		slots = suit.artifactSlots
-	end
-	return math.clamp(slots, 0, Config.Inventory.MaxArtifactSlots)
-end
-
+-- Артефакт действует только из ячейки пояса. В рюкзаке он не лечит, не защищает и не излучает.
 function Inventory.artifactEffects(inv: Inventory): ArtifactAggregate
 	local agg: ArtifactAggregate = {
 		radiationPerSecond = 0,
@@ -142,12 +136,14 @@ function Inventory.artifactEffects(inv: Inventory): ArtifactAggregate
 		bleedingResist = 0,
 		protection = {},
 	}
-	local slots = Inventory.artifactSlots(inv)
-	for i = 1, slots do
-		local _, def = Inventory.equippedItem(inv, ARTIFACT_SLOTS[i])
+	local suit = wornArmor(inv, "Armor")
+	local leak = 1 - math.clamp(suit and suit.beltShield or 0, 0, Config.Inventory.BeltShieldMax)
+	for _, slot in ARTIFACT_SLOTS do
+		local _, def = Inventory.equippedItem(inv, slot)
 		local a = def and def.artifact
 		if a then
-			agg.radiationPerSecond += a.radiationPerSecond or 0
+			local dose = a.radiationPerSecond or 0
+			agg.radiationPerSecond += if dose > 0 then dose * leak else dose
 			agg.healthPerSecond += a.healthPerSecond or 0
 			agg.staminaRegen += a.staminaRegen or 0
 			agg.carryWeight += a.carryWeight or 0
@@ -484,13 +480,6 @@ end
 
 -- ============================================================ экипировка
 
-local function trimArtifacts(inv: Inventory)
-	local slots = Inventory.artifactSlots(inv)
-	for i = slots + 1, #ARTIFACT_SLOTS do
-		inv.equipment[ARTIFACT_SLOTS[i]] = nil
-	end
-end
-
 function Inventory.equip(inv: Inventory, uid: string, requestedSlot: string?): (boolean, string?, string?)
 	local item = inv.items[uid]
 	if item == nil then
@@ -510,18 +499,16 @@ function Inventory.equip(inv: Inventory, uid: string, requestedSlot: string?): (
 
 	local slot: string
 	if kind == "Artifact" then
-		local max = Inventory.artifactSlots(inv)
 		if requestedSlot then
-			local index = table.find(ARTIFACT_SLOTS, requestedSlot)
-			if index == nil or index > max then
+			if table.find(ARTIFACT_SLOTS, requestedSlot) == nil then
 				return false, "NO_SLOT", nil
 			end
 			slot = requestedSlot
 		else
 			local chosen: string? = nil
-			for i = 1, max do
-				if inv.equipment[ARTIFACT_SLOTS[i]] == nil then
-					chosen = ARTIFACT_SLOTS[i]
+			for _, free in ARTIFACT_SLOTS do
+				if inv.equipment[free] == nil then
+					chosen = free
 					break
 				end
 			end
@@ -549,9 +536,6 @@ function Inventory.equip(inv: Inventory, uid: string, requestedSlot: string?): (
 	if WEAPON_SLOTS[slot] and (inv.activeWeapon == nil or inv.activeWeapon == previous) then
 		inv.activeWeapon = slot :: any
 	end
-	if slot == "Armor" then
-		trimArtifacts(inv)
-	end
 	return true, nil, slot
 end
 
@@ -565,9 +549,6 @@ function Inventory.unequip(inv: Inventory, slot: string): (boolean, string?)
 	inv.equipment[slot] = nil
 	if inv.activeWeapon == slot then
 		inv.activeWeapon = nil
-	end
-	if slot == "Armor" then
-		trimArtifacts(inv)
 	end
 	return true, nil
 end
@@ -786,7 +767,7 @@ function Inventory.snapshot(inv: Inventory): Types.InventorySnapshot
 		maxWeight = Inventory.maxWeight(inv),
 		hardWeight = Inventory.hardWeight(inv),
 		gridSlots = Config.Inventory.GridSlots,
-		artifactSlots = Inventory.artifactSlots(inv),
+		artifactSlots = #ARTIFACT_SLOTS,
 	}
 end
 
@@ -879,7 +860,6 @@ function Inventory.sanitize(raw: any): Inventory
 			end
 		end
 	end
-	trimArtifacts(inv)
 	if type(raw.activeWeapon) == "string" and WEAPON_SLOTS[raw.activeWeapon] and inv.equipment[raw.activeWeapon] then
 		inv.activeWeapon = raw.activeWeapon :: any
 	end

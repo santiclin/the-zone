@@ -2,6 +2,7 @@
 return function(H)
 	local Inv = H.module("ServerStorage.ZoneServer.Core.Inventory")
 	local Config = H.module("ReplicatedStorage.Zone.Shared.Config")
+	local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
 	local describe, it, expect = H.describe, H.it, H.expect
 
 	describe("Inventory", function()
@@ -72,7 +73,7 @@ return function(H)
 			expect(ok).toBeTruthy()
 		end)
 
-		it("equips weapons, armor and artifacts with slot limits", function()
+		it("equips weapons and armor, the belt holds five artifacts in any suit", function()
 			local inv = Inv.new(0)
 			local _, _, pistol = Inv.add(inv, "pistol_vektor", 1)
 			local _, _, jacket = Inv.add(inv, "armor_jacket", 1)
@@ -82,20 +83,28 @@ return function(H)
 			expect(inv.equipment.Secondary).toBe(pistol[1])
 			expect(inv.activeWeapon).toBe("Secondary")
 			expect((Inv.equip(inv, jacket[1]))).toBeTruthy()
-			expect(Inv.artifactSlots(inv)).toBe(1)
 			expect((Inv.equip(inv, a1[1]))).toBeTruthy()
-			local ok, err = Inv.equip(inv, a2[1])
+			-- в рюкзаке второй артефакт ничего не делает, на поясе действует
+			local one = Inv.artifactEffects(inv).radiationPerSecond
+			expect(one).toBe(Items.get("art_cinder").artifact.radiationPerSecond)
+			expect((Inv.equip(inv, a2[1]))).toBeTruthy()
+			expect(Inv.artifactEffects(inv).radiationPerSecond < one).toBe(true)
+			for i = 3, 5 do
+				local _, _, more = Inv.add(inv, "art_cinder", 1)
+				expect((Inv.equip(inv, more[1]))).toBeTruthy()
+				expect(inv.equipment["Artifact" .. i]).toBe(more[1])
+			end
+			local _, _, sixth = Inv.add(inv, "art_cinder", 1)
+			local ok, err = Inv.equip(inv, sixth[1])
 			expect(ok).toBeFalsy()
 			expect(err).toBe("NO_SLOT")
-			-- комбинезон даёт 2 слота
-			local _, _, suit = Inv.add(inv, "armor_drifter", 1)
-			Inv.equip(inv, suit[1])
-			expect(Inv.artifactSlots(inv)).toBe(2)
-			expect((Inv.equip(inv, a2[1]))).toBeTruthy()
-			-- снова куртка: второй артефакт снимается
-			Inv.equip(inv, jacket[1])
-			expect(inv.equipment.Artifact2).toBe(nil)
-			expect(inv.equipment.Artifact1).toBe(a1[1])
+			-- в занятую ячейку: прежний артефакт возвращается в рюкзак
+			expect((Inv.equip(inv, sixth[1], "Artifact2"))).toBeTruthy()
+			expect(Inv.equippedSlotOf(inv, a2[1])).toBe(nil)
+			-- костюм на ячейки не влияет, и сохранение их помнит
+			Inv.unequip(inv, "Armor")
+			expect(inv.equipment.Artifact5 ~= nil).toBe(true)
+			expect(Inv.sanitize(inv).equipment.Artifact5).toBe(inv.equipment.Artifact5)
 		end)
 
 		it("cannot equip consumables", function()

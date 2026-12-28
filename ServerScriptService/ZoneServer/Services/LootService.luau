@@ -242,7 +242,10 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 		kind = "Search",
 		action = if opts.kind == "Drop" or opts.kind == "Ground" then "Подобрать" else "Обыскать",
 		object = opts.label or "",
-		holdDuration = if opts.kind == "Corpse" or opts.kind == "Supply" then 0.8 else 0.3,
+		holdDuration = if opts.kind == "Corpse" or opts.kind == "Death"
+			then 0
+			elseif opts.kind == "Supply" then 0.8
+			else 0.3,
 		distance = 9,
 	})
 	stash.prompt = prompt
@@ -324,7 +327,7 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 			kind = "Search",
 			action = "Подобрать",
 			object = itemName(carried.drop.id),
-			holdDuration = 0.3,
+			holdDuration = 0,
 			distance = 7,
 		})
 		stash.weaponPrompt = pick

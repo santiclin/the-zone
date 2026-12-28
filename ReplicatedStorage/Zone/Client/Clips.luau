@@ -1,8 +1,7 @@
 --!strict
 -- Звук из длинных файлов: каждый кусок играется по своим границам. Загрузок аудио в аккаунт мало,
 -- поэтому реплики и эффекты собраны в несколько файлов (scripts/audio).
-local SoundService = game:GetService("SoundService")
-local Players = game:GetService("Players")
+local Mixer = require(script.Parent.Mixer)
 
 export type Voice = {
 	play: (asset: string, region: NumberRange, volume: number, speed: number?, loop: boolean?) -> (),
@@ -156,10 +155,7 @@ end
 
 -- Голос прямо в уши: собеседник в окне разговора.
 function Clips.flat(): Voice
-	local output = Instance.new("AudioDeviceOutput")
-	output.Name = "ZoneSpeech"
-	output.Player = Players.LocalPlayer
-	output.Parent = SoundService
+	local output = Mixer.bus("sound")
 	local player = Instance.new("AudioPlayer")
 	player.Parent = output
 	wire(player, output)

@@ -1,4 +1,5 @@
 --!strict
+local Keys=require(script.Parent.Keys)
 local function new()
 	local params=RaycastParams.new()
 	local service=game:GetService("ProximityPromptService")
@@ -6,8 +7,13 @@ local function new()
 	local pressed:ProximityPrompt?=nil
 	-- Табличку рисует HUD, стандартная подсказка Roblox не нужна.
 	local function own(child:Instance)
-		if child:IsA("ProximityPrompt") then child.Style=Enum.ProximityPromptStyle.Custom end
+		if not child:IsA("ProximityPrompt") then return end
+		child.Style=Enum.ProximityPromptStyle.Custom
+		-- клавишу действия игрок может переназначить; кнопку мыши движок для табличек не принимает
+		local code=Keys.code("Use")
+		child.KeyboardKeyCode=if code.Name:find("^Mouse") then Enum.KeyCode.None else code
 	end
+	table.insert(Keys.changed,function() for _,child in workspace:GetDescendants() do own(child) end end)
 	for _,child in workspace:GetDescendants() do own(child) end
 	workspace.DescendantAdded:Connect(own)
 	local function release()
@@ -46,7 +52,7 @@ local function new()
 	-- Prompts already bound to the Use key are held by the engine. Touch and foreign keys are held here.
 	local function native(prompt:ProximityPrompt):boolean
 		local input=game:GetService("UserInputService").PreferredInput
-		if input==Enum.PreferredInput.KeyboardAndMouse then return prompt.KeyboardKeyCode==Enum.KeyCode.F end
+		if input==Enum.PreferredInput.KeyboardAndMouse then return prompt.KeyboardKeyCode==Keys.code("Use") end
 		return input==Enum.PreferredInput.Gamepad and prompt.GamepadKeyCode==Enum.KeyCode.DPadDown
 	end
 	-- Dropped bags ignore raycasts, so without an aimed prompt the one on screen is used.
@@ -78,7 +84,7 @@ local function new()
 		local prompt=nearby(obj or workspace) or nearby(workspace)
 		if prompt then
 			local what=if prompt.ObjectText~="" then prompt.ActionText..": "..prompt.ObjectText else prompt.ActionText
-			return "[F]  "..what..(if prompt.HoldDuration>.05 then "  (удерживать)" else "")
+			return "[Use]  "..what..(if prompt.HoldDuration>.05 then "  (удерживать)" else "")
 		end
 		if not obj then return "" end
 		local title=obj:GetAttribute("InteractionText") or obj:GetAttribute("DisplayName")

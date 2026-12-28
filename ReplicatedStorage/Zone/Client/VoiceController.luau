@@ -16,6 +16,7 @@ type Mouth = {
 	head: Instance?,
 	state: string,
 	quietUntil: number,
+	painAt: number, -- раньше этого от боли снова не вскрикнет
 	watch: RBXScriptConnection,
 }
 
@@ -37,6 +38,10 @@ local function new(options: { [string]: boolean })
 			return
 		end
 		if not urgent and (now < mouth.quietUntil or now < crowdUntil) then
+			return
+		end
+		-- начатую фразу договаривает до конца, обрывает её только смерть
+		if kind ~= "death" and mouth.sound and mouth.sound.busy() then
 			return
 		end
 		-- тело могло выгрузиться и вернуться с новой головой
@@ -83,6 +88,7 @@ local function new(options: { [string]: boolean })
 			pitch = 0.92 + (seed % 17) / 100,
 			state = tostring(model:GetAttribute("ZoneState")),
 			quietUntil = 0,
+			painAt = 0,
 			watch = model:GetAttributeChangedSignal("ZoneState"):Connect(function()
 				changed(model)
 			end),
@@ -186,6 +192,14 @@ local function new(options: { [string]: boolean })
 			return clip.to - clip.from
 		end,
 		hit = function(model: Instance, killed: boolean)
+			local mouth = mouths[model]
+			if mouth and not killed then
+				-- между вскриками пауза: очередь в упор не должна звучать как заевшая запись
+				if os.clock() < mouth.painAt then
+					return
+				end
+				mouth.painAt = os.clock() + rng:NextNumber(2.5, 4)
+			end
 			bark(model, if killed then "death" else "hurt", if killed then 1 else 0.75, true)
 		end,
 	}

@@ -131,13 +131,21 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 	place()
 	local function scale(k:number) zoom=math.clamp(zoom*k,1,4); place() end
 	local from:Vector2?=nil
+	local pressed:Vector2?=nil -- где нажали: если карту не потащили, щелчок мимо значков закрывает карточку
 	view.InputBegan:Connect(function(input:InputObject)
-		if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then from=V(input.Position.X,input.Position.Y) end
+		if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then from=V(input.Position.X,input.Position.Y); pressed=from end
 	end)
 	view.InputEnded:Connect(function(input:InputObject)
-		if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then from=nil end
+		if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+		local start=pressed
+		from,pressed=nil,nil
+		if start and shown~="" and (V(input.Position.X,input.Position.Y)-start).Magnitude<6 then
+			c.click()
+			shown=""
+			c.draw()
+		end
 	end)
-	view.MouseLeave:Connect(function() from=nil end)
+	view.MouseLeave:Connect(function() from,pressed=nil,nil end)
 	view.InputChanged:Connect(function(input:InputObject)
 		if input.UserInputType==Enum.UserInputType.MouseWheel then scale(if input.Position.Z>0 then 1.2 else 1/1.2); return end
 		local start=from

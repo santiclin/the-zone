@@ -4,6 +4,7 @@ local W=require(script.Parent.Widgets)
 local Art=require(script.Parent.Art)
 local Data=require(script.Parent.MockData)
 local Card=require(script.Parent.QuestCard)
+local Keys=require(script.Parent.Keys)
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
 local player=game:GetService("Players").LocalPlayer
@@ -405,7 +406,10 @@ local function new(root:Frame,s:Data.State)
 	rim.Size=U(1,0,1,0)
 	rim.ZIndex=1
 	rim.Parent=pins
-	rim.Activated:Connect(function() onPoint() end)
+	rim.Activated:Connect(function()
+		-- мимо значков: сначала закрывается карточка задания, следующим нажатием — сама карта
+		if expanded and picked~="" then picked=""; showCard() else onPoint() end
+	end)
 	local tell=W.label(radar,"",O(-10,222),O(204,34),12,W.paper,W.body)
 	tell.TextXAlignment=Enum.TextXAlignment.Center
 	tell.TextYAlignment=Enum.TextYAlignment.Top
@@ -563,12 +567,14 @@ local function new(root:Frame,s:Data.State)
 		if progress.Visible then fill(1-left/s.useTime) end
 		hint.Visible=prompt~=""
 		if hint.Visible then
-			local body,count=prompt:gsub("^%[F%]%s*","")
+			local body,count=prompt:gsub("^%[Use%]%s*","")
 			local input=UIS.PreferredInput
 			cap.Visible=count>0 and input~=Enum.PreferredInput.Touch
-			letter.Text=if input==Enum.PreferredInput.Gamepad then "▼" else "F"
+			letter.Text=if input==Enum.PreferredInput.Gamepad then "▼" else Keys.text("Use")
+			local keyWide=math.max(22,(utf8.len(letter.Text) or 1)*9+12)
+			cap.Size=O(keyWide,22)
 			text.Text=body
-			local indent=if cap.Visible then 38 else 12
+			local indent=if cap.Visible then keyWide+16 else 12
 			text.Position=O(indent,0)
 			local width=math.clamp((utf8.len(body) or 20)*9.6+indent+18,90,420)
 			hint.Size=O(width,34)

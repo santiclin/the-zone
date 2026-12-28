@@ -11,6 +11,8 @@ local Loot=require(script.Parent.LootScreen)
 local Guide=require(script.Parent.GuideScreen)
 local Talk=require(script.Parent.TalkScreen)
 local Pda=require(script.Parent.PdaScreen)
+local Keys=require(script.Parent.Keys)
+local Prefs=require(script.Parent.Parent.Shared.Prefs)
 local UIS=game:GetService("UserInputService")
 local U=UDim2.new
 local O=UDim2.fromOffset
@@ -24,7 +26,7 @@ local signs:{[string]:string}={Save="journal",Pause="lock",Controls="info",NewGa
 local endingNames:{[string]:string}={tuned="Настройка",silence="Тишина",open_air="Открытый эфир"}
 -- Размер окна на большом экране; остальные страницы занимают LARGE.
 local LARGE=V(980,640)
-local sizes:{[string]:Vector2?}={Pause=V(420,478),Guide=V(940,600),Settings=V(560,440),Save=V(560,510),NewGame=V(560,320),Controls=V(760,470),Ending=V(640,460),PDA=V(960,560)}
+local sizes:{[string]:Vector2?}={Pause=V(420,478),Guide=V(940,600),Settings=V(620,520),Save=V(700,610),NewGame=V(560,340),Controls=V(860,680),Ending=V(640,460),PDA=V(960,560)}
 -- voice произносит реплики собеседника
 type Voice={say:(string,string,string?)->(),hush:()->()}
 local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)->())
@@ -61,6 +63,10 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		drag=nil
 		scrolling(true)
 	end
+	-- Назначение клавиши: какое действие ждёт нажатия и до какого времени нажатия не доходят до игры.
+	local waiting:string?=nil
+	local deafUntil=0
+	local sliding:((Vector2)->())?=nil -- полоса настройки, которую сейчас тянут
 	local function forget() popup=nil; ctx.pick=nil; selectedUid=nil; selectedItem=nil; kept.CardText=nil; kept.CardActions=nil end
 	local function close()
 		if page=="Death" or page=="Main" or page=="Loading" then return end
@@ -109,7 +115,32 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		end
 		if d.ghost then d.ghost.Position=O(p.X-cover.AbsolutePosition.X,p.Y-cover.AbsolutePosition.Y) end
 	end)
+	UIS.InputBegan:Connect(function(input:InputObject)
+		local id=waiting
+		local key=if id then Keys.pressed(input) else nil
+		if not id or not key then return end
+		waiting=nil
+		deafUntil=os.clock()+.25
+		if key~="Escape" then
+			local map=table.clone(Keys.map)
+			if Prefs.bind(map,id,key) then
+				Keys.apply(map)
+				s.store()
+				s.message=""
+			else
+				s.message="Эту клавишу занимает Roblox"
+			end
+		end
+		draw()
+	end)
+	UIS.InputChanged:Connect(function(input:InputObject)
+		if sliding and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then sliding(point(input)) end
+	end)
 	UIS.InputEnded:Connect(function(input:InputObject)
+		if sliding and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch) then
+			sliding=nil
+			s.store()
+		end
 		local d=drag
 		if not d or input~=d.input then return end
 		local p=point(input)
@@ -195,16 +226,22 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		}
 	end
 	local function open(name:string) back=page; show(name) end
-	-- Слепки, к которым можно вернуться: 1 — ручной, 2 — автоматический.
-	type Slot={index:number,name:string,at:number,place:string}
+	-- Слепки, к которым можно вернуться: 1..5 — ячейки игрока, 0 — автоматический.
+	type Slot={index:number,name:string,at:number,place:string} -- at=0: ячейка пуста
+	local SLOTS=5
+	local function slot(i:number):Slot
+		local key="ZoneSave_"..(if i==0 then "auto" else "manual"..i)
+		local at,place=player:GetAttribute(key.."At"),player:GetAttribute(key.."Place")
+		return {index=i,name=if i==0 then "Автосохранение" else "Ячейка "..i,at=if type(at)=="number" then at else 0,place=if type(place)=="string" then place else ""}
+	end
+	-- Занятые, свежие впереди.
 	local function slots():{Slot}
 		local out:{Slot}={}
-		for i,spec in {{"ZoneManual","Загрузить сохранение"},{"ZoneAuto","Загрузить автосохранение"}} do
-			local at,place=player:GetAttribute(spec[1].."At"),player:GetAttribute(spec[1].."Place")
-			if type(at)=="number" and at>0 then
-				table.insert(out,{index=i,name=spec[2],at=at,place=if type(place)=="string" then place else ""})
-			end
+		for i=0,SLOTS do
+			local one=slot(i)
+			if one.at>0 then table.insert(out,one) end
 		end
+		table.sort(out,function(a,b) return a.at>b.at end)
 		return out
 	end
 	local function age(at:number):string
@@ -215,7 +252,8 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		return math.floor(spent/86400).." дн назад"
 	end
 	local function describe(slot:Slot):string
-		return slot.name..": "..(if slot.place~="" then slot.place..", " else "")..age(slot.at)
+		if slot.at==0 then return "пусто" end
+		return (if slot.place~="" then slot.place..", " else "")..age(slot.at)
 	end
 	local function drawTitle()
 		local ready=s.preview or s.online
@@ -276,21 +314,35 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			fact("Деньги",s.cash.." ₽")
 			fact("Последняя запись",if type(saved)=="number" then (if workspace:GetServerTimeNow()-saved<60 then "только что" else math.floor((workspace:GetServerTimeNow()-saved)/60).." мин назад") else "в этом сеансе не было")
 			y+=4
-			press("Сохранить сейчас",function() request("save",0) end,true,"journal")
-			local list=slots()
-			for _,slot in list do
-				local token="loadgame"..slot.index
-				local sure=confirm==token
-				press(if sure then "Загрузить? Всё после этого пропадёт" else describe(slot),function()
-					if sure then request("loadgame",slot.index) else ctx.ask(token) end
-				end,sure,"arrow")
+			local living=back~="Death"
+			for i=1,SLOTS+1 do
+				local one=slot(i%(SLOTS+1)) -- автосохранение последним
+				local full=one.at>0
+				W.label(area,one.name,O(4,y),O(190,20),16,if full then W.brass else W.dim,W.head)
+				local note=W.label(area,describe(one),O(4,y+20),O(room-284,20),14,if full then W.paper else W.dim)
+				note.TextTruncate=Enum.TextTruncate.AtEnd
+				note.TextWrapped=false
+				-- у кнопок запрос подтверждения: запись поверх чужой ячейки и загрузка необратимы
+				local function act(str:string,x:number,action:string,ask:boolean)
+					local token=action..one.index
+					local sure=confirm==token
+					local b=W.button(area,if sure then "Точно?" else str,O(x,y),O(128,high),function()
+						click()
+						if sure or not ask then request(action,one.index) else ctx.ask(token) end
+					end,sure)
+					b.Name=token
+				end
+				if one.index>0 and living and s.online then act("Записать",room-264,"save",full) end
+				if full then act("Загрузить",room-130,"loadgame",true) end
+				W.frame(area,"Rule",O(0,y+high+4),O(room,1),W.key).BackgroundTransparency=.5
+				y+=high+10
 			end
-			text("Загрузка возвращает вас и Зону к тому моменту. Автосохранение обновляется каждые две минуты, если рядом нет боя, и после отдыха у костра.",14,W.dim)
-			press("Начать заново",function() show("NewGame") end,false,"skull")
+			text("Загрузка возвращает вас и Зону к тому моменту: всё, что было после, пропадёт. Автосохранение обновляется каждые две минуты, если рядом нет боя, и после отдыха у костра.",14,W.dim)
+			if living then press("Начать заново",function() show("NewGame") end,false,"skull") end
 		elseif page=="NewGame" then
-			text("Рюкзак, деньги, задания и репутация будут стёрты. Вернуть их нельзя.",17)
+			text("Рюкзак, деньги, задания и репутация начнутся с нуля. Записанные вами ячейки сохранений останутся, автосохранение перезапишется.",17)
 			y+=6
-			press("Стереть и начать заново",function() request("newgame",0) end,true,"skull")
+			press("Начать заново",function() request("newgame",0) end,true,"skull")
 			press("Отмена",close)
 		elseif page=="Ending" then
 			text("ИТОГ ЭКСПЕДИЦИИ",13,W.dim,W.mono)
@@ -299,22 +351,51 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			text("Запись сохранена в журнале КПК.",14,W.dim)
 			press("Вернуться в Зону",function() show("") end,true,"run")
 		elseif page=="Settings" then
-			for _,pair in {{"sound","Звук"},{"music","Музыка"},{"bob","Покачивание камеры"},{"fx","Эффекты состояний"}} do
+			for _,pair in {{"sound","Весь звук"},{"music","Музыка"},{"bob","Покачивание камеры"},{"fx","Эффекты состояний"}} do
 				local id=pair[1]
 				local on=s.options[id]
 				W.label(area,pair[2],O(4,y),O(room-120,high),17,W.paper)
-				local b=W.button(area,if on then "Вкл" else "Выкл",O(room-106,y),O(106,high),function() click(); s.options[id]=not s.options[id]; draw() end,on)
+				local b=W.button(area,if on then "Вкл" else "Выкл",O(room-106,y),O(106,high),function() click(); s.options[id]=not s.options[id]; s.store(); draw() end,on)
 				b.Name=id
 				W.frame(area,"Rule",O(0,y+high+3),O(room,1),W.key).BackgroundTransparency=.5
 				y+=high+8
 			end
-			W.label(area,"Угол обзора",O(4,y),O(room-280,high),17,W.paper)
-			local function turn(by:number) click(); s.fov=math.clamp(s.fov+by,65,90); draw() end
-			W.button(area,"−",O(room-216,y),O(50,high),function() turn(-5) end)
-			W.bar(area,O(room-158,y+high/2+6),O(100,6),W.brass)((s.fov-60)/30)
-			W.label(area,s.fov.."°",O(room-158,y),O(100,high/2+4),17,W.paper,W.head).TextXAlignment=Enum.TextXAlignment.Center
-			W.button(area,"+",O(room-50,y),O(50,high),function() turn(5) end)
-			y+=high+8
+			-- Строка с полосой: кнопки по краям меняют на шаг, полосу можно тянуть мышью.
+			local function range(str:string,low:number,top:number,step:number,shape:(number)->string,get:()->number,set:(number)->())
+				W.label(area,str,O(4,y),O(room-300,high),17,W.paper)
+				local wide=170
+				local value=W.label(area,"",O(room-232,y),O(wide,high/2+4),16,W.paper,W.head)
+				value.TextXAlignment=Enum.TextXAlignment.Center
+				local fill=W.bar(area,O(room-232,y+high/2+5),O(wide,7),W.brass)
+				local function paint() value.Text=shape(get()); fill((get()-low)/(top-low)) end
+				local function put(v:number) set(math.clamp(math.round(v/step)*step,low,top)); paint() end
+				local grip=Instance.new("TextButton")
+				grip.Name="Range "..str
+				grip.Text=""
+				grip.BackgroundTransparency=1
+				grip.Selectable=false
+				grip.Position=O(room-238,y)
+				grip.Size=O(wide+12,high)
+				grip.Parent=area
+				local function follow(p:Vector2) put(low+(top-low)*math.clamp((p.X-grip.AbsolutePosition.X)/grip.AbsoluteSize.X*(wide+12)/wide-6/wide,0,1)) end
+				grip.InputBegan:Connect(function(input:InputObject)
+					if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+						sliding=follow
+						follow(point(input))
+					end
+				end)
+				local function nudge(sign:number) click(); put(get()+sign*step); s.store() end
+				W.button(area,"−",O(room-290,y),O(46,high),function() nudge(-1) end)
+				W.button(area,"+",O(room-50,y),O(50,high),function() nudge(1) end)
+				W.frame(area,"Rule",O(0,y+high+3),O(room,1),W.key).BackgroundTransparency=.5
+				paint()
+				y+=high+8
+			end
+			local function percent(v:number):string return math.round(v*100).." %" end
+			range("Громкость музыки",0,1,.05,percent,function() return s.musicVolume end,function(v) s.musicVolume=v end)
+			range("Громкость звуков и голосов",0,1,.05,percent,function() return s.soundVolume end,function(v) s.soundVolume=v end)
+			range("Чувствительность мыши",Prefs.SENS_MIN,Prefs.SENS_MAX,.1,function(v) return string.format("%.1f",v) end,function() return s.sens end,function(v) s.sens=v end)
+			range("Угол обзора",Prefs.FOV_MIN,Prefs.FOV_MAX,5,function(v) return math.round(v).."°" end,function() return s.fov end,function(v) s.fov=v end)
 		elseif page=="Controls" then
 			local input=UIS.PreferredInput
 			local list:{{string}}
@@ -323,7 +404,21 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			elseif input==Enum.PreferredInput.Gamepad then
 				list={{"R2","Выстрел"},{"L2","Прицел"},{"X","Перезарядка"},{"Y","Снаряжение"},{"B","Присесть, назад"},{"L3","Бег"},{"L1 R1","Наклон"},{"▼","Действие"},{"▲","КПК"},{"◀ ▶","Оружие"},{"R3","Нож"},{"Select","Пауза"}}
 			else
-				list={{"W A S D","Движение"},{"Shift","Бег"},{"C","Присесть"},{"L","Фонарь"},{"N","Мини-карта"},{"Пробел","Прыжок"},{"Q  E","Наклон"},{"F","Действие"},{"ЛКМ","Выстрел, удар"},{"ПКМ","Прицел"},{"R","Перезарядка"},{"1  2  3","Оружие"},{"T","Бросить болт"},{"G","Граната"},{"B","Снаряжение"},{"M","КПК"},{"P","Пауза"}}
+				-- Клавиатура и мышь: каждую клавишу можно заменить.
+				text("Нажмите на строку, потом на новую клавишу или кнопку мыши. Если клавиша занята, действия поменяются местами. Esc — отмена.",14,W.dim)
+				local cw=room/2
+				local rows=math.ceil(#Prefs.ACTIONS/2)
+				for i,a in Prefs.ACTIONS do
+					local x,py=math.floor((i-1)/rows)*cw,y+((i-1)%rows)*38
+					local mine=waiting==a.id
+					local b=W.button(area,if mine then "…" else Keys.text(a.id),O(x,py),O(108,34),function() click(); waiting=a.id; draw() end,mine)
+					b.Name="Key"..a.id
+					W.label(area,if mine then "нажмите клавишу" else a.label,O(x+120,py),O(cw-126,34),16,if mine then W.brass else W.paper)
+				end
+				y+=rows*38+8
+				press("Вернуть обычные клавиши",function() Keys.apply(Prefs.keys()); s.store(); draw() end)
+				ctx.fit(area,y)
+				return
 			end
 			local cols=if room>520 then 2 else 1
 			local cw=room/cols
@@ -381,9 +476,11 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			b.Name=str
 			y+=46
 		end
-		for i,slot in slots() do
-			choice(describe(slot),function() request("loadgame",slot.index) end,i==1,"arrow")
+		local kept_=slots()
+		for i,one in kept_ do
+			if i<3 then choice(one.name..": "..describe(one),function() request("loadgame",one.index) end,i==1,"arrow") end
 		end
+		if #kept_>2 then choice("Другие сохранения",function() open("Save") end,false,"journal") end
 		local left=s.respawnAt-workspace:GetServerTimeNow()
 		if s.respawnAt>0 and left<=0 then choice("Очнуться у костра",function() s.send("Respawn") end,false,"health") end
 		footer=W.label(panel,s.message,U(.5,-wide/2,.5,y+4),O(wide,24),16,W.brass,W.mono)
@@ -579,7 +676,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 				if done.text then voice.say(s.speaker,done.text,done.after) end
 			else
 				add(s.npc,done.text)
-				local key=if UIS.PreferredInput==Enum.PreferredInput.KeyboardAndMouse then " КПК — клавиша M, мини-карта — N." else " Коснитесь мини-карты, чтобы рассмотреть значки."
+				local key=if UIS.PreferredInput==Enum.PreferredInput.KeyboardAndMouse then " КПК — клавиша "..Keys.text("PDA")..", мини-карта — "..Keys.text("Point").."." else " Коснитесь мини-карты, чтобы рассмотреть значки."
 				add("*","Записано в КПК: «"..done.title:gsub("[«»]","").."». Цель: "..done.step..". Место отмечено на карте."..key)
 				if done.text then voice.say(s.speaker,done.text) end
 			end
@@ -608,7 +705,6 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		local talks=nextPage=="Talk" or nextPage=="Trade"
 		if talking and not talks then s.send("CloseInteraction"); voice.hush() end
 		if page=="Loot" and nextPage~="Loot" then s.send("CloseInteraction") end
-		if page=="Guide" and nextPage~="Guide" and player:GetAttribute("ZoneGuide")==true then s.send("GuideDone") end
 		if talks and not talking then ctx.log={}; ctx.brief=""; ctx.heard={}; s.outcome=nil; ctx.side="bag" end
 		if nextPage=="PDA" then Pda.opened() end
 		if nextPage=="Loot" then ctx.side="loot" end
@@ -616,6 +712,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		cancel()
 		previous=""
 		confirm=""
+		waiting,sliding=nil,nil
 		page=nextPage
 		s.message=""
 		cover.Visible=page~="" and page~="Intro"
@@ -625,8 +722,8 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 	end
 	cover:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() draw() end)
 	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(function() draw() end)
-	for _,name in {"ZoneManualAt","ZoneAutoAt"} do
-		player:GetAttributeChangedSignal(name):Connect(function() if page=="Save" or page=="Death" then draw() end end)
+	for i=0,SLOTS do
+		player:GetAttributeChangedSignal("ZoneSave_"..(if i==0 then "auto" else "manual"..i).."At"):Connect(function() if page=="Save" or page=="Death" then draw() end end)
 	end
 	player:GetAttributeChangedSignal("ZoneNewGame"):Connect(function() if page=="Main" then draw() end end)
 	local function tick()
@@ -658,11 +755,6 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		ctx.tab=if map then 1 else 2
 		show("PDA")
 	end
-	local function guide()
-		Guide.first()
-		back=""
-		show("Guide")
-	end
-	return {journal=journal,guide=guide,takeAll=function() request("takeall",0) end,show=show,close=close,draw=function() draw() end,tick=tick,current=function() return page end}
+	return {journal=journal,capturing=function():boolean return waiting~=nil or os.clock()<deafUntil end,takeAll=function() request("takeall",0) end,show=show,close=close,draw=function() draw() end,tick=tick,current=function() return page end}
 end
 return {new=new}

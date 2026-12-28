@@ -30,6 +30,9 @@ local Lamp=require(script.Parent.LampController)
 local Steps=require(script.Parent.StepController)
 local Fans=require(script.Parent.FanController)
 local Fx=require(script.Parent.Fx)
+local Keys=require(script.Parent.Keys)
+local Mixer=require(script.Parent.Mixer)
+local Prefs=require(script.Parent.Parent.Shared.Prefs)
 local Collection=game:GetService("CollectionService")
 local function start(screen:ScreenGui)
 	screen.ResetOnSpawn=false
@@ -53,6 +56,23 @@ local function start(screen:ScreenGui)
 	task.spawn(Rain.start,zone)
 	-- Preview is opt-in. A slow server must never open the demo inventory.
 	local s=Data.new(Run:IsStudio() and script:GetAttribute("Preview")==true)
+	Mixer.start()
+	-- Личные настройки: применяются сразу, на сервер уходят после паузы, одним пакетом.
+	local function tune()
+		UIS.MouseDeltaSensitivity=s.sens
+		Mixer.set("sound",if s.options.sound then s.soundVolume^1.5 else 0)
+	end
+	local storing=0
+	s.store=function()
+		tune()
+		storing+=1
+		local mine=storing
+		task.delay(.7,function()
+			if mine~=storing or not s.online then return end
+			s.send("SavePrefs",{sound=s.options.sound,music=s.options.music,bob=s.options.bob,fx=s.options.fx,fov=s.fov,sens=s.sens,
+				musicVolume=s.musicVolume,soundVolume=s.soundVolume,keys=Keys.map})
+		end)
+	end
 	local hud=Hud.new(root,s)
 	local phrases=Phrases.new(root)
 	local cinema=Cinema.new(root,s.options)
@@ -182,6 +202,13 @@ local function start(screen:ScreenGui)
 		end,
 		shot=function(origin:Vector3,endpoints:{Vector3},weapon:string) actors.shot(origin); feedback.shot(origin,endpoints,weapon) end,
 		death=function() if s.options.sound then feedback.death() end end,
+		prefs=function(raw:any)
+			local p=Prefs.sanitize(raw)
+			s.options.sound,s.options.music,s.options.bob,s.options.fx=p.sound,p.music,p.bob,p.fx
+			s.fov,s.sens,s.musicVolume,s.soundVolume=p.fov,p.sens,p.musicVolume,p.soundVolume
+			Keys.apply(p.keys)
+			tune()
+		end,
 		radio=feedback.radio,
 		boom=feedback.boom,
 		slam=feedback.slam,
@@ -298,8 +325,30 @@ local function start(screen:ScreenGui)
 		if muzzle and s.options.fx then feedback.streak(muzzle,cam.CFrame,player.Character) end
 		s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector,aimed(cam),ads)
 	end
+	-- Лекарства с клавиши: первое, что есть в рюкзаке из списка.
+	local function quick(ids:{string},none:string)
+		for _,id in ids do
+			for k,it in s.bag do
+				if it.id~=id then continue end
+				task.spawn(function()
+					local answer=Data.request(s,"quick",k)
+					if answer~="Готово" then say(answer) end
+				end)
+				return
+			end
+		end
+		say(none)
+	end
+	-- Прыжок из приседа: сначала встать.
+	local function rise()
+		if menu or Gui.MenuIsOpen or not s.online or not s.crouched or jumpUntil>0 then return end
+		jumpUntil=os.clock()+.8
+		s.send("SetCrouch",false)
+	end
+	local meleeAt=0 -- второе быстрое нажатие на клавишу ножа убирает оружие
+	local throwing=0
 	local function press(name:string)
-		if UIS:GetFocusedTextBox() or Gui.MenuIsOpen then return end
+		if UIS:GetFocusedTextBox() or Gui.MenuIsOpen or panels.capturing() then return end
 		if name=="Skip" then cinema.skip(); return end
 		if name=="Pause" or name=="Bag" or name=="PDA" then
 			if panels.current()=="Main" or panels.current()=="Intro" or panels.current()=="Death" or panels.current()=="Loading" then return end
@@ -348,7 +397,10 @@ local function start(screen:ScreenGui)
 			if item and workspace.CurrentCamera then
 				if gun.busy() then return end
 				-- предмет уходит на сервер в тот момент, когда рука его выпускает
+				throwing+=1
+				local mine=throwing
 				task.delay(gun.toss(name),function()
+					if mine~=throwing then return end
 					local cam=workspace.CurrentCamera
 					if cam and humanoid and humanoid.Health>0 then s.send("ThrowItem",item,cam.CFrame.LookVector) end
 				end)
@@ -357,7 +409,15 @@ local function start(screen:ScreenGui)
 				s.message=none
 				task.delay(2,function() if s.message==none then s.message="" end end)
 			end
-		elseif name=="Primary" or name=="Secondary" or name=="Melee" then s.send("SwitchWeapon",name)
+		elseif name=="Bandage" then quick({"med_bandage"},"Бинтов нет")
+		elseif name=="Medkit" then quick({"med_kit","med_kit_army"},"Аптечек нет")
+		elseif name=="Energy" then quick({"drink_energy"},"Энергетиков нет")
+		elseif name=="Melee" then
+			local again=os.clock()-meleeAt<.5
+			meleeAt=if again then 0 else os.clock()
+			s.send("SwitchWeapon",if again then nil else name)
+		elseif name=="Primary" or name=="Secondary" then s.send("SwitchWeapon",name)
+		elseif name=="Jump" and Keys.map.Jump~="Space" then rise()
 		end
 	end
 	local context=Instance.new("InputContext")
@@ -365,10 +425,11 @@ local function start(screen:ScreenGui)
 	context.Enabled=true
 	context.Parent=screen
 	local K=Enum.KeyCode
-	local keys:{[string]:{Enum.KeyCode}}={Bag={K.B,K.ButtonY},PDA={K.M,K.DPadUp},Pause={K.P,K.ButtonSelect},
-		Use={K.F,K.DPadDown},Run={K.LeftShift,K.ButtonL3},Crouch={K.C,K.ButtonB},Left={K.Q,K.ButtonL1},Right={K.E,K.ButtonR1},
-		Aim={K.MouseRightButton,K.ButtonL2},Fire={K.MouseLeftButton,K.ButtonR2},Reload={K.R,K.ButtonX},
-		Primary={K.One,K.DPadLeft},Secondary={K.Two,K.DPadRight},Melee={K.Three,K.ButtonR3},Point={K.N},Bolt={K.T},Lamp={K.L},Grenade={K.G},Skip={K.Space,K.ButtonA}}
+	-- Кнопки геймпада; клавиши клавиатуры берутся из раскладки игрока.
+	local pads:{[string]:Enum.KeyCode}={Bag=K.ButtonY,PDA=K.DPadUp,Pause=K.ButtonSelect,Use=K.DPadDown,Run=K.ButtonL3,Crouch=K.ButtonB,Left=K.ButtonL1,Right=K.ButtonR1,
+		Aim=K.ButtonL2,Fire=K.ButtonR2,Reload=K.ButtonX,Primary=K.DPadLeft,Secondary=K.DPadRight,Melee=K.ButtonR3,Skip=K.ButtonA}
+	local names={"Skip"}
+	for _,a in Prefs.ACTIONS do table.insert(names,a.id) end
 	local W=require(script.Parent.Widgets)
 	local pad=W.frame(hud.root,"Touch",UDim2.new(),UDim2.fromScale(1,1),W.ink)
 	pad.BackgroundTransparency=1
@@ -388,13 +449,17 @@ local function start(screen:ScreenGui)
 		Melee={text="3",x=-178,y=24,size=36,at="top"},Secondary={text="2",x=-218,y=24,size=36,at="top"},Primary={text="1",x=-258,y=24,size=36,at="top"},
 		Left={text="",glyph="arrow",x=30,y=-172,size=40,at="left",turn=-90},Right={text="",glyph="arrow",x=78,y=-172,size=40,at="left",turn=90},
 	}
-	for name,codes in keys do
+	for _,name in names do
 		local action=Instance.new("InputAction")
 		action.Name=name
 		action.Type=Enum.InputActionType.Bool
-		for _,key in codes do
+		local board=Instance.new("InputBinding")
+		board.KeyCode=if name=="Skip" then K.Space else Keys.code(name)
+		board.Parent=action
+		if name~="Skip" then table.insert(Keys.changed,function() board.KeyCode=Keys.code(name) end) end
+		if pads[name] then
 			local binding=Instance.new("InputBinding")
-			binding.KeyCode=key
+			binding.KeyCode=pads[name]
 			binding.Parent=action
 		end
 		local spec=touch[name]
@@ -431,10 +496,17 @@ local function start(screen:ScreenGui)
 		end)
 		action.Parent=context
 	end
-	UIS.JumpRequest:Connect(function()
-		if menu or Gui.MenuIsOpen or not s.online or not s.crouched or jumpUntil>0 then return end
-		jumpUntil=os.clock()+.8
-		s.send("SetCrouch",false)
+	UIS.JumpRequest:Connect(function() if Keys.map.Jump=="Space" then rise() end end)
+	-- Чит-код набирают где угодно: в бою, в разговоре, в рюкзаке.
+	local typed,typedAt="",0
+	UIS.InputBegan:Connect(function(input:InputObject)
+		if input.UserInputType~=Enum.UserInputType.Keyboard or panels.capturing() then return end
+		local letter=input.KeyCode.Name
+		if os.clock()-typedAt>1.5 then typed="" end
+		typedAt=os.clock()
+		typed=if #letter==1 then (typed..letter):sub(-3) else ""
+		if typed:sub(-2)=="GO" then throwing+=1 end -- G из кода гранату не бросает
+		if typed=="GOD" then typed=""; s.send("Cheat","GOD") end
 	end)
 	UIS.WindowFocusReleased:Connect(reset)
 	Gui.MenuOpened:Connect(reset)
@@ -458,6 +530,13 @@ local function start(screen:ScreenGui)
 		if menu then
 			player:Move(Vector3.zero,false)
 			if humanoid then humanoid.Jump=false end
+		elseif Keys.keyboard() then
+			-- Стандартное управление Roblox знает только WASD и пробел: свои клавиши ставим поверх него.
+			if Keys.walkCustom() then
+				local function axis(plus:string,minus:string):number return (if held[plus] then 1 else 0)-(if held[minus] then 1 else 0) end
+				player:Move(Vector3.new(axis("StepRight","StepLeft"),0,axis("Back","Forward")),true)
+			end
+			if humanoid and Keys.map.Jump~="Space" then humanoid.Jump=held.Jump==true end
 		end
 	end)
 	local nextScan=0
@@ -494,17 +573,6 @@ local function start(screen:ScreenGui)
 		local hour=game:GetService("Lighting").ClockTime
 		return if hour<6 or hour>=20 then "night" else "calm"
 	end
-	-- Первый выход из бункера: игрок простоял под небом секунду, вокруг спокойно — открываем обучение.
-	local fromBunker=false
-	local outSince=0
-	local function introduce(at:Vector3)
-		if player:GetAttribute("ZoneGuide")~=true or not s.online then return end
-		if Light.bunker(at)>0 then fromBunker=true; outSince=os.clock(); return end
-		if fromBunker and os.clock()-outSince>1 and os.clock()>dangerUntil and s.eventPhase~="Warning" and s.eventPhase~="Active" then
-			fromBunker=false
-			panels.guide()
-		end
-	end
 	local clock=0
 	local lastHealth=-1
 	local lastDose=-1
@@ -517,7 +585,7 @@ local function start(screen:ScreenGui)
 		local scene=cinema.update(dt,cam)
 		local shown=not menu and not cinema.waking() -- пока герой открывает глаза, приборов не видно
 		if hud.root.Visible~=shown then hud.root.Visible=shown end
-		music.update(dt,s.options.sound and s.options.music)
+		music.update(dt,s.options.sound and s.options.music,s.musicVolume^1.5)
 		local active=not menu and h~=nil and h.Health>0
 		local reduced=Gui.ReducedMotionEnabled or not s.options.bob
 		local moving=active and h~=nil and h.MoveDirection.Magnitude>.05
@@ -616,7 +684,6 @@ local function start(screen:ScreenGui)
 		panels.tick()
 		music.set(mood())
 		if not active then return end
-		introduce(cam.CFrame.Position)
 		local found=tonumber(player:GetAttribute("ZoneArtifactSignal")) or 0
 		hud.signal(found)
 		feedback.signal(found)

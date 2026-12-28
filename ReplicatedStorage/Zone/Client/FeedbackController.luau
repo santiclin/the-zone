@@ -1,5 +1,6 @@
 --!strict
 local Clips=require(script.Parent.Clips)
+local Mixer=require(script.Parent.Mixer)
 local Arsenal=require(script.Parent.ArsenalSounds)
 local Pain=require(script.Parent.Pain)
 local Battle=require(script.Parent.BattleSounds)
@@ -7,10 +8,7 @@ local Gunfire=require(script.Parent.Gunfire)
 local Blast=require(script.Parent.Blast)
 local Fx=require(script.Parent.Fx)
 local function new()
-	local output=Instance.new("AudioDeviceOutput")
-	output.Name="ZoneOutput"
-	output.Player=game:GetService("Players").LocalPlayer
-	output.Parent=game:GetService("SoundService")
+	local output=Mixer.bus("sound")
 	local function voice(id:string,volume:number):AudioPlayer
 		local player=Instance.new("AudioPlayer")
 		player.Asset="rbxassetid://"..id

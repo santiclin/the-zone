@@ -1,9 +1,10 @@
 --!strict
--- Обучение: открывается само при первом выходе из бункера, потом лежит в меню паузы.
+-- Обучение: лежит в меню паузы, само не открывается.
 -- Числа в тексте и на схемах берутся из Shared/Config, чтобы обучение не расходилось с игрой.
 local W=require(script.Parent.Widgets)
 local Art=require(script.Parent.Art)
 local Types=require(script.Parent.ScreenTypes)
+local Keys=require(script.Parent.Keys)
 local Config=require(script.Parent.Parent.Shared.Config)
 local Factions=require(script.Parent.Parent.Shared.Factions)
 local U=UDim2.new
@@ -15,8 +16,16 @@ local night=rgb(20,25,19)
 local index=1
 -- Клавиша для клавиатуры и для геймпада.
 local pads:{[string]:string}={F="▼",N="карта",M="▲",B="Y",C="B",R="X",T="болт",G="граната",L="фонарь",P="Select",Shift="L3",["Q E"]="L1 R1",["1 2 3"]="◀ ▶",["ЛКМ"]="R2",["ПКМ"]="L2"}
+-- Обычная клавиша -> действия: игрок мог назначить другие.
+local actions:{[string]:{string}}={F={"Use"},N={"Point"},M={"PDA"},B={"Bag"},C={"Crouch"},R={"Reload"},T={"Bolt"},G={"Grenade"},L={"Lamp"},P={"Pause"},Shift={"Run"},
+	["Q E"]={"Left","Right"},["1 2 3"]={"Primary","Secondary","Melee"},["ЛКМ"]={"Fire"},["ПКМ"]={"Aim"},F1={"Bandage"},F2={"Medkit"},F3={"Energy"}}
 local function key(name:string):string
-	return if UIS.PreferredInput==Enum.PreferredInput.Gamepad then pads[name] or name else name
+	if UIS.PreferredInput==Enum.PreferredInput.Gamepad then return pads[name] or name end
+	local ids=actions[name]
+	if not ids then return name end
+	local out:{string}={}
+	for _,id in ids do table.insert(out,Keys.text(id)) end
+	return table.concat(out," ")
 end
 local function K(name:string):string return "["..key(name).."]" end
 local function centre(parent:Instance,str:string,pos:UDim2,size:UDim2,px:number,color:Color3,font:Enum.Font?):TextLabel
@@ -205,6 +214,7 @@ local pages:{Page}={
 		lines=function() return {
 			"Эти значки появляются справа над табличкой оружия. Жёлтый — пора заняться, красный — опасно.",
 			"Лечение, еда и патроны лежат в рюкзаке "..K("B")..". Двойное нажатие на вещь применяет её или надевает.",
+			"Быстро: бинт "..K("F1")..", аптечка "..K("F2")..", энергетик "..K("F3")..".",
 			"Применение занимает секунды. Сначала спрячьтесь, потом бинтуйтесь.",
 			"Сытый и напоенный человек сам понемногу восстанавливает здоровье.",
 		} end},

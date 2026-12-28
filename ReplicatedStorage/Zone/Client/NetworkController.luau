@@ -9,7 +9,7 @@ local Factions=require(Shared.Factions)
 local Reward=require(Shared.Reward)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->()}
+export type Effects={hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -261,12 +261,13 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	local F=Net.Functions
 	local function perform(action:string,i:number,j:number?):T.ActionResult
 		local it=s.bag[i]
-		if action=="save" then return invoke(F.SaveGame)
+		if action=="save" then return invoke(F.SaveGame,"manual"..i)
 		elseif action=="loadgame" then
 			quiet=os.clock()+15
-			local response=invoke(F.LoadGame,if i==1 then "manual" else "auto")
+			local response=invoke(F.LoadGame,if i==0 then "auto" else "manual"..i)
 			quiet=os.clock()+3
 			return response
+		elseif action=="quick" and it and it.uid then return invoke(F.UseItem,it.uid)
 		elseif action=="newgame" then return invoke(F.NewGame)
 		elseif action=="abandon" and s.sideQuests[i] then
 			return invoke(F.AbandonQuest,s.sideQuests[i].id)
@@ -421,6 +422,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			world(full.worldEvent)
 			state(full.state)
 			inventory(full.inventory)
+			effects.prefs(full.prefs)
 			quests(full.quests)
 			reputation(full.reputation)
 			war(full.war)

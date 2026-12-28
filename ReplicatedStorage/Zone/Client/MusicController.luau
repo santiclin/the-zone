@@ -78,7 +78,7 @@ local function new()
 		local wait=waits[mood]
 		startAt=if lists[mood] then os.clock()+(if wait then wait[1] else 0) else math.huge
 	end
-	local function update(dt:number,enabled:boolean)
+	local function update(dt:number,enabled:boolean,loudness:number)
 		if enabled and os.clock()>=startAt then start() end
 		for _,deck in decks do
 			local spare=deck.spare
@@ -96,7 +96,7 @@ local function new()
 			local target=if enabled then deck.target else 0
 			local step=deck.rate*dt
 			deck.level+=math.clamp(target-deck.level,-step,step)
-			local volume=deck.volume*deck.level*deck.level
+			local volume=deck.volume*deck.level*deck.level*loudness
 			if deck.player.Volume~=volume then deck.player.Volume=volume end
 			if deck.target==0 and deck.level==0 and deck.player.IsPlaying then deck.player:Stop() end
 		end

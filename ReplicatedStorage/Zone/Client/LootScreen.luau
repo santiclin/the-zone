@@ -88,7 +88,7 @@ local function draw(body:Frame,c:Types.Ctx)
 			local left=W.label(body,"",O(x+32,y+26),O(rightW-32-160,18),13,W.dim)
 			left.Name="LootLeft" -- отсчёт ведёт PanelController.tick
 		end
-		local key=if game:GetService("UserInputService").PreferredInput==Enum.PreferredInput.KeyboardAndMouse then " [F]" else ""
+		local key=if game:GetService("UserInputService").PreferredInput==Enum.PreferredInput.KeyboardAndMouse then " ["..require(script.Parent.Keys).text("Use").."]" else ""
 		W.button(body,"Забрать всё"..key,O(x+rightW-152,y+(head-high)/2),O(150,high),function() c.click(); c.request("takeall",0) end,true,"stash")
 	end
 	if c.tall then

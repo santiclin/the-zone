@@ -402,7 +402,8 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `SetCrouch` | `crouching: boolean` | стойку, скорость и прыжок задаёт **сервер**, см. §5.11 |
 | `SetLamp` | `on: boolean` | живой персонаж; ставит атрибут персонажа `ZoneLamp` |
 | `CloseInteraction` | — | закрыто окно торговли, диалога или обыска |
-| `GuideDone` | — | обучение прочитано или закрыто |
+| `SavePrefs` | `prefs: Prefs` (`Shared/Prefs`) | личные настройки: звук, мышь, угол обзора, клавиши. Сервер чистит через `Prefs.sanitize` |
+| `Cheat` | `code: string` | только `"GOD"`: включает и выключает неуязвимость, ответ приходит уведомлением |
 | `Respawn` | — | мёртвый персонаж, не раньше `DeathInfo.respawnAt`: очнуться у костра. Без ответа игрока сервер делает это сам через `Config.Death.ChoiceTime` |
 
 Клиент рисует выстрел сразу (трассер, звук, отдача), а хитмаркер берёт только из `HitConfirm`. `shotId` — монотонный счётчик клиента.
@@ -426,8 +427,8 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `SplitStack` | `uid, count` | `{ uid = newUid }` |
 | `UnloadWeapon` | `weaponUid` | — (патроны из магазина возвращаются в рюкзак) |
 | `LoadWeapon` | `weaponUid, ammoId` | — (зарядить ствол из рюкзака, занимает `reloadTime`) |
-| `SaveGame` | — | — (обновляет слепок `manual`, не чаще раза в 10 с; мёртвому нельзя) |
-| `LoadGame` | `kind: "manual" \| "auto"` | — (вернуть игру к слепку; можно и после смерти) |
+| `SaveGame` | `kind: "manual1" … "manual5"` | — (записать слепок в ячейку, не чаще раза в 10 с; мёртвому нельзя) |
+| `LoadGame` | `kind: "manual1" … "manual5" \| "auto"` | — (вернуть игру к слепку; можно и после смерти) |
 | `NewGame` | — | — (стирает прогресс, персонаж появляется в лагере) |
 | `DialogChoose` | `npcId, index` | `{text, choices: {DialogChoice}}`; `index` из `choices`, 0 — к началу разговора |
 | `Buy` | `traderId, itemId, count` | — |
@@ -514,6 +515,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **v8, пять ячеек, настройки, GOD (2026-12-28)**: `ProfileVersion = 6`. `saves` — ячейки `manual1`…`manual5` и `auto`; прежняя `manual` становится `manual1`. Атрибуты игрока `ZoneSave_<ячейка>At` и `ZoneSave_<ячейка>Place` вместо `ZoneManual*` и `ZoneAuto*`. Новая игра стирает только `auto`. Поле профиля и `FullSync.prefs`: личные настройки (`Shared/Prefs`), от слепков и новой игры не зависят. Новые события `SavePrefs`, `Cheat`. Убраны событие `GuideDone`, поле `guideSeen`, атрибут `ZoneGuide`: обучение открывается только из паузы.
 - **v8, фразы в субтитрах (2026-12-28)**: событие `Phrase(who, text)` прежнее, но клиент пишет текст внизу экрана, над головой ничего не рисуется. `SmallTalk.phrases()` без аргументов: десять общих фраз для всех мирных людей, место и время больше не учитываются. У пленного (`Data/Guests`) свои фразы и свой голос.
 - **v8, фразы прохожих и передача сюжета (2026-12-28)**: новое событие `Phrase(who: Instance, text: string)` сервер → клиент. `DialogOpen` для людей без товара и заданий больше не приходит, поле `look` в `DialogView` убрано. В `Data/Briefs` поле `next` (к кому идти дальше), узел диалога `lead_<quest>` и условие `fresh`. Повторяемые `side_hides`, `side_scav_bounty`, `side_medkits`, `side_lab_samples` удалены, из профиля вычищаются при загрузке.
 - **v8, автопарк и пленный (2026-12-27)**: тег `Zone_Captive` (§2.18), сервис `CaptiveService`. Место пленного выводится из задания: сдано или цель `FreeId` закрыта — он дома, поэтому в профиле новых полей нет. Необязательные атрибуты `Zone_NpcSpawn`: `Garrison: string` (чей гарнизон), `ForQuest: string` (союзники нужны только на время задания), `RallyRange: number`, `RallyAt: Vector3`, `RallyLine: string` (игрок подошёл ближе `RallyRange` — отряд говорит реплику и идёт к `RallyAt`), `NpcName: string`. Новая цель `Event` с `target = "Clear:<Garrison>"`: закрывается, когда из гарнизона никого не осталось. `ReachabilityService` требует гарнизон и пленного. У задания `story_02_depot` теперь `requires = wolf_motor_pool`; уже взятое или сданное не меняется.
@@ -580,8 +582,11 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 | Огонь / прицел / перезарядка | ЛКМ / ПКМ / R | R2 / L2 / X |
 | Оружие | 1, 2, 3 | D-Pad ←, →, R3 |
 | Болт / граната | T / G | нет свободных кнопок |
+| Бинт / аптечка / энергетик | F1 / F2 / F3 | нет |
+| Убрать оружие | 3 дважды | нет |
 | Раскрыть мини-карту | N | нет (на телефоне касание) |
 
+- Клавиши в таблице — по умолчанию: игрок меняет их в паузе (`Shared/Prefs`, `Client/Keys`).
 - `ThrowItem` получает `Camera.CFrame.LookVector`; подъём дуги добавляет сервер.
 - Полоса «Сверчок» показывает `ZoneArtifactSignal`, писк учащается с 1.4 до 0.15 с.
 - Демо включается только атрибутом `Preview` у `ClientController` в Studio.

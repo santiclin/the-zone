@@ -137,6 +137,31 @@ local function new(options: { [string]: boolean })
 	local turn = 0 -- номер реплики: отложенное продолжение прежней молчит
 	local extras: { [Instance]: Clips.Voice } = setmetatable({}, { __mode = "k" }) :: any -- гости карты без ИИ
 
+	-- Сказать запись из головы человека. Возвращает её длину, без записи ноль.
+	local function aloud(who: Instance, clip: Lines.Clip?): number
+		local head = who:FindFirstChild("Head")
+		local mouth = mouths[who]
+		local file = clip and Clips.FILES[clip.file]
+		if not (options.sound and clip and file and head and head:IsA("BasePart")) then
+			return 0
+		end
+		local sound: Clips.Voice
+		if mouth then
+			if not mouth.sound or mouth.head ~= head then
+				mouth.sound = Clips.on(head, RANGE)
+				mouth.head = head
+			end
+			sound = mouth.sound :: Clips.Voice
+			mouth.quietUntil = os.clock() + 12
+		else
+			sound = extras[who] or Clips.on(head, RANGE)
+			extras[who] = sound
+		end
+		crowdUntil = os.clock() + 14
+		sound.play(file, NumberRange.new(clip.from, clip.to), 1.3, if mouth then mouth.pitch else 1)
+		return clip.to - clip.from
+	end
+
 	return {
 		-- Реплика собеседника. Озвучены все строки Dialogs и Traders; незнакомый текст молчит.
 		-- after — вторая реплика следом за первой.
@@ -166,30 +191,21 @@ local function new(options: { [string]: boolean })
 		end,
 		-- Фраза прохожего из его головы. Возвращает длину записи, без записи ноль.
 		phrase = function(who: Instance, text: string): number
-			local head = who:FindFirstChild("Head")
 			local mouth = mouths[who]
 			local seed = string.byte(who.Name, -1) or 0
 			local letter = if mouth then mouth.voice elseif seed % 2 == 0 then "a" else "b"
-			local clip = Passers[letter] and Passers[letter][text] or Passers.guest[text] -- у пленного свой голос
-			local file = clip and Clips.FILES[clip.file]
-			if not (options.sound and clip and file and head and head:IsA("BasePart")) then
-				return 0
+			-- у пленных свои голоса
+			return aloud(who, Passers[letter] and Passers[letter][text] or Passers.guest[text] or Passers.witness[text])
+		end,
+		-- Слова чужого разговора. Записаны не все, остальные идут текстом.
+		overheard = function(who: Instance, text: string)
+			local letter = if Passers.talk_a[text] then "a" else "b"
+			local clip = Passers["talk_" .. letter][text]
+			local mouth = mouths[who]
+			if clip and mouth and mouth.voice ~= "z" then
+				mouth.voice = letter -- и дальше говорит этим же голосом
 			end
-			local sound: Clips.Voice
-			if mouth then
-				if not mouth.sound or mouth.head ~= head then
-					mouth.sound = Clips.on(head, RANGE)
-					mouth.head = head
-				end
-				sound = mouth.sound :: Clips.Voice
-				mouth.quietUntil = os.clock() + 12
-			else
-				sound = extras[who] or Clips.on(head, RANGE)
-				extras[who] = sound
-			end
-			crowdUntil = os.clock() + 14
-			sound.play(file, NumberRange.new(clip.from, clip.to), 1.3, if mouth then mouth.pitch else 1)
-			return clip.to - clip.from
+			aloud(who, clip)
 		end,
 		hit = function(model: Instance, killed: boolean)
 			local mouth = mouths[model]

@@ -8,6 +8,8 @@ Piper (модели в .tools/voice/models, источники и лицензи
 --only giver_arena озвучивает одного персонажа в свой файл и меняет в VoiceLines.luau только его раздел:
 пересобирать и загружать заново всех ради нового собеседника незачем.
 --lost озвучивает зомбированных.
+--talks озвучивает Ларина и разговоры людей между собой (Data/Chatter.luau) туда же, остальные разделы не трогает.
+--mute после загрузки: разговор, у которого не принята хоть одна запись (нет id в Clips.luau), целиком идёт текстом.
 --passers озвучивает фразы прохожих в Client/PasserLines.luau.
 --only <кто> --briefs --new озвучивает только реплики без записи, старые файлы не трогает.
 --only <кто> --new --has "Крейн|Бодяг" озвучивает из разговоров и заданий только реплики без записи с этими словами.
@@ -45,7 +47,13 @@ CAST = {
     "giver_arena": ("dmitri", 0.92, 0.9, 0.7, 0.14),
     "giver_wolf": ("denis", 0.85, 1.0, 0.35, 0.0),
     "giver_mole": ("denis", 0.89, 1.0, 0.55, 0.07),
+    "giver_voronin": ("denis", 0.88, 1.0, 0.35, 0.07),
+    "giver_lukash": ("dmitri", 0.98, 0.98, 0.2, 0.02),
+    "giver_doctor": ("dmitri", 0.9, 1.1, 0.3, 0.05),
+    "choir_voice": ("denis", 0.8, 1.1, 0.0, 0.22),
 }
+# Как читать то, что написано знаками
+ALOUD = {"Х-18": "икс восемнадцать", "Х-10": "икс десять", "Полісся": "Полисся"}
 FIGHTERS = {"a": ("denis", 0.96, 0.86, 0.6, 0.0), "b": ("dmitri", 0.94, 0.84, 0.6, 0.0)}
 BARKS = {
     "alert": ["Вон он! Огонь!", "Чужой! Вали его!", "Эй, ты! Стоять!", "Вижу цель!"],
@@ -129,6 +137,8 @@ def briefs():
             quest = m.group(1)
         m = re.match(r'\t\t(\w+) = "(.*)",$', row)
         if m:
+            if quest == "main_refusal":  # это слова журнала, их никто не произносит
+                continue
             giver, receiver = owner.get(quest, (quest, quest))
             out.append((receiver if m.group(1) in ("thanks", "next") else giver, m.group(2)))
     return out
@@ -153,19 +163,41 @@ def model(name):
     return voices[name]
 
 
+def clean(text):
+    for written, read in ALOUD.items():
+        text = text.replace(written, read)
+    return re.sub(r"[«»]", "", text)
+
+
+def choir(x):
+    """Один голос семью: соседи чуть выше и ниже, с опозданием в сотые доли секунды."""
+    out = np.zeros(len(x) + int(RATE * 0.2))
+    out[: len(x)] = x
+    for shift, late, loud in ((0.89, 0.021, 0.5), (0.945, 0.034, 0.42), (1.06, 0.027, 0.36), (1.12, 0.046, 0.2), (0.75, 0.012, 0.34), (1.02, 0.058, 0.25)):
+        run = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-af", f"asetrate={int(RATE * shift)},aresample={RATE},atempo={1 / shift:.5f}", "-f", "f32le", "-ac", "1", "-"],
+                             input=x.astype(np.float32).tobytes(), check=True, capture_output=True).stdout
+        y = np.frombuffer(run, np.float32).astype(np.float64)
+        at = int(late * RATE)
+        n = min(len(y), len(out) - at)
+        out[at : at + n] += y[:n] * loud
+    return out
+
+
 def recorded(who, text):
     """Реплика голосом ElevenLabs или None, если роли он не назначен (scripts/audio/eleven.py)."""
     import eleven
 
     if who not in eleven.VOICES:
         return None
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", eleven.speak(eleven.VOICES[who], re.sub(r"[«»]", "", text)), "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"], check=True, capture_output=True).stdout
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", eleven.speak(eleven.VOICES[who], clean(text)), "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"], check=True, capture_output=True).stdout
     return np.frombuffer(raw, np.float32).astype(np.float64)
 
 
 def say(cast, text, seed, who=None):
     x = recorded(who, text) if who else None
     if x is not None:
+        if who == "choir_voice":
+            x = choir(x)
         return finish(x, 0.0, cast[4], seed)
     from piper import SynthesisConfig
 
@@ -266,7 +298,7 @@ def passers():
     for part, path in (("common", "ServerStorage/ZoneServer/Data/SmallTalk.luau"), ("guest", "ServerStorage/ZoneServer/Data/Guests.luau")):
         texts = said[part] = []
         for row in luau(path).split("\n"):
-            if row.startswith("\tguest_witness"):  # у Ларина голоса пока нет, он говорит текстом
+            if row.startswith("\tguest_witness"):  # Ларина озвучивает --talks
                 break
             if row.lstrip().startswith("--") or re.match(r"\t+(id|guest)\w* = ", row) or "require" in row:
                 continue
@@ -290,7 +322,81 @@ def passers():
     print("записей:", len(keys), "знаков:", sum(len(t) for _, t in keys))
 
 
+def guest_lines():
+    guest = luau("ServerStorage/ZoneServer/Data/Guests.luau").split("\tguest_witness = {", 1)[1].split("\n\t},", 1)[0]
+    return [("witness", t) for t in re.findall(r'"((?:[^"\\]|\\.)*)"', guest) if re.search("[а-я]", t)]
+
+
+def conversations():
+    """Разговоры, каждый списком (голос, фраза). Первый и третий говорят голосом a, второй b.
+    Разговоры с подстановкой {..} записать нельзя, они целиком идут текстом."""
+    out = []
+    for block in re.findall(r'\btalk\(\n\t+"\w+",\n(.*?)\n\t+\)', luau("ServerStorage/ZoneServer/Data/Chatter.luau"), re.S):
+        if "{" in block:
+            continue
+        turn, lines = 1, []
+        for text in re.findall(r'"((?:[^"\\]|\\.)*)"', block):
+            m = re.match(r"(\d)\|(.+)", text)
+            if m:
+                turn, text = int(m.group(1)), m.group(2)
+            lines.append(("talk_b" if turn == 2 else "talk_a", text))
+            turn = 2 if turn == 1 else 1
+        out.append(lines)
+    return out
+
+
+def talks():
+    """(голос, фраза): слова Ларина и разговоры."""
+    out = list(dict.fromkeys(guest_lines() + [q for lines in conversations() for q in lines]))
+    both = {t for v, t in out if v == "talk_a"} & {t for v, t in out if v == "talk_b"}
+    if both:
+        print("одна фраза у обоих голосов, останется a:", both)
+    return [(v, t) for v, t in out if v != "talk_b" or t not in both]
+
+
+def mute():
+    path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/PasserLines.luau")
+    text, clips = luau(path), luau("ReplicatedStorage/Zone/Client/Clips.luau")
+    row = lambda t: re.search(rf'\t\t\["{re.escape(t)}"\] = \{{ file = "(voice_passer_talk_\w+)".*\n', text)
+    keep, drop = set(), set()
+    for lines in conversations():
+        whole = all(row(t) and row(t).group(1) + " = " in clips for _, t in lines)
+        (keep if whole else drop).update(t for _, t in lines)
+    print("текстом, реплик:", len(drop), "голосом:", len(keep))
+    for t in drop - keep:
+        if row(t):
+            text = text.replace(row(t).group(0), "")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+TALKERS = {"witness": "guest_witness", "talk_a": "passer_a", "talk_b": "passer_b"}
+
+
+def record_talks():
+    keys = talks()
+    with ProcessPoolExecutor(3) as pool:
+        sounds = list(pool.map(say, *zip(*[(FIGHTERS["a"], t, 0, TALKERS[v]) for v, t in keys])))
+    path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/PasserLines.luau")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    for v in TALKERS:
+        where = pack([(k, x) for k, x in zip(keys, sounds) if k[0] == v], f"voice_passer_{v}_")
+        text = re.sub(rf"\t{v} = \{{\n.*?\n\t\}},\n", "", text, flags=re.S)
+        rows = "".join(f'\t\t["{t}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},\n' for (_, t), (f, a, b) in where.items())
+        text = text.replace("\n}\nreturn lines", f"\n\t{v} = {{\n{rows}\t}},\n}}\nreturn lines")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    print("реплик:", len(keys))
+
+
 def main():
+    if "--mute" in sys.argv:
+        mute()
+        return
+    if "--talks" in sys.argv:
+        record_talks()
+        return
     if "--split" in sys.argv:  # --split <файл без .ogg> <частей>
         at = sys.argv.index("--split")
         split(sys.argv[at + 1], int(sys.argv[at + 2]))

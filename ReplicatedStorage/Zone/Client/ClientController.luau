@@ -227,7 +227,7 @@ local function start(screen:ScreenGui)
 			if who then phrases.show(Phrases.name(who),text,math.max(voice.phrase(who,text),Phrases.seconds(text))) end
 		end,
 		overheard=function(who:Instance?,text:string,seconds:number)
-			if who and panels.current()=="" then phrases.overhear(Phrases.name(who),text,seconds) end
+			if who and panels.current()=="" and phrases.overhear(Phrases.name(who),text,seconds) then voice.overheard(who,text) end
 		end,
 		wound=function(model:Model?,position:Vector3,direction:Vector3,headshot:boolean,killed:boolean)
 			if model then

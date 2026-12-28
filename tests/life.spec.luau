@@ -507,6 +507,25 @@ return function(H)
 			expect(Conversation.choose(Chatter.all(), s, rng) ~= nil).toBe(true)
 		end)
 
+		it("a conversation is recorded as a whole or not at all, and every line has time to sound", function()
+			local Recorded = H.module("ReplicatedStorage.Zone.Client.PasserLines")
+			local whole = 0
+			for _, t in Chatter.all() do
+				local spoken = 0
+				for _, line in t.lines do
+					local clip = Recorded.talk_a[line.text] or Recorded.talk_b[line.text]
+					if clip then
+						spoken += 1
+						expect(Conversation.seconds(line.text, clip) >= clip.to - clip.from).toBe(true)
+					end
+				end
+				if spoken ~= 0 and spoken ~= #t.lines then
+					error(t.id .. ": half of it is silent (scripts/audio/voices.py --mute)")
+				end
+				whole += if spoken > 0 then 1 else 0
+			end
+			expect(whole > 0).toBe(true)
+		end)
 		it("two enemies of small talk stay silent, factions have their own", function()
 			expect(Conversation.choose(Chatter.all(), scene({ factions = { "Scavengers", "Scavengers" } }), H.rng(1))).toBe(
 				nil

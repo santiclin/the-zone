@@ -1,7 +1,8 @@
 """Звуки финала. finale.ogg: порталы и капсулы кусками, meadow.ogg: луг с музыкой для последней сцены (стерео).
 Запуск: .tools/voice/env/Scripts/python.exe -X utf8 scripts/audio/finale.py -> art/audio/finale.ogg, art/audio/meadow.ogg
-Всё синтезировано, чужих записей нет. Границы кусков печатаются, они же в Client/FinaleController.luau."""
-import os, subprocess, tempfile
+Звуки и музыка синтезированы, чужих записей нет. Поверх луга говорит Меченый: голос ElevenLabs (eleven.py, роль marked),
+слова и их начало берутся из Client/EndingLines.luau, конец каждой фразы записывается туда же. Границы кусков печатаются, они же в Client/FinaleController.luau."""
+import os, re, subprocess, sys, tempfile
 import numpy as np
 import soundfile as sf
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -179,6 +180,18 @@ for c in (0, 1):
 mix = keep + mix + wet * .55
 mix *= (smooth(q, 0, 3.5) * smooth(L - q, 0, 6))[:, None]
 mix = np.tanh(mix / np.abs(mix).max() * 1.15) * .8
+sys.path.insert(0, os.path.dirname(__file__))
+import voices
+LINES = os.path.join(ROOT, "ReplicatedStorage", "Zone", "Client", "EndingLines.luau")
+with open(LINES, encoding="utf-8", newline="") as f: script = f.read()
+speech = np.zeros(n); quiet = np.zeros(n)
+for whole, a, b, text in re.findall(r'(from = ([\d.]+), to = ([\d.]+), text = "(.*?)")', script):
+    y = voices.finish(voices.recorded("marked", text), 0, .04, 1); a = float(a); add(speech, a, y); b = a + len(y) / R
+    quiet = np.maximum(quiet, smooth(q, a - .5, a) * smooth(b + .7 - q, 0, .7))
+    script = script.replace(whole, f'from = {a:g}, to = {b:.1f}, text = "{text}"'); print(f"{a:.1f}-{b:.1f}", text)
+with open(LINES, "w", encoding="utf-8", newline="") as f: f.write(script)
+print("голос к музыке, раз", round(float(np.std(speech[quiet > .9]) / np.std((mix * (1 - .45 * quiet)[:, None])[quiet > .9])), 2))
+mix = np.tanh(mix * (1 - .45 * quiet)[:, None] + speech[:, None] * 1.15)
 for name, y in (("finale", fx), ("meadow", mix)):
     with tempfile.TemporaryDirectory() as d:
         w = os.path.join(d, "a.wav"); sf.write(w, y, R); o = os.path.join(ROOT, "art", "audio", name + ".ogg")

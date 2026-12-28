@@ -44,11 +44,19 @@ return function(H)
 				voiced("b", text)
 			end
 			for id, g in H.module("ServerStorage.ZoneServer.Data.Guests").all() do
-				if H.silent.guests[id] then
-					continue
-				end
-				for _, text in { g.hello, g.take, g.early, g.free, table.unpack(g.home) } do
-					voiced("guest", text)
+				local letter = if id == "guest_witness" then "witness" else "guest"
+				for _, text in
+					{
+						g.hello,
+						g.take,
+						g.early,
+						g.free,
+						g.follow or g.hello,
+						g.arrived or g.hello,
+						table.unpack(g.home),
+					}
+				do
+					voiced(letter, text)
 				end
 			end
 		end)

@@ -16,6 +16,8 @@ export type Scene = {
 	heard: { [string]: number }, -- разговор → каким по счёту он звучал в последний раз
 }
 
+local SLOWEST = 0.92 -- самый низкий голос звучит медленнее записи (VoiceController)
+
 local Conversation = {}
 
 local COMMON: { [string]: boolean } = { Drifters = true, Freedom = true, Researchers = true }
@@ -92,8 +94,9 @@ function Conversation.fill(text: string, words: { [string]: string }): string
 end
 
 -- Сколько секунд звучит реплика: столько же её читают.
-function Conversation.seconds(text: string): number
-	return math.clamp(1.6 + (utf8.len(text) or #text) * 0.055, 2.4, 8)
+function Conversation.seconds(text: string, clip: { from: number, to: number }?): number
+	local read = math.clamp(1.6 + (utf8.len(text) or #text) * 0.055, 2.4, 8)
+	return if clip then math.max(read, (clip.to - clip.from) / SLOWEST) else read
 end
 
 return Conversation

@@ -12,7 +12,7 @@ local FONT = Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.Fon
 
 export type Phrases = {
 	show: (name: string, text: string, seconds: number) -> (),
-	overhear: (name: string, text: string, seconds: number) -> (), -- чужой разговор: слова, сказанные игроку, он не перебивает
+	overhear: (name: string, text: string, seconds: number) -> boolean, -- чужой разговор: слова, сказанные игроку, он не перебивает и тогда не показан
 	hide: () -> (),
 }
 
@@ -96,9 +96,11 @@ function Phrases.new(root: Frame): Phrases
 			show(name, text, seconds, false)
 		end,
 		overhear = function(name, text, seconds)
-			if os.clock() >= spokenUntil then
-				show(name, text, seconds, true)
+			if os.clock() < spokenUntil then
+				return false
 			end
+			show(name, text, seconds, true)
+			return true
 		end,
 	}
 end

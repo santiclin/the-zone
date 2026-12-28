@@ -259,28 +259,9 @@ end
 -- Реплики, которые идут текстом, пока владелец не разрешит озвучку новых глав сюжета.
 -- people: собеседник целиком, quests: рассказ о задании, next: только «к кому идти дальше».
 Harness.silent = {
-	people = { giver_voronin = true, giver_lukash = true, giver_doctor = true, choir_voice = true },
-	quests = {
-		main_convoy = true,
-		main_struck = true,
-		side_kolos_pioneer = true,
-		main_lake = true,
-		story_08_decoder = true,
-		main_witness = true,
-		main_doctor = true,
-		side_radar_burner = true,
-		main_polissya = true,
-		side_reactor_heart = true,
-		side_control_room = true,
-		main_refusal = true,
-	},
-	guests = { guest_witness = true },
-	next = {
-		story_07_forest_beacon = true,
-		story_11_tuned = true,
-		story_11_silence = true,
-		story_11_open_air = true,
-	},
+	people = {},
+	quests = { main_refusal = true }, -- слова журнала, их никто не произносит
+	next = {},
 	-- слова, после смены которых старая запись не подходит
 	names = {} :: { string },
 }

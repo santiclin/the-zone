@@ -38,6 +38,12 @@ VOICES = {
     "passer_a": ("RvcToHi9ENVDatbeYNJe", 0.42, 0.8, 0.3, 1.0),  # Mikhail – усталый, с усмешкой
     "passer_b": ("85bJFRap3VIXOThFHxk3", 0.42, 0.8, 0.3, 1.0),  # Marko
     "guest_shustry": ("drOVtcvHhJKNEXv5h1l5", 0.38, 0.8, 0.4, 1.06),  # Vladislav – молодой, высокий
+    "giver_voronin": ("6A9D8WSMm4rFsg2DWFeE", 0.5, 0.8, 0.25, 1.0),  # Egor Gadzhiyev – чёткий, командный
+    "giver_lukash": ("rkz9RdHtTBFALJVUb6Mx", 0.45, 0.8, 0.3, 0.91),  # Igor – молодой, уверенный
+    "giver_doctor": ("1kb4Md8n0kMNktygYhDF", 0.5, 0.8, 0.25, 0.96),  # Ivan – неспешный рассказчик
+    "choir_voice": ("GquPFn9xormgmHaJ2KdN", 0.62, 0.8, 0.1, 0.94),  # Geremy – низкий; хор из него делает voices.py
+    "guest_witness": ("zWSsRd3J6WyZFl12aGMB", 0.36, 0.8, 0.35, 1.06),  # Alan – мягкий, торопливый
+    "marked": ("LlfRWlOnd3NaQBSoUtnl", 0.5, 0.8, 0.25, 0.95),  # Alexey – низкий, сдержанный
 }
 ROLES = {
     "trader_yakov": dict(gender="male", age="old", ask=["gravelly hoarse", "grumpy", "raspy old"], line="Короче, Меченый. Я тебя спас и в благородство играть не буду. Выполнишь для меня пару заданий, и мы в расчёте."),

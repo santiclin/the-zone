@@ -11,6 +11,7 @@ local Tags = require(Shared.Tags)
 local Config = require(Shared.Config)
 local Ranks = require(Shared.Ranks)
 
+local Recorded = require(ReplicatedStorage.Zone.Client.PasserLines) -- длина записанных фраз
 local Chatter = require(ServerStorage.ZoneServer.Data.Chatter)
 local Conversation = require(ServerStorage.ZoneServer.Core.Conversation)
 local Night = require(ServerStorage.ZoneServer.Core.Night)
@@ -109,7 +110,7 @@ local function perform(s: Session, group: { Speaker }, talk: Chatter.Talk, words
 			return
 		end
 		local text = Conversation.fill(line.text, words)
-		local seconds = Conversation.seconds(text)
+		local seconds = Conversation.seconds(text, Recorded.talk_a[text] or Recorded.talk_b[text])
 		for _, one in group do
 			if one.npc then
 				-- слушают говорящего, говорящий смотрит на соседа

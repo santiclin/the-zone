@@ -10,6 +10,7 @@ Piper (модели в .tools/voice/models, источники и лицензи
 --lost озвучивает зомбированных.
 --passers озвучивает фразы прохожих в Client/PasserLines.luau.
 --only <кто> --briefs --new озвучивает только реплики без записи, старые файлы не трогает.
+--only <кто> --new --has "Крейн|Бодяг" озвучивает из разговоров и заданий только реплики без записи с этими словами.
 --limit 100 режет запись на файлы не длиннее ста секунд.
 --only giver_arena --briefs озвучивает реплики его заданий из Data/Briefs.luau, остальные строки раздела сохраняются.
 """
@@ -103,6 +104,9 @@ def lines():
         out.append((m.group(1), m.group(2)))
     if "--briefs" in sys.argv:
         out = briefs()
+    if "--has" in sys.argv:
+        words = sys.argv[sys.argv.index("--has") + 1]
+        out = [q for q in out + briefs() if re.search(words, q[1])]
     seen, unique = set(), []
     for item in out:
         if item not in seen and item[0] in CAST:
@@ -262,6 +266,8 @@ def passers():
     for part, path in (("common", "ServerStorage/ZoneServer/Data/SmallTalk.luau"), ("guest", "ServerStorage/ZoneServer/Data/Guests.luau")):
         texts = said[part] = []
         for row in luau(path).split("\n"):
+            if row.startswith("\tguest_witness"):  # у Ларина голоса пока нет, он говорит текстом
+                break
             if row.lstrip().startswith("--") or re.match(r"\t+(id|guest)\w* = ", row) or "require" in row:
                 continue
             texts += [t for t in re.findall(r'"((?:[^"\\]|\\.)*)"', row) if re.search("[а-я]", t)]

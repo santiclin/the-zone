@@ -256,6 +256,12 @@ Non-trading quest-giver NPCs (`giver_medic` "Фельдшер Док", `giver_to
 - `Garrison: string` — пока живы враги с этим именем, развязать нельзя.
 - `HomeAt: CFrame`, `HomeAct: string` — куда уходит и чем занят дома.
 
+### 2.19 `Zone_FinalePoint`
+Места финала (`scripts/studio/finale.luau`). `Role: string`, `Order: number`.
+- `Portal`, `Start`, `Final`, `Hall` — `Part`, перёд смотрит туда, куда из портала выходят. `Portal` ведут по кругу в порядке `Order`.
+- `Capsule` — `Model` с детьми `Whole` и `Broken`.
+- Сервер ставит `Open: boolean` и `Pulse` (время сервера) порталам, `Broken: boolean` и `Struck` (время сервера) капсулам. Вид и звук делает клиент.
+
 ### 2.16 `Zone_EventPoint`
 Dynamic world event anchors (supply drops, roaming mutant packs) placed across all outdoor regions.
 - **Instance Type**: `Part` (anchored, invisible marker)
@@ -407,6 +413,8 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `Death` | `DeathInfo` | смерть: причина, время возрождения, позиция тайника |
 | `Respawned` | — | персонаж возродился |
 | `ReloadState` | `reloading, duration` | перезарядка началась или закончилась |
+| `FinaleStep` | `"Thrown" \| "Portal"` | игрока выбросило на станцию или он прошёл портал: вспышка и звук |
+| `EndingScene` | `{id, title, text}` | последняя сцена; клиент показывает её и отвечает `EndingDone` |
 | `Sleep` | `duration, hours` | игрок уснул у костра: экран гаснет на `duration` секунд |
 | `ItemUsed` | `itemId, duration` | началось применение расходника (анимация, прогресс) |
 
@@ -534,6 +542,8 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 - Высоту `HumanoidRootPart`/`HipHeight` сервер **не** меняет: визуальную позу делает клиент анимацией.
 
 ### 5.12 Журнал изменений серверного контракта
+
+- **v7, финал (2026-12-28)**: события `FinaleStep`, `EndingScene` (сервер → клиент) и `EndingDone` (клиент → сервер). Тег `Zone_FinalePoint` (§2.19), регион `choir_capsules`. Ячейка сохранения `finale` (атрибуты `ZoneSave_finaleAt/Place`): пишет только сервер, загрузить может игрок. `QuestDef.auto` — задание начинает сервис, а не собеседник. В `QuestSnapshot` добавлено `endingText`. `ProfileVersion` не менялась. Подменяемые функции: `RespawnService.staged`, `CombatService.struck`, `QuestService.talks/spots`, `TraderService.acts`, `WorldEventService.quiet`.
 
 - **v8, пять ячеек, настройки, GOD (2026-12-28)**: `ProfileVersion = 6`. `saves` — ячейки `manual1`…`manual5` и `auto`; прежняя `manual` становится `manual1`. Атрибуты игрока `ZoneSave_<ячейка>At` и `ZoneSave_<ячейка>Place` вместо `ZoneManual*` и `ZoneAuto*`. Новая игра стирает только `auto`. Поле профиля и `FullSync.prefs`: личные настройки (`Shared/Prefs`), от слепков и новой игры не зависят. Новые события `SavePrefs`, `Cheat`. Убраны событие `GuideDone`, поле `guideSeen`, атрибут `ZoneGuide`: обучение открывается только из паузы.
 - **v8, фразы в субтитрах (2026-12-28)**: событие `Phrase(who, text)` прежнее, но клиент пишет текст внизу экрана, над головой ничего не рисуется. `SmallTalk.phrases()` без аргументов: десять общих фраз для всех мирных людей, место и время больше не учитываются. У пленного (`Data/Guests`) свои фразы и свой голос.

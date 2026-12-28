@@ -35,6 +35,7 @@ local Tags = {
 	Corpse = "Zone_Corpse", -- модель убитого NPC: ZoneFall, ZoneFallAt, ZoneFallHead; падение считает клиент
 	ArtifactPickup = "Zone_ArtifactPickup", -- артефакт на земле: ItemId
 	Stash = "Zone_Stash", -- тайник с предметами: StashKind = "Corpse"|"Death"|"Drop"|"Supply"|"Ground"
+	EventWreck = "Zone_EventWreck", -- обломки вертолёта из события: Fire — откуда клиент рисует огонь и столб дыма
 	Dev = "Zone_Dev", -- объекты отладочного полигона (только Studio)
 }
 

@@ -239,6 +239,7 @@ export type SavedSquad = {
 	timer: number,
 	supplies: number?, -- нет в сохранениях до 25.12.2026
 	finds: number?,
+	goal: string?, -- зачем идёт (Core/ALife)
 }
 
 export type ProfileData = {
@@ -257,6 +258,8 @@ export type ProfileData = {
 	ending: string?, -- достигнутая концовка
 	alife: { [string]: SavedSquad }?, -- состояние отрядов Зоны
 	points: { [string]: string }?, -- id точки -> группировка, которая её держит
+	rating: number, -- счёт игрока среди сталкеров (Core/Rating)
+	people: any, -- люди отрядов поимённо и последние погибшие (Core/People)
 	nests: { [string]: number }?, -- SpawnId -> сколько там осталось живых (полные точки не пишутся)
 	boxes: { [string]: number }?, -- ContainerId -> через сколько секунд ящик снова наполнится
 	saves: { [string]: SaveSlot }?, -- "manual1".."manual5", "quick" (F5) и "auto": слепки, к которым игрок может вернуться
@@ -353,7 +356,33 @@ export type ReputationSnapshot = {
 
 -- Точки, за которые воюют группировки. taker — кто занимает точку прямо сейчас.
 export type PointView = { id: string, name: string, x: number, z: number, owner: string, taker: string? }
-export type WarSnapshot = { points: { PointView } }
+export type WarSnapshot = {
+	points: { PointView },
+	sides: { { id: string, points: number, squads: number, people: number } }, -- силы группировок
+}
+
+-- Рейтинг сталкеров: первые места, место игрока и последние погибшие.
+export type LadderSnapshot = {
+	score: number,
+	place: number,
+	total: number,
+	rows: { { place: number, name: string, faction: string, score: number, you: boolean } },
+	graves: { { name: string, faction: string, score: number, place: number, killer: string? } },
+}
+
+-- Событие Зоны на карте КПК.
+export type EventView = {
+	id: string,
+	title: string,
+	text: string,
+	glyph: string,
+	x: number?, -- nil: место неизвестно
+	z: number?,
+	endsAt: number, -- workspace:GetServerTimeNow()
+	danger: boolean, -- там стреляют
+}
+-- Эфир: новости Зоны, свежие в начале. hour — игровое время.
+export type ZoneSnapshot = { events: { EventView }, news: { { text: string, hour: number } } }
 
 export type TraderStockEntry = {
 	id: string,
@@ -468,6 +497,8 @@ export type FullSync = {
 	reputation: ReputationSnapshot,
 	worldEvent: WorldEventSnapshot,
 	war: WarSnapshot,
+	ladder: LadderSnapshot,
+	zone: ZoneSnapshot,
 	prefs: any, -- Shared/Prefs
 	serverTime: number,
 	contractVersion: number,

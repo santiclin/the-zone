@@ -103,6 +103,16 @@ local migrations: { [number]: (any) -> any } = {
 	[6] = function(raw)
 		return raw
 	end,
+	-- 7 → 8: бой финала стал в четыре раза длиннее. Законченный остаётся законченным, начатый сохраняет свою долю
+	[7] = function(raw)
+		local active = if type(raw.quests) == "table" then raw.quests.active else nil
+		local refusal = if type(active) == "table" then active.main_refusal else nil
+		local progress = if type(refusal) == "table" then refusal.progress else nil
+		if type(progress) == "table" and type(progress[1]) == "number" then
+			progress[1] *= 4
+		end
+		return raw
+	end,
 }
 
 -- Прежние id архетипов в счётчике убийств.

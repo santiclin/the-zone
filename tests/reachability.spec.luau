@@ -120,7 +120,7 @@ return function(H)
 			arena = true,
 			posts = set({ "motor_pool", "convoy_raid", "pripyat_echo", "doctor_house", "npp_gate", "hotel_raid" }),
 			escorts = set({ "guest_witness" }),
-			finale = set({ "Start", "Portal", "Final", "Hall", "Capsule" }),
+			finale = set({ "Start", "Portal", "Rally", "Final", "Hall", "Capsule" }),
 		}
 	end
 

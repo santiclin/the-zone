@@ -140,6 +140,11 @@ function EnvironmentService.addRadiation(s: Session, rate: number)
 	anomalyRadiation[s] = (anomalyRadiation[s] or 0) + rate
 end
 
+-- Другой сервис может заглушить фон: в бою финала порталы тянут радиацию в себя. Аномалии фонят как всегда.
+EnvironmentService.hushed = function(_s: Session): boolean
+	return false
+end
+
 local function update(s: Session)
 	local root = s.root
 	if root == nil then
@@ -151,7 +156,8 @@ local function update(s: Session)
 	s.safeHeal = if safe then safe.heal else 0
 	s.safeRadClear = if safe then safe.radClear else 0
 	s.inShelter = EnvironmentService.isSheltered(pos)
-	s.envRadiation = EnvironmentService.radiationAt(pos) + (anomalyRadiation[s] or 0)
+	s.envRadiation = (if EnvironmentService.hushed(s) then 0 else EnvironmentService.radiationAt(pos))
+		+ (anomalyRadiation[s] or 0)
 	anomalyRadiation[s] = nil
 
 	local region = EnvironmentService.regionAt(pos)

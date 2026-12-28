@@ -25,6 +25,7 @@ local Net = require(Lib.Net)
 local AIService = require(script.Parent.AIService)
 local CombatService = require(script.Parent.CombatService)
 local EnvironmentService = require(script.Parent.EnvironmentService)
+local FactionService = require(script.Parent.FactionService)
 local PlayerService = require(script.Parent.PlayerService)
 local QuestService = require(script.Parent.QuestService)
 local RespawnService = require(script.Parent.RespawnService)
@@ -43,6 +44,8 @@ local HALL = "choir_capsules"
 local rng = Random.new()
 
 local foes: { [AIService.Npc]: number } = {} -- боец и с какого времени он далеко от игрока
+local allies: { [AIService.Npc]: boolean } = {} -- бродяги, пришедшие на помощь
+local sent: { [number]: boolean } = {} -- на каких участках помощь уже пришла
 local calledAt: { [AIService.Npc]: number } = setmetatable({}, { __mode = "k" }) :: any -- когда ему указали на игрока: сам он его ещё не видел
 local capsules: { Capsule } = {}
 local shown = -1 -- сколько капсул сейчас разбито на карте
@@ -109,6 +112,15 @@ local function clearFoes()
 		AIService.despawn(npc)
 	end
 	table.clear(foes)
+end
+
+local function clearAllies()
+	for npc in table.clone(allies) do
+		npc.onRemoved = nil
+		AIService.despawn(npc)
+	end
+	table.clear(allies)
+	table.clear(sent)
 end
 
 -- ============================================================ капсулы
@@ -219,13 +231,18 @@ end
 
 -- ============================================================ бой
 
-local function release(s: Session, gates: { BasePart }, at: Vector3, fallen: number)
+-- Портал, из которого сейчас лучше выйти: рядом с игроком и на его высоте.
+local function nearGate(gates: { BasePart }, at: Vector3): number?
 	local spots: { Vector3 } = {}
 	for i, inst in gates do
 		spots[i] = inst.Position
 	end
-	local index = Finale.gate(spots, at, C.SpawnNear, rng:NextNumber())
-	local a = Npcs.get(if (fallen + 1) % C.ExoEvery == 0 then "choir_exo" else "military_patrol")
+	return Finale.gate(spots, at, C.SpawnNear, rng:NextNumber(), C.LevelReach)
+end
+
+local function release(s: Session, gates: { BasePart }, at: Vector3, fallen: number, exo: number)
+	local index = nearGate(gates, at)
+	local a = Npcs.get(if (fallen + 1) % exo == 0 then "choir_exo" else "military_patrol")
 	if index == nil or a == nil then
 		return
 	end
@@ -247,6 +264,61 @@ local function release(s: Session, gates: { BasePart }, at: Vector3, fallen: num
 	end
 end
 
+-- Бродяги выходят из того же портала и держатся рядом с игроком.
+local function reinforce(s: Session, gates: { BasePart }, at: Vector3, count: number, phase: number)
+	local index = nearGate(gates, at)
+	local a = Npcs.get("veteran_drifter")
+	if index == nil or a == nil or FactionService.isHostile(s, "Drifters") then
+		return
+	end
+	local out = outOf(gates[index])
+	local have = 0
+	for _ in allies do
+		have += 1
+	end
+	local came = 0
+	for i = 1, math.min(count, C.MaxAllies - have) do
+		local side = out.RightVector * (i - (count + 1) / 2) * 3
+		local npc = AIService.spawn(a, out.Position + side, {
+			faction = "Drifters",
+			radius = 14,
+			anchor = out.Position,
+			must = true,
+			onRemoved = function(npc)
+				allies[npc] = nil
+			end,
+		})
+		if npc then
+			allies[npc] = true
+			came += 1
+		end
+	end
+	if came > 0 then
+		pulse(gates[index])
+		local line = Lines.allies[phase]
+		if line then
+			PlayerService.notify(s.player, "Radio", line, 7)
+		end
+	end
+end
+
+local function rally(phase: number): BasePart?
+	for _, inst in points("Rally") do
+		if Markers.num(inst, "Order", 0) == phase then
+			return inst
+		end
+	end
+	return nil
+end
+
+-- Игрок далеко от участка, на который О-Сознание сейчас давит.
+local function aside(at: Vector3, phase: number): boolean
+	local place = rally(phase)
+	return phase < #C.Phases and place ~= nil and (place.Position - at).Magnitude > C.SectorReach
+end
+
+local entered = 0 -- участок, о котором игроку уже сказали
+local wasDead = false
 local told = -1
 local fought = false -- бой шёл в этой игре: по нему видно, что он только что кончился
 local function battle(s: Session, fallen: number, total: number)
@@ -259,6 +331,31 @@ local function battle(s: Session, fallen: number, total: number)
 		PlayerService.notify(s.player, "Radio", line, 7)
 	end
 	told = fallen
+	local phase, before = Finale.phase(C.Phases, fallen)
+	local plan = C.Phases[phase]
+	if entered ~= phase then
+		if entered ~= 0 then
+			nextFoe = math.max(nextFoe, now + C.Breather)
+		end
+		PlayerService.notify(s.player, "Quest", Lines.phases[phase], 11)
+		entered = phase
+	end
+	if wasDead then -- игрок очнулся: сначала пусть осмотрится
+		wasDead = false
+		clearFoes()
+		nextFoe = now + C.Breather
+	end
+	local away = aside(at, phase)
+	if plan.allies > 0 and not sent[phase] and not away and fallen - before >= 2 and #gates > 0 then
+		sent[phase] = true
+		reinforce(s, gates, at, plan.allies, phase)
+	end
+	for npc in allies do
+		if npc.foe == nil and (npc.root.Position - at).Magnitude > C.AllyReach then
+			npc.home = at
+			npc.slot = at + Vector3.new(rng:NextNumber(-9, 9), 0, rng:NextNumber(-9, 9))
+		end
+	end
 	local count = 0
 	for npc, since in foes do
 		count += 1
@@ -277,9 +374,11 @@ local function battle(s: Session, fallen: number, total: number)
 			AIService.despawn(npc) -- ушёл в портал: выйдет ближе к игроку
 		end
 	end
-	if count < math.min(C.MaxFoes, total - fallen) and now >= nextFoe and #gates > 0 then
-		nextFoe = now + C.SpawnEvery
-		release(s, gates, at, fallen + count)
+	-- кто ушёл с участка, того почти не трогают: бой ждёт его там, куда указывает метка
+	local limit = if away then math.min(C.AsideFoes, plan.foes) else plan.foes
+	if count < math.min(limit, total - fallen) and now >= nextFoe and #gates > 0 then
+		nextFoe = now + C.SpawnEvery * (if away then 2 else 1)
+		release(s, gates, at, fallen + count, plan.exo)
 	end
 end
 
@@ -354,6 +453,12 @@ local function step(s: Session)
 	if stage ~= "Battle" and next(foes) then
 		clearFoes()
 	end
+	if stage ~= "Battle" then
+		entered = 0
+		if stage == nil and (next(allies) or next(sent)) then
+			clearAllies()
+		end
+	end
 	if stage == "Portal" and fought then
 		PlayerService.notify(s.player, "Radio", Lines.portal, 9)
 	end
@@ -364,6 +469,9 @@ local function step(s: Session)
 	local alive = PlayerService.alive(s.player) == s
 	if stage == "Battle" then
 		local root = s.root
+		if s.dead then
+			wasDead = true
+		end
 		if alive and root and onYard(root.Position) then
 			battle(s, done, total)
 		elseif next(foes) and not s.dead then
@@ -394,25 +502,32 @@ function FinaleService.init()
 	end)
 	QuestService.talks[Finale.Console] = console
 	RespawnService.staged = function(s)
-		local stage = Finale.stage(s.profile.quests, quest())
+		local stage, done = Finale.stage(s.profile.quests, quest())
 		if stage == nil or stage == "Done" then
 			return nil
 		end
-		local at = points(if stage == "Capsules" then "Hall" else "Start")[1]
+		-- в бою игрок приходит в себя на том участке, где шёл бой
+		local at = if stage == "Battle" then rally((Finale.phase(C.Phases, done))) else nil
+		at = at or points(if stage == "Capsules" then "Hall" else "Start")[1]
 		return if at then outOf(at) else nil
 	end
 	TraderService.acts.refuse = function(s)
 		task.spawn(refuse, s)
 	end
 	QuestService.spots[Finale.Battle] = function()
+		-- ушедшему с участка метка показывает участок, остальным самих бойцов
+		local place = rally(math.max(1, entered))
+		for _, s in PlayerService.all() do
+			if place and s.root and aside(s.root.Position, math.max(1, entered)) then
+				return { place.Position }
+			end
+		end
 		local out: { Vector3 } = {}
 		for npc in foes do
 			table.insert(out, npc.root.Position)
 		end
-		if #out == 0 then
-			for _, inst in points("Portal") do
-				table.insert(out, inst.Position)
-			end
+		if #out == 0 and place then
+			table.insert(out, place.Position)
 		end
 		return out
 	end
@@ -454,6 +569,9 @@ function FinaleService.init()
 			end
 		end
 	end)
+	EnvironmentService.hushed = function(s)
+		return s.profile.quests.active[Finale.Quest] ~= nil
+	end
 	WorldEventService.quiet = function()
 		for _, s in PlayerService.all() do
 			if s.loaded and s.profile.quests.active[Finale.Quest] then
@@ -467,12 +585,16 @@ function FinaleService.init()
 	end)
 	PlayerService.Reset:Connect(function()
 		clearFoes()
+		clearAllies()
 		shown = -1
 		told = -1
+		entered = 0
+		wasDead = false
 	end)
 	PlayerService.Removing:Connect(function(s)
 		ending[s.player] = nil
 		clearFoes()
+		clearAllies()
 	end)
 end
 

@@ -40,23 +40,54 @@ function Finale.exit(index: number, count: number): number
 	return index % count + 1
 end
 
--- Откуда выйдет следующий боец: не вплотную к игроку и не с другого конца станции.
--- Возвращает номер портала. roll 0..1 выбирает среди четырёх ближайших подходящих.
-function Finale.gate(portals: { Vector3 }, player: Vector3, near: number, roll: number): number?
-	local order: { { index: number, gap: number } } = {}
-	for i, at in portals do
-		local gap = (at - player).Magnitude
-		if gap >= near then
-			table.insert(order, { index = i, gap = gap })
+export type Phase = { count: number, foes: number, exo: number, allies: number }
+
+-- На каком участке бой и сколько павших до его начала.
+function Finale.phase(phases: { Phase }, fallen: number): (number, number)
+	local before = 0
+	for i, p in phases do
+		if fallen < before + p.count or i == #phases then
+			return i, before
 		end
+		before += p.count
 	end
+	return 1, 0
+end
+
+-- Откуда выйдет следующий боец: не вплотную к игроку и не с другого конца станции. Возвращает номер портала.
+-- roll 0..1 выбирает среди четырёх ближайших подходящих. С reach три бойца из четырёх выходят на высоте игрока,
+-- если там есть портал не дальше reach: на крышу приходят на крышу, а не под неё.
+local LEVEL, SAME = 14, 0.75
+
+local function pick(order: { { index: number, gap: number } }, roll: number): number?
 	if #order == 0 then
 		return nil
 	end
 	table.sort(order, function(a, b)
 		return a.gap < b.gap
 	end)
-	return order[math.clamp(math.floor(roll * math.min(4, #order)) + 1, 1, math.min(4, #order))].index
+	local most = math.min(4, #order)
+	return order[math.clamp(math.floor(roll * most) + 1, 1, most)].index
+end
+
+function Finale.gate(portals: { Vector3 }, player: Vector3, near: number, roll: number, reach: number?): number?
+	local all: { { index: number, gap: number } } = {}
+	local level: { { index: number, gap: number } } = {}
+	for i, at in portals do
+		local gap = (at - player).Magnitude
+		if gap >= near then
+			table.insert(all, { index = i, gap = gap })
+			if reach and gap <= reach and math.abs(at.Y - player.Y) < LEVEL then
+				table.insert(level, { index = i, gap = gap })
+			end
+		end
+	end
+	if #level == 0 then
+		return pick(all, roll)
+	elseif roll < SAME then
+		return pick(level, roll / SAME)
+	end
+	return pick(all, (roll - SAME) / (1 - SAME))
 end
 
 return Finale

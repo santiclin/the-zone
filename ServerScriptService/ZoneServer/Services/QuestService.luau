@@ -201,7 +201,8 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	end
 	if obj.kind == "Reach" then
 		for _, inst in Markers.all(Tags.RegionVolume) do
-			check(inst, Markers.str(inst, "RegionId") == target)
+			-- добавочный объём большого региона своей метки не даёт
+			check(inst, Markers.str(inst, "RegionId") == target and not Markers.bool(inst, "Extra", false))
 		end
 	elseif obj.kind == "Interact" then
 		for _, inst in Markers.all(Tags.QuestObject) do

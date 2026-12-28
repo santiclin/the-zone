@@ -141,8 +141,10 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 	s.profile.deaths += 1
 
 	-- рюкзак (всё неэкипированное, кроме квестовых предметов) остаётся в тайнике
+	-- в финале игрок встаёт там же посреди боя, и рюкзак остаётся при нём
+	local keeps = RespawnService.staged(s) ~= nil
 	local drops: { LootCore.LootDrop } = {}
-	if D.DropBackpack then
+	if D.DropBackpack and not keeps then
 		local toRemove: { string } = {}
 		for uid, item in inv.items do
 			local def = Items.get(item.id)
@@ -161,7 +163,7 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 			InventoryCore.remove(inv, uid)
 		end
 	end
-	local lostMoney = math.floor(inv.money * D.MoneyLossRatio)
+	local lostMoney = if keeps then 0 else math.floor(inv.money * D.MoneyLossRatio)
 	inv.money -= lostMoney
 	Metrics.money(s.player, -lostMoney, inv.money, "Gameplay", "death")
 	local stashPos: Vector3? = nil

@@ -26,7 +26,7 @@ export type WorldInfo = {
 local Reachability = {}
 
 local FINALE: { [string]: { string } } = {
-	finale_battle = { "Start", "Portal" },
+	finale_battle = { "Start", "Portal", "Rally" },
 	finale_portal = { "Final", "Hall" },
 	finale_capsules = { "Capsule" },
 }

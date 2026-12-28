@@ -105,6 +105,55 @@ return function(H)
 			expect(Finale.gate({ V(1, 0, 0) }, V(0, 0, 0), 30, 0)).toBe(nil)
 		end)
 
+		it("prefers a portal on the player's own level", function()
+			local V = H.Vector3.new
+			local gates = {
+				V(40, 0, 0),
+				V(45, 0, 0),
+				V(50, 0, 0),
+				V(55, 0, 0),
+				V(90, 50, 0),
+				V(100, 50, 0),
+				V(110, 50, 0),
+				V(120, 50, 0),
+			}
+			for i = 0, 7 do
+				expect((Finale.gate(gates, V(0, 50, 0), 34, i / 10, 170) or 0) >= 5).toBe(true)
+				expect((Finale.gate(gates, V(0, 0, 0), 34, i / 10, 170) or 9) <= 4).toBe(true)
+			end
+			-- один из четырёх приходит снизу, а без порталов на крыше все
+			expect((Finale.gate(gates, V(0, 50, 0), 34, 0.8, 170) or 9) <= 4).toBe(true)
+			expect((Finale.gate(gates, V(0, 200, 0), 34, 0, 170))).toBe(5)
+		end)
+
+		it("goes through every sector of the station", function()
+			local phases = H.module("ReplicatedStorage.Zone.Shared.Config").Finale.Phases
+			local total = 0
+			for i, p in phases do
+				local index, before = Finale.phase(phases, total)
+				expect(index).toBe(i)
+				expect(before).toBe(total)
+				total += p.count
+				expect((Finale.phase(phases, total - 1))).toBe(i)
+				expect(Lines.phases[i] ~= nil).toBe(true)
+				expect((Lines.allies[i] ~= nil) == (p.allies > 0)).toBe(true)
+			end
+			expect(#Lines.phases).toBe(#phases)
+			expect(total).toBe(def.objectives[1].count)
+			expect((Finale.phase(phases, total))).toBe(#phases)
+		end)
+
+		it("keeps the share of an old battle", function()
+			for before, after in { [0] = 0, [5] = 20, [20] = 80 } do
+				local raw: any = Profile.new(0)
+				raw.version = 7
+				raw.quests.active.main_refusal = { id = "main_refusal", progress = { before, 0, 0 }, acceptedAt = 0 }
+				local p = Profile.sanitize(raw, Quests.get, 1)
+				expect(p.quests.active.main_refusal.progress[1]).toBe(after)
+				expect((Finale.stage(p.quests, def))).toBe(if before == 20 then "Portal" else "Battle")
+			end
+		end)
+
 		it("has a line for every capsule but the last and an ending", function()
 			expect(#Lines.capsules).toBe(def.objectives[3].count - 1)
 			for fallen in Lines.battle do

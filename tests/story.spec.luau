@@ -154,6 +154,31 @@ return function(H)
 			end
 		end)
 
+		it("has every spoken line recorded under the exact text", function()
+			local radio = H.module("ReplicatedStorage.Zone.Client.VoiceLines").talk.radio
+			local spoken = 0
+			local function heard(text)
+				if string.find(text, "«", 1, true) == nil then
+					return -- слова игры, их никто не говорит
+				end
+				local clip = radio[text]
+				if clip == nil or clip.to <= clip.from then
+					error("no voice (scripts/audio/voices.py --radio): " .. text)
+				end
+				spoken += 1
+			end
+			for _, value in Lines do
+				if type(value) == "string" then
+					heard(value)
+				else
+					for _, text in value do
+						heard(text)
+					end
+				end
+			end
+			expect(spoken).toBe(25)
+		end)
+
 		it("has a line for every capsule but the last and an ending", function()
 			expect(#Lines.capsules).toBe(def.objectives[3].count - 1)
 			for fallen in Lines.battle do

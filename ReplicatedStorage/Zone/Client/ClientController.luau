@@ -219,6 +219,7 @@ local function start(screen:ScreenGui)
 			tune()
 		end,
 		radio=feedback.radio,
+		say=voice.radio,
 		boom=feedback.boom,
 		slam=feedback.slam,
 		sleep=function(duration:number,hours:number) panels.show(""); hud.sleep(duration,hours) end,

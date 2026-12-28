@@ -163,7 +163,7 @@ local function new(root:Frame,s:Data.State)
 
 	-- Лента сообщений ------------------------------------------------------------
 	local feed,feedScale=group("Feed",V(360,150),V(0,1))
-	type Line={row:Frame,text:TextLabel,icon:ImageLabel,born:number}
+	type Line={row:Frame,text:TextLabel,icon:ImageLabel,fade:number}
 	local lines:{Line}={}
 	local said=""
 	local function push(text:string)
@@ -179,7 +179,8 @@ local function new(root:Frame,s:Data.State)
 		l.TextStrokeTransparency=.45
 		local height=math.max(28,W.tall(text,15,320)+8)
 		row.Size=U(1,0,0,height)
-		table.insert(lines,1,{row=row,text=l,icon=g,born=os.clock()})
+		table.insert(lines,1,{row=row,text=l,icon=g,fade=os.clock()+math.max(6,s.hold)})
+		s.hold=0
 		if #lines>4 then lines[5].row:Destroy(); table.remove(lines,5) end
 		local y=0
 		for _,line in lines do
@@ -190,7 +191,7 @@ local function new(root:Frame,s:Data.State)
 	local function age()
 		for i=#lines,1,-1 do
 			local line=lines[i]
-			local t=math.clamp((os.clock()-line.born-6)/1.2,0,1)
+			local t=math.clamp((os.clock()-line.fade)/1.2,0,1)
 			line.row.BackgroundTransparency=.35+.65*t
 			line.text.TextTransparency=t
 			line.text.TextStrokeTransparency=.45+.55*t

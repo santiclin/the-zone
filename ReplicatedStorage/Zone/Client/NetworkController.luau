@@ -9,7 +9,7 @@ local Factions=require(Shared.Factions)
 local Reward=require(Shared.Reward)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={overheard:(Instance?,string,number)->(),hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->(),finale:(string)->()}
+export type Effects={say:(string)->number,overheard:(Instance?,string,number)->(),hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->(),finale:(string)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -347,6 +347,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	local E=Net.ServerEvents
 	local function notify(text:string,seconds:number)
 		s.message=text
+		s.hold=seconds
 		if current()~="" then refresh() end
 		task.delay(seconds,function()
 			if s.message~=text then return end
@@ -430,7 +431,8 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			return
 		end
 		if n.kind=="Radio" then effects.radio() end
-		notify(n.text,n.duration or 4)
+		-- строка висит, пока её не договорят
+		notify(n.text,math.max(n.duration or 4,effects.say(n.text)+1))
 	end)
 	local attempt=0
 	while not s.online do

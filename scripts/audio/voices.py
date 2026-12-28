@@ -11,6 +11,8 @@ Piper (модели в .tools/voice/models, источники и лицензи
 --talks озвучивает Ларина и разговоры людей между собой (Data/Chatter.luau) туда же, остальные разделы не трогает.
 --mute после загрузки: разговор, у которого не принята хоть одна запись (нет id в Clips.luau), целиком идёт текстом.
 --passers озвучивает фразы прохожих в Client/PasserLines.luau.
+--radio озвучивает реплики финала (Data/FinaleLines.luau) в раздел radio файла VoiceLines.
+--split <файл> <частей> режет готовый файл; реплики ищутся в VoiceLines и PasserLines.
 --only <кто> --briefs --new озвучивает только реплики без записи, старые файлы не трогает.
 --only <кто> --new --has "Крейн|Бодяг" озвучивает из разговоров и заданий только реплики без записи с этими словами.
 --limit 100 режет запись на файлы не длиннее ста секунд.
@@ -263,9 +265,12 @@ def pack(items, prefix):
 
 def split(name, count):
     """Готовый файл на части name_a, name_b…: модерация оценивает файл целиком, и из-за одной реплики молчат все."""
-    path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau")
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
+    for book in ("VoiceLines", "PasserLines"):
+        path = os.path.join(ROOT, f"ReplicatedStorage/Zone/Client/{book}.luau")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        if f'"{name}"' in text:
+            break
     sound, _ = sf.read(os.path.join(OUT, name + ".ogg"))
     rows = re.findall(rf'(file = "{name}", from = ([\d.]+), to = ([\d.]+))', text)
     for part, group in enumerate(np.array_split(np.arange(len(rows)), count)):
@@ -390,7 +395,53 @@ def record_talks():
     print("реплик:", len(keys))
 
 
+# Кто как звучит в финале: роль, файл, через рацию ли. Бродяги по очереди говорят двумя голосами.
+RADIO = {"Доктор": ("giver_doctor", "doctor", True), "Бродяга": ("passer_a", "drifter", True), "О-Сознание": ("choir_voice", "choir", False), "Голос": ("choir_voice", "capsule", False)}
+
+
+def over_radio(x):
+    """Полоса и перегруз рации."""
+    x = sosfilt(butter(3, [320, 3300], "band", fs=RATE, output="sos"), x)
+    return np.tanh(2.2 * x / np.abs(x).max())
+
+
+def radio_line(who, text, seed):
+    role, _, over = RADIO[who]
+    x = recorded("passer_b" if who == "Бродяга" and seed % 2 else role, text)
+    if over:
+        return finish(over_radio(x), 0.0, 0.0, seed)
+    # последний из семи остаётся один, поэтому без хора
+    return finish(choir(x) if who == "О-Сознание" else x, 0.0, CAST[role][4], seed)
+
+
+def radio():
+    said, turn = [], 0
+    source = luau("ServerStorage/ZoneServer/Data/FinaleLines.luau")
+    for whole in re.findall(r'"((?:[^"\\]|\\.)*)"', source):
+        m = re.match(r"([^:]+): «(.*)»$", whole)
+        if m:
+            late = source.index(whole) > source.index("Lines.hall")  # зал с капсулами отдельным файлом
+            said.append((whole, m.group(1), m.group(2), turn, "capsule" if late else RADIO[m.group(1)][1]))
+            turn += m.group(1) == "Бродяга"
+    with ProcessPoolExecutor(3) as pool:
+        sounds = list(pool.map(radio_line, *zip(*[(w, t, n) for _, w, t, n, _ in said])))
+    rows = ""
+    for part in dict.fromkeys(q[4] for q in said):
+        where = pack([(q[0], x) for q, x in zip(said, sounds) if q[4] == part], f"voice_radio_{part}_")
+        rows += "".join(f'\t\t["{t}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},\n' for t, (f, a, b) in where.items())
+    path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau")
+    with open(path, encoding="utf-8") as f:
+        text = re.sub(r"\tradio = \{\n.*?\n\t\},\n", "", f.read(), flags=re.S)
+    head, tail = text.split("\n}\n-- Крики", 1)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(head + "\n\tradio = {\n" + rows + "\t},\n}\n-- Крики" + tail)
+    print("реплик:", len(said), "знаков:", sum(len(q[2]) for q in said))
+
+
 def main():
+    if "--radio" in sys.argv:
+        radio()
+        return
     if "--mute" in sys.argv:
         mute()
         return

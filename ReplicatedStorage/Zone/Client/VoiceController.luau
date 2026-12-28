@@ -22,6 +22,8 @@ type Mouth = {
 
 local function new(options: { [string]: boolean })
 	local speech = Clips.flat()
+	local air = Clips.flat() -- реплики финала
+	local airUntil = 0
 	local mouths: { [Instance]: Mouth } = {}
 	local crowdUntil = 0 -- чтобы отряд не кричал хором
 
@@ -188,6 +190,24 @@ local function new(options: { [string]: boolean })
 		hush = function()
 			turn += 1
 			speech.stop()
+		end,
+		-- Реплика финала по полному тексту строки. Реплики идут по очереди и друг друга не перебивают.
+		-- Возвращает, через сколько секунд она договорит; без записи ноль.
+		radio = function(text: string): number
+			local clip = Lines.talk.radio[text]
+			local file = clip and Clips.FILES[clip.file]
+			local wait = math.max(0, airUntil - os.clock())
+			if not (options.sound and clip and file) or wait > 14 then
+				return 0
+			end
+			local length = clip.to - clip.from
+			airUntil = os.clock() + wait + length + 0.4
+			task.delay(wait, function()
+				if options.sound then
+					air.play(file, NumberRange.new(clip.from, clip.to), 1)
+				end
+			end)
+			return wait + length
 		end,
 		-- Фраза прохожего из его головы. Возвращает длину записи, без записи ноль.
 		phrase = function(who: Instance, text: string): number

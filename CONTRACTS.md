@@ -551,6 +551,13 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **Концовки (2026-12-29)**: `ProfileVersion` не менялась, в профиле необязательное поле `fallen: {[GiverId]: true}?` (погибшие командиры, `Data/Leaders`). Новые `EndingScene.id` и значения `ZoneEnding`: `joined`, `power`, `wealth`, `clean`, `mankind`, `immortality`. Какое желание исполнится, решает `Core/Wish.grant(alive, money, karma)`, сверху вниз: оба командира мертвы → `power`; денег от 50 000 → `wealth`; репутация «отлично» → `clean`; «очень плохо» и хуже (≤ `Karma.VeryBad`, −350) → `mankind`; иначе `immortality`. Разговор: собеседник `stone_voice` у `interact_reactor_core`, действия реплик `wish` и `join`. Пока идёт бой финала, камень молчит.
+  - `CombatService.struck` теперь список функций, а не одна: `table.insert(CombatService.struck, fn)`.
+  - Атрибут модели `Absent: boolean?` у заказчика: человека сейчас нет на месте (вместо него дерётся боец или он погиб), `RoutineService` его не ведёт.
+  - `Session.staged`: идёт последняя сцена, NPC игрока не видят и не бьют.
+  - `ReplicatedStorage/Zone/WorldAssets/Endings`: `Choir`, `Doctor`, `Dog`, `Crowd/Man*` — фигуры сцен, собирает `scripts/studio/endings_set.luau`. Без них сцены не построятся.
+  - Команды разработчика: `/ending id` показать сцену, `/ending` какое желание исполнится сейчас, `/karma n`.
+
 - **v8, большой бой за ЧАЭС (2026-12-28)**: `ProfileVersion = 8`. Remotes не менялись. `finale_battle` теперь 80 (сумма `Config.Finale.Phases`), прогресс прежних сохранений умножается на 4: законченный бой остаётся законченным. Роль `Rally` у `Zone_FinalePoint`, атрибут `Extra` у `Zone_RegionVolume`. `Finale.phase(phases, fallen)`; у `Finale.gate` необязательный `reach`. Подменяемая функция `EnvironmentService.hushed(s)`: в бою финала зоны радиации молчат, аномалии фонят как всегда. Пока `RespawnService.staged(s)` не `nil`, погибший не теряет рюкзак и деньги. Команда разработчика `/finale n`.
 
 - **Голоса разговоров (2026-12-28)**: `Overheard` прежний, `seconds` не короче записи из `Client/PasserLines.luau` (разделы `talk_a`, `talk_b`). Разговор записан либо целиком, либо никак: это проверяет `tests/life.spec.luau`.

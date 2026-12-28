@@ -199,7 +199,7 @@ local function person(parent: Instance, look: string, name: string, cf: CFrame, 
 	return m
 end
 local HOST = "QuestGiver_giver_mole"
-person(H, "Drifter_Armor", HOST, room1(14.6, 1.4, 0), { GiverId = "giver_mole", DisplayName = "Крот", Faction = "Drifters", RegionId = ID }):AddTag("Zone_QuestGiver")
+person(H, "Drifter_Leather", HOST, room1(14.6, 1.4, 0), { GiverId = "giver_mole", DisplayName = "Крот", Faction = "Drifters", RegionId = ID }):AddTag("Zone_QuestGiver")
 for i, q in { { 14.6, 1.4, 0, "Write", 26 }, { 14, 6.6, 180, "Think", 14 }, { 11, -5.6, 40, "Radio", 16 }, { 11, 1.4, 90, "", 1 } } do
 	mark(H, "Zone_ActorPost", HOST .. "_" .. i, room1(q[1] :: number, q[2] :: number, q[3] :: number, 0.1), V3(1, 0.2, 1), { Actor = HOST, Order = i, Act = q[4], Stay = q[5] })
 end

@@ -841,6 +841,9 @@ Bot.givers={
 	somov={kind="Trade",pos=V(-490,26,-590),away=V(-470,25,-570)},
 	nika={kind="Talk",pos=V(-34,14,-55),away=V(-20,15,-40)},
 	matvey={kind="Trade",pos=V(113,17,-667),away=V(135,17,-645)},
+	voronin={kind="Talk",pos=V(211,17.6,-598.4),away=V(190,17.6,-592)},
+	mole={kind="Talk",pos=V(-563,20,-367.6),away=V(-560,20,-360)},
+	lukash={kind="Talk",pos=V(527,18,-541),away=V(512,18,-520)},
 }
 local keep={ammo_9x18=true,ammo_12g=true,ammo_545=true,med_kit=true,med_kit_army=true,med_bandage=true,food_bread=true,
 	food_canned=true,drink_water=true,med_antirad=true,tool_bolt=true,grenade_burr=true,helmet_gasmask=true}
@@ -1008,12 +1011,44 @@ table.insert(Bot.story,{id="story_04_the_storm",giver=G.yakov,shop=shop,work=fun
 	Bot.bye(G.yakov.away)
 end,after=function() Bot.equip("helmet_gasmask") shop() end})
 table.insert(Bot.story,{id="story_05_signal",giver=G.gena,work=function() fetch("story_05_signal",V(-14,15,-86)) end,after=function() Bot.equip("rifle_kvr") end})
+table.insert(Bot.story,{id="main_convoy",giver=G.gena,work=function()
+	local id="main_convoy"
+	for _=1,4 do
+		if Bot.ready(id) then return end
+		fetch0(V(388,17,-331))
+		fetch0(V(464,18.5,-231))
+		Bot.hunt(id,{V(455,18,-222),V(430,18,-236),V(480,20,-250)},3)
+	end
+end})
 table.insert(Bot.story,{id="story_06_dispatch_log",giver=G.gena,work=function() fetch("story_06_dispatch_log",V(56,20,-310)) end})
 table.insert(Bot.story,{id="story_07_forest_beacon",giver=G.gena,work=function()
 	Bot.visit(G.yakov.kind,G.yakov.pos) shop() Bot.bye(G.yakov.away)
 	Bot.rest("crossroads")
 	Bot.rest("forest")
 	fetch("story_07_forest_beacon",V(-208,15,-818))
+end})
+table.insert(Bot.story,{id="main_struck",giver=G.voronin,to=G.mole,work=function()
+	local id="main_struck"
+	for _=1,4 do
+		if Bot.ready(id) then return end
+		fetch0(V(-555,19,-389))
+		if Bot.use("Portal",V(-582,20,-399))==true then
+			task.wait(3)
+			fetch0(V(-597,-73,-455))
+			Bot.use("Portal",V(-582,-73,-388))
+			task.wait(3)
+		end
+	end
+end})
+table.insert(Bot.story,{id="side_kolos_pioneer",giver=G.mole,to=G.velts,work=function()
+	for _=1,4 do
+		if Bot.ready("side_kolos_pioneer") then return end
+		Bot.alive()
+		if Bot.portal(V(-416,19,-344)) then
+			fetch0(V(-408,-72,-354))
+			Bot.portal(V(-440,-73,-314))
+		end
+	end
 end})
 table.insert(Bot.story,{id="story_08_decoder",giver=G.velts,work=function() Bot.rest("crossroads") fetch("story_08_decoder",V(270,22,-1032)) end})
 table.insert(Bot.story,{id="story_09_depth",giver=G.velts,work=function()
@@ -1063,7 +1098,6 @@ Bot.side={
 	{id="side_scout_notes",giver=G.nika,work=function() fetch("side_scout_notes",V(35,17,-50)) end},
 	{id="side_tusker_hunt",giver=G.nika,work=function() Bot.hunt("side_tusker_hunt",{V(-122,16,-142),V(-105,16,-130)},5) end},
 	{id="side_kolos_docs",giver=G.matvey,shop=tavern,work=function() fetch("side_kolos_docs",V(-440,21,-274)) end},
-	{id="side_kolos_pioneer",giver=G.matvey,shop=tavern,work=under("side_kolos_pioneer",V(-416,19,-344),V(-440,-73,-314),V(-408,-72,-354))},
 	{id="side_behemoth_hunt",giver=G.matvey,shop=tavern,work=function() Bot.hunt("side_behemoth_hunt",{V(-150,21,-575),V(-165,21,-590)},4) end},
 	{id="side_node_beta",giver=G.velts,shop=lab,work=under("side_node_beta",V(-428,9,-138),V(-380,-88,-74),V(-380,-86,-178))},
 	{id="side_node_gamma",giver=G.velts,shop=lab,work=under("side_node_gamma",V(-195,16,-802),V(-140,-88,-754),V(-140,-85,-875))},

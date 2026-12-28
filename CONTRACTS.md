@@ -311,6 +311,8 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
   - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
+
+- **2026-12-28, лагерь «Свободы»** (`scripts/studio/freedom_region.luau`): `WorldMarkers/Region_FreedomCamp`, регион `freedom_camp`. Лежит внутри `abandoned_factory` и главнее его, потому что меньше. Без него отряды «Свободы» не появляются.
 - **2026-12-28, глава 3 сюжета** (`hotel_room.luau` после `pripyat.luau`, `pripyat_signs.luau` и `npp_gate.luau`; впереди `world_kit.luau` и `lab_kit.luau`): в гостинице открыты лестница, коридор второго этажа и номер 26 (`Hotel.Floor2`). `find_hotel_room`, `take_strelok_decoder`, `Garrison` `hotel_raid` и `npp_gate`, ящик `prip_hotel_02`. `Shelter_Hotel` накрывает оба этажа. `reach_reactor_core` теперь «Щит связи» на левой площадке у ворот. Новый атрибут `Takeaway` (§2.10).
 - **2026-12-28, люки и вход к Монолиту** (`hatches.luau`, затем `npp_gate.luau`; впереди `world_kit.luau` и `lab_kit.luau`): id порталов прежние. Новый атрибут `Arrival` (§2.14).
   - Портал выхода теперь невидимая деталь `Hatch` у лестницы или двери. Вид лежит в `Architecture`: `ExitShaft`, `ExitGate`, `DecoderDoor`, `Corridor`.
@@ -397,9 +399,12 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `StateSync` | `StateSnapshot` | каждые 0.5 с и сразу при важных изменениях |
 | `InventorySync` | `InventorySnapshot` | при любом изменении инвентаря |
 | `QuestSync` | `QuestSnapshot` | при изменении журнала |
-| `WarSync` | `WarSnapshot`: точки группировок, хозяин и кто занимает | при смене хозяина или начале захвата; ещё `FullSync.war` |
+| `WarSync` | `WarSnapshot`: точки группировок, хозяин и кто занимает; `sides` — точки, отряды и бойцы каждой стороны | при смене хозяина или начале захвата; ещё `FullSync.war` |
+| `LadderSync` | `LadderSnapshot`: счёт и место игрока, 20 лучших, последние погибшие | при изменении счёта, не чаще раза в 2 с; ещё `FullSync.ladder` |
+| `ZoneSync` | `ZoneSnapshot`: идущие события (`EventView`) и новости эфира | при начале и конце события, при новости; ещё `FullSync.zone` |
+| `Overheard` | `who: Instance, text, seconds` | люди рядом говорят между собой; клиент не показывает её поверх `Phrase` |
 | `ReputationSync` | `ReputationSnapshot` | при изменении репутации |
-| `WorldEvent` | `WorldEventSnapshot` | фазы выброса и динамические события |
+| `WorldEvent` | `WorldEventSnapshot` | фазы выброса (события Зоны ушли в `ZoneSync`) |
 | `Notify` | `Notification {kind, text, duration?}` | сообщения игроку (RU) |
 | `HitConfirm` | `shotId, {HitInfo}` | итог выстрела или удара игрока (хитмаркер) |
 | `ShotFired` | `shooter: Instance, origin, endpoints: {Vector3}, weaponId` | выстрелы NPC и других игроков (трассеры, звук) |
@@ -542,6 +547,8 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 - Высоту `HumanoidRootPart`/`HipHeight` сервер **не** меняет: визуальную позу делает клиент анимацией.
 
 ### 5.12 Журнал изменений серверного контракта
+
+- **Живая Зона (2026-12-28)**: события `LadderSync`, `ZoneSync`, `Overheard`; поля `FullSync.ladder`, `FullSync.zone`, `WarSnapshot.sides`. В профиле необязательные `rating` (у старых сохранений считается по убитым и сданным заданиям), `people` (люди отрядов и погибшие), `alife[id].goal`; версия профиля прежняя. Модели NPC и трупов несут атрибут `Rank`. Тег `Zone_EventWreck` с атрибутом `Fire: Vector3` ставит сервер на обломки вертолёта. `Zone_EventPoint` — место любого события из `Data/Events`; в `drifters_camp` и `military_base` там бывают только груз и всплеск аномалий, точки без региона не используются. `WorldEvent` больше не присылает `MutantPack` и `SupplyDrop`. Команды отладки: `/event id`, `/war`, `/rating n` вместо `/pack` и `/drop`.
 
 - **v7, финал (2026-12-28)**: события `FinaleStep`, `EndingScene` (сервер → клиент) и `EndingDone` (клиент → сервер). Тег `Zone_FinalePoint` (§2.19), регион `choir_capsules`. Ячейка сохранения `finale` (атрибуты `ZoneSave_finaleAt/Place`): пишет только сервер, загрузить может игрок. `QuestDef.auto` — задание начинает сервис, а не собеседник. В `QuestSnapshot` добавлено `endingText`. `ProfileVersion` не менялась. Подменяемые функции: `RespawnService.staged`, `CombatService.struck`, `QuestService.talks/spots`, `TraderService.acts`, `WorldEventService.quiet`.
 

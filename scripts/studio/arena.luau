@@ -2,7 +2,7 @@
 -- Арена у «Перекрёстка»: ангар во дворе бара, ринг за сеткой, галереи для публики, распорядитель Арни.
 -- Модель: scripts/blender/town.py -- arena, звуки: scripts/audio/arena.py. Бои описаны в Data/Arena.
 -- Запуск: Edit, текст world_kit.luau впереди. Можно повторять. Оси ангара: -X въезд, +X ворота противника.
-library(111909924159087, { "Arena" })
+library(72518573855025, { "Arena" })
 local ID = "crossroads_hub"
 local HUB = WORLD.Regions.CrossroadsHub
 local A, H = fresh(HUB.Architecture, "Arena"), fresh(HUB.GameplayHooks, "Arena")
@@ -119,4 +119,9 @@ for i, z in { 5.5, -13, 14 } do
 	point("Arena_Foe" .. i, "Foe", CF(28.5, RING + 1, z))
 end
 mark(H, "Zone_BlowoutShelter", "Shelter_Arena", base * CF(0, 8.4, 0), V3(64, 16.6, 48), { ShelterId = "shelter_arena", RegionId = ID, DisplayName = "Арена" })
+-- трава и кусты «Перекрёстка» внутри арены не растут
+for _, m in WORLD.Regions.CrossroadsHub.Architecture.Factory.Greenery:GetChildren() do
+	local p = m:GetPivot().Position
+	if p.X > 159.3 and p.X < 212.7 and p.Z > -705.9 and p.Z < -638 then m:Destroy() end
+end
 return "арена стоит"

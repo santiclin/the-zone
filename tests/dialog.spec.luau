@@ -12,22 +12,16 @@ return function(H)
 
 	describe("SmallTalk", function()
 		local SmallTalk = H.module("ServerStorage.ZoneServer.Data.SmallTalk")
-		local Factions = H.module("ReplicatedStorage.Zone.Shared.Factions")
 		local Passers = H.module("ReplicatedStorage.Zone.Client.PasserLines")
-		it("a passer-by says one short phrase, by the fire and at night there are more of them", function()
-			for faction, v in SmallTalk.voices() do
-				expect(Factions.get(faction) ~= nil).toBe(true)
-				local day = SmallTalk.phrases(faction, { night = false, resting = false })
-				local all = SmallTalk.phrases(faction, { night = true, resting = true })
-				expect(#day >= 4).toBe(true)
-				expect(#all).toBe(#v.any + #v.fire + #v.night)
-				for _, text in all do
-					expect(utf8.len(text) <= 70).toBe(true)
-				end
+		it("everybody without a quest shares ten short phrases", function()
+			local list = SmallTalk.phrases()
+			expect(#list).toBe(10)
+			local seen = {}
+			for _, text in list do
+				expect(seen[text]).toBe(nil)
+				seen[text] = true
+				expect(utf8.len(text) <= 70).toBe(true)
 			end
-			local list = SmallTalk.phrases("Drifters", { night = false, resting = false })
-			expect(table.find(list, "Как оно, сталкер?") ~= nil).toBe(true)
-			expect(SmallTalk.phrases("Unknown", { night = false, resting = false })[1]).toBe(list[1])
 		end)
 		it("the same phrase does not sound twice in a row", function()
 			expect(SmallTalk.pick({ "а", "б" }, nil, 0)).toBe("а")
@@ -36,24 +30,19 @@ return function(H)
 			expect(SmallTalk.pick({ "а" }, "а", 0.5)).toBe("а")
 		end)
 		it("every phrase of a passer-by is recorded in both voices", function()
-			local function voiced(text)
-				for _, letter in { "a", "b" } do
-					local clip = Passers[letter][text]
-					if clip == nil or not (clip.to > clip.from) then
-						error("no voice " .. letter .. " (scripts/audio/voices.py --passers): " .. text)
-					end
+			local function voiced(letter, text)
+				local clip = Passers[letter][text]
+				if clip == nil or not (clip.to > clip.from) then
+					error("no voice " .. letter .. " (scripts/audio/voices.py --passers): " .. text)
 				end
 			end
-			for _, v in SmallTalk.voices() do
-				for _, list in { v.any, v.fire, v.night } do
-					for _, text in list do
-						voiced(text)
-					end
-				end
+			for _, text in SmallTalk.phrases() do
+				voiced("a", text)
+				voiced("b", text)
 			end
 			for _, g in H.module("ServerStorage.ZoneServer.Data.Guests").all() do
 				for _, text in { g.hello, g.take, g.early, g.free, table.unpack(g.home) } do
-					voiced(text)
+					voiced("guest", text)
 				end
 			end
 		end)

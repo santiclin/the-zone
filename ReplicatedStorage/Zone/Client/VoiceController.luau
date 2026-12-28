@@ -164,7 +164,7 @@ local function new(options: { [string]: boolean })
 			local mouth = mouths[who]
 			local seed = string.byte(who.Name, -1) or 0
 			local letter = if mouth then mouth.voice elseif seed % 2 == 0 then "a" else "b"
-			local clip = Passers[letter] and Passers[letter][text]
+			local clip = Passers[letter] and Passers[letter][text] or Passers.guest[text] -- у пленного свой голос
 			local file = clip and Clips.FILES[clip.file]
 			if not (options.sound and clip and file and head and head:IsA("BasePart")) then
 				return 0

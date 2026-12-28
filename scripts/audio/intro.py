@@ -3,7 +3,7 @@
 Запуск: .tools/voice/env/Scripts/python.exe scripts/audio/intro.py [road|haul|storm|truck]
 -> art/audio/intro_road.ogg, intro_haul.ogg, intro_storm.ogg (петля дождя и четыре раската для меню), intro_truck.ogg (проезд мимо)
 Время реплик пишется в Client/IntroLines.luau: по нему идут субтитры и смена планов.
-Шумы и мотор синтезированы, шаги — записи NOX SOUND (CC0), голос — Piper, как у остальных реплик торговца."""
+Шумы и мотор синтезированы, шаги — записи NOX SOUND (CC0), голоса — ElevenLabs (eleven.py): дорогу читает рассказчик, дальше говорит Пидорович."""
 import glob
 import os
 import sys
@@ -18,7 +18,6 @@ import handling  # noqa: E402
 import voices  # noqa: E402
 
 rng = np.random.default_rng(1986)
-WHO = "trader_yakov"
 # (начало, текст). Планы съёмки привязаны к этим же секундам: см. SHOTS в Client/RoadScene.luau
 ROAD = [
     (3.2, "Есть в Зоне одна дорога. Старые бродяги зовут её дорогой смерти."),
@@ -151,9 +150,8 @@ def room(x, sec, tone, amount):
     return x + fftconvolve(x, ir)[: len(x)] * amount
 
 
-def speech(text, seed, tempo=1.06, rasp=0.5):
-    name, pitch, _, _, _ = voices.CAST[WHO]
-    return voices.say((name, pitch, tempo, rasp, 0.0), text, seed, WHO)
+def speech(who, text, seed):
+    return voices.finish(voices.recorded(who, text), 0.0, 0.0, seed)
 
 
 def step(kind, k):
@@ -187,11 +185,11 @@ def write(name, x):
     voices.encode(name, x)
 
 
-def subtitles(script, tempo, clock):
+def subtitles(who, script, clock):
     """Реплики и их границы."""
     out = []
     for i, (at, text) in enumerate(script):
-        y = speech(text, i, tempo)
+        y = speech(who, text, i)
         out.append((at, y))
         clock.append((at, at + len(y) / R, text))
     ends = [c[1] for c in clock]
@@ -218,14 +216,14 @@ def road():
     for k in range(3):
         place(x, 21.25 + k * 0.9, scrape(0.36, 700, 2600, 0.45), 0.5)
     ducks = np.ones(len(x))
-    for at, y in subtitles(ROAD, 1.08, clock):
+    for at, y in subtitles("narrator", ROAD, clock):
         i = int(at * R)
         ducks[max(0, i - 6000) : i + len(y) + 9000] = 0.55
         place(x, at, room(y, 0.5, 2400, 0.12), 0)  # длина проверена
     ducks = low(np.concatenate([np.ones(R), ducks]), 3, 1)[R:]
     x *= ducks[:, None]
     x = bus(x, 0.62)
-    for at, y in [(a, speech(s, i, 1.08)) for i, (a, s) in enumerate(ROAD)]:
+    for at, y in [(a, speech("narrator", s, i)) for i, (a, s) in enumerate(ROAD)]:
         place(x, at, room(np.concatenate([y, np.zeros(R // 2)]), 0.6, 2200, 0.10), 1.55)
     # удар: полсекунды нарастающего треска, разряд, обрыв и звон в ушах
     cut = int(STRIKE * R)
@@ -245,7 +243,7 @@ def road():
 
 def haul():
     clock = []
-    lines = subtitles(HAUL, 1.04, clock)
+    lines = subtitles("trader_yakov", HAUL, clock)
     sec = clock[-1][1] + 2.2
     outside = curve(sec, [(0, 0), (1.2, 1), (DOOR - 6, 0.95), (DOOR - 0.2, 0.55), (DOOR + 0.25, 0.10), (sec, 0.05)])
     inside = curve(sec, [(0, 0), (DOOR - 5, 0.05), (DOOR + 0.3, 1), (sec, 1)])

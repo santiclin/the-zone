@@ -225,6 +225,23 @@ def pack(items, prefix):
     return where
 
 
+def split(name, count):
+    """Готовый файл на части name_a, name_b…: модерация оценивает файл целиком, и из-за одной реплики молчат все."""
+    path = os.path.join(ROOT, "ReplicatedStorage/Zone/Client/VoiceLines.luau")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    sound, _ = sf.read(os.path.join(OUT, name + ".ogg"))
+    rows = re.findall(rf'(file = "{name}", from = ([\d.]+), to = ([\d.]+))', text)
+    for part, group in enumerate(np.array_split(np.arange(len(rows)), count)):
+        start, end = float(rows[group[0]][1]), float(rows[group[-1]][2])
+        new = f"{name}_{'abcdefgh'[part]}"
+        encode(new, sound[int(start * RATE) : int(end * RATE)])
+        for i in group:
+            text = text.replace(rows[i][0], f'file = "{new}", from = {float(rows[i][1]) - start:.3f}, to = {float(rows[i][2]) - start:.3f}')
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
 def lost(text):
     """Строки z в разделе криков VoiceLines."""
     items = [(kind, i, t) for kind, group in MUTTER.items() for i, t in enumerate(group)]
@@ -240,34 +257,38 @@ def lost(text):
 
 
 def passers():
-    """Фразы прохожих (Data/SmallTalk.luau, Data/Guests.luau) двумя голосами бойцов -> Client/PasserLines.luau."""
-    texts = []
-    for path in ("ServerStorage/ZoneServer/Data/SmallTalk.luau", "ServerStorage/ZoneServer/Data/Guests.luau"):
+    """Фразы прохожих (Data/SmallTalk.luau) двумя голосами и слова Шустрого (Data/Guests.luau) -> Client/PasserLines.luau."""
+    said = {}
+    for part, path in (("common", "ServerStorage/ZoneServer/Data/SmallTalk.luau"), ("guest", "ServerStorage/ZoneServer/Data/Guests.luau")):
+        texts = said[part] = []
         for row in luau(path).split("\n"):
             if row.lstrip().startswith("--") or re.match(r"\t+(id|guest)\w* = ", row) or "require" in row:
                 continue
             texts += [t for t in re.findall(r'"((?:[^"\\]|\\.)*)"', row) if re.search("[а-я]", t)]
-    texts = list(dict.fromkeys(texts))
-    jobs = [(FIGHTERS[v], t, 0) for v in FIGHTERS for t in texts]
-    with ProcessPoolExecutor(4) as pool:
-        sounds = list(pool.map(say, *zip(*jobs)))
-    keys = [(v, t) for v in FIGHTERS for t in texts]
+    keys = [(v, t) for v, part in (("a", "common"), ("b", "common"), ("guest", "guest")) for t in dict.fromkeys(said[part])]
+    speaker = {"a": "passer_a", "b": "passer_b", "guest": "guest_shustry"}
+    with ProcessPoolExecutor(3) as pool:
+        sounds = list(pool.map(say, *zip(*[(FIGHTERS["a"], t, 0, speaker[v]) for v, t in keys])))
     where = {}
-    for v in FIGHTERS:  # каждый голос в своём файле: модерация смотрит их по отдельности
+    for v in speaker:  # каждый голос в своём файле: модерация смотрит их по отдельности
         where.update(pack([(k, x) for k, x in zip(keys, sounds) if k[0] == v], f"voice_passer_{v}_"))
     out = ["--!strict", "-- Создано scripts/audio/voices.py --passers, руками не править. Голос, фраза, файл и границы в секундах.",
            "local lines: { [string]: { [string]: { file: string, from: number, to: number } } } = {"]
-    for v in FIGHTERS:
+    for v in speaker:
         out.append(f"\t{v} = {{")
         out += [f'\t\t["{t}"] = {{ file = "{f}", from = {a:.3f}, to = {b:.3f} }},' for (w, t), (f, a, b) in where.items() if w == v]
         out.append("\t},")
     out += ["}", "return lines", ""]
     with open(os.path.join(ROOT, "ReplicatedStorage/Zone/Client/PasserLines.luau"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out))
-    print("фраз:", len(texts))
+    print("записей:", len(keys), "знаков:", sum(len(t) for _, t in keys))
 
 
 def main():
+    if "--split" in sys.argv:  # --split <файл без .ogg> <частей>
+        at = sys.argv.index("--split")
+        split(sys.argv[at + 1], int(sys.argv[at + 2]))
+        return
     if "--passers" in sys.argv:
         passers()
         return

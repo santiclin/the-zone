@@ -176,7 +176,7 @@ local function goHome(c: Captive)
 	end
 end
 
--- Одна фраза над головой, как у любого прохожего.
+-- Одна фраза субтитром, как у любого прохожего.
 local function say(player: Player, c: Captive, ...: string)
 	SmallTalkService.speak(player, c.model, { ... })
 end

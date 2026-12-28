@@ -2,7 +2,6 @@
 -- Обычные мирные люди Зоны: бойцы точек и отрядов, посетители баров и арены.
 -- Игрок обращается, человек говорит одну фразу. Окна разговора нет: оно только у торговцев и заказчиков.
 
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -30,7 +29,7 @@ local rng = Random.new()
 local prompts: { [string]: ProximityPrompt } = {} -- NpcId -> подсказка
 local last: { [Instance]: { text: string, at: number } } = setmetatable({}, { __mode = "k" }) :: any
 
--- Человек говорит фразу вслух: клиент показывает её над головой.
+-- Человек говорит фразу вслух: клиент играет запись и пишет субтитр внизу экрана.
 function SmallTalkService.speak(player: Player, who: Instance, list: { string })
 	local before = last[who]
 	local now = os.clock()
@@ -42,18 +41,13 @@ function SmallTalkService.speak(player: Player, who: Instance, list: { string })
 	Net.send(player, "Phrase", who, text)
 end
 
-local function context(resting: boolean): SmallTalk.Context
-	local hour = Lighting.ClockTime
-	return { night = hour < 6 or hour >= 21, resting = resting }
-end
-
 local function open(player: Player, npc: AIService.Npc)
 	local s = PlayerService.alive(player)
 	if s == nil or s.held or not AIService.sociable(npc, s) then
 		return
 	end
 	AIService.listen(npc, player, LOOK)
-	SmallTalkService.speak(player, npc.model, SmallTalk.phrases(npc.faction, context(npc.state == "Rest")))
+	SmallTalkService.speak(player, npc.model, SmallTalk.phrases())
 end
 
 -- Рядом стоит тот, у кого есть дело или товар: прохожие ему не мешают.
@@ -132,7 +126,7 @@ local function registerGuest(inst: Instance)
 		if s == nil or s.held or FactionService.isHostile(s, faction) then
 			return
 		end
-		SmallTalkService.speak(player, inst, SmallTalk.phrases(faction, context(false)))
+		SmallTalkService.speak(player, inst, SmallTalk.phrases())
 	end)
 end
 

@@ -29,7 +29,7 @@ local function facts(def:T.ItemDef,levels:Upgrades.Levels?):{Fact}
 		local types:{string}=w.ammoTypes or {}
 		for _,id in types do
 			local ammo=Items.get(id)
-			if ammo then table.insert(feeds,ammo.name) end
+			if ammo then table.insert(feeds,(ammo.name:gsub("^Патроны ",""))) end
 		end
 		if #feeds>0 then add("Патроны",table.concat(feeds,", ")) end
 		add("Урон",if w.pellets then w.damage.." × "..w.pellets else tostring(w.damage))

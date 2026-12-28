@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,11 +27,32 @@ VOICES = {
     "trader_yakov": ("U2swAVvmpE98PJAkPUMP", 0.42, 0.8, 0.35, 1.0),  # Willy Lübke – Rough & Bold, выбрал владелец
     "giver_wolf": ("Md2pr26aPP0ssVmChwx5", 0.5, 0.8, 0.25, 1.0),  # Nick – Russian male, спокойный и низкий
     "giver_tower": ("s0DPr6jqEkdIvCvmnlE6", 0.42, 0.8, 0.35, 1.03),  # Pavel – Friendly and Natural
+    "narrator": ("d1YGmoZ35cLrWzsQ4MUR", 0.5, 0.8, 0.3, 0.97),  # Mr. Mystery – Dark & Tense
+    "trader_garrison": ("pM78bgjPVk0JXtaEnFoj", 0.5, 0.8, 0.25, 1.04),  # Nester Surovy – бывалый командир
+    "trader_lab": ("AcvYIdxAokX5Ipfbi2t0", 0.5, 0.8, 0.2, 1.0),  # Alexei – пожилой, сухой
+    "giver_medic": ("5GicahFOMKFL54i6OguM", 0.45, 0.8, 0.3, 1.0),  # Svetlana – взрослая, тёплая
+    "giver_tavern": ("1eNbUPoawAd4HXDoj8vU", 0.42, 0.8, 0.35, 1.0),  # Vasili – с белорусским говорком
+    "trader_skadovsk": ("RLRdvNFwJJct2XZOgfzy", 0.42, 0.8, 0.35, 1.0),  # Mishka Yaponcik – одесский говор
+    "giver_arena": ("VlXLedwkU4YDM3HBGpiI", 0.35, 0.8, 0.5, 1.06),  # Miron – напористый рассказчик
+    "giver_mole": ("9fof2VPjlqYRNgXCv1cT", 0.5, 0.8, 0.2, 0.98),  # Broken Future – тихий, вымотанный
+    "passer_a": ("RvcToHi9ENVDatbeYNJe", 0.42, 0.8, 0.3, 1.0),  # Mikhail – усталый, с усмешкой
+    "passer_b": ("85bJFRap3VIXOThFHxk3", 0.42, 0.8, 0.3, 1.0),  # Marko
+    "guest_shustry": ("drOVtcvHhJKNEXv5h1l5", 0.38, 0.8, 0.4, 1.06),  # Vladislav – молодой, высокий
 }
 ROLES = {
     "trader_yakov": dict(gender="male", age="old", ask=["gravelly hoarse", "grumpy", "raspy old"], line="Короче, Меченый. Я тебя спас и в благородство играть не буду. Выполнишь для меня пару заданий, и мы в расчёте."),
     "giver_wolf": dict(gender="male", age="middle_aged", ask=["deep calm", "confident low", "serious"], line="Меченый? Наслышан. Я Волк, присматриваю тут за порядком. На ногах стоишь, уже хорошо."),
     "giver_tower": dict(gender="male", age="middle_aged", ask=["conversational", "radio", "friendly"], line="Приём, приём. А, это ты. Поднимайся, тут эфир интереснее, чем внизу."),
+    "narrator": dict(gender="male", age="middle_aged", ask=["narrator deep", "storyteller", "documentary"], line="Есть в Зоне одна дорога. Старые бродяги зовут её дорогой смерти."),
+    "trader_garrison": dict(gender="male", age="middle_aged", ask=["military commander", "strict authoritative", "harsh"], line="Прапорщик Сомов. Не задерживаться."),
+    "trader_lab": dict(gender="male", age="old", ask=["professor", "intelligent calm", "educated soft"], line="Проходите, коллега. Ничего не трогайте."),
+    "giver_medic": dict(gender="female", age="middle_aged", ask=["warm caring", "confident woman", "calm"], line="Садись, показывай, где болит."),
+    "giver_tavern": dict(gender="male", age="middle_aged", ask=["warm deep", "bartender", "cheerful"], line="Заходи, сталкер. Борщ горячий."),
+    "trader_skadovsk": dict(gender="male", age="old", ask=["deep hoarse", "pirate", "rough"], line="Кохан я. Садись, не качает."),
+    "giver_arena": dict(gender="male", age="young", ask=["energetic announcer", "hype", "excited"], line="Арни приветствует тебя на арене!"),
+    "giver_mole": dict(gender="male", age="middle_aged", ask=["whisper quiet", "nervous", "tired"], line="Тише. Крот я. Сюда иди."),
+    "passer_a": dict(gender="male", age="young", ask=["casual", "street"], line="Как оно, сталкер?"),
+    "passer_b": dict(gender="male", age="middle_aged", ask=["casual", "tired"], line="Как оно, сталкер?"),
 }
 
 
@@ -48,11 +70,15 @@ def call(path, body=None, **query):
     url = API + path + ("?" + urllib.parse.urlencode(query) if query else "")
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data, {"xi-api-key": key(), "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=90) as r:
-            return r.read()
-    except urllib.error.HTTPError as e:
-        raise SystemExit(f"ElevenLabs {e.code}: {e.read().decode(errors='replace')[:400]}")
+    for wait in (3, 6, 12, 0):
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            # 409: новый голос ещё добавляется в аккаунт, 429: слишком много запросов сразу
+            if e.code not in (409, 429) or not wait:
+                raise SystemExit(f"ElevenLabs {e.code}: {e.read().decode(errors='replace')[:400]}")
+            time.sleep(wait)
 
 
 def speak(voice, text):

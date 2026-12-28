@@ -1,15 +1,17 @@
 --!strict
--- Фраза обычного человека: текст над головой, пока он говорит. Окна разговора у прохожих нет.
+-- Фраза обычного человека: голос и субтитр внизу экрана. Над головами ничего не рисуется.
 local Tween = game:GetService("TweenService")
 
-local RANGE = 40 -- дальше текст не показывается
 local LETTER = 0.055 -- секунд чтения на букву
-
 local PAPER = Color3.fromRGB(226, 216, 188)
+local BRASS = "#c9a45c"
 local INK = Color3.fromRGB(12, 13, 11)
 local FONT = Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Medium)
 
-local shown: { [Instance]: BillboardGui } = setmetatable({}, { __mode = "k" }) :: any
+export type Phrases = {
+	show: (name: string, text: string, seconds: number) -> (),
+	hide: () -> (),
+}
 
 local Phrases = {}
 
@@ -17,59 +19,73 @@ function Phrases.seconds(text: string): number
 	return math.clamp(1.6 + (utf8.len(text) or #text) * LETTER, 2.5, 8)
 end
 
-function Phrases.show(who: Instance, text: string, seconds: number)
-	local head = who:FindFirstChild("Head")
-	if not (head and head:IsA("BasePart")) then
-		return
-	end
-	local old = shown[who]
-	if old then
-		old:Destroy()
-	end
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "ZonePhrase"
-	gui.Adornee = head
-	gui.Size = UDim2.fromOffset(300, 120)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0)
-	gui.SizeOffset = Vector2.new(0, 0.5) -- низ надписи над головой
-	gui.MaxDistance = RANGE
-	gui.LightInfluence = 0
-	gui.AlwaysOnTop = false -- с true надпись в игре не рисуется (проверено 28.12.2026)
-	gui.ResetOnSpawn = false
+-- Имя без группировки в скобках.
+function Phrases.name(who: Instance): string
+	local shown = who:GetAttribute("DisplayName")
+	return if type(shown) == "string" and shown ~= "" then (shown:gsub("%s*%(.-%)$", "")) else "Бродяга"
+end
 
+local function plain(text: string): string
+	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+function Phrases.new(root: Frame): Phrases
 	local label = Instance.new("TextLabel")
+	label.Name = "Subtitle"
 	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.fromScale(0.5, 1)
-	-- ширину считаем сами: автоматическая сжимает длинную фразу в узкий столбик
-	label.AutomaticSize = Enum.AutomaticSize.Y
-	label.Size = UDim2.fromOffset(math.clamp((utf8.len(text) or #text) * 9 + 26, 80, 290), 0)
+	label.Position = UDim2.fromScale(0.5, 0.86) -- выше полосы быстрого доступа
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.Size = UDim2.new()
 	label.BackgroundColor3 = INK
-	label.BackgroundTransparency = 0.35
 	label.BorderSizePixel = 0
 	label.FontFace = FONT
-	label.TextSize = 18
+	label.TextSize = 23
 	label.TextColor3 = PAPER
 	label.TextWrapped = true
-	label.Text = text
-	label.Parent = gui
+	label.RichText = true
+	label.Visible = false
+	label.ZIndex = 6
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(300, 120)
+	limit.MaxSize = Vector2.new(820, 140)
 	limit.Parent = label
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 5), UDim.new(0, 6)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 7)
 	pad.Parent = label
+	label.Parent = root
 
-	gui.Parent = head
-	shown[who] = gui
-	task.delay(seconds, function()
-		if gui.Parent == nil then
-			return
-		end
-		Tween:Create(label, TweenInfo.new(0.35), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
-		task.wait(0.4)
-		gui:Destroy()
-	end)
+	local turn = 0 -- новая фраза отменяет гашение прежней
+	local fading: Tween? = nil
+	local function hide()
+		turn += 1
+		label.Visible = false
+	end
+	return {
+		hide = hide,
+		show = function(name, text, seconds)
+			turn += 1
+			local mine = turn
+			if fading then
+				fading:Cancel()
+				fading = nil
+			end
+			label.Text = `<font color="{BRASS}">{plain(name)}:</font> {plain(text)}`
+			label.TextTransparency, label.BackgroundTransparency = 0, 0.35
+			label.Visible = true
+			task.delay(seconds, function()
+				if turn ~= mine then
+					return
+				end
+				local t = Tween:Create(label, TweenInfo.new(0.35), { TextTransparency = 1, BackgroundTransparency = 1 })
+				fading = t
+				t:Play()
+				t.Completed:Wait()
+				if turn == mine then
+					hide()
+				end
+			end)
+		end,
+	}
 end
 
 return Phrases

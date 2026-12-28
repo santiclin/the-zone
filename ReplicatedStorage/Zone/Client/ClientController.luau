@@ -54,6 +54,7 @@ local function start(screen:ScreenGui)
 	-- Preview is opt-in. A slow server must never open the demo inventory.
 	local s=Data.new(Run:IsStudio() and script:GetAttribute("Preview")==true)
 	local hud=Hud.new(root,s)
+	local phrases=Phrases.new(root)
 	local cinema=Cinema.new(root,s.options)
 	local music=Music.new()
 	local feedback=Feedback.new()
@@ -186,7 +187,7 @@ local function start(screen:ScreenGui)
 		slam=feedback.slam,
 		sleep=function(duration:number,hours:number) panels.show(""); hud.sleep(duration,hours) end,
 		phrase=function(who:Instance?,text:string) -- тела на клиенте может уже не быть
-			if who then Phrases.show(who,text,math.max(voice.phrase(who,text),Phrases.seconds(text))) end
+			if who then phrases.show(Phrases.name(who),text,math.max(voice.phrase(who,text),Phrases.seconds(text))) end
 		end,
 		wound=function(model:Model?,position:Vector3,direction:Vector3,headshot:boolean,killed:boolean)
 			if model then

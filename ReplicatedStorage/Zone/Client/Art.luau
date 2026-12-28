@@ -20,6 +20,7 @@ local function index(list:string):{[string]:number}
 end
 -- Порядок совпадает с печатью scripts/ui/atlas.py и scripts/ui/glyphs.py.
 local icons=index("ammo_12g ammo_45 ammo_545 ammo_556 ammo_762 ammo_939 ammo_9x18 ammo_gauss ammo_og7 ammo_vog armor_assault armor_drifter armor_exo armor_garrison armor_hazmat armor_jacket armor_raincoat art_battery art_bubble art_cinder art_droplet art_goldfish art_lodestar art_moonglass art_nightstar art_shellstone art_soul art_stormheart art_twist art_veinroot backpack dmr_lance drink_energy drink_spirit drink_water food_bread food_canned grenade_burr helmet_combat helmet_gasmask key_decoder key_lab_access key_lab_safe key_mil_armory key_prip_stadium key_prip_store key_zaton_chest knife_field launcher_rg6 launcher_rpg7 loot_hide loot_scrap loot_tusk med_antirad med_bandage med_kit med_kit_army mg_pkm mod_choke mod_damper mod_drum mod_sight pistol_hawk pistol_vektor quest_datapad quest_radio_part rifle_aks74u rifle_gauss rifle_kvr rifle_tr301 rifle_val rifle_vintar shotgun_chaser shotgun_hound smg_kestrel tool_bolt tool_detector")
+icons.helmet_psi=icons.helmet_combat -- своего рисунка пока нет
 local glyphs=index("health blood radiation food water weight stamina crouch stand run arrow quest skull money stash shelter emission lock shield claw fire chemical electric bullet chat map journal info people grenade bolt wrench")
 local guns=index("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser pistol_hawk rifle_aks74u rifle_tr301 rifle_vintar mg_pkm rifle_gauss launcher_rg6 launcher_rpg7")
 local dolls=index("armor_jacket armor_drifter armor_garrison armor_hazmat armor_raincoat armor_assault armor_exo")
@@ -27,7 +28,7 @@ local faces:{[string]:number}={trader_yakov=0,giver_tavern=1,giver_medic=2,trade
 -- Прохожие: портрет по имени модели (scripts/ui/crowd_faces.py).
 local crowd=index("Drifter_Leather Drifter_Green Drifter_Balaclava Drifter_Grey Drifter_Raincoat Drifter_Gasmask Drifter_Armor Drifter_Glasses Drifter_Vest Drifter_Rookie Bandit_Scout Military_Trooper Military_Exo Researcher_Scientist")
 local camp=index("Drifter_Wolf Drifter_Runner") -- второй лист, 2 ячейки
-local looks:{[string]:string}={giver_arena="Drifter_Balaclava",giver_mole="Drifter_Leather",giver_voronin="Drifter_Armor",giver_lukash="Drifter_Vest",giver_wolf="Drifter_Wolf",guest_shustry="Drifter_Runner"} -- заказчики без ячейки в общем листе
+local looks:{[string]:string}={giver_arena="Drifter_Balaclava",giver_mole="Drifter_Leather",giver_voronin="Drifter_Armor",giver_lukash="Drifter_Vest",giver_doctor="Drifter_Raincoat",guest_witness="Researcher_Scientist",giver_wolf="Drifter_Wolf",guest_shustry="Drifter_Runner"} -- заказчики без ячейки в общем листе
 local function cell(i:number,cols:number,size:Vector2):Vector2
 	return V(i%cols*size.X,math.floor(i/cols)*size.Y)
 end
@@ -75,7 +76,7 @@ Art.regions={
 	dead_forest={name="Мёртвый лес",x=-140,z=-760},residential_district={name="Припять",x=250,z=-1060},central_zone={name="ЧАЭС",x=0,z=-1380},
 	dark_valley={name="Тёмная долина",x=645,z=-630},bloodsucker_village={name="Деревня кровососов",x=-560,z=-795},radar={name="Радар",x=-490,z=-1235},zaton={name="Затон",x=440,z=-1410},
 	research_institute={name="НИИ «Колос»",x=-440,z=-320},agroprom_works={name="Завод «Агропром»",x=-615,z=-345},industrial_corridor={name="Промзона",x=-140,z=-540},crossroads_hub={name="Привал «Перекрёсток»",x=140,z=-640},
-	underground_lab={name="Объект «Глубина»"},institute_collector={name="Подземелье «Агропрома»"},works_archive={name="Архив завода"},vault_beta={name="Х-16, узел «Бета»"},vault_gamma={name="Узел «Гамма»"},
+	underground_lab={name="Объект «Глубина»"},institute_collector={name="Подземелье «Агропрома»"},works_archive={name="Архив завода"},yantar_well={name="Колодец «Янтаря»"},vault_beta={name="Х-16, узел «Бета»"},vault_gamma={name="Узел «Гамма»"},
 	silent_reactor_interior={name="Саркофаг"},choir_control={name="Управление Монолитом"},lab_x18={name="Лаборатория Х-18"},lab_x10={name="Лаборатория Х-10"},
 } :: {[string]:Region}
 return Art

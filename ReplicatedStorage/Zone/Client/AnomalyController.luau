@@ -20,6 +20,7 @@ local TEX = {
 	psi = "rbxassetid://96208688261977",
 }
 local SHOW, HIDE = 150, 175 -- ближе первого расстояния эффект есть, дальше второго убран
+local WIDE = 60 -- с такого радиуса поле накрывает целое место
 local SCAN = 0.5
 
 type Site = { at: CFrame, radius: number, folder: Folder, light: PointLight }
@@ -630,6 +631,20 @@ end
 
 KINDS.Psi = function(site)
 	local r = site.radius
+	if r > WIDE then
+		-- поле над целым местом: издалека виден купол, внутри давит на глаза и уши
+		local dome = part(site, Vector3.one * r * 2, site.at)
+		dome.Shape = Enum.PartType.Ball
+		dome.Material = Enum.Material.ForceField
+		dome.Color = rgb(170, 110, 220)
+		site.light.Enabled = false
+		return {
+			update = function(_, now, charge)
+				dome.Transparency = 1 - (0.08 + 0.05 * math.sin(now * 0.9)) * charge
+			end,
+			burst = function() end,
+		}
+	end
 	local floor = disc(site, TEX.psi, 0.4, rgb(190, 120, 235), 1)
 	local rising: { Disc } = {}
 	for i = 1, 3 do
@@ -785,7 +800,7 @@ local function start(options: { [string]: boolean })
 		site.light.Parent = core
 		local effect = build(site)
 		local clip = Sounds[kind]
-		local hum = Clips.on(core, radius * 4.5)
+		local hum = Clips.on(core, if radius > WIDE then radius * 1.3 else radius * 4.5)
 		hum.play(Clips.ANOMALIES, clip.loop, 0.5, 1, true)
 		local strike = Clips.on(core, 150)
 		strike.preload(Clips.ANOMALIES)
@@ -824,7 +839,8 @@ local function start(options: { [string]: boolean })
 				if not center then
 					continue
 				end
-				local distance = (center - eye).Magnitude
+				local reach = tonumber(model:GetAttribute("Radius")) or 0
+				local distance = (center - eye).Magnitude - (if reach > WIDE then reach else 0)
 				local entry = live[model]
 				-- установку отключили: поле догорает и больше не появляется
 				local quiet = model:GetAttribute("Quiet") == true

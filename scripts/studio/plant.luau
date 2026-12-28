@@ -199,7 +199,7 @@ do
 	end
 	move("Portal_FactoryToLab", 497, 20.4, -661) -- люк снаружи, с восточной стороны цеха
 	move("Quest_fac_lab_keycard", 460, 32.2, -659.5)
-	move("Loot_fac_catwalk_crate", 416, 31.9, -659.8)
+	move("Loot_fac_catwalk_crate", 416, 31.9, -661) -- к стене, чтобы по балкону можно было пройти
 	move("Loot_fac_turbine_crate", 452, 18.5, -628)
 	move("Loot_fac_stash_trans", 355.4, 18, -661)
 	move("Anomaly_fac_electro_01", 371, 20.2, -653)

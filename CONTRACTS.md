@@ -548,6 +548,8 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **Голоса разговоров (2026-12-28)**: `Overheard` прежний, `seconds` не короче записи из `Client/PasserLines.luau` (разделы `talk_a`, `talk_b`). Разговор записан либо целиком, либо никак: это проверяет `tests/life.spec.luau`.
+
 - **Живая Зона (2026-12-28)**: события `LadderSync`, `ZoneSync`, `Overheard`; поля `FullSync.ladder`, `FullSync.zone`, `WarSnapshot.sides`. В профиле необязательные `rating` (у старых сохранений считается по убитым и сданным заданиям), `people` (люди отрядов и погибшие), `alife[id].goal`; версия профиля прежняя. Модели NPC и трупов несут атрибут `Rank`. Тег `Zone_EventWreck` с атрибутом `Fire: Vector3` ставит сервер на обломки вертолёта. `Zone_EventPoint` — место любого события из `Data/Events`; в `drifters_camp` и `military_base` там бывают только груз и всплеск аномалий, точки без региона не используются. `WorldEvent` больше не присылает `MutantPack` и `SupplyDrop`. Команды отладки: `/event id`, `/war`, `/rating n` вместо `/pack` и `/drop`.
 
 - **v7, финал (2026-12-28)**: события `FinaleStep`, `EndingScene` (сервер → клиент) и `EndingDone` (клиент → сервер). Тег `Zone_FinalePoint` (§2.19), регион `choir_capsules`. Ячейка сохранения `finale` (атрибуты `ZoneSave_finaleAt/Place`): пишет только сервер, загрузить может игрок. `QuestDef.auto` — задание начинает сервис, а не собеседник. В `QuestSnapshot` добавлено `endingText`. `ProfileVersion` не менялась. Подменяемые функции: `RespawnService.staged`, `CombatService.struck`, `QuestService.talks/spots`, `TraderService.acts`, `WorldEventService.quiet`.

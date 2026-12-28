@@ -234,7 +234,7 @@ do -- указатель на развилке
 	local b = plate(A, "АВТОПАРК →", g * CF(0, 5.3, 0.28) * CFrame.Angles(0, 0, -0.04), 6, 1.2, C(148, 142, 118), C(44, 42, 36)); b.Material = M.WoodPlanks
 	local w = plate(A, "НЕ ХОДИ. СТРЕЛЯЮТ", g * CF(0.2, 3.9, 0.28) * CFrame.Angles(0, 0, 0.03), 5.4, 0.8, C(148, 142, 118), C(140, 40, 32)); w.Material = M.WoodPlanks
 end
--- сбор группы Волка на подступах: поваленные брёвна и ящик
+-- сбор группы Крейна на подступах: поваленные брёвна и ящик
 for _, q in { { 176, -101, 40 }, { 171, -108, 110 } } do furn(A, "Log", at(q[1], q[2], q[3])) end
 prop(A, "WoodCrate", at(181, -106, 20)); furn(A, "Sandbags", at(185, -93, 125))
 do -- пятно от бочек у старой площадки не достаёт до новой дороги
@@ -274,10 +274,10 @@ person(H, "Drifter_Runner", "Captive_shustry", o2(-11.55, 1.8, -90), {
 	GuestId = "guest_shustry", DisplayName = "Шустрый", Faction = "Drifters", RegionId = ID, Look = "Drifter_Runner", ZoneState = "Rest", ZoneAct = "Bound",
 	QuestId = "wolf_motor_pool", TakeId = "take_captive_flash", FreeId = "free_captive", Garrison = ID, HomeAt = hub(8.2, 20.4, 4, 14), HomeAct = "Warm",
 }):AddTag("Zone_Captive")
--- Волк у костра лагеря
+-- Крейн у костра лагеря
 local WOLF = "QuestGiver_giver_wolf"
 local CH = CAMP.GameplayHooks
-person(CH, "Drifter_Wolf", WOLF, hub(-2, 13.6, 4, 14), { GiverId = "giver_wolf", DisplayName = "Волк", Faction = "Drifters", RegionId = "drifters_camp" }):AddTag("Zone_QuestGiver")
+person(CH, "Drifter_Wolf", WOLF, hub(-2, 13.6, 4, 14), { GiverId = "giver_wolf", DisplayName = "Крейн", Faction = "Drifters", RegionId = "drifters_camp" }):AddTag("Zone_QuestGiver")
 for i, q in { { hub(-2, 13.6, 4, 14), "Warm", 26 }, { hub(-7.6, 12.6, -2, -20), "Think", 16 } } do
 	mark(CH, "Zone_ActorPost", WOLF .. "_" .. i, q[1] * CF(0, 0.1, 0), V3(1, 0.2, 1), { Actor = WOLF, Order = i, Act = q[2], Stay = q[3] })
 end
@@ -302,12 +302,12 @@ bandits("pool_gate_01", on(228, -52), 2, 7)
 bandits("pool_yard_01", on(260, -50), 2, 9)
 bandits("pool_garage_01", gi(6, 1, 0).Position, 1, 6)
 bandits("pool_office_01", o1(-6, 1, 0).Position, 1, 5)
--- люди Волка: ждут на подступах, пока игрок с заданием не подойдёт (RallyRange), потом идут к воротам
+-- люди Крейна: ждут на подступах, пока игрок с заданием не подойдёт (RallyRange), потом идут к воротам
 local function friends(id: string, p: Vector3, count: number, kind: string, attrs: { [string]: any })
 	for k, v in { SpawnId = id, Faction = "Drifters", NpcArchetype = kind, Count = count, PatrolRadius = 5, DangerTier = 0, ForQuest = "wolf_motor_pool", RallyRange = 26, RallyAt = on(234, -53), } :: { [string]: any } do attrs[k] = v end
 	spawnAt("NpcSpawn_" .. id, p, attrs)
 end
-friends("pool_friend_lead", on(178, -98), 1, "veteran_drifter", { NpcName = "Петруха", RallyLine = "Петруха: «Меченый? Волк предупредил. Мы берём ворота, а ты заходи следом и держись стен»" })
+friends("pool_friend_lead", on(178, -98), 1, "veteran_drifter", { NpcName = "Петруха", RallyLine = "Петруха: «Меченый? Крейн предупредил. Мы берём ворота, а ты заходи следом и держись стен»" })
 friends("pool_friend_01", on(174, -104), 2, "rookie_drifter", {})
 mark(H, "Zone_EventPoint", "EventPoint_ep_pool", CF(on(246, -54) + V3(0, 1, 0)), V3(2, 1, 2), { EventPointId = "ep_pool", RegionId = ID })
 mark(WORLD.WorldMarkers, "Zone_RegionVolume", "Region_MotorPool", CF(273, 50, -49), V3(122, 100, 102), { RegionId = ID, DisplayName = "Автопарк", DangerTier = 1, AmbientProfile = "industrial", FogDensityBias = 0.06 })

@@ -10,7 +10,7 @@ local D = {
 }
 for _, d in D do doorway(g, d, Y) end
 local e = room(g, Y, D, 166, -1388, 194, -1360, 13, "dark", { name = "Entry" })
-furn(g, "Sandbags", CF(172, Y, -1381)); furn(g, "Sandbags", CF(188, Y, -1381)); prop(g, "ArmyCrate", CF(191, Y, -1364)); prop(g, "ArmyCrate", CF(191, Y + 2.6, -1364) * yaw(15)); prop(g, "Barrel", CF(168.6, Y, -1363)); put(g, "PipeRun", CF(180, Y + 8, -1360.9) * yaw(180)); plate(g, "ОБЪЕКТ «О-СОЗНАНИЕ»", CF(180, Y + 11.8, -1387.1), 11, 1.3, C(150, 132, 74), C(28, 26, 22)); bulb(g, 180, Y + 13, -1372, 3.4, COLD, 1.6, 28); litter(g, e, rng, { rubble = 2, puddle = 1 })
+furn(g, "Sandbags", CF(172, Y, -1381)); furn(g, "Sandbags", CF(188, Y, -1381)); prop(g, "ArmyCrate", CF(191, Y, -1364)); prop(g, "ArmyCrate", CF(191, Y + 2.6, -1364) * yaw(15)); prop(g, "Barrel", CF(168.6, Y, -1363)); put(g, "PipeRun", CF(189.4, Y + 8, -1360.9) * yaw(180)); plate(g, "ОБЪЕКТ «О-СОЗНАНИЕ»", CF(180, Y + 11.8, -1387.1), 11, 1.3, C(150, 132, 74), C(28, 26, 22)); bulb(g, 180, Y + 13, -1372, 3.4, COLD, 1.6, 28); litter(g, e, rng, { rubble = 2, puddle = 1 })
 local c = room(g, Y, D, 174, -1420, 186, -1388, 11, "dark", { name = "Corridor" })
 cage(g, 185.1, Y + 7.4, -1396, -90, ORANGE, 1.4, 20); cage(g, 174.9, Y + 7.4, -1413, 90, RED, 1.2, 20); put(g, "PipeRun", CF(174.9, Y + 6, -1394) * yaw(90)); put(g, "PipeRun", CF(185.1, Y + 6, -1414) * yaw(-90)); litter(g, c, rng, { puddle = 2, rubble = 1 })
 local a = room(g, Y, D, 138, -1420, 174, -1390, 12, "lab", { name = "Lab" })

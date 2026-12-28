@@ -399,10 +399,13 @@ local function usePortal(player: Player, portal: Instance)
 		if Markers.str(other, "PortalId") == targetId then
 			local p = Markers.position(other)
 			if p then
-				if emissionAhead(s, p + Vector3.new(0, 4, 0)) then
+				-- у лестниц и ворот место прибытия задано отдельно: перед ними, лицом от них
+				local mark = other:GetAttribute("Arrival")
+				local to = if typeof(mark) == "CFrame" then mark else CFrame.new(p + Vector3.new(0, 4, 0))
+				if emissionAhead(s, to.Position) then
 					return
 				end
-				PlayerService.teleport(s, CFrame.new(p + Vector3.new(0, 4, 0)))
+				PlayerService.teleport(s, to)
 			end
 			return
 		end

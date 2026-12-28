@@ -274,7 +274,7 @@ local function bulb(g: Instance, x: number, y: number, z: number, drop: number, 
 	put(g, "PipeLamp", CF(x, y - drop, z))
 	if drop > 2 then rod(g, V3(x, y - drop + 2, z), V3(x, y, z), 0.12, M.Metal, C(80, 84, 80)) end
 	local p = part(g, CF(x, y - drop - 0.1, z), V3(0.3, 0.2, 0.3), M.Neon, color, false)
-	p.Name, p.CastShadow = "Bulb", false
+	p.Name, p.Transparency, p.CastShadow = "Bulb", 1, false -- колба есть в самой модели лампы
 	light(p, color, b, range)
 end
 -- лампа-клетка на стене: x, z на внутренней грани, turn: куда смотрит (0: +Z)

@@ -231,6 +231,7 @@ Vertical hatch/stairway transitions . Two entries are locked (`scripts/studio/lo
   - `DisplayName: string`
   - `InteractionText: string`
   - `RequiresKeyId: string` (`""` when unlocked)
+  - `Arrival: CFrame?`: где и лицом куда встаёт тот, кто сюда пришёл. Нет атрибута: на 4 выше опорной точки
   - `RequiresObjective: string?` (`ObjectiveId` шага `Interact`: дверь закрыта, пока игрок его не сделал), `LockedText: string?` (что написать у закрытой двери)
 
 ### 2.15 `Zone_QuestGiver`
@@ -303,6 +304,10 @@ Server gameplay scripts can `require(ServerScriptService.ZoneWorld.ZoneWorldAPI)
   - `Trader_Yakov`, `Drifter_Rookie`, `Drifter_Veteran`, `Bandit_Scout`, `Military_Trooper`, `Researcher_Medic`
 
 ### 4.1 Журнал изменений мирового контракта (§1–4)
+- **2026-12-28, люки и вход к Монолиту** (`hatches.luau`, затем `npp_gate.luau`; впереди `world_kit.luau` и `lab_kit.luau`): id порталов прежние. Новый атрибут `Arrival` (§2.14).
+  - Портал выхода теперь невидимая деталь `Hatch` у лестницы или двери. Вид лежит в `Architecture`: `ExitShaft`, `ExitGate`, `DecoderDoor`, `Corridor`.
+  - `hatches.luau` запускать после любого `under_*.luau` и `lake.luau`, `npp_gate.luau` — после `npp.luau`. Прежний `hatch_lamps.luau` удалён.
+  - `Anomaly_cen_psi_01` отодвинута от ворот: (−36, 30.2, −1376). `CoreBreachGlow` в `Retired`.
 - **2026-12-28, база, завод, дороги** (у всех впереди `world_kit.luau`, у `military_base`, `plant` и `skadovsk` ещё `lab_kit.luau`):
   - id контейнеров, спавнов, торговцев, порталов и заданий прежние, координаты новые. `Region_MilitaryBase` расширен.
   - `plant.luau` → `AbandonedFactory.Architecture.Plant`; `military_base.luau` → `MilitaryBase.Architecture.Base`; `roads.luau` → `ZoneWorld.RoadsAndSignage.Highways`.

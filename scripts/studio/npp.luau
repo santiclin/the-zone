@@ -25,24 +25,7 @@ station(A, "GuyMast", CF(86, B, -1366), FAR)
 place(A, "NppSign", CF(-70, ground(-70, -1250) - 0.4, -1250), { tint = { Metal = C(150, 144, 124) }, far = true })
 task.wait()
 
--- 2. Тёмный пролом: стены тоннеля и балки вокруг портала
-do
-	local m = Instance.new("Model")
-	m.Name = "Breach"
-	m.Parent = A
-	part(m, CF(0, Y + 27.4, -1406), V3(28, 1, 30), M.CorrodedMetal, C(54, 44, 38))
-	part(m, CF(0, Y + 13.5, -1420), V3(28, 28, 1), M.Concrete, C(30, 30, 29))
-	for _, s in { -1, 1 } do
-		part(m, CF(s * 13.6, Y + 13.5, -1406), V3(0.8, 28, 30), M.Concrete, C(58, 57, 53))
-		part(m, CF(s * 7, Y + 22, -1391.6) * CFrame.Angles(0, 0, s * 0.7), V3(1, 15, 1), M.CorrodedMetal, C(84, 62, 50))
-	end
-	for i = 1, 22 do
-		local x, z = rng:NextNumber(-13, 13), rng:NextNumber(-1404, -1386)
-		if math.abs(x) > 5 then
-			part(m, CF(x, Y + 0.4, z) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)), V3(rng:NextNumber(1, 3.4), rng:NextNumber(0.5, 1.4), rng:NextNumber(0.8, 2.4)), M.Concrete, C(104, 102, 96), false)
-		end
-	end
-end
+-- 2. Вход к Монолиту: транспортный коридор, scripts/studio/npp_gate.luau (запустить после этого скрипта)
 
 -- 3. Земля: пожухлая оливковая трава, бурый грунт, тёмный асфальт с бордюрами
 local G = fresh(A, "Yard")
@@ -416,7 +399,7 @@ do
 	H.NpcSpawn_CentralChoir:SetAttribute("PatrolRadius", 30)
 	H.NpcSpawn_CentralExo:SetAttribute("PatrolRadius", 12)
 	-- пси-поле не достаёт до самого пролома: выйти из реактора и обойти его можно вдоль стены
-	H.Anomaly_cen_psi_01:PivotTo(CF(0, Y + 2.2, -1366))
+	H.Anomaly_cen_psi_01:PivotTo(CF(-36, Y + 2.2, -1376))
 	H.ArtifactSpawn_cen_psi_01:PivotTo(CF(4, Y + 2.2, -1363))
 end
 local v = WORLD.WorldMarkers.Region_CentralZone

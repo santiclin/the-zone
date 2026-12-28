@@ -21,7 +21,7 @@ class K:
             bpy.ops.object.shade_smooth_by_angle(angle=angle); items.setdefault(s.name, []).append(o)
 
 
-FLUSH = PART in ("works", "pool", "hub", "ship", "base", "plant")   # раздвигать грани, лёгшие в одну плоскость
+FLUSH = PART in ("works", "pool", "hub", "ship", "base", "plant", "gates")   # раздвигать грани, лёгшие в одну плоскость
 boxes = 0
 def box(m, c, s, r=(0, 0, 0), j=0.0, skip=()):
     global boxes
@@ -623,7 +623,7 @@ if PART == "stadium":
     for x in (-8, 0, 8): box(r_, (x, 1.4, .8), (.3, 1.6, 1.6))
     k.done()
 
-if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant"):   # общее; упоры печатаются в art/out/town_<часть>_solid.txt
+if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant", "gates"):   # общее; упоры печатаются в art/out/town_<часть>_solid.txt
     SOL = {}
     def sol(c, s, yaw=0.0): SOL.setdefault(k.name, []).append((c[0], c[2], -c[1], s[0], s[2], s[1], yaw))
     def runs(wl, holes, pad=0.0):
@@ -1288,7 +1288,7 @@ if PART == "lake":   # «Янтарь»: полевая лаборатория, 
     for s in (-1, 1): sol((s * HW, 0, 2.7), (.6, LT, 5.8)); sol((s * 5.3, -LT / 2, 3.6), (5.2, .5, 7.4))
     sol((0, LT / 2, 4.5), (2 * HW, .5, 9)); k.done()
 
-if PART in ("works", "pool", "hub", "ship", "base", "plant"):   # проёмы, рамы в клетку, створки
+if PART in ("works", "pool", "hub", "ship", "base", "plant", "gates"):   # проёмы, рамы в клетку, створки
     def jambs(w_, h, m, d):
         x0, z0, x1, z1 = h[:4]; A = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
         for (ax, az), (bx, bz) in zip(A, A[1:] + A[:1]):
@@ -2279,7 +2279,7 @@ if PART == "ship":   # «Скадовск» заново: закрытый ко�
             if not gate(i, s): m_ = (P(i, 6, s) + P(i + 1, 7, s)) / 2; dv = P(i + 1, 7, s) - P(i, 7, s); sol(m_ + V(0, -s * .1, 0), (V(dv.x, dv.y, 0).length + .1, .5, 2.9), math.atan2(dv.y, dv.x))
     sol((62, 0, 16.4), (.5, 2 * e.y if hasattr(e, "y") else 24, 3)); k.done(.6)
 
-if PART in ("base", "plant"):   # общее для военной базы и завода
+if PART in ("base", "plant", "gates"):   # общее для военной базы и завода
     V = lambda *a: Vector(a)
     def out(m, pts, to):
         pts = [Vector(p) for p in pts]; a = (pts[1] - pts[0]).cross(pts[2] - pts[0]); m.face(pts if a.dot(V(*to)) > 0 else pts[::-1], [(0, 0)] * len(pts))
@@ -2838,13 +2838,120 @@ if PART == "plant":   # завод: цех, контора, кирпичная �
     k = K("PlantBarrel"); m = k("CorrodedMetal")   # бочка-очаг в кругу кирпичей
     tubeo(m, (0, 0, .4), (0, 0, 3.6), 1.25, .1, 16); [lathe(m, (0, 0, z), (0, 0, z + .16), ((0, 1.32), (1, 1.32)), 16, False) for z in (1.4, 2.5)]; box(k("Slate"), (0, 0, 2.6), (1.5, 1.5, .3)); [box(k("Brick"), (math.cos(a) * 2, math.sin(a) * 2, .3), (1.4, .8, .7), (0, 0, a + rng.uniform(-.4, .4))) for a in [i * math.tau / 9 for i in range(9)]]; sol((0, 0, 1.8), (2.4, 2.4, 3.4)); k.done()
 
-if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant"):
+if PART == "gates":   # шахта выхода из подземелья, транспортный коридор саркофага, бронированный затвор, секретная дверь
+    # ------------------------------------------------------------ шахта: z = 0 — низ потолка, проём 4.8 x 4.8, лестница у стены +Y
+    rng = random.Random(41); k = K("ExitShaft"); c_, r_, m, b = k("Concrete"), k("CorrodedMetal"), k("Metal"), k("Slate"); A, T = 2.4, 11.5
+    for s in (-1, 1):
+        for q, sz in (((s * (A + .3), 0, T / 2), (.6, 2 * A + 1.2, T)), ((0, s * (A + .3), T / 2), (2 * A, .6, T))): box(c_, q, sz)
+        box(r_, (s * (A + .15), 0, -.1), (.5, 2 * A + .8, .5)); box(r_, (0, s * (A + .15), -.1), (2 * A, .5, .5))   # стальная обвязка проёма
+        for z in (2.9, 5.8, 8.7): box(c_, (s * (A - .03), 0, z), (.12, 2 * A, .16)); box(c_, (0, s * (A - .03), z), (2 * A, .12, .16))
+    n_, R_ = 24, 1.8
+    for i in range(n_):   # горловина: квадрат сходится к кругу
+        a0, a1 = i * math.tau / n_, (i + 1) * math.tau / n_; sq = lambda a: V(math.cos(a), math.sin(a), 0) * (A / max(abs(math.cos(a)), abs(math.sin(a)))) + V(0, 0, T - 1.3); ci = lambda a, z=T: V(math.cos(a) * R_, math.sin(a) * R_, z); mid = (a0 + a1) / 2
+        out(c_, [sq(a0), sq(a1), ci(a1), ci(a0)], (-math.cos(mid), -math.sin(mid), -2)); out(r_, [ci(a0), ci(a1), ci(a1, T + .9), ci(a0, T + .9)], (-math.cos(mid), -math.sin(mid), 0))
+    lathe(r_, (0, 0, T - .1), (0, 0, T + .12), ((0, R_ - .1), (1, R_ - .1)), 24, False)
+    H_ = V(0, A - .35, T + .9); u = V(0, -math.sin(1.25), 0) * 0 + V(0, -math.cos(1.2), math.sin(1.2)); n2 = V(0, math.sin(1.2), math.cos(1.2)); C_l = H_ + u * 2   # откинутая крышка
+    lathe(r_, C_l, C_l + n2 * .3, ((0, 1.95), (.5, 2), (1, 1.9)), 24); lathe(m, C_l - n2 * .5, C_l - n2 * .34, ((0, .75), (0, .9), (1, .9), (1, .75)), 16, False); [bar(m, C_l - n2 * .42, C_l - n2 * .42 + (u * math.cos(t) + V(1, 0, 0) * math.sin(t)) * .85, .12) for t in (0, 2.1, 4.2)]; bar(m, C_l, C_l - n2 * .5, .2)
+    y = 1.72
+    for s in (-1, 1): bar(m, (s * .85, y, -13.5), (s * .85, y, T + .6), .2); [bar(m, (s * .85, y, z), (s * .85, A, z), .14) for z in (1.4, 4.4, 7.4, 10)]
+    for i in range(27): bar(m, (-.85, y, -13 + i * .9), (.85, y, -13 + i * .9), .15)
+    for z in (1, 3.6, 6.2, 8.8):   # дуги ограждения внутри шахты
+        P = [V(math.cos(t) * 1.75, y - math.sin(t) * 2.5, z) for t in [math.pi * i / 10 for i in range(11)]]; [bar(m, p, q, .13) for p, q in zip(P, P[1:])]
+    for t in (.5, 1.2, 1.95, 2.65): bar(m, (math.cos(t) * 1.75, y - math.sin(t) * 2.5, .8), (math.cos(t) * 1.75, y - math.sin(t) * 2.5, 9), .1)
+    cyl(k("Rubber"), (-2.2, -1.9, -.4), (-2.2, -1.9, T - 1), .1, 6); cyl(k("Rubber"), (-1.9, -2.2, -.4), (-1.9, -2.2, T - 1), .07, 6)
+    sol((0, y, -6.7), (2, .3, 13.4)); k.done()
+
+    # ------------------------------------------------------------ бронированный затвор 16 x 13, лицом в -Y, стена за ним
+    def trefoil(m_, c, R, y):
+        cx, cz = c; pt = lambda r, t: (cx + r * math.cos(t), cz + r * math.sin(t))
+        prism(m_, [pt(R * .18, i * math.tau / 12) for i in range(12)], y - .04, y)
+        for j in range(3):
+            a = math.pi / 2 + math.pi + j * math.tau / 3
+            for i in range(4): t0, t1 = a - math.pi / 6 + i * math.pi / 12, a - math.pi / 6 + (i + 1) * math.pi / 12; prism(m_, [pt(R * .3, t0), pt(R, t0), pt(R, t1), pt(R * .3, t1)], y - .04, y)
+    def hazard(x0, x1, z, y, h=.7):
+        n = max(2, round((x1 - x0) / .9)); w = (x1 - x0) / n
+        for i in range(n): prism(k("Plastic" if i % 2 else "Slate"), [(x0 + w * i, z), (x0 + w * (i + 1), z), (x0 + w * (i + 1), z + h), (x0 + w * i, z + h)], y - .05, y)
+    k = K("BlastGate2"); c_, r_, m, sl = k("Concrete"), k("CorrodedMetal"), k("Metal"), k("Slate"); W, H = 14, 11.4
+    for s in (-1, 1): box(c_, (s * (W / 2 + .9), -.7, H / 2 + .4), (1.8, 2.6, H + .8)); box(r_, (s * (W / 2 - .1), -1.1, H / 2), (.6, 1.9, H)); [cyl(m, (s * (W / 2 + .9), -2.05, z), (s * (W / 2 + .9), -1.9, z), .22, 8) for z in (1, 3, 5, 7, 9, 11)]
+    box(c_, (0, -.7, H + 1), (W + 3.6, 2.6, 1.6)); box(r_, (0, -1.1, H - .1), (W, 1.9, .6)); box(sl, (0, .2, H / 2), (W, .3, H)); box(m, (0, -.9, .06), (W, 1.4, .14))
+    TE = [(0, 0), (.9, .8), (.9, 2.2), (0, 3), (0, 4.4), (.9, 5.2), (.9, 6.6), (0, 7.4), (0, 8.8), (.9, 9.6), (.9, H - .5)]   # зубья смыкания
+    for s, gap in ((-1, .42), (1, .42)):
+        x = lambda t: -gap + t if s < 0 else gap + t
+        for (t0, z0), (t1, z1) in zip(TE, TE[1:] ):
+            far = s * (W / 2 - .3); P = [(far, z0), (x(t0) - .9 * (s < 0) , z0), (x(t1) - .9 * (s < 0), z1), (far, z1)] if s < 0 else [(x(t0) - .1, z0), (far, z0), (far, z1), (x(t1) - .1, z1)]
+            if abs(z1 - z0) > .05: prism(r_, P, -1, -.25)
+        for z in (1.2, 3.7, 6.2, 8.7): box(m, (s * 4, -1.15, z), (4.6, .4, .5)); [cyl(m, (s * (4 + q), -1.5, z), (s * (4 + q), -1.3, z), .16, 8) for q in (-2, 0, 2)]
+        box(m, (s * 6.2, -1.15, H / 2), (.5, .42, H - 1)); box(m, (s * 1.9, -1.12, H / 2), (.36, .36, H - 1)); cyl(m, (s * 4, -1.3, 5), (s * 4, -2, 5), .3, 10); lathe(r_, (s * 4, -2, 5), (s * 4, -1.8, 5), ((0, 1), (0, 1.2), (1, 1.2), (1, 1)), 18, False); [bar(r_, (s * 4, -1.9, 5), (s * 4 + math.cos(t) * 1.1, -1.9, 5 + math.sin(t) * 1.1), .16) for t in (.3, 1.87, 3.44, 5.01)]
+        hazard(s * 4 - 2.9, s * 4 + 2.9, .5, -1.02, .5)
+    hazard(-W / 2 - 1.7, W / 2 + 1.7, H + .55, -2.02, .8); trefoil(sl, (0, H + 1.6), .01, -2.05)
+    box(m, (W / 2 + .9, -2.15, 4.6), (1, .3, 1.5)); box(sl, (W / 2 + .9, -2.32, 4.9), (.7, .06, .5)); [box(k("Plastic"), (W / 2 + .68 + .22 * i, -2.34, 4.3 - .22 * j), (.13, .06, .13)) for i in range(3) for j in range(2)]
+    sol((0, -.6, H / 2), (W, 1.2, H)); [sol((s * (W / 2 + .9), -.7, H / 2 + .9), (1.8, 2.6, H + 1.8)) for s in (-1, 1)]; sol((0, -.7, H + 1), (W, 2.6, 1.6)); k.done()
+
+    # ------------------------------------------------------------ секретная дверь: бетонная плита в стальной раме, пульт декодера. Проём 6.4 x 9
+    k = K("SecretDoor"); c_, r_, m, sl = k("Concrete"), k("CorrodedMetal"), k("Metal"), k("Slate"); W, H = 6.4, 9
+    for s in (-1, 1): box(r_, (s * (W / 2 + .25), -.3, H / 2), (.5, 1, H + .5))
+    box(r_, (0, -.3, H + .25), (W + 1, 1, .5)); box(sl, (0, .05, H / 2), (W, .1, H)); box(c_, (-.35, -.2, H / 2), (W - .7, .3, H - .1)); [box(c_, (-.35, -.36, z), (W - .8, .08, .14)) for z in (2.9, 5.9)]
+    [box(m, (W / 2 - 1, -.42, z), (1, .2, .36)) for z in (1.6, 4.4, 7.2)]; [cyl(r_, (W / 2 - 1.3, -.56, z), (W / 2 - 1.3, -.4, z), .13, 8) for z in (1.6, 4.4, 7.2)]; box(m, (0, -.66, H + .9), (W + 3, .4, .3)); [cyl(m, (x, -.95, H + .75), (x, -.6, H + .75), .36, 12) for x in (-2, 1.4)]; [box(m, (x, -.7, H + .1), (.4, .12, 1.4)) for x in (-2, 1.4)]
+    x = W / 2 + 1.6; box(m, (x, -.25, 4.8), (1.5, .5, 2.3)); box(sl, (x, -.53, 5.4), (1.1, .06, .6)); [box(k("Plaster"), (x - .3 + .3 * i, -.54, 4.7 - .28 * j), (.2, .07, .18)) for i in range(3) for j in range(3)]; box(sl, (x + .02, -.54, 3.85), (.9, .07, .16)); cyl(k("Rubber"), (x, -.2, 6), (x, -.2, H + 1.4), .1, 6)
+    sol((0, -.2, H / 2), (W + 1, .8, H)); k.done()
+
+    # ------------------------------------------------------------ транспортный коридор: y = 0 — перед саркофага, проём 28 x 28; спуск на -12, тоннель до затвора на y = 54
+    rng = random.Random(1986); k = K("NppCorridor"); c_, r_, m, sl, pl = k("Concrete"), k("CorrodedMetal"), k("Metal"), k("Slate"), k("Plaster"); D_, X, TR = -12, 13.4, 9; y0, y1, ye = 3, 31, 54
+    zf = lambda y: 0 if y < y0 else D_ if y > y1 else D_ * (y - y0) / (y1 - y0)
+    # боковые площадки, стены траншеи, стены зала
+    for s in (-1, 1):
+        bx(c_, (s * (TR + X) / 2, 13, -.35), (X - TR + .6, 27, 1.3)); box(c_, (s * (TR + .5), 14.5, -6.6), (1, 24, 13)); sol((s * (TR + .5), 14.5, -6.5), (1, 24, 12.6)); box(c_, (s * TR, 14.4, .5), (.8, 22.8, .5))
+        box(c_, (s * X, 13, 14), (.7, 26, 28.4)); [box(c_, (s * (X - .5), y, 14), (1, 1.5, 28)) for y in (1.4, 9.4, 17.4, 25)]; [box(c_, (s * (X - .4), 13, z), (.5, 26, .3)) for z in (8, 16)]
+        fence((s * TR, 4), (s * TR, 25.4), .6)
+        box(r_, (s * (X - 1), 13, 22), (1, 26, 1.2)); box(m, (s * (X - 1), 13, 22.75), (.4, 26, .3))   # подкрановые балки
+        box(c_, (s * 11.2, 40.4, -4.2), (2, 28.6, 17)); sol((s * 10.7, 40.4, -4.2), (1, 28.6, 17)); [box(c_, (s * 9.95, y, -4.4), (.9, 1.3, 16.4)) for y in (28.5, 35, 41.5, 48)]
+    # пол двора, спуск, площадка внизу
+    bx(c_, (0, -5.5, -.5), (27, 17.4, 1.1)); L = math.hypot(y1 - y0, D_); a = math.atan2(D_, y1 - y0); box(c_, (0, (y0 + y1) / 2, D_ / 2 - .45), (2 * TR + .4, L + .4, 1), (a, 0, 0)); [sol((0, y0 + (i + .5) * (y1 - y0) / 28, D_ * (i + .5) / 28 - .55), (2 * TR, 1.06, 1)) for i in range(28)]
+    bx(c_, (0, 42.8, D_ - .5), (20.4, 24, 1)); box(c_, (0, 41, 4.6), (22, 28, 1)); sol((0, 41, 4.6), (22, 28, 1)); [box(r_, (0, y, 3.7), (20, .9, .9)) for y in (30, 35, 41.5, 48, 53)]
+    bx(c_, (0, 26.6, 16.4), (2 * X, 1.2, 24.6)); box(r_, (0, 25.7, 4.5), (21, .7, 1)); bx(c_, (0, 54.8, -4), (21, 1.2, 17))
+    # рельсы, шпалы, упорные скобы
+    for i in range(46):
+        y = -14 + i * 1.5; z = zf(y) + .12
+        if y < 53: box(k("Wood"), (rng.uniform(-.1, .1), y, z), (8.6, .75, .34), (a if y0 < y < y1 else 0, 0, rng.uniform(-.03, .03)))
+    for s in (-1, 1):
+        P = [V(s * 2.9, -14, .5), V(s * 2.9, y0, .5), V(s * 2.9, y1, D_ + .5), V(s * 2.9, 53, D_ + .5)]
+        for p, q in zip(P, P[1:]): e = (q - p).normalized(); up = V(0, -e.z, e.y); [out(r_ if w > .15 else m, [p + V(-w, 0, 0) + up * h, q + V(-w, 0, 0) + up * h, q + V(w, 0, 0) + up * h, p + V(w, 0, 0) + up * h], (0, 0, 1)) for w, h in ((.13, .5),)]; bar(m, p + up * .25, q + up * .25, .34); bar(r_, p, q, .52)
+    # ворота: левая створка распахнута наружу, правая сорвана с верхней петли; над ними глухая зашивка
+    HG = 21
+    box(r_, (0, -.2, HG + .8), (27.6, 1.4, 1.4)); [box(k("Metal"), (-12.3 + i * 2.05, .1, HG + 4.6), (1.96, .3, 6.4 - rng.random() * (2 if i in (7, 8) else .2)), (0, rng.uniform(-.02, .02), 0)) for i in range(13) if i != 8]
+    def leaf2(hinge, R, broken=0):
+        g = lambda x, y, z: V(*hinge) + R @ V(x, y, z); w = 11.6; e = R.to_euler("XYZ"); rot = (e.x, e.y, e.z)
+        for i in range(6): box(m, g(w * (i + .5) / 6, 0, HG / 2), (w / 6 - .05, .3, HG - .4), rot)
+        for x in (.3, w / 2, w - .3): box(r_, g(x, -.25, HG / 2), (.6, .5, HG - .2), rot)
+        for z in (.4, HG * .33, HG * .66, HG - .5): box(r_, g(w / 2, -.25, z), (w, .5, .6), rot)
+        for i in range(12): box(k("Plastic" if i % 2 else "Slate"), g(.5 + i * (w - 1) / 11, -.34, 2), (.95, .12, 1.2), rot)
+    RZ = lambda t: Matrix.Rotation(t, 3, "Z"); leaf2((-13, -1, .1), RZ(-1.95)); q = V(-13, -1, .1) + RZ(-1.95) @ V(5.8, 0, HG / 2); sol(q, (11.6, .7, HG), -1.95)
+    leaf2((13, -1.2, .4), RZ(math.pi + 1.62) @ Matrix.Rotation(-.09, 3, "Y")); sol((13.2, -6.8, HG / 2), (1.6, 11.6, HG))
+    # кран-балка с крюком над спуском
+    box(r_, (0, 15, 23.6), (25, 1.2, 1.5)); box(m, (-3, 15, 23.9), (2.6, 2.4, 1.8)); bar(k("Rubber"), (-3, 14.7, 23), (-3, 14.7, 12.5), .12); bar(k("Rubber"), (-3, 15.3, 23), (-3, 15.3, 12.5), .12); box(k("Plastic"), (-3, 15, 12), (1.1, .9, 1.4)); P = [V(-3 + math.sin(t) * .6, 15, 10.6 + math.cos(t) * .7) for t in [i * .5 for i in range(-1, 10)]]; [bar(m, p, q, .26) for p, q in zip(P, P[1:])]
+    # трубы и кабельные лотки
+    pipe(r_, [(12.2, .5, 11), (12.2, 25.6, 11)], .7); pipe(m, [(12.3, .5, 13), (12.3, 25.6, 13)], .42); pipe(r_, [(9.4, 27.4, 1.6), (9.4, 53.8, 1.6)], .55); pipe(m, [(9.5, 27.4, 2.7), (9.5, 53.8, 2.7)], .3)
+    for x, z, ya, yb in ((-12.6, 12, .5, 25.8), (-9.4, 1.4, 27.4, 54)): box(m, (x, (ya + yb) / 2, z), (.9, yb - ya, .1)); [bar(k("Rubber"), (x - .3 + .2 * i, ya, z + .16), (x - .3 + .2 * i, yb, z + .16), .16) for i in range(4)]
+    # надписи
+    letters(k, "Plaster", "ЭНЕРГОБЛОК № 4", (0, 25.92, 12.4), 2.2, .16, 20); letters(k, "Plaster", "ТРАНСПОРТНЫЙ КОРИДОР", (0, 25.92, 10), 1.1, .12, 18)
+    TS = V(0, 25.9, 18.6); prism(k("Plastic"), [(0 + 3 * math.sin(i * math.tau / 3), 18.4 + 3 * math.cos(i * math.tau / 3)) for i in range(3)], 25.8, 25.98); trefoil(sl, (0, 18.2), 1.4, 25.78)
+    hazard(-9.2, 9.2, 4.1, 25.3, .8)
+    # завалы у стен и в углах, арматура
+    for x, y, R_ in ((-11, 22, 2.6), (11.6, 5, 2.2), (-12, -2, 2.4)): rubble((c_, c_, r_), x, y, R_, 16, .3, 1.8)
+    rubble((c_, r_), -7.6, 50, 2.6, 18, D_, 1.8); rubble((c_, c_), 8, 33, 2, 12, D_, 1.2)
+    for _ in range(14): x = rng.uniform(-12, 12); bar(r_, (x, rng.uniform(0, 1), 28), (x + rng.uniform(-1, 1), rng.uniform(-1, 1), 28 - rng.uniform(1, 4)), .14)
+    # вагонетка с контейнером у стены внизу
+    bx(r_, (6.9, 44, D_ + 1.9), (4.2, 8, .6)); [wheel(m, (6.9 + s * 1.9, 44 + t * 2.8, D_ + .85), (1, 0, 0), .85, .4, r_) for s in (-1, 1) for t in (-1, 1)]; lathe(k("Plastic"), (6.9, 41, D_ + 4), (6.9, 47, D_ + 4), ((0, 1.5), (.04, 1.8), (.96, 1.8), (1, 1.5)), 18); [lathe(m, (6.9, y, D_ + 4), (6.9, y + .3, D_ + 4), ((0, 1.9), (1, 1.9)), 18) for y in (42, 45.7)]; sol((6.9, 44, D_ + 3.6), (3.6, 6.4, 3.6))
+    [bx(k("WoodPlanks"), (x, y, .3 + h / 2), (w, w, h), (0, 0, t)) for x, y, w, h, t in ((11.4, 15, 2.4, 2.2, .2), (11.2, 18.4, 2, 1.8, -.3))]
+    k.done()
+
+if PART in ("hamlet", "arena", "scrap", "farm", "lake", "works", "pool", "hub", "tavern", "stele", "ship", "base", "plant", "gates"):
     with open(os.path.join(OUT, "town_%s_solid.txt" % PART), "w") as fh:
         for n, L_ in SOL.items(): fh.write("\t%s = {\n" % n + "".join("\t\t{ " + ", ".join("%g" % round(v, 2) for v in (s if s[6] else s[:6])) + " },\n" for s in L_) + "\t},\n")
 
 for L in items.values(): L[:] = [o for o in L if o.data.vertices]   # материал взят, но не пригодился
 objs = [o for L in items.values() for o in L]; big = 0
-if PART in ("ship", "base", "plant"):   # центры сеток для CEN в world_kit.luau
+if PART in ("ship", "base", "plant", "gates"):   # центры сеток для CEN в world_kit.luau
     with open(os.path.join(OUT, "town_%s_centers.txt" % PART), "w") as fh:
         for o in sorted(objs, key=lambda o: o.name):
             v = [p.co for p in o.data.vertices]; q = [(min(p[a] for p in v) + max(p[a] for p in v)) / 2 for a in range(3)]; fh.write('\t["%s"]=Vector3.new(%.4f,%.4f,%.4f),\n' % (o.name, q[0], q[2], -q[1]))

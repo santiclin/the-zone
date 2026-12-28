@@ -51,7 +51,6 @@ local Clips = {
 		voice_giver_wolf_1_a = "110994542669934",
 		voice_giver_wolf_1_b = "107680970240461",
 		voice_giver_wolf_1_d = "78649679031853",
-		voice_giver_wolf_new_1_1 = "94659025053076",
 		voice_giver_wolf_quest_1 = "139726578177481",
 		voice_giver_wolf_quest_2_a = "113877550313380",
 		voice_giver_wolf_quest_2_b = "107452052210861",

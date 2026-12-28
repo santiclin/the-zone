@@ -10,7 +10,7 @@ local D = { door(-582, -404, "z", "steel"), door(-582, -416, "z", "frame"), door
 for _, d in D do doorway(g, d, Y) end
 -- тамбур
 local e = room(g, Y, D, -594, -404, -570, -382, 11, "concrete", { name = "Entry" })
-furn(g, "Desk", CF(-574.6, Y, -392) * yaw(-90)); furn(g, "Papers", CF(-574.6, Y + 3, -391) * yaw(-70), { solid = false }); put(g, "Chair", CF(-577.4, Y, -392) * yaw(84)); furn(g, "Locker", CF(-592, Y, -386) * yaw(90)); furn(g, "Locker", CF(-592, Y, -388.8) * yaw(90)); put(g, "Fusebox", CF(-593.1, Y + 1.8, -398) * yaw(90))
+furn(g, "Desk", CF(-574.6, Y, -399) * yaw(-90)); furn(g, "Papers", CF(-574.6, Y + 3, -398) * yaw(-70), { solid = false }); put(g, "Chair", CF(-577.4, Y, -399) * yaw(84)); furn(g, "Locker", CF(-592, Y, -386) * yaw(90)); furn(g, "Locker", CF(-592, Y, -388.8) * yaw(90)); put(g, "Fusebox", CF(-593.1, Y + 1.8, -398) * yaw(90))
 plate(g, "АРХИВ", CF(-582, Y + 9.6, -403.1), 5, 1.1, C(64, 74, 62), C(220, 212, 180)); plate(g, "ОГОНЬ НЕ ЗАЖИГАТЬ", CF(-589, Y + 5.6, -403.1), 4.4, 0.8, C(150, 40, 32), C(226, 216, 190))
 bulb(g, -582, Y + 11, -392, 2.4, WARM, 1.6, 26); litter(g, e, rng, { paper = 2, rubble = 1 })
 local k = room(g, Y, D, -588, -416, -576, -404, 10, "concrete", { name = "Lock" })

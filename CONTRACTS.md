@@ -202,6 +202,7 @@ Macro region trigger volume for HUD location banners, minimap region detection, 
   - `DangerTier: number` (`0..5`)
   - `AmbientProfile: string` (`"village" | "industrial" | "swamp" | "forest" | "urban" | "underground" | "wasteland"`)
   - `FogDensityBias: number`
+- Необязательный `Extra: boolean`: добавочный объём региона (у ЧАЭС их два). Место называется так же, но цель `Reach` метку на него не ставит.
 
 ### 2.12 `Zone_Campfire`
 Warm rest hubs in drifter camps.
@@ -259,6 +260,8 @@ Non-trading quest-giver NPCs (`giver_medic` "Фельдшер Док", `giver_to
 ### 2.19 `Zone_FinalePoint`
 Места финала (`scripts/studio/finale.luau`). `Role: string`, `Order: number`.
 - `Portal`, `Start`, `Final`, `Hall` — `Part`, перёд смотрит туда, куда из портала выходят. `Portal` ведут по кругу в порядке `Order`.
+- `Rally` — место участка боя, `Order` равен номеру участка в `Config.Finale.Phases` (их семь). Сюда ведёт метка, здесь же игрок приходит в себя.
+- Порталы и участки ставит `npp_grounds.luau` (`_G.NppStage = 4`): 36 порталов на земле и на крышах. `Position.Y` портала — пол плюс 5.5.
 - `Capsule` — `Model` с детьми `Whole` и `Broken`.
 - Сервер ставит `Open: boolean` и `Pulse` (время сервера) порталам, `Broken: boolean` и `Struck` (время сервера) капсулам. Вид и звук делает клиент.
 
@@ -547,6 +550,8 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 - Высоту `HumanoidRootPart`/`HipHeight` сервер **не** меняет: визуальную позу делает клиент анимацией.
 
 ### 5.12 Журнал изменений серверного контракта
+
+- **v8, большой бой за ЧАЭС (2026-12-28)**: `ProfileVersion = 8`. Remotes не менялись. `finale_battle` теперь 80 (сумма `Config.Finale.Phases`), прогресс прежних сохранений умножается на 4: законченный бой остаётся законченным. Роль `Rally` у `Zone_FinalePoint`, атрибут `Extra` у `Zone_RegionVolume`. `Finale.phase(phases, fallen)`; у `Finale.gate` необязательный `reach`. Подменяемая функция `EnvironmentService.hushed(s)`: в бою финала зоны радиации молчат, аномалии фонят как всегда. Пока `RespawnService.staged(s)` не `nil`, погибший не теряет рюкзак и деньги. Команда разработчика `/finale n`.
 
 - **Голоса разговоров (2026-12-28)**: `Overheard` прежний, `seconds` не короче записи из `Client/PasserLines.luau` (разделы `talk_a`, `talk_b`). Разговор записан либо целиком, либо никак: это проверяет `tests/life.spec.luau`.
 

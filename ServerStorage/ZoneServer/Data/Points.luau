@@ -82,6 +82,7 @@ local troops: { [string]: string } = {
 	Scavengers = "bandit_raider",
 	Garrison = "military_patrol",
 	Bulwark = "veteran_drifter",
+	Freedom = "veteran_drifter",
 	Choir = "military_patrol",
 }
 

@@ -20,6 +20,7 @@ local Throwing = require(ServerStorage.ZoneServer.Core.Throwing)
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
 local Markers = require(Lib.Markers)
+local Signal = require(Lib.Signal)
 local WorldBridge = require(Lib.WorldBridge)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -29,6 +30,8 @@ local EnvironmentService = require(script.Parent.EnvironmentService)
 type Session = PlayerService.Session
 
 local AnomalyService = {}
+
+AnomalyService.ArtifactTaken = Signal.new() :: Signal.Signal<Session, string>
 
 type Anomaly = {
 	inst: Instance,
@@ -137,6 +140,7 @@ local function createPickup(itemId: string, position: Vector3, onTaken: () -> ()
 			)
 			holder:Destroy()
 			onTaken()
+			AnomalyService.ArtifactTaken:Fire(s, itemId)
 		end)
 	end
 	return holder
@@ -187,6 +191,37 @@ local function spawnAtAnomaly(a: Anomaly, multiplier: number)
 		a.artifact = nil
 		a.nextArtifactRoll = os.clock() + 600
 	end)
+end
+
+-- Всплеск: самая близкая к точке at аномалия рождает count редких артефактов. Возвращает её середину и сами находки.
+function AnomalyService.surge(at: Vector3, count: number): (Vector3?, { Instance })
+	local best: Anomaly? = nil
+	local bestDist = math.huge
+	for inst, a in anomalies do
+		local center = Markers.position(inst)
+		if center and a.quietAfter == nil and a.artifactChance > 0 and center.Y > -30 then
+			local d = ((center - at) * Vector3.new(1, 0, 1)).Magnitude
+			if d < bestDist then
+				best, bestDist = a, d
+			end
+		end
+	end
+	local center = if best then Markers.position(best.inst) else nil
+	if best == nil or center == nil then
+		return nil, {}
+	end
+	local out: { Instance } = {}
+	local turn = rand() * math.pi * 2
+	for i = 1, count do
+		local itemId = Anomalies.rollArtifact(best.def, best.tier + 1, rand)
+		if itemId then
+			local angle = turn + i * math.pi * 2 / count
+			local r = best.radius * (0.35 + 0.4 * rand())
+			local pos = Markers.floor(center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r), { folder })
+			table.insert(out, createPickup(itemId, pos + Vector3.new(0, HOVER, 0), function() end))
+		end
+	end
+	return center, out
 end
 
 -- Повторно разыграть артефакты (после выброса).

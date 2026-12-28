@@ -440,13 +440,24 @@ local function command(player: Player, text: string)
 		game:GetService("Lighting").ClockTime = (tonumber(args[2]) or 12) % 24
 	elseif cmd == "/hunt" then
 		require(Services.WorldEventService).nightHunt(s)
-	elseif cmd == "/pack" then
-		require(Services.WorldEventService).mutantPack()
-	elseif cmd == "/drop" then
-		local root = s.root
-		require(Services.WorldEventService).supplyDrop(
-			if root then root.Position + root.CFrame.LookVector * 20 else nil
+	elseif cmd == "/event" then
+		local ok = require(Services.EventService).force(args[2] or "", s)
+		PlayerService.notify(
+			player,
+			if ok then "Info" else "Warning",
+			if ok then "Событие началось" else "Не вышло",
+			3
 		)
+	elseif cmd == "/war" then
+		local ok = require(Services.ALifeService).offensive()
+		PlayerService.notify(
+			player,
+			if ok then "Info" else "Warning",
+			if ok then "Наступление" else "Некому наступать",
+			3
+		)
+	elseif cmd == "/rating" then
+		require(Services.RatingService).add(s, tonumber(args[2]) or 100)
 	elseif cmd == "/kill" then
 		require(Services.VitalsService).kill(s, "Bleeding", "отладка")
 	elseif cmd == "/rep" then
@@ -573,7 +584,7 @@ local function command(player: Player, text: string)
 		PlayerService.notify(
 			player,
 			"Info",
-			"/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /pack, /drop, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id, /crowd n, /npc id n, /cull id, /load",
+			"/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /event id, /war, /rating n, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /take id, /crowd n, /npc id n, /cull id, /load",
 			10
 		)
 	end

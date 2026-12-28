@@ -11,6 +11,7 @@ export type RegionDef = {
 	tier: number, -- 0..5
 	links: { string },
 	safe: boolean?, -- сюда не заходят мутанты и враждебные отряды
+	keeper: string?, -- чей это лагерь: враги хозяина обходят его стороной
 	via: { [string]: { { number } } }?, -- точки (x, z) по пути к соседу, если прямая упирается в насыпь
 }
 
@@ -92,7 +93,7 @@ add({
 	y = 16,
 	z = -640,
 	tier = 2,
-	links = { "residential_district", "crossroads_hub", "dark_valley" },
+	links = { "residential_district", "crossroads_hub", "dark_valley", "freedom_camp" },
 })
 add({
 	id = "military_base",
@@ -155,7 +156,17 @@ add({
 	y = 16,
 	z = -634,
 	tier = 3,
-	links = { "abandoned_factory" },
+	links = { "abandoned_factory", "freedom_camp" },
+})
+add({
+	id = "freedom_camp",
+	name = "Лагерь «Свободы»",
+	x = 520,
+	y = 20,
+	z = -536,
+	tier = 1,
+	keeper = "Freedom",
+	links = { "abandoned_factory", "dark_valley" },
 })
 add({ id = "zaton", name = "Затон", x = 316, y = 11, z = -1370, tier = 3, links = { "residential_district" } })
 add({
@@ -193,6 +204,7 @@ add({
 	z = -640,
 	tier = 1,
 	safe = true,
+	keeper = "Bulwark",
 	links = { "industrial_corridor", "abandoned_factory" },
 })
 -- Подземные регионы намеренно отсутствуют: туда ведёт только портал, пешком отряды не проходят.

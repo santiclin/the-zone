@@ -9,6 +9,7 @@ export type SquadDef = {
 	home: string,
 	maxTier: number, -- дальше этого уровня опасности отряд сам не идёт
 	nocturnal: boolean?, -- активен ночью, днём отлёживается
+	calling: string?, -- чем занят чаще всего: "Hunt" бьёт мутантов, "Search" ищет артефакты
 }
 
 -- Бродяги начинают в лагере: со станции они сами расстреливали блокпост у моста, и игроку ничего не оставалось.
@@ -28,6 +29,78 @@ local defs: { SquadDef } = {
 		size = 3,
 		home = "drifters_camp",
 		maxTier = 4,
+	},
+	-- охотники и одиночки: известные люди Зоны, их имена в Data/Legends
+	{
+		id = "hunters_a",
+		archetype = "veteran_drifter",
+		faction = "Drifters",
+		size = 2,
+		home = "drifters_camp",
+		maxTier = 4,
+		calling = "Hunt",
+	},
+	{
+		id = "loner_a",
+		archetype = "veteran_drifter",
+		faction = "Drifters",
+		size = 1,
+		home = "crossroads_hub",
+		maxTier = 5,
+		calling = "Search",
+	},
+	{
+		id = "loner_b",
+		archetype = "veteran_drifter",
+		faction = "Drifters",
+		size = 1,
+		home = "zaton",
+		maxTier = 4,
+		calling = "Search",
+	},
+	{
+		id = "loner_c",
+		archetype = "veteran_drifter",
+		faction = "Drifters",
+		size = 1,
+		home = "drifters_camp",
+		maxTier = 3,
+		calling = "Search",
+	},
+	{
+		id = "freedom_a",
+		archetype = "veteran_drifter",
+		faction = "Freedom",
+		size = 3,
+		home = "freedom_camp",
+		maxTier = 4,
+	},
+	{
+		id = "freedom_b",
+		archetype = "veteran_drifter",
+		faction = "Freedom",
+		size = 2,
+		home = "freedom_camp",
+		maxTier = 3,
+		calling = "Search",
+	},
+	{
+		id = "bulwark_b",
+		archetype = "veteran_drifter",
+		faction = "Bulwark",
+		size = 3,
+		home = "crossroads_hub",
+		maxTier = 3,
+		calling = "Hunt",
+	},
+	{
+		id = "researchers_a",
+		archetype = "veteran_drifter",
+		faction = "Researchers",
+		size = 2,
+		home = "yantar",
+		maxTier = 3,
+		calling = "Search",
 	},
 	{
 		id = "scavengers_a",

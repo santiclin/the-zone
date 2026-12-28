@@ -25,6 +25,7 @@ local Deeds = require(ServerStorage.ZoneServer.Data.Deeds)
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
 local Metrics = require(Lib.Metrics)
+local Signal = require(Lib.Signal)
 local Markers = require(Lib.Markers)
 local PlayerService = require(script.Parent.PlayerService)
 local Arena = require(ServerStorage.ZoneServer.Data.Arena)
@@ -37,6 +38,8 @@ type Session = PlayerService.Session
 type QuestDef = Types.QuestDef
 
 local QuestService = {}
+
+QuestService.Finished = Signal.new() :: Signal.Signal<Session, QuestDef> -- задание сдано
 
 local FIRST_QUESTS = { "story_01_first_steps", "story_02_depot", "story_03_first_artifact" }
 
@@ -601,6 +604,7 @@ local function turnIn(player: Player, questId: any)
 	end
 
 	QuestLogic.finish(s.profile.quests, def)
+	QuestService.Finished:Fire(s, def)
 	report(s, def.id)
 	FactionService.deed(s, Deeds[def.id] or 0)
 	if rewards.money and rewards.money > 0 then

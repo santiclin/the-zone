@@ -206,6 +206,10 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 		local ground: Vector3
 		if opts.kind == "Supply" then
 			ground = Markers.ground(at, { folder })
+			-- под местом сброса дом или столб: до крыши игрок не доберётся
+			if ground.Y > at.Y + 8 then
+				ground = Markers.below(at, { folder }) or at
+			end
 		else
 			local exclude: { any } = { folder, Workspace:FindFirstChild("ZoneNpcs") }
 			for _, s in PlayerService.all() do

@@ -1,5 +1,5 @@
 --!strict
--- Выбросы и динамические события (стая мутантов, сброс припасов).
+-- Выбросы и ночная охота. Остальные события ведёт EventService.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -9,20 +9,19 @@ local Lighting = game:GetService("Lighting")
 local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Config = require(Shared.Config)
-local Tags = require(Shared.Tags)
 
 local Night = require(ServerStorage.ZoneServer.Core.Night)
+local Rating = require(ServerStorage.ZoneServer.Core.Rating)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
-local Markers = require(Lib.Markers)
 local WorldBridge = require(Lib.WorldBridge)
 local PlayerService = require(script.Parent.PlayerService)
 local VitalsService = require(script.Parent.VitalsService)
 local AnomalyService = require(script.Parent.AnomalyService)
 local AIService = require(script.Parent.AIService)
-local LootService = require(script.Parent.LootService)
 local QuestService = require(script.Parent.QuestService)
+local RatingService = require(script.Parent.RatingService)
 
 type Session = PlayerService.Session
 
@@ -162,6 +161,7 @@ local function runEmission()
 		local s = PlayerService.alive(player)
 		if s then
 			QuestService.recordEvent(s, "EmissionSurvived")
+			RatingService.add(s, Rating.Emission)
 			PlayerService.notify(
 				player,
 				"Success",
@@ -176,40 +176,7 @@ local function runEmission()
 	task.wait(E.AftermathDuration)
 end
 
--- ============================================================ динамические события
-
-local function eventPoint(): Vector3?
-	local candidates = Markers.all(Tags.EventPoint)
-	if #candidates == 0 then
-		candidates = Markers.all(Tags.MutantSpawn)
-	end
-	if #candidates > 0 then
-		return Markers.position(candidates[rng:NextInteger(1, #candidates)])
-	end
-	-- рядом со случайным игроком
-	local list = {}
-	for _, s in PlayerService.all() do
-		if s.loaded and not s.dead and s.root then
-			table.insert(list, s)
-		end
-	end
-	if #list == 0 then
-		return nil
-	end
-	local s = list[rng:NextInteger(1, #list)]
-	local root = s.root :: BasePart
-	local angle = rng:NextNumber() * math.pi * 2
-	return root.Position + Vector3.new(math.cos(angle) * 90, 0, math.sin(angle) * 90)
-end
-
-local function broadcast(snapshot: Types.WorldEventSnapshot, kind: Types.NotifyKind, text: string)
-	Net.sendAll("WorldEvent", snapshot)
-	for _, s in PlayerService.all() do
-		if s.loaded then
-			PlayerService.notify(s.player, kind, text, 6)
-		end
-	end
-end
+-- ============================================================ ночная охота
 
 local PACK: { [string]: boolean } = { mut_howler = true, mut_gnawer = true }
 
@@ -223,31 +190,6 @@ local function trackable(s: Session): boolean
 		and not s.inShelter
 		and not s.inSafeZone
 end
-
--- Живущая поблизости стая сама идёт к игроку. false — рядом никого не осталось.
-function WorldEventService.mutantPack(): boolean
-	for _, s in PlayerService.all() do
-		if not trackable(s) then
-			continue
-		end
-		local target = (s.root :: BasePart).Position
-		local pack = AIService.hunt(PACK, target, 60, N.HuntFar, 5, Config.Events.MutantPackLifetime)
-		if #pack > 0 then
-			broadcast({
-				kind = "MutantPack",
-				phase = "Active",
-				startedAt = now(),
-				endsAt = now() + Config.Events.MutantPackLifetime,
-				position = pack[1].root.Position,
-				message = "Где-то рядом воет стая",
-			}, "Warning", "Где-то рядом воет стая…")
-			return true
-		end
-	end
-	return false
-end
-
--- ============================================================ ночная охота
 
 local outside: { [Player]: number } = {} -- сколько секунд игрок бродит в темноте
 
@@ -281,31 +223,6 @@ local function prowl(dt: number)
 		end
 		outside[s.player] = t
 	end
-end
-
-function WorldEventService.supplyDrop(position: Vector3?)
-	local pos = position or eventPoint()
-	if pos == nil then
-		return
-	end
-	local drops, money = LootService.roll("supply_drop")
-	LootService.createStash(pos, drops, money, {
-		kind = "Supply",
-		label = "Сброшенный контейнер",
-		lifetime = Config.Events.SupplyDropLifetime,
-	})
-	broadcast(
-		{
-			kind = "SupplyDrop",
-			phase = "Active",
-			startedAt = now(),
-			endsAt = now() + Config.Events.SupplyDropLifetime,
-			position = pos,
-			message = "Перехвачен сигнал: сброшен контейнер с припасами",
-		},
-		"Info",
-		"Перехвачен сигнал: сброшен контейнер с припасами. Координаты в КПК"
-	)
 end
 
 function WorldEventService.init()
@@ -342,22 +259,6 @@ function WorldEventService.start()
 				local ok, err = (pcall :: any)(prowl, 5)
 				if not ok then
 					warn("[Zone] night hunt error: " .. tostring(err))
-				end
-			end
-		end)
-		task.spawn(function()
-			while true do
-				task.wait(rng:NextNumber(Config.Events.IntervalMin, Config.Events.IntervalMax))
-				if emission.phase == "Calm" then
-					local ok, err = (pcall :: any)(function()
-						if rng:NextNumber() < 0.5 and WorldEventService.mutantPack() then
-							return
-						end
-						WorldEventService.supplyDrop()
-					end)
-					if not ok then
-						warn("[Zone] world event error: " .. tostring(err))
-					end
 				end
 			end
 		end)

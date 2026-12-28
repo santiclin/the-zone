@@ -520,6 +520,8 @@ function PlayerService.fullSync(s: Session): Types.FullSync
 		reputation = PlayerService.buildSnapshot(s, "Reputation"),
 		worldEvent = PlayerService.buildSnapshot(s, "WorldEvent"),
 		war = PlayerService.buildSnapshot(s, "War"),
+		ladder = PlayerService.buildSnapshot(s, "Ladder"),
+		zone = PlayerService.buildSnapshot(s, "Zone"),
 		prefs = Prefs.sanitize(s.profile.prefs),
 		serverTime = Workspace:GetServerTimeNow(),
 		contractVersion = Config.ContractVersion,

@@ -210,7 +210,7 @@ return function(H)
 				local sq = world.squads[id]
 				sq.region, sq.timer, sq.online = "railway_station", 1e9, online == true
 			end
-			for _ = 1, 1500 do
+			for _ = 1, 9000 do -- проигравший отходит (Breather), поэтому бой растягивается
 				for _, e in ALife.step(world, 1, DAY) do
 					table.insert(events, e)
 				end

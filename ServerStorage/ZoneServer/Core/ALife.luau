@@ -17,8 +17,13 @@ type SquadDef = Squads.SquadDef
 
 export type SquadState = "Rest" | "Patrol" | "Travel" | "Shelter" | "Dead"
 
+-- Зачем отряд идёт: просто обход, охота, поиск артефактов, торговля, домой или на войну.
+export type Goal = "Wander" | "Hunt" | "Search" | "Trade" | "Home" | "War"
+
 export type Squad = {
 	def: SquadDef,
+	goal: Goal,
+	order: string?, -- регион, куда группировка послала отряд (наступление)
 	size: number,
 	region: string,
 	to: string?,
@@ -29,6 +34,7 @@ export type Squad = {
 	engaged: boolean, -- online-отряд ведёт бой: маршрут стоит
 	supplies: number, -- 0..1, еда и патроны
 	finds: number, -- находки на продажу
+	lull: number, -- столько секунд после стычки отряд отходит и в новую не ввязывается
 }
 
 export type Event = {
@@ -39,6 +45,7 @@ export type Event = {
 	enemy: string?, -- фракция противника
 	finds: number?, -- Traded: сколько находок продано
 	partner: string?, -- Shared: отряд, который поделился
+	by: string?, -- Skirmish и Wiped: отряд, который победил
 }
 
 export type Conditions = {
@@ -83,6 +90,8 @@ end
 local function freshSquad(def: SquadDef, rng: () -> number): Squad
 	return {
 		def = def,
+		goal = "Wander",
+		order = nil,
 		size = def.size,
 		region = def.home,
 		to = nil,
@@ -93,6 +102,7 @@ local function freshSquad(def: SquadDef, rng: () -> number): Squad
 		engaged = false,
 		supplies = 1,
 		finds = 0,
+		lull = 0,
 	}
 end
 
@@ -121,6 +131,9 @@ function ALife.canEnter(world: World, sq: Squad, regionId: string): boolean
 		return false
 	end
 	if r.safe and Factions.relation(sq.def.faction, "Drifters") < 0 then
+		return false
+	end
+	if r.keeper and Factions.relation(sq.def.faction, r.keeper) < 0 then
 		return false
 	end
 	return true
@@ -168,18 +181,97 @@ function ALife.fit(sq: Squad): boolean
 	return not isMutant(sq) and sq.size * 3 >= sq.def.size * 2 and sq.supplies >= C.LowSupplies
 end
 
+-- Открыта ли отряду дорога из одного региона в соседний.
+local function passable(world: World, sq: Squad, from: string, to: string, gate: string?): boolean
+	return ALife.canEnter(world, sq, to)
+		and not (
+			gate ~= nil
+			and Factions.relation(sq.def.faction, gate) < 0
+			and Regions.throughGate(world.graph[from], world.graph[to])
+		)
+end
+
+-- Первый переход кратчайшей дороги к региону to и сколько всего переходов. nil: туда не пройти.
+function ALife.route(world: World, sq: Squad, to: string, gate: string?): (string?, number)
+	if world.graph[sq.region] == nil or sq.region == to then
+		return nil, 0
+	end
+	local first: { [string]: string } = {}
+	local queue: { { id: string, steps: number } } = { { id = sq.region, steps = 0 } }
+	local seen: { [string]: boolean } = { [sq.region] = true }
+	local head = 1
+	while head <= #queue do
+		local here = queue[head]
+		head += 1
+		for _, id in world.graph[here.id].links do
+			if seen[id] or world.graph[id] == nil or not passable(world, sq, here.id, id, gate) then
+				continue
+			end
+			seen[id] = true
+			first[id] = first[here.id] or id
+			if id == to then
+				return first[id], here.steps + 1
+			end
+			table.insert(queue, { id = id, steps = here.steps + 1 })
+		end
+	end
+	return nil, 0
+end
+
+local function filter(list: { string }, fits: (string) -> boolean): { string }
+	local out: { string } = {}
+	for _, id in list do
+		if fits(id) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+-- В регионе есть звери, на которых отряд может пойти.
+local function prey(world: World, regionId: string): boolean
+	for _, id in world.order do
+		local other = world.squads[id]
+		if isMutant(other) and other.size > 0 and other.region == regionId and other.to == nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- Чем заняться, когда нет ни приказа, ни нужды.
+local function errand(world: World, sq: Squad): Goal
+	if isMutant(sq) then
+		return "Wander"
+	end
+	local calling, roll = sq.def.calling, world.rng()
+	if calling and roll < C.CallingChance then
+		return calling :: Goal
+	elseif roll < C.CallingChance + (1 - C.CallingChance) / 3 then
+		return "Hunt"
+	elseif roll < C.CallingChance + (1 - C.CallingChance) * 2 / 3 then
+		return "Search"
+	end
+	return "Wander"
+end
+
 -- Куда отряд пойдёт: с пустыми рюкзаками — к торговцу или домой, если они по соседству.
 local function choose(world: World, sq: Squad, gate: string?): string?
-	local options = ALife.destinations(world, sq)
-	if gate and Factions.relation(sq.def.faction, gate) < 0 then
-		local open: { string } = {}
-		for _, id in options do
-			if not Regions.throughGate(world.graph[sq.region], world.graph[id]) then
-				table.insert(open, id)
-			end
+	local options = filter(ALife.destinations(world, sq), function(id)
+		return passable(world, sq, sq.region, id, gate)
+	end)
+	if sq.order then
+		if sq.region == sq.order then
+			return nil -- пришли: стоят, пока приказ не снят
 		end
-		options = open
+		local step = ALife.route(world, sq, sq.order, gate)
+		if step then
+			sq.goal = "War"
+			return step
+		end
+		sq.order = nil
 	end
+	sq.goal = "Wander"
 	if not isMutant(sq) and sq.supplies < C.LowSupplies then
 		local refill: { string } = {}
 		for _, id in options do
@@ -189,6 +281,7 @@ local function choose(world: World, sq: Squad, gate: string?): string?
 		end
 		if #refill > 0 then
 			options = refill
+			sq.goal = if table.find(refill, sq.def.home) then "Home" else "Trade"
 		end
 	end
 	if #options == 0 then
@@ -204,6 +297,31 @@ local function choose(world: World, sq: Squad, gate: string?): string?
 		end
 		if #targets > 0 then
 			options = targets
+			sq.goal = "War"
+		end
+	end
+	if sq.goal ~= "War" then
+		local goal: Goal = errand(world, sq)
+		sq.goal = goal
+		if goal == "Hunt" then
+			local lairs = filter(options, function(id)
+				return prey(world, id)
+			end)
+			if #lairs > 0 and ALife.fit(sq) then
+				options = lairs
+			else
+				sq.goal = "Wander"
+			end
+		elseif goal == "Search" then
+			-- артефакты там, где опаснее
+			local wild = filter(options, function(id)
+				return world.graph[id].tier >= C.SearchTier
+			end)
+			if #wild > 0 then
+				options = wild
+			else
+				sq.goal = "Wander"
+			end
 		end
 	end
 	return options[math.min(#options, 1 + math.floor(world.rng() * #options))]
@@ -238,7 +356,8 @@ local function provision(world: World, sq: Squad, dt: number, events: { Event })
 			sq.size += 1
 		end
 	end
-	if sq.state == "Patrol" and sq.finds < C.MaxFinds and world.rng() < 1 - math.exp(-dt / C.FindTime) then
+	local pace = if sq.goal == "Search" then C.SearchPace else 1
+	if sq.state == "Patrol" and sq.finds < C.MaxFinds and world.rng() < 1 - math.exp(-dt * pace / C.FindTime) then
 		sq.finds += 1
 	end
 end
@@ -288,6 +407,9 @@ local function stay(world: World, sq: Squad, cond: Conditions)
 		sq.state = if ALife.isRestTime(sq, cond.hour) then "Rest" else "Patrol"
 	end
 	sq.timer = C.StayMin + world.rng() * (C.StayMax - C.StayMin)
+	if sq.order and sq.region ~= sq.order then
+		sq.timer = Config.War.OffensiveHalt -- идут в бой: по дороге не рассиживаются
+	end
 	sq.to = nil
 	sq.progress = 0
 end
@@ -367,6 +489,10 @@ local function advance(world: World, sq: Squad, dt: number, cond: Conditions, ev
 	if sq.timer > 0 or resting then
 		return
 	end
+	if sq.order == sq.region then
+		sq.timer = 1 -- ждут, чем кончится наступление
+		return
+	end
 	-- осаду не бросают, пока есть кем воевать
 	local goal = if ALife.fit(sq) and ALife.contests(world, sq, sq.region) then nil else choose(world, sq, cond.gate)
 	if goal == nil then
@@ -401,6 +527,8 @@ function ALife.lose(sq: Squad, count: number): boolean
 		sq.to = nil
 		sq.progress = 0
 		sq.engaged = false
+		sq.order = nil
+		sq.goal = "Wander"
 		return true
 	end
 	return false
@@ -429,7 +557,7 @@ local function skirmishes(world: World, dt: number, events: { Event })
 			if a.online or b.online or a.size <= 0 or b.size <= 0 then
 				continue
 			end
-			if a.state == "Shelter" or b.state == "Shelter" then
+			if a.state == "Shelter" or b.state == "Shelter" or a.lull > 0 or b.lull > 0 then
 				continue
 			end
 			if Factions.relation(a.def.faction, b.def.faction) >= 0 or not meet(world, a, b) then
@@ -443,6 +571,11 @@ local function skirmishes(world: World, dt: number, events: { Event })
 			if world.rng() < pa / (pa + pb) then
 				loser, winner = b, a
 			end
+			-- проигравший отходит, а последний из людей часто успевает уйти живым
+			loser.lull = C.Breather
+			if loser.size == 1 and not isMutant(loser) and world.rng() < C.EscapeChance then
+				continue
+			end
 			local wiped = ALife.lose(loser, 1)
 			table.insert(events, {
 				kind = if wiped then "Wiped" else "Skirmish",
@@ -450,6 +583,7 @@ local function skirmishes(world: World, dt: number, events: { Event })
 				faction = loser.def.faction,
 				region = loser.region,
 				enemy = winner.def.faction,
+				by = winner.def.id,
 			})
 		end
 	end
@@ -492,6 +626,7 @@ function ALife.step(world: World, dt: number, cond: Conditions): { Event }
 	local events: { Event } = {}
 	for _, id in world.order do
 		local sq = world.squads[id]
+		sq.lull = math.max(0, sq.lull - dt)
 		advance(world, sq, dt, cond, events)
 		if sq.size > 0 then
 			provision(world, sq, dt, events)
@@ -541,6 +676,7 @@ function ALife.save(world: World): Saved
 			timer = sq.timer,
 			supplies = sq.supplies,
 			finds = sq.finds,
+			goal = sq.goal,
 		}
 	end
 	return out
@@ -552,6 +688,9 @@ local function num(v: any, min: number, max: number, default: number): number
 	end
 	return math.clamp(v, min, max)
 end
+
+local GOALS: { [string]: boolean } =
+	{ Wander = true, Hunt = true, Search = true, Trade = true, Home = true, War = true }
 
 -- Очистка сырых данных из DataStore без привязки к карте.
 function ALife.sanitize(raw: any): Saved?
@@ -570,6 +709,7 @@ function ALife.sanitize(raw: any): Saved?
 				timer = num(r.timer, 0, math.max(C.NewcomersAfter, C.StayMax), 0),
 				supplies = num(r.supplies, 0, 1, 1),
 				finds = math.floor(num(r.finds, 0, C.MaxFinds, 0)),
+				goal = if type(r.goal) == "string" and GOALS[r.goal] then r.goal else nil,
 			}
 		end
 	end
@@ -600,6 +740,8 @@ function ALife.restore(world: World, saved: Saved?): Saved
 		sq.timer = r.timer
 		sq.supplies = r.supplies or 1
 		sq.finds = r.finds or 0
+		sq.goal = (r.goal or "Wander") :: Goal
+		sq.order = nil
 		sq.to = nil
 		sq.progress = 0
 		sq.engaged = false

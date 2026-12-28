@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage.Zone.Shared
 local Tags = require(Shared.Tags)
 local Config = require(Shared.Config)
 local Factions = require(Shared.Factions)
+local Ranks = require(Shared.Ranks)
 
 local Combat = require(ServerStorage.ZoneServer.Core.Combat)
 local QuestLogic = require(ServerStorage.ZoneServer.Core.QuestLogic)
@@ -22,6 +23,8 @@ local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 local Route = require(ServerStorage.ZoneServer.Core.Route)
 local Night = require(ServerStorage.ZoneServer.Core.Night)
 local Alarm = require(ServerStorage.ZoneServer.Core.Alarm)
+local People = require(ServerStorage.ZoneServer.Core.People)
+local Rating = require(ServerStorage.ZoneServer.Core.Rating)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 local NpcNames = require(ServerStorage.ZoneServer.Data.NpcNames)
 
@@ -79,6 +82,7 @@ export type SpawnOptions = {
 	onRemoved: ((npc: any, died: boolean) -> ())?,
 	bout: Player?, -- бой на арене: противник один этот игрок
 	name: string?, -- имя вместо случайного
+	score: number?, -- счёт в рейтинге; без него ранг даёт архетип
 }
 
 export type Wound = { position: Vector3, direction: Vector3, headshot: boolean }
@@ -175,6 +179,9 @@ export type Npc = {
 	alive: boolean,
 	stealthParts: { BasePart },
 	bout: Player?, -- боец арены: ни с кем другим не дерётся, добычи с него нет
+	slayer: Player?, -- игрок, которому засчитана его смерть
+	slayerName: string?, -- кто его добил, если это был не игрок
+	chat: { at: Vector3, till: number }?, -- разговаривает с соседом: стоит и смотрит на него
 }
 
 local AIService = {}
@@ -435,6 +442,10 @@ end
 
 -- Имена живых и ещё лежащих на карте людей. Модель удалена — имя снова свободно.
 local usedNames: { [string]: Model } = {}
+-- Имена людей из отрядов: случайному бойцу такое не достанется. Ставит ALifeService.
+AIService.known = (function()
+	return false
+end) :: (name: string) -> boolean
 
 local function nameFor(a: Archetype, faction: string, model: Model): string
 	if a.kind ~= "Human" or a.mindless then
@@ -445,7 +456,12 @@ local function nameFor(a: Archetype, faction: string, model: Model): string
 			usedNames[name] = nil
 		end
 	end
-	local name = NpcNames.pick(faction, usedNames, function(n)
+	local taken: { [string]: any } = setmetatable({}, {
+		__index = function(_: any, name: string)
+			return usedNames[name] or AIService.known(name)
+		end,
+	}) :: any
+	local name = NpcNames.pick(faction, taken, function(n)
 		return rng:NextInteger(1, n)
 	end)
 	if name == nil then
@@ -514,6 +530,9 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		"DisplayName",
 		name .. (if factionDef and a.kind == "Human" and not a.mindless then " (" .. factionDef.name .. ")" else "")
 	)
+	if a.kind == "Human" and not a.mindless and People.ranked(faction) then
+		model:SetAttribute("Rank", Ranks.of(o.score or Rating.standing(a.id)).low)
+	end
 	model:SetAttribute("ZoneHealth", a.health)
 	model:SetAttribute("ZoneMaxHealth", a.health)
 	model:SetAttribute("ZoneState", "Idle")
@@ -696,6 +715,12 @@ function AIService.despawn(npc: Npc)
 	end
 end
 
+-- «Лёха Черпак, опытный». У солдат, Хора и зверей рангов нет.
+function AIService.title(npc: Npc): string
+	local rank = npc.model:GetAttribute("Rank")
+	return if type(rank) == "string" then npc.name .. ", " .. rank else npc.name
+end
+
 -- ============================================================ урон и смерть
 
 local function die(npc: Npc, killer: Player?)
@@ -740,7 +765,7 @@ local function die(npc: Npc, killer: Player?)
 			weapon = weapon,
 			kind = "Corpse",
 			adornee = npc.root,
-			label = npc.name,
+			label = AIService.title(npc),
 			lifetime = A.CorpseLifetime,
 			menu = npc.archetype.kind ~= "Mutant",
 		})
@@ -750,12 +775,14 @@ local function die(npc: Npc, killer: Player?)
 			npc.model:Destroy()
 		end
 	end)
+	-- бандита добили бродяги, но привёл его игрок: задание засчитывается
+	local credit = killer or (if os.clock() < npc.huntUntil then npc.huntedBy else nil)
+	npc.slayer = credit
+	npc.slayerName = if credit == nil and npc.foe then npc.foe.name else nil
 	removed(npc, true)
 	if npc.bout then
 		return -- победа на арене заданиям, счёту убитых и репутации не засчитывается
 	end
-	-- бандита добили бродяги, но привёл его игрок: задание засчитывается
-	local credit = killer or (if os.clock() < npc.huntUntil then npc.huntedBy else nil)
 	AIService.NpcKilled:Fire(credit, npc.archetype.id, npc.faction, pos)
 end
 
@@ -2190,6 +2217,36 @@ local function rest(npc: Npc, now: number): boolean
 	return true
 end
 
+-- true — стоит и говорит с соседом. Сидящий у костра остаётся сидеть.
+local function chatting(npc: Npc, now: number): boolean
+	local chat = npc.chat
+	if chat == nil then
+		return false
+	end
+	if now > chat.till then
+		npc.chat = nil
+		return false
+	end
+	local seat = npc.seat
+	if seat and seat.reached then
+		seat.leaveAt = math.max(seat.leaveAt, now + 2)
+		return false
+	end
+	if npc.seat or npc.errand then
+		return false -- идёт к костру или по делу: договорит на ходу
+	end
+	npc.goal = nil
+	stop(npc)
+	face(npc, chat.at)
+	setState(npc, "Idle")
+	return true
+end
+
+-- Повернуться к собеседнику и постоять с ним seconds секунд.
+function AIService.converse(npc: Npc, at: Vector3, seconds: number)
+	npc.chat = { at = at, till = os.clock() + seconds }
+end
+
 -- true — стоит и слушает игрока. Сидящий у костра остаётся сидеть.
 local function attend(npc: Npc, now: number): boolean
 	local listen = npc.listen
@@ -2437,7 +2494,7 @@ local function think(npc: Npc, now: number)
 			npc.humanoid.Health = npc.health
 			npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
 		end
-		if attend(npc, now) or runErrand(npc, now) then
+		if attend(npc, now) or chatting(npc, now) or runErrand(npc, now) then
 			return
 		end
 		-- далеко от дома — вернуться

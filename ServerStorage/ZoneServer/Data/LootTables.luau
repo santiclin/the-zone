@@ -350,6 +350,54 @@ tables.supply_drop = {
 	},
 }
 
+-- Награды за события (Data/Events): вещи, а не деньги.
+tables.event_thanks = {
+	rolls = { 2, 3 },
+	entries = {
+		e("med_kit", 1, 1, 8),
+		e("med_bandage", 2, 3, 6),
+		e("ammo_545", 30, 45, 8),
+		e("ammo_12g", 10, 16, 5),
+		e("med_antirad", 1, 1, 6),
+		e("food_canned", 1, 2, 5),
+		e("drink_energy", 1, 2, 5),
+		e("grenade_burr", 1, 2, 4),
+	},
+}
+
+tables.event_lair = {
+	rolls = { 3, 4 },
+	guaranteed = { e("med_kit", 1, 1, 1) },
+	entries = {
+		e("ammo_12g", 12, 20, 6),
+		e("ammo_545", 30, 60, 6),
+		e("art_veinroot", 1, 1, 3),
+		e("art_shellstone", 1, 1, 2),
+		e("tool_detector", 1, 1, 1),
+		e("helmet_gasmask", 1, 1, 2, { 0.4, 0.8 }),
+		e("shotgun_hound", 1, 1, 2, { 0.4, 0.8 }),
+		e("med_antirad", 1, 2, 6),
+	},
+}
+
+tables.event_crash = {
+	rolls = { 4, 6 },
+	guaranteed = { e("med_kit_army", 1, 2, 1) },
+	entries = {
+		e("ammo_545", 60, 90, 8),
+		e("ammo_762", 15, 30, 6),
+		e("ammo_939", 20, 40, 5),
+		e("ammo_vog", 2, 4, 3),
+		e("grenade_burr", 2, 3, 5),
+		e("rifle_aks74u", 1, 1, 3, { 0.5, 0.9 }),
+		e("rifle_kvr", 1, 1, 3, { 0.5, 0.9 }),
+		e("rifle_val", 1, 1, 1, { 0.4, 0.8 }),
+		e("armor_garrison", 1, 1, 2, { 0.4, 0.8 }),
+		e("mod_sight", 1, 1, 2),
+		e("med_antirad", 1, 2, 5),
+	},
+}
+
 -- ============================================================ трупы
 
 tables.corpse_gnawer = {

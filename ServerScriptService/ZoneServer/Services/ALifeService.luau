@@ -14,6 +14,8 @@ local Tags = require(Shared.Tags)
 
 local ALife = require(ServerStorage.ZoneServer.Core.ALife)
 local War = require(ServerStorage.ZoneServer.Core.War)
+local People = require(ServerStorage.ZoneServer.Core.People)
+local Rating = require(ServerStorage.ZoneServer.Core.Rating)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 local Points = require(ServerStorage.ZoneServer.Data.Points)
 
@@ -25,6 +27,8 @@ local FactionService = require(script.Parent.FactionService)
 local TraderService = require(script.Parent.TraderService)
 local WorldEventService = require(script.Parent.WorldEventService)
 local QuestService = require(script.Parent.QuestService)
+local RatingService = require(script.Parent.RatingService)
+local RadioService = require(script.Parent.RadioService)
 
 local ALifeService = {}
 
@@ -36,7 +40,106 @@ local members: { [string]: { AIService.Npc } } = {}
 local squadOf: { [string]: string } = {} -- id NPC -> id отряда
 local refillAt: { [string]: number } = {}
 local leftovers: ALife.Saved = {} -- отряды из сохранения, для которых на карте нет места
-local lastNews = 0
+
+local function roll(): number
+	return rng:NextNumber()
+end
+
+-- Люди отрядов поимённо: кто в рейтинге, кто погиб.
+local people: People.State = { list = {}, graves = {} }
+
+local function crews(w: ALife.World): { People.Crew }
+	local out: { People.Crew } = {}
+	for _, id in w.order do
+		local sq = w.squads[id]
+		table.insert(out, { id = id, faction = sq.def.faction, size = sq.size })
+	end
+	return out
+end
+
+local function factionName(id: string): string
+	local def = Factions.get(id)
+	return if def then def.name else id
+end
+
+local TOP = 20
+
+-- Человек отряда убит на глазах у игрока или им самим.
+local function mourn(npc: AIService.Npc)
+	local person = People.find(people, npc.name)
+	if person == nil then
+		return
+	end
+	local slayer = npc.slayer
+	local killer = if slayer then RatingService.You else npc.slayerName
+	local place = People.bury(people, person, killer)
+	local s = if slayer then PlayerService.ready(slayer) else nil
+	if s then
+		RatingService.add(s, person.score * Rating.Head)
+		if place <= TOP then
+			PlayerService.notify(
+				s.player,
+				"Success",
+				("%s мёртв. Он был на %d-м месте рейтинга сталкеров"):format(
+					person.name,
+					place
+				),
+				7
+			)
+		end
+	elseif place <= TOP then
+		RadioService.say(
+			("Погиб %s («%s»), %d-е место в рейтинге сталкеров"):format(
+				person.name,
+				factionName(person.faction),
+				place
+			)
+		)
+	end
+	RatingService.refresh()
+end
+
+-- Имена и счёт после шага симуляции: погибшие, новички и чьи-то удачи.
+local function census(w: ALife.World, events: { ALife.Event })
+	for _, e in events do
+		if e.by and (e.kind == "Skirmish" or e.kind == "Wiped") then
+			People.gain(people, e.by, if e.faction == "Mutants" then 10 elseif e.kind == "Wiped" then 40 else 20, roll)
+		elseif e.kind == "Traded" and (e.finds or 0) > 0 then
+			People.gain(people, e.squad, (e.finds or 0) * 8, roll)
+			People.share(people, e.faction, (e.finds or 0) * 4, roll)
+		end
+	end
+	local changes = People.reconcile(people, crews(w), roll)
+	for _, c in changes do
+		if c.kind == "Died" and c.place <= TOP then
+			RadioService.say(
+				("Погиб %s («%s»), %d-е место в рейтинге сталкеров"):format(
+					c.person.name,
+					factionName(c.person.faction),
+					c.place
+				)
+			)
+		end
+	end
+	if #changes > 0 or #events > 0 then
+		RatingService.refresh()
+	end
+end
+
+-- Кто из людей отряда ещё не вышел к игроку: сильные идут первыми.
+local function nextPerson(squad: string, list: { AIService.Npc }): People.Person?
+	local best: People.Person? = nil
+	for _, p in People.crew(people, squad) do
+		local out = false
+		for _, npc in list do
+			out = out or npc.name == p.name
+		end
+		if not out and (best == nil or p.score > best.score) then
+			best = p
+		end
+	end
+	return best
+end
 
 local function nearestPlayer(position: Vector3): number
 	local best = math.huge
@@ -176,8 +279,11 @@ local function spawnMember(
 	local offset = if sq.to == nil
 		then Vector3.new(math.cos(angle), 0, math.sin(angle)) * rng:NextNumber(8, 12)
 		else Vector3.new(rng:NextNumber(-7, 7), 0, rng:NextNumber(-7, 7))
+	local person = nextPerson(sq.def.id, list)
 	local npc = AIService.spawn(archetype, center + offset, {
 		faction = sq.def.faction,
+		name = if person then person.name else nil,
+		score = if person then person.score else nil,
 		radius = C.SquadRadius,
 		fromSky = true,
 		onRemoved = function(npc, died)
@@ -187,6 +293,7 @@ local function spawnMember(
 				table.remove(list, i)
 				if died then
 					ALife.lose(sq, 1)
+					mourn(npc)
 				end
 			end
 		end,
@@ -308,35 +415,37 @@ local function trade(w: ALife.World, e: ALife.Event): string?
 	return name
 end
 
-local function tell(text: string)
-	lastNews = os.clock()
-	for _, s in PlayerService.all() do
-		if s.loaded then
-			PlayerService.notify(s.player, "Radio", text, 7)
-		end
-	end
-end
-
 local function news(events: { ALife.Event }, deal: string?)
-	if os.clock() - lastNews < C.NewsInterval then
-		return
-	end
 	for _, e in events do
 		if e.enemy and (e.kind == "Wiped" or e.kind == "Skirmish") then
 			local w = world :: ALife.World
 			local loser, winner = Factions.get(e.faction), Factions.get(e.enemy)
 			local region = w.graph[e.region]
 			if loser and winner and region then
+				-- «отряд „Мутанты“» по радио не скажут
+				if e.faction == "Mutants" then
+					RadioService.say(("%s: «%s» отбились от зверья"):format(region.name, winner.name))
+					return
+				elseif e.enemy == "Mutants" then
+					RadioService.say(
+						("%s: зверьё напало на отряд «%s»%s"):format(
+							region.name,
+							loser.name,
+							if e.kind == "Wiped" then ", не выжил никто" else ", есть погибшие"
+						)
+					)
+					return
+				end
 				local text = if e.kind == "Wiped"
-					then "Радиоперехват: %s — отряд «%s» уничтожен, противник: «%s»"
-					else "Радиоперехват: %s — бой. Потери несёт отряд «%s», противник: «%s»"
-				tell(text:format(region.name, loser.name, winner.name))
+					then "%s — отряд «%s» уничтожен, противник: «%s»"
+					else "%s — бой. Потери несёт отряд «%s», противник: «%s»"
+				RadioService.say(text:format(region.name, loser.name, winner.name))
 				return
 			end
 		end
 	end
 	if deal then
-		tell(deal)
+		RadioService.say(deal)
 	end
 end
 
@@ -360,6 +469,105 @@ local function syncWar()
 	for _, s in PlayerService.all() do
 		PlayerService.markDirty(s, "War")
 	end
+end
+
+-- ============================================================ наступления
+
+local offensive: War.Offensive? = nil
+local nextOffensive = 0 -- os.clock
+local slain: { [string]: number } = {} -- чьих бойцов игрок убил у точки за это наступление
+
+local function standDown(w: ALife.World)
+	offensive = nil
+	table.clear(slain)
+	War.standDown(w)
+	RadioService.drop("offensive")
+	nextOffensive = os.clock() + Config.War.OffensiveEvery * rng:NextNumber(0.8, 1.3)
+end
+
+local function attack(w: ALife.World): boolean
+	local plan = War.plan(points, w, AIService.gateKeeper())
+	local def = if plan then Points.get(plan.point) else nil
+	if plan == nil or def == nil then
+		return false
+	end
+	offensive = plan
+	table.clear(slain)
+	War.march(w, plan, AIService.gateKeeper())
+	local text = ("%s: наступление. «%s» против «%s»"):format(
+		def.name,
+		factionName(plan.faction),
+		factionName(plan.from)
+	)
+	RadioService.put({
+		id = "offensive",
+		title = "Наступление: " .. def.name,
+		text = text .. ". Можно помочь любой стороне: победители запомнят",
+		glyph = "shield",
+		x = def.x,
+		z = def.z,
+		endsAt = workspace:GetServerTimeNow() + plan.left,
+		danger = true,
+	})
+	RadioService.say(text, true)
+	return true
+end
+
+-- Благодарность тем, кому игрок помог у точки.
+local function thank(faction: string)
+	if Factions.isAlwaysHostile(faction) then
+		return -- от Хора благодарности не ждут
+	end
+	for player, s in PlayerService.all() do
+		if s.loaded and PlayerService.alive(player) then
+			FactionService.change(s, faction, Config.War.OffensiveReputation)
+			RatingService.add(s, Rating.Point)
+			PlayerService.notify(
+				player,
+				"Success",
+				("В группировке «%s» запомнили, кто им помог"):format(
+					factionName(faction)
+				),
+				6
+			)
+		end
+	end
+end
+
+local function campaign(w: ALife.World, dt: number)
+	local plan = offensive
+	if plan == nil then
+		if os.clock() >= nextOffensive then
+			nextOffensive = os.clock() + 60
+			local quiet = WorldEventService.quiet
+			if WorldEventService.emissionPhase() == "Calm" and not (quiet and quiet()) then
+				attack(w)
+			end
+		end
+		return
+	end
+	local verdict = War.verdict(points, w, plan, dt)
+	if verdict == nil then
+		return
+	end
+	local def = Points.get(plan.point)
+	local place = if def then def.name else plan.point
+	-- о взятой точке эфир уже сказал (Captured)
+	if verdict == "Lost" then
+		RadioService.say(
+			("%s: наступление группировки «%s» захлебнулось"):format(
+				place,
+				factionName(plan.faction)
+			),
+			true
+		)
+	end
+	if verdict == "Won" and (slain[plan.from] or 0) > 0 then
+		thank(plan.faction)
+	elseif verdict == "Lost" and (slain[plan.faction] or 0) > 0 then
+		thank(plan.from)
+	end
+	standDown(w)
 end
 
 local function warTick(w: ALife.World, dt: number)
@@ -400,10 +608,16 @@ local function warTick(w: ALife.World, dt: number)
 				-- смену бродягам присылает лагерь, а чужой отряд оставляет на точке своих (settle)
 				garrison.take(e.faction, archetype, e.byPlayer == true)
 			end
+			for _, sq in w.squads do
+				if not e.byPlayer and sq.def.faction == e.faction and sq.region == def.region then
+					People.gain(people, sq.def.id, 60, roll)
+				end
+			end
 			if e.byPlayer then
 				for _, s in PlayerService.all() do
 					if held[e.point] then
 						FactionService.change(s, e.faction, Config.War.PlayerReputation)
+						RatingService.add(s, Rating.Point)
 						PlayerService.notify(
 							s.player,
 							"Success",
@@ -413,12 +627,13 @@ local function warTick(w: ALife.World, dt: number)
 					end
 				end
 			else
-				tell(
-					("Радиоперехват: «%s» выбили «%s» с точки: %s"):format(
+				RadioService.say(
+					("%s теперь под контролем группировки «%s». Выбиты: «%s»"):format(
+						def.name,
 						faction.name,
-						from.name,
-						def.name
-					)
+						from.name
+					),
+					offensive ~= nil and offensive.point == e.point
 				)
 			end
 		end
@@ -432,6 +647,7 @@ local function warTick(w: ALife.World, dt: number)
 	if changed then
 		syncWar()
 	end
+	campaign(w, dt)
 end
 
 -- Регион, к которому относится точка карты: ближайший по середине.
@@ -466,6 +682,7 @@ local function settle(w: ALife.World, dt: number)
 		for i, v in list do
 			local fits = if v.human then v.faction == sq.def.faction else v.archetype == sq.def.archetype
 			if fits and regionFor(w, v) == sq.region and AIService.settle(v.id) then
+				People.leave(people, sq.def.id)
 				ALife.lose(sq, 1)
 				table.remove(list, i)
 				break
@@ -534,12 +751,14 @@ local function tick(w: ALife.World, dt: number)
 		wanted = quarry(w),
 	})
 	if surge then
-		tell(
-			"Радиоперехват: выброс выгнал мутантов из глубины Зоны. Занимают пустые логова"
+		RadioService.say(
+			"Выброс выгнал мутантов из глубины Зоны. Занимают пустые логова",
+			true
 		)
 	end
 	settle(w, dt)
 	warTick(w, dt)
+	census(w, events)
 	local statuses: { [string]: Status } = {}
 	local distances: { [string]: number } = {}
 	local links: { [string]: { [string]: boolean } } = {}
@@ -578,7 +797,7 @@ local function tick(w: ALife.World, dt: number)
 			local name = trade(w, e)
 			local faction, region = Factions.get(e.faction), w.graph[e.region]
 			if name and faction and region and (e.finds or 0) > 0 then
-				deal = ("Радиоперехват: %s — отряд «%s» сдал находки. Торговец: %s"):format(
+				deal = ("%s — отряд «%s» сдал находки. Торговец: %s"):format(
 					region.name,
 					faction.name,
 					name
@@ -614,9 +833,15 @@ local function rebuild(s: PlayerService.Session?)
 		end
 	end
 	AIService.populate(if s then s.profile.nests else nil)
+	local known = if s then People.sanitize(s.profile.people) else nil
+	people = known or People.new(crews(w), roll)
+	People.reconcile(people, crews(w), roll) -- в старых сохранениях имён нет, а число бойцов есть
+	standDown(w)
+	nextOffensive = os.clock() + Config.War.OffensiveFirst
 	w.fronts = War.fronts(points)
 	world = w
 	syncWar()
+	RatingService.refresh()
 end
 
 local function claim(s: PlayerService.Session)
@@ -641,10 +866,11 @@ function ALifeService.describe(): string
 		local route = if sq.to then ("%s→%s %d%%"):format(sq.region, sq.to, sq.progress * 100) else sq.region
 		table.insert(
 			lines,
-			("%s x%d %s %s припасы %d%% находок %d%s"):format(
+			("%s x%d %s/%s %s припасы %d%% находок %d%s"):format(
 				id,
 				sq.size,
 				sq.state,
+				sq.goal,
 				route,
 				sq.supplies * 100,
 				sq.finds,
@@ -672,6 +898,32 @@ function ALifeService.describe(): string
 	table.sort(thin)
 	table.insert(lines, "поредели: " .. table.concat(thin, ", "))
 	return table.concat(lines, "\n")
+end
+
+-- Отладка (/war): начать наступление сейчас.
+function ALifeService.offensive(): boolean
+	local w = world
+	if w == nil then
+		return false
+	end
+	standDown(w)
+	return attack(w)
+end
+
+-- Кто держит точки и кто на кого идёт: об этом говорят у костров.
+function ALifeService.rumours(): { owner: string?, place: string?, best: string? }
+	local p = if #points > 0 then points[rng:NextInteger(1, #points)] else nil
+	local best: People.Person? = nil
+	for _, person in people.list do
+		if best == nil or person.score > best.score then
+			best = person
+		end
+	end
+	return {
+		owner = if p then factionName(p.owner) else nil,
+		place = if p then p.def.name else nil,
+		best = if best then best.name else nil,
+	}
 end
 
 -- Поставить отряд в регион с находками и запасом (/squad, только отладка).
@@ -718,10 +970,23 @@ local function warSnapshot(): Types.WarSnapshot
 			{ id = p.def.id, name = p.def.name, x = p.def.x, z = p.def.z, owner = p.owner, taker = p.taker }
 		)
 	end
-	return { points = out }
+	return { points = out, sides = if world then War.sides(points, world) else {} }
 end
 
 function ALifeService.init()
+	AIService.known = function(name)
+		return People.find(people, name) ~= nil
+	end
+	RatingService.people = function()
+		return if world then people else nil
+	end
+	AIService.NpcKilled:Connect(function(killer, _, faction, position)
+		local plan = offensive
+		local def = if plan and killer then Points.get(plan.point) else nil
+		if def and (Vector3.new(def.x, def.y, def.z) - position).Magnitude < Config.War.OffensiveNear then
+			slain[faction] = (slain[faction] or 0) + 1
+		end
+	end)
 	QuestService.trails = function(target)
 		local out: { Vector3 } = {}
 		local w = world
@@ -747,6 +1012,7 @@ function ALifeService.init()
 		if world and s == owner then
 			s.profile.alife = ALife.merge(world, leftovers)
 			s.profile.nests = AIService.nests()
+			s.profile.people = People.save(people)
 			local kept: War.Saved = s.profile.points or {}
 			for id, holder in War.save(points) do
 				kept[id] = holder

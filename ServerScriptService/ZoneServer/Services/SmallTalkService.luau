@@ -78,7 +78,7 @@ local function update(s: Session)
 		if prompt == nil and near then
 			local made = Markers.prompt(
 				npc.root,
-				{ kind = "Talk", action = "Поговорить", object = npc.name, distance = REACH }
+				{ kind = "Talk", action = "Поговорить", object = AIService.title(npc), distance = REACH }
 			)
 			if made then
 				prompts[id] = made

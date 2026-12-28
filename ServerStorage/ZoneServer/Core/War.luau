@@ -123,6 +123,7 @@ function War.step(points: { Point }, world: ALife.World, dt: number, players: { 
 						and not sq.online
 						and sq.state ~= "Rest"
 						and not C.Waits[sq.def.faction]
+						and (sq.order ~= nil or ALife.fit(sq)) -- поредевший отряд сам на пост не лезет
 					then
 						siege(world, p, sq, dt, events)
 					end
@@ -162,6 +163,148 @@ function War.step(points: { Point }, world: ALife.World, dt: number, players: { 
 		end
 	end
 	return events
+end
+
+-- ============================================================ наступления
+
+export type Offensive = {
+	faction: string,
+	from: string, -- кто держит точку
+	point: string,
+	region: string,
+	left: number, -- секунд до отхода
+}
+
+local function force(sq: Squad, faction: string): boolean
+	return sq.def.faction == faction and sq.size > 0 and ALife.fit(sq)
+end
+
+-- Группировка, которой хватает сил, выбирает чужую точку в пределах нескольких переходов. gate — кто держит мост.
+function War.plan(points: { Point }, world: ALife.World, gate: string?): Offensive?
+	type Option = { faction: string, point: Point, weight: number }
+	local options: { Option } = {}
+	local total = 0
+	for _, p in points do
+		local power: { [string]: number } = {}
+		for _, id in world.order do
+			local sq = world.squads[id]
+			local faction = sq.def.faction
+			if
+				C.Waits[faction]
+				or Points.troop(faction) == nil
+				or not War.hostile(faction, p.owner)
+				or not force(sq, faction)
+			then
+				continue
+			end
+			local step, count = ALife.route(world, sq, p.def.region, gate)
+			if sq.region == p.def.region or (step ~= nil and count <= C.OffensiveReach) then
+				power[faction] = (power[faction] or 0) + ALife.strength(sq)
+			end
+		end
+		for faction, weight in power do
+			table.insert(options, { faction = faction, point = p, weight = weight })
+		end
+	end
+	-- порядок обхода словаря не важен для игры, но важен для повторяемости тестов
+	table.sort(options, function(a, b)
+		return a.point.def.id .. a.faction < b.point.def.id .. b.faction
+	end)
+	for _, o in options do
+		total += o.weight
+	end
+	local roll = world.rng() * total
+	for _, o in options do
+		roll -= o.weight
+		if roll <= 0 then
+			return {
+				faction = o.faction,
+				from = o.point.owner,
+				point = o.point.def.id,
+				region = o.point.def.region,
+				left = C.OffensiveTime,
+			}
+		end
+	end
+	return nil
+end
+
+-- Поднять отряды, которым есть дорога: к выступлению они в полном составе.
+function War.march(world: ALife.World, plan: Offensive, gate: string?)
+	for _, id in world.order do
+		local sq = world.squads[id]
+		local step, count = ALife.route(world, sq, plan.region, gate)
+		local reach = sq.region == plan.region or (step ~= nil and count <= C.OffensiveReach)
+		if force(sq, plan.faction) and reach then
+			sq.order = plan.region
+			sq.timer = 0
+			if not sq.online then
+				sq.size = sq.def.size
+				sq.supplies = math.max(sq.supplies, 0.8)
+			end
+		end
+	end
+end
+
+function War.standDown(world: ALife.World)
+	for _, sq in world.squads do
+		sq.order = nil
+	end
+end
+
+-- Чем кончилось наступление. nil — ещё идёт.
+function War.verdict(points: { Point }, world: ALife.World, plan: Offensive, dt: number): "Won" | "Lost" | nil
+	plan.left -= dt
+	for _, p in points do
+		if p.def.id == plan.point and p.owner == plan.faction then
+			return "Won"
+		elseif p.def.id == plan.point and p.owner ~= plan.from then
+			return "Lost" -- точку успел занять кто-то третий
+		end
+	end
+	if plan.left <= 0 then
+		return "Lost"
+	end
+	for _, sq in world.squads do
+		if sq.order == plan.region and sq.size > 0 then
+			return nil
+		end
+	end
+	return "Lost"
+end
+
+-- Силы группировок для сводки: точки, отряды в строю, люди в них.
+export type Side = { id: string, points: number, squads: number, people: number }
+function War.sides(points: { Point }, world: ALife.World): { Side }
+	local by: { [string]: Side } = {}
+	local out: { Side } = {}
+	local function side(id: string): Side
+		local s = by[id]
+		if s == nil then
+			s = { id = id, points = 0, squads = 0, people = 0 }
+			by[id] = s
+			table.insert(out, s)
+		end
+		return s
+	end
+	for _, p in points do
+		side(p.owner).points += 1
+		side(p.owner).people += p.guard
+	end
+	for _, id in world.order do
+		local sq = world.squads[id]
+		if sq.size > 0 and Points.troop(sq.def.faction) then
+			side(sq.def.faction).squads += 1
+			side(sq.def.faction).people += sq.size
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.points ~= b.points then
+			return a.points > b.points
+		end
+		return if a.people ~= b.people then a.people > b.people else a.id < b.id
+	end)
+	return out
 end
 
 function War.save(points: { Point }): Saved

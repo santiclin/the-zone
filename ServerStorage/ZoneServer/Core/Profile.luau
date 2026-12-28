@@ -14,6 +14,8 @@ local QuestLogic = require(script.Parent.QuestLogic)
 local Karma = require(script.Parent.Karma)
 local ALife = require(script.Parent.ALife)
 local War = require(script.Parent.War)
+local Rating = require(script.Parent.Rating)
+local People = require(script.Parent.People)
 local Endings = require(game:GetService("ServerStorage").ZoneServer.Data.Endings)
 
 type ProfileData = Types.ProfileData
@@ -58,6 +60,7 @@ function Profile.new(now: number): ProfileData
 		quests = QuestLogic.newLog(),
 		reputation = ReputationCore.new(),
 		karma = 0,
+		rating = 0,
 		respawnPoint = nil,
 		introSeen = false,
 		playTime = 0,
@@ -217,6 +220,8 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		quests = quests,
 		reputation = ReputationCore.sanitize(raw.reputation),
 		karma = Karma.sanitize(raw.karma, quests),
+		rating = Rating.sanitize(raw.rating, kills, quests, getQuest),
+		people = People.sanitize(raw.people),
 		respawnPoint = if type(raw.respawnPoint) == "string" then raw.respawnPoint else nil,
 		introSeen = raw.introSeen ~= false, -- в прежних сохранениях поля нет: игра уже начата
 		playTime = if type(raw.playTime) == "number" then math.max(0, raw.playTime) else 0,

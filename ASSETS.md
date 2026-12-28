@@ -88,7 +88,7 @@
 | `75532940234588` | логотип: `scripts/ui/logo.py` |
 | `113386170281363` | мягкий луч фар |
 | `88102196232557` | фон загрузки: кадр этой же сцены, `art/ui/road.png` |
-| `80387083509180`, `88298417059783` | звук дороги и пути в бункер с голосом Пидоровича: `scripts/audio/intro.py` (синтез, шаги NOX SOUND CC0, речь ElevenLabs) |
+| `102053337827001`, `88298417059783` | дорога смерти с голосом рассказчика (Mr. Mystery) и путь в бункер с голосом Пидоровича: `scripts/audio/intro.py` (синтез, шаги NOX SOUND CC0, речь ElevenLabs) |
 | `80508912264690`, `72904570538300` | ливень с громом и проезд грузовика для меню: `scripts/audio/intro.py` |
 
 ### Шаги, небо, частицы, лагерь (26.12.2026)
@@ -171,17 +171,44 @@
 | `88118682735894`, `80008625755040`, `130478200861853` | Крот: разговор и задания; Матвей о Кроте: `voices.py`, приняты 27.12.2026 |
 | `130754540660108` | крики и разговоры бойцов |
 
-Рассказы о заданиях: id файлов `voice_<кто>_quest_<n>` записаны в `Client/Clips.luau`, все синтезированы тем же скриптом (`--briefs`). Модерация не приняла `voice_giver_medic_quest_1`, `voice_giver_medic_quest_2` и `voice_giver_tavern_quest_4`, в игре они не используются. 27.12 не приняты и обе записи Волка (`voice_giver_wolf_1`, `voice_giver_wolf_quest_1`), он говорит текстом.
+Id всех записей — в `Client/Clips.luau`, границы реплик — в `Client/VoiceLines.luau` и `PasserLines.luau`. Строки таблицы выше про Piper описывают прежние загрузки, из них в игре остались только крики бойцов и зомбированных.
 
-Пидорович, Волк, Гена и вступление записаны через ElevenLabs (`scripts/audio/eleven.py`, модель `eleven_multilingual_v2`, платный тариф владельца, коммерческое использование разрешено тарифом): Willy Lübke `U2swAVvmpE98PJAkPUMP`, Nick `Md2pr26aPP0ssVmChwx5`, Pavel `s0DPr6jqEkdIvCvmnlE6`. Id файлов — в `Client/Clips.luau`. Модерация Roblox отклонила 28.12.2026: `voice_giver_wolf_1` (95549729197220), `voice_giver_wolf_quest_2` (127026754534733), `voice_giver_tower_quest_2` (75450569168615), `voice_trader_lab_new_2_1` (75101470817724, Piper), `voice_passer_a_1` (115101882145948, Piper). Эти реплики идут текстом.
+Речь ElevenLabs (`scripts/audio/eleven.py`, модель `eleven_multilingual_v2`, платный тариф владельца, коммерческое использование разрешено тарифом):
 
-Остальная речь синтезирована Piper (`scripts/audio/voices.py`), модели голосов:
+| Кто | Голос | id голоса |
+|---|---|---|
+| рассказчик вступления | Mr. Mystery | `d1YGmoZ35cLrWzsQ4MUR` |
+| Пидорович | Willy Lübke | `U2swAVvmpE98PJAkPUMP` |
+| Волк | Nick | `Md2pr26aPP0ssVmChwx5` |
+| Гена | Pavel | `s0DPr6jqEkdIvCvmnlE6` |
+| мама македонки | Svetlana | `5GicahFOMKFL54i6OguM` |
+| прапорщик Сомов | Nester Surovy | `pM78bgjPVk0JXtaEnFoj` |
+| доктор Вельц | Alexei | `AcvYIdxAokX5Ipfbi2t0` |
+| Матвей Котелок | Vasili | `1eNbUPoawAd4HXDoj8vU` |
+| Кохан | Mishka Yaponcik | `RLRdvNFwJJct2XZOgfzy` |
+| Арни | Miron | `VlXLedwkU4YDM3HBGpiI` |
+| Крот | Broken Future | `9fof2VPjlqYRNgXCv1cT` |
+| Шустрый | Vladislav | `drOVtcvHhJKNEXv5h1l5` |
+| бродяги, голос а и голос б | Mikhail, Marko | `RvcToHi9ENVDatbeYNJe`, `85bJFRap3VIXOThFHxk3` |
+
+Модерация Roblox отклонила 28.12.2026 (50 реплик, в игре они идут текстом):
+
+| Файл | Id | Реплик |
+|---|---|---|
+| `voice_giver_wolf_1_c` | 118595388668453 | 3 |
+| `voice_giver_tower_quest_2_c`, `_d` | 116854030126285, 125818291232057 | 6 |
+| `voice_giver_tavern_quest_3` | 96488663166216 | 13 |
+| `voice_giver_arena_quest_2` | 80977936673249 | 18 |
+| `voice_trader_lab_quest_2` | 85303668722829 | 10 |
+
+Файлы с буквой в конце — отклонённые целиком записи Волка, Гены и мамы македонки, один раз разрезанные на части (`voices.py --split <файл> <частей>`); большинство частей принято. Дальше отклонённое не перезаливаем: обжалует владелец в Creator Dashboard.
+
+Крики бойцов и зомбированных синтезированы Piper (`scripts/audio/voices.py`), модели голосов:
 
 | Голос | Кто говорит | Источник и лицензия |
 |---|---|---|
-| `ru_RU-dmitri-medium` | Пидорович, доктор Вельц, часть бойцов | rhasspy/piper-voices, CC0 |
-| `ru_RU-denis-medium` | прапорщик Сомов, Матвей Котелок, Гена, часть бойцов | rhasspy/piper-voices, CC0 |
-| `natasha` | фельдшер Ника | датасет SOVA TTS Natasha (http://dataset.sova.ai/SOVA-TTS/natasha), CC BY 4.0: **указать авторов в описании игры при публикации** |
+| `ru_RU-dmitri-medium` | часть бойцов, зомбированные | rhasspy/piper-voices, CC0 |
+| `ru_RU-denis-medium` | часть бойцов | rhasspy/piper-voices, CC0 |
 
 Стандартные анимации Roblox (`2506281703`, `507766388`, `507777826`, `507767714`, `616158929`, `616168032`, `616163682`, `1083195517`, `1083178339`, `1083216690`) использует `Client/ActorAnimator`.
 

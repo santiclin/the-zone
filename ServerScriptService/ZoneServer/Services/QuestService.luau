@@ -132,12 +132,19 @@ local function personAt(id: string): Vector3?
 	return nil
 end
 
+-- Чьи места знает другой сервис: по цели Event.
+QuestService.spots = {} :: { [string]: () -> { Vector3 } }
+
 -- Места на карте, где цель можно найти. Для подземных мест сюда входят и спуски к ним.
 local places: { [string]: { Vector3 } } = {}
 local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	local target = if obj.kind == "Collect" then obj.source else obj.target
 	if target == nil then
 		return nil
+	end
+	local known = if obj.kind == "Event" then QuestService.spots[target] else nil
+	if known then
+		return known()
 	end
 	local post = if obj.kind == "Event" then string.match(target, "^Clear:(.+)$") else nil
 	if post then
@@ -166,9 +173,9 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	-- звери и люди гибнут и уходят, поэтому их места каждый раз ищутся заново
 	local alive = (obj.kind == "Kill" or obj.kind == "Collect") and target ~= "anomaly"
 	local key = obj.kind .. ":" .. target
-	local known = places[key]
-	if known then
-		return known
+	local found = places[key]
+	if found then
+		return found
 	end
 	local out: { Vector3 } = {}
 	local function check(inst: Instance, matches: boolean)
@@ -248,7 +255,7 @@ function QuestService.view(s: Session, def: QuestDef): Types.QuestView
 			objective.spots = spotsOf(def.objectives[i])
 		end
 	end
-	if view.ready then
+	if view.ready and not def.auto then
 		local receiver = def.receiver or def.giver
 		view.back = personAt(receiver)
 		view.giver = receiver
@@ -277,7 +284,14 @@ local function snapshot(s: Session): Types.QuestSnapshot
 			signal = Endings.signal(def.signal)
 		end
 	end
-	return { active = active, completed = completed, ending = s.profile.ending, signal = signal }
+	local ending = if s.profile.ending then Endings.get(s.profile.ending) else nil
+	return {
+		active = active,
+		completed = completed,
+		ending = s.profile.ending,
+		endingText = if ending then ending.text else nil,
+		signal = signal,
+	}
 end
 
 local function briefed(view: Types.QuestView): Types.QuestView
@@ -295,14 +309,18 @@ function QuestService.offersFor(s: Session, giverId: string): ({ Types.QuestView
 	local active: { Types.QuestView } = {}
 	local count = countFn(s)
 	for _, def in Quests.byGiver(giverId) do
-		local progress = s.profile.quests.active[def.id]
+		local progress = if def.auto then nil else s.profile.quests.active[def.id]
 		if progress then
 			if (def.receiver or def.giver) == giverId and QuestLogic.isComplete(def, progress, count) then
 				table.insert(turnIns, def.id)
 			elseif def.giver == giverId then
 				table.insert(active, briefed(QuestLogic.view(def, progress, count, Traders.displayName(giverId))))
 			end
-		elseif def.giver == giverId and QuestLogic.isAvailable(s.profile.quests, def, s.profile.reputation) then
+		elseif
+			def.giver == giverId
+			and not def.auto
+			and QuestLogic.isAvailable(s.profile.quests, def, s.profile.reputation)
+		then
 			table.insert(offers, briefed(QuestLogic.view(def, nil, count, Traders.displayName(giverId))))
 		end
 	end
@@ -343,7 +361,7 @@ local function notifyProgress(s: Session, changed: { string })
 	for _, id in changed do
 		local def = Quests.get(id)
 		local progress = s.profile.quests.active[id]
-		if def and progress and QuestLogic.isComplete(def, progress, count) then
+		if def and not def.auto and progress and QuestLogic.isComplete(def, progress, count) then
 			PlayerService.notify(
 				s.player,
 				"Quest",
@@ -429,6 +447,30 @@ local function checkCleared(s: Session)
 	end
 end
 
+-- Предмет, с которым можно поговорить: по ObjectiveId. true: разговор начался, подсказка не нужна.
+QuestService.talks = {} :: { [string]: (Session, Vector3) -> boolean }
+
+-- Начать задание, которое никто не выдаёт. То, что к нему привело, считается сделанным.
+function QuestService.begin(s: Session, id: string)
+	local def = Quests.get(id)
+	if def == nil or s.profile.quests.active[id] then
+		return
+	end
+	local log = s.profile.quests
+	local requires: { string } = def.requires or {}
+	for _, before in requires do
+		local other = Quests.get(before)
+		if other and log.active[before] then
+			QuestLogic.finish(log, other)
+		end
+	end
+	log.completed[id] = nil
+	if QuestLogic.accept(log, def, s.profile.reputation, os.time()) then
+		PlayerService.markDirty(s, "Quests")
+		PlayerService.notify(s.player, "Quest", "Новое задание: " .. def.title)
+	end
+end
+
 -- Разговор с NPC засчитывается в цели Talk.
 function QuestService.talked(s: Session, giverId: string)
 	QuestService.record(s, "Talk", { giverId })
@@ -460,7 +502,7 @@ local function accept(player: Player, questId: any)
 	if def == nil then
 		return Net.fail("NOT_FOUND", "Задание не найдено")
 	end
-	if not atGiver(s, def.giver) then
+	if def.auto or not atGiver(s, def.giver) then
 		return Net.fail(
 			"TOO_FAR",
 			"Подойдите ближе. Собеседник: " .. Traders.displayName(def.giver)
@@ -708,6 +750,10 @@ function QuestService.init()
 					return
 				end
 				local useful, told = QuestService.interact(s, objectiveId)
+				local talk = QuestService.talks[objectiveId]
+				if talk and talk(s, Markers.position(inst) or Vector3.zero) then
+					return
+				end
 				if useful then
 					if not told then
 						PlayerService.notify(player, "Quest", "Готово")

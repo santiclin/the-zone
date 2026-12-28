@@ -1,0 +1,506 @@
+--!strict
+-- Канонический финал: разговор за пультом, бой с О-Сознанием по всей ЧАЭС, капсулы и последняя сцена.
+-- Шаг финала берётся из журнала (Core/Finale). Порталы ведут друг в друга, из них же выходят бойцы.
+-- Перед отказом пишется слепок «finale»: после сцены игрок снова стоит у пульта и может выбрать иначе.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Shared = ReplicatedStorage.Zone.Shared
+local Tags = require(Shared.Tags)
+local Config = require(Shared.Config)
+local Types = require(Shared.Types)
+local Finale = require(ServerStorage.ZoneServer.Core.Finale)
+local Dialog = require(ServerStorage.ZoneServer.Core.Dialog)
+local Dialogs = require(ServerStorage.ZoneServer.Data.Dialogs)
+local Endings = require(ServerStorage.ZoneServer.Data.Endings)
+local Lines = require(ServerStorage.ZoneServer.Data.FinaleLines)
+local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
+local Quests = require(ServerStorage.ZoneServer.Data.Quests)
+local Traders = require(ServerStorage.ZoneServer.Data.Traders)
+
+local Lib = script.Parent.Parent.Lib
+local Markers = require(Lib.Markers)
+local Net = require(Lib.Net)
+local AIService = require(script.Parent.AIService)
+local CombatService = require(script.Parent.CombatService)
+local EnvironmentService = require(script.Parent.EnvironmentService)
+local PlayerService = require(script.Parent.PlayerService)
+local QuestService = require(script.Parent.QuestService)
+local RespawnService = require(script.Parent.RespawnService)
+local SaveService = require(script.Parent.SaveService)
+local ThrowService = require(script.Parent.ThrowService)
+local TraderService = require(script.Parent.TraderService)
+local WorldEventService = require(script.Parent.WorldEventService)
+
+type Session = PlayerService.Session
+type Capsule = { inst: Model, order: number, whole: Instance?, broken: Instance?, health: number, at: Vector3 }
+
+local FinaleService = {}
+
+local C = Config.Finale
+local HALL = "choir_capsules"
+local rng = Random.new()
+
+local foes: { [AIService.Npc]: number } = {} -- боец и с какого времени он далеко от игрока
+local calledAt: { [AIService.Npc]: number } = setmetatable({}, { __mode = "k" }) :: any -- когда ему указали на игрока: сам он его ещё не видел
+local capsules: { Capsule } = {}
+local shown = -1 -- сколько капсул сейчас разбито на карте
+local nextFoe = 0
+local steppedAt = 0 -- последний переход: из портала не возвращает обратно в тот же миг
+local ending: { [Player]: boolean } = {}
+
+local function quest(): Types.QuestDef
+	return Quests.get(Finale.Quest) :: Types.QuestDef
+end
+
+-- Места одной роли по порядку. Перёд детали смотрит туда, куда из портала выходят.
+local function points(role: string): { BasePart }
+	local out: { BasePart } = {}
+	for _, inst in Markers.all(Tags.FinalePoint) do
+		if inst:IsA("BasePart") and Markers.str(inst, "Role") == role then
+			table.insert(out, inst)
+		end
+	end
+	table.sort(out, function(a, b)
+		return Markers.num(a, "Order", 0) < Markers.num(b, "Order", 0)
+	end)
+	return out
+end
+
+-- Поле боя — вокруг порталов: регион ЧАЭС уже двора станции, за его краем бой обрывался.
+local function onYard(at: Vector3): boolean
+	if at.Y < 0 then
+		return false
+	end
+	for _, inst in points("Portal") do
+		if (inst.Position - at).Magnitude < C.YardReach then
+			return true
+		end
+	end
+	return false
+end
+
+local function setOpen(list: { BasePart }, open: boolean)
+	for _, inst in list do
+		if (inst:GetAttribute("Open") == true) ~= open then
+			inst:SetAttribute("Open", open)
+		end
+	end
+end
+
+-- Клиент показывает вспышку в портале, через который кто-то прошёл.
+local function pulse(inst: BasePart)
+	inst:SetAttribute("Pulse", workspace:GetServerTimeNow())
+end
+
+local function outOf(inst: BasePart): CFrame
+	local at = inst.CFrame
+	local flat = at.LookVector * Vector3.new(1, 0, 1)
+	local spot = at.Position + flat.Unit * C.StepOut
+	local floor = Markers.below(spot, { workspace:FindFirstChild("ZoneNpcs") }) or spot
+	local base = floor + Vector3.new(0, 4, 0)
+	return CFrame.lookAt(base, base + flat)
+end
+
+local function clearFoes()
+	for npc in table.clone(foes) do
+		npc.onRemoved = nil
+		AIService.despawn(npc)
+	end
+	table.clear(foes)
+end
+
+-- ============================================================ капсулы
+
+local function show(c: Capsule, whole: boolean)
+	if c.whole then
+		c.whole.Parent = if whole then c.inst else nil
+	end
+	if c.broken then
+		c.broken.Parent = if whole then nil else c.inst
+	end
+	c.inst:SetAttribute("Broken", not whole)
+	c.health = C.CapsuleHealth
+end
+
+-- После загрузки разбитыми считаются первые по порядку: важно число, а не место.
+local function setBroken(count: number)
+	if shown == count then
+		return
+	end
+	local have = 0
+	for _, c in capsules do
+		if c.inst:GetAttribute("Broken") == true then
+			have += 1
+		end
+	end
+	if have ~= count then
+		for i, c in capsules do
+			show(c, i > count)
+		end
+	end
+	shown = count
+end
+
+local function strike(s: Session, c: Capsule, damage: number)
+	if c.inst:GetAttribute("Broken") == true or Finale.stage(s.profile.quests, quest()) ~= "Capsules" then
+		return
+	end
+	c.health -= damage
+	c.inst:SetAttribute("Struck", workspace:GetServerTimeNow())
+	if c.health > 0 then
+		return
+	end
+	show(c, false)
+	shown += 1
+	QuestService.recordEvent(s, Finale.Capsules)
+	local line = Lines.capsules[shown]
+	if line then
+		PlayerService.notify(s.player, "Radio", line, 7)
+	end
+end
+
+local function capsuleOf(part: Instance): Capsule?
+	for _, c in capsules do
+		if part:IsDescendantOf(c.inst) then
+			return c
+		end
+	end
+	return nil
+end
+
+-- ============================================================ пульт
+
+local function view(node: string, log: Types.QuestLog): Types.DialogView
+	local tree = Dialogs.get(Finale.Voice) :: Dialog.Tree
+	local text, choices = Dialog.view(tree, node, log)
+	return {
+		giverId = Finale.Voice,
+		name = Traders.displayName(Finale.Voice),
+		faction = "Choir",
+		greeting = text,
+		choices = choices,
+		questOffers = {},
+		questTurnIns = {},
+		questActive = {},
+	}
+end
+
+-- У пульта говорят с теми, кто дошёл до него по заданию, сколько бы раз игрок ни возвращался.
+local function console(s: Session, at: Vector3): boolean
+	local log = s.profile.quests
+	if not QuestService.did(s, Finale.Console) or log.active[Finale.Quest] then
+		return false
+	end
+	s.interaction = { kind = "Dialog", id = Finale.Voice, position = at, node = "root" }
+	Net.send(s.player, "DialogOpen", view("root", log))
+	return true
+end
+
+local function refuse(s: Session)
+	task.wait(C.Farewell)
+	if PlayerService.alive(s.player) ~= s or s.profile.quests.active[Finale.Quest] then
+		return
+	end
+	s.interaction = nil
+	Net.send(s.player, "InteractionClosed")
+	SaveService.keep(s, "finale")
+	QuestService.begin(s, Finale.Quest)
+	nextFoe = os.clock() + C.Calm
+	local start = points("Start")[1]
+	if start then
+		Net.send(s.player, "FinaleStep", "Thrown")
+		task.wait(0.35)
+		PlayerService.teleport(s, outOf(start))
+	end
+	PlayerService.notify(s.player, "Radio", Lines.start, 8)
+end
+
+-- ============================================================ бой
+
+local function release(s: Session, gates: { BasePart }, at: Vector3, fallen: number)
+	local spots: { Vector3 } = {}
+	for i, inst in gates do
+		spots[i] = inst.Position
+	end
+	local index = Finale.gate(spots, at, C.SpawnNear, rng:NextNumber())
+	local a = Npcs.get(if (fallen + 1) % C.ExoEvery == 0 then "choir_exo" else "military_patrol")
+	if index == nil or a == nil then
+		return
+	end
+	local out = outOf(gates[index])
+	local npc = AIService.spawn(a, out.Position, {
+		faction = "Choir",
+		radius = 40,
+		anchor = out.Position,
+		must = true,
+		onRemoved = function(npc)
+			foes[npc] = nil
+		end,
+	})
+	if npc then
+		foes[npc] = os.clock()
+		pulse(gates[index])
+		AIService.sic(npc, s.player, at)
+		calledAt[npc] = os.clock()
+	end
+end
+
+local told = -1
+local fought = false -- бой шёл в этой игре: по нему видно, что он только что кончился
+local function battle(s: Session, fallen: number, total: number)
+	local gates = points("Portal")
+	local root = s.root :: BasePart
+	local at = root.Position
+	local now = os.clock()
+	local line = Lines.battle[fallen]
+	if line and told ~= fallen then
+		PlayerService.notify(s.player, "Radio", line, 7)
+	end
+	told = fallen
+	local count = 0
+	for npc, since in foes do
+		count += 1
+		if npc.target == nil then
+			AIService.sic(npc, s.player, at)
+			calledAt[npc] = now
+		end
+		-- застрявший за забором или потерявший игрока бой не держит: счёт стоял на последнем бойце
+		if
+			(npc.root.Position - at).Magnitude < C.LoseRange
+			and npc.lastSeen > (calledAt[npc] or 0) + 0.5
+			and now - npc.lastSeen < 2
+		then
+			foes[npc] = now
+		elseif now - since > C.LoseTime then
+			AIService.despawn(npc) -- ушёл в портал: выйдет ближе к игроку
+		end
+	end
+	if count < math.min(C.MaxFoes, total - fallen) and now >= nextFoe and #gates > 0 then
+		nextFoe = now + C.SpawnEvery
+		release(s, gates, at, fallen + count)
+	end
+end
+
+-- Кто вошёл в открытый портал, выходит из следующего.
+local function travel(s: Session, stage: Finale.Stage)
+	local root = s.root
+	if root == nil or os.clock() - steppedAt < C.PortalPause then
+		return
+	end
+	local list = points(if stage == "Battle" then "Portal" else "Final")
+	for i, inst in list do
+		local gap = inst.CFrame:PointToObjectSpace(root.Position)
+		if math.abs(gap.Z) > 2.2 or math.abs(gap.X) > inst.Size.X / 2 or math.abs(gap.Y) > inst.Size.Y / 2 + 2 then
+			continue
+		end
+		steppedAt = os.clock()
+		local to: BasePart? = if stage == "Battle" then list[Finale.exit(i, #list)] else points("Hall")[1]
+		if not to then
+			return
+		end
+		Net.send(s.player, "FinaleStep", "Portal")
+		pulse(inst)
+		pulse(to)
+		PlayerService.teleport(s, outOf(to))
+		if stage ~= "Battle" then
+			QuestService.recordEvent(s, Finale.Portal)
+			PlayerService.notify(s.player, "Radio", Lines.hall, 8)
+		end
+		return
+	end
+end
+
+-- ============================================================ последняя сцена
+
+-- Игрок смотрит сцену, а игра уже вернулась к пульту с записанным итогом: выйти посреди сцены не страшно.
+local function finish(s: Session)
+	local player = s.player
+	if ending[player] then
+		return
+	end
+	ending[player] = true
+	s.staged = true
+	local def = Endings.get("refusal") :: Endings.EndingDef
+	Net.send(player, "EndingScene", { id = def.id, title = def.title, text = def.text })
+	task.wait(C.FadeOut)
+	if player.Parent == nil then
+		ending[player] = nil
+		return
+	end
+	SaveService.rewind(s, "finale", def.id)
+	local limit = os.clock() + C.SceneLimit
+	while ending[player] and player.Parent and os.clock() < limit do
+		task.wait(0.5)
+	end
+	ending[player] = nil
+	s.staged = false
+end
+
+-- ============================================================ часы
+
+local function regionOf(s: Session): string
+	local root = s.root
+	local region = if root then EnvironmentService.regionAt(root.Position) else nil
+	return if region then region.id else ""
+end
+
+local function step(s: Session)
+	local stage, done, total = Finale.stage(s.profile.quests, quest())
+	setOpen(points("Portal"), stage == "Battle")
+	setOpen(points("Final"), stage == "Portal" or stage == "Capsules")
+	setBroken(if stage == "Capsules" then done elseif stage == "Done" then #capsules else 0)
+	if stage ~= "Battle" and next(foes) then
+		clearFoes()
+	end
+	if stage == "Portal" and fought then
+		PlayerService.notify(s.player, "Radio", Lines.portal, 9)
+	end
+	fought = stage == "Battle"
+	if stage == "Done" and not ending[s.player] then
+		task.spawn(finish, s)
+	end
+	local alive = PlayerService.alive(s.player) == s
+	if stage == "Battle" then
+		local root = s.root
+		if alive and root and onYard(root.Position) then
+			battle(s, done, total)
+		elseif next(foes) and not s.dead then
+			clearFoes() -- ушёл со станции: вернётся, и бой пойдёт с того же счёта
+		end
+	end
+end
+
+function FinaleService.init()
+	Markers.each(Tags.FinalePoint, function(inst)
+		if not inst:IsA("Model") or Markers.str(inst, "Role") ~= "Capsule" then
+			return
+		end
+		local c: Capsule = {
+			inst = inst,
+			order = Markers.num(inst, "Order", 0),
+			whole = inst:FindFirstChild("Whole"),
+			broken = inst:FindFirstChild("Broken"),
+			health = C.CapsuleHealth,
+			at = Markers.position(inst) or inst:GetPivot().Position,
+		}
+		table.insert(capsules, c)
+		table.sort(capsules, function(a, b)
+			return a.order < b.order
+		end)
+		show(c, true)
+		shown = -1
+	end)
+	QuestService.talks[Finale.Console] = console
+	RespawnService.staged = function(s)
+		local stage = Finale.stage(s.profile.quests, quest())
+		if stage == nil or stage == "Done" then
+			return nil
+		end
+		local at = points(if stage == "Capsules" then "Hall" else "Start")[1]
+		return if at then outOf(at) else nil
+	end
+	TraderService.acts.refuse = function(s)
+		task.spawn(refuse, s)
+	end
+	QuestService.spots[Finale.Battle] = function()
+		local out: { Vector3 } = {}
+		for npc in foes do
+			table.insert(out, npc.root.Position)
+		end
+		if #out == 0 then
+			for _, inst in points("Portal") do
+				table.insert(out, inst.Position)
+			end
+		end
+		return out
+	end
+	QuestService.spots[Finale.Portal] = function()
+		local final = points("Final")[1]
+		return if final then { final.Position } else {}
+	end
+	QuestService.spots[Finale.Capsules] = function()
+		local final = points("Final")[1]
+		return if final then { final.Position } else {}
+	end
+	CombatService.struck = function(s, part, damage)
+		local c = capsuleOf(part)
+		if c then
+			strike(s, c, damage)
+			return true
+		end
+		return false
+	end
+	ThrowService.burst:Connect(function(player, position, radius, damage)
+		local s = if player then PlayerService.alive(player) else nil
+		if s == nil then
+			return
+		end
+		for _, c in capsules do
+			if (c.at - position).Magnitude < radius then
+				strike(s, c, damage)
+			end
+		end
+	end)
+	-- в счёт идут и те, кто вышел из порталов, и прежняя охрана станции
+	AIService.NpcKilled:Connect(function(_, _, faction, position)
+		if faction ~= "Choir" or not onYard(position) then
+			return
+		end
+		for _, s in PlayerService.all() do
+			if s.loaded and Finale.stage(s.profile.quests, quest()) == "Battle" then
+				QuestService.recordEvent(s, Finale.Battle)
+			end
+		end
+	end)
+	WorldEventService.quiet = function()
+		for _, s in PlayerService.all() do
+			if s.loaded and s.profile.quests.active[Finale.Quest] then
+				return true
+			end
+		end
+		return false
+	end
+	Net.onEvent("EndingDone", 1, 2, function(player)
+		ending[player] = nil
+	end)
+	PlayerService.Reset:Connect(function()
+		clearFoes()
+		shown = -1
+		told = -1
+	end)
+	PlayerService.Removing:Connect(function(s)
+		ending[s.player] = nil
+		clearFoes()
+	end)
+end
+
+function FinaleService.start()
+	task.spawn(function()
+		local slow = 0
+		while true do
+			task.wait(0.1)
+			slow += 1
+			for _, s in PlayerService.all() do
+				if not s.loaded then
+					continue
+				end
+				local stage: Finale.Stage? = Finale.stage(s.profile.quests, quest())
+				if
+					stage
+					and stage ~= ("Done" :: Finale.Stage)
+					and PlayerService.alive(s.player) == s
+					and regionOf(s) ~= HALL
+				then
+					travel(s, stage)
+				end
+				if slow % 5 == 0 then
+					step(s)
+				end
+			end
+		end
+	end)
+end
+
+return FinaleService

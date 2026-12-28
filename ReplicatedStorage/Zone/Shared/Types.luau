@@ -208,6 +208,7 @@ export type QuestDef = {
 	requiresAny: { string }?, -- достаточно одного из списка: здесь сходятся ветки развилки
 	since: { string }?, -- задание вставлено в сюжет позже: у кого уже взято или сдано любое из этих, тому оно засчитано
 	excludes: { string }?, -- взятое или выполненное задание из списка закрывает это (развилка)
+	auto: boolean?, -- начинается само, у заказчика не берётся и ему не сдаётся
 	signal: string?, -- судьба сигнала (Endings.signal): чем кончился выбор стороны
 	minReputation: { faction: string, value: number }?,
 	objectives: { QuestObjectiveDef },
@@ -341,6 +342,7 @@ export type QuestSnapshot = {
 	active: { QuestView },
 	completed: { string },
 	ending: string?, -- id концовки, если сюжет завершён
+	endingText: string?,
 	signal: { id: string, title: string, text: string }?, -- что стало с сигналом после выбора стороны
 }
 

@@ -866,6 +866,43 @@ add({
 	rewards = { money = 8000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },
 })
 
+-- Канонический финал. Начинается сам, когда игрок отказал О-Сознанию у пульта (FinaleService).
+add({
+	id = "main_refusal",
+	title = "Отказ",
+	description = "О-Сознанию вы отказали, и оно подняло против вас всех, кто его слышит. Станция стала полем боя, а порталы на ней ведут друг в друга.",
+	giver = "giver_doctor",
+	auto = true,
+	story = true,
+	requires = { "side_control_room" },
+	objectives = {
+		{
+			kind = "Event",
+			target = "finale_battle",
+			count = 20,
+			text = "Перебить бойцов О-Сознания",
+			hint = "Они выходят из порталов по всей станции. Войдите в портал, и он вынесет вас к следующему",
+		},
+		{
+			kind = "Event",
+			target = "finale_portal",
+			count = 1,
+			text = "Войти в последний портал",
+			hint = "Светлый портал у главных ворот станции",
+			inOrder = true,
+		},
+		{
+			kind = "Event",
+			target = "finale_capsules",
+			count = 7,
+			text = "Разбить капсулы О-Сознания",
+			hint = "Семь капсул по кругу зала. Стекло берут пули, нож и гранаты. Если вы погибли, портал у ворот ещё открыт",
+			inOrder = true,
+		},
+	},
+	rewards = {},
+})
+
 -- ============================================================ побочные
 
 add({

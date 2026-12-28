@@ -45,6 +45,7 @@ local function collect(): Reachability.WorldInfo
 		arena = #Markers.all(Tags.ArenaPoint) > 0,
 		posts = {},
 		escorts = {},
+		finale = {},
 	}
 
 	local function item(id: string)
@@ -127,6 +128,9 @@ local function collect(): Reachability.WorldInfo
 		if Markers.bool(inst, "Escort", false) then
 			world.escorts[Markers.str(inst, "GuestId", "") or ""] = true
 		end
+	end
+	for _, inst in Markers.all(Tags.FinalePoint) do
+		world.finale[Markers.str(inst, "Role", "") or ""] = true
 	end
 	for _, inst in Markers.all(Tags.NpcSpawn) do
 		world.posts[Markers.str(inst, "Garrison", "") or ""] = true

@@ -50,7 +50,73 @@ return function(H)
 	}
 
 	-- ветки сходятся: дальше все идут одной дорогой
-	local LAST = { "main_polissya", "side_reactor_heart", "side_control_room" }
+	local LAST = { "main_polissya", "side_reactor_heart", "side_control_room", "main_refusal" }
+
+	describe("Finale", function()
+		local Finale = H.module("ServerStorage.ZoneServer.Core.Finale")
+		local Lines = H.module("ServerStorage.ZoneServer.Data.FinaleLines")
+		local def = Quests.get(Finale.Quest)
+
+		it("goes from the battle to the portal, the capsules and the end", function()
+			local log = QL.newLog()
+			expect(Finale.stage(log, def)).toBe(nil)
+			log.completed.side_control_room = 1
+			expect((QL.accept(log, def, {}, 0))).toBe(true)
+			expect(Finale.stage(log, def)).toBe("Battle")
+			-- капсулы и портал раньше боя не засчитываются
+			QL.record(log, Quests.get, "Event", { Finale.Capsules }, 1)
+			QL.record(log, Quests.get, "Event", { Finale.Portal }, 1)
+			local stage, done, total = Finale.stage(log, def)
+			expect(stage).toBe("Battle")
+			expect(done).toBe(0)
+			expect(total).toBe(def.objectives[1].count)
+			QL.record(log, Quests.get, "Event", { Finale.Battle }, total)
+			expect(Finale.stage(log, def)).toBe("Portal")
+			QL.record(log, Quests.get, "Event", { Finale.Portal }, 1)
+			QL.record(log, Quests.get, "Event", { Finale.Capsules }, 3)
+			stage, done, total = Finale.stage(log, def)
+			expect(stage).toBe("Capsules")
+			expect(done).toBe(3)
+			expect(total).toBe(7)
+			-- сохранение посреди капсул продолжается с того же счёта
+			local again = QL.sanitize(log, Quests.get)
+			expect(select(2, Finale.stage(again, def))).toBe(3)
+			QL.record(log, Quests.get, "Event", { Finale.Capsules }, 4)
+			expect(Finale.stage(log, def)).toBe("Done")
+		end)
+
+		it("portals go round in a circle", function()
+			local seen, at = {}, 1
+			for _ = 1, 12 do
+				seen[at] = true
+				at = Finale.exit(at, 12)
+			end
+			expect(at).toBe(1)
+			expect(#seen).toBe(12)
+		end)
+
+		it("fighters come out near the player but not on top", function()
+			local V = H.Vector3.new
+			local gates = { V(5, 0, 0), V(50, 0, 0), V(60, 0, 0), V(70, 0, 0), V(80, 0, 0), V(400, 0, 0) }
+			for i = 0, 10 do
+				local index = Finale.gate(gates, V(0, 0, 0), 30, i / 10)
+				expect(index >= 2 and index <= 5).toBe(true)
+			end
+			expect(Finale.gate({ V(1, 0, 0) }, V(0, 0, 0), 30, 0)).toBe(nil)
+		end)
+
+		it("has a line for every capsule but the last and an ending", function()
+			expect(#Lines.capsules).toBe(def.objectives[3].count - 1)
+			for fallen in Lines.battle do
+				expect(fallen < def.objectives[1].count).toBe(true)
+			end
+			expect(Endings.get("refusal") ~= nil).toBe(true)
+			expect(def.auto).toBe(true)
+			local p = Profile.new(0)
+			p.ending = "refusal"
+			expect(Profile.sanitize(p, Quests.get, 1).ending).toBe("refusal")
+		end)
+	end)
 
 	describe("Story", function()
 		for ending, path in PATHS do

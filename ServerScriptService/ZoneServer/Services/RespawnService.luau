@@ -38,6 +38,11 @@ local RespawnService = {}
 -- Игрок отдохнул у костра: SaveService обновляет автосохранение.
 RespawnService.rested = function(_s: Session) end
 
+-- Место возрождения посреди финала (FinaleService): у костра за полторы тысячи метров начинать его заново незачем.
+RespawnService.staged = function(_s: Session): CFrame?
+	return nil
+end
+
 local D = Config.Death
 local FALLBACK = CFrame.new(0, 10, 0)
 
@@ -67,6 +72,10 @@ end
 -- Сохранённая точка, а если рядом с ней враги — ближайшая к ней спокойная: иначе мутанты
 -- у дальнего костра убивали игрока сразу при появлении, раз за разом.
 function RespawnService.spawnPoint(s: Session): CFrame
+	local staged = RespawnService.staged(s)
+	if staged then
+		return staged
+	end
 	local saved = findSpawn(s.profile.respawnPoint)
 	if saved == nil then
 		return FALLBACK

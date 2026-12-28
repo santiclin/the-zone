@@ -18,6 +18,7 @@ local Throwing = require(ServerStorage.ZoneServer.Core.Throwing)
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
 local Markers = require(Lib.Markers)
+local Signal = require(Lib.Signal)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
 local VitalsService = require(script.Parent.VitalsService)
@@ -25,6 +26,9 @@ local AIService = require(script.Parent.AIService)
 local AnomalyService = require(script.Parent.AnomalyService)
 
 local ThrowService = {}
+
+-- Взрыв: кто бросил, где, радиус и урон. Для предметов карты, которые можно разбить.
+ThrowService.burst = Signal.new() :: Signal.Signal<Player?, Vector3, number, number>
 
 local T = Config.Throwing
 local folder: Folder
@@ -87,6 +91,7 @@ local function blast(
 			end
 		end
 	end
+	ThrowService.burst:Fire(attacker, center, radius, damage)
 	AIService.noise(center, T.BlastNoise, player)
 	Net.sendAll("Explosion", center, radius)
 	if #hits > 0 and player.Parent then

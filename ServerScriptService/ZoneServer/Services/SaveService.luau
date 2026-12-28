@@ -103,7 +103,7 @@ local function storeLater(s: Session)
 end
 
 local function saveGame(player: Player, kind: any)
-	if not Net.isString(kind) or kind == "auto" or table.find(Profile.Slots, kind) == nil then
+	if not Net.isString(kind) or kind == "auto" or kind == "finale" or table.find(Profile.Slots, kind) == nil then
 		return Net.fail("INVALID_ARGS")
 	end
 	local s = PlayerService.ready(player)
@@ -144,6 +144,51 @@ local function standing(pos: { number }?): CFrame?
 	return if floor and at.Y - floor.Y < 12 then CFrame.new(floor) else nil
 end
 
+-- Сценарный слепок: пишется в тот момент, когда его просят, даже посреди боя.
+function SaveService.keep(s: Session, kind: string)
+	take(s, kind)
+	storeLater(s)
+end
+
+-- Вернуть игру к слепку. change правит профиль до того, как он станет текущим.
+local function restore(s: Session, slot: Types.SaveSlot, change: ((Types.ProfileData) -> ())?): (boolean, any)
+	local saves = s.profile.saves
+	return (pcall :: any)(function()
+		local profile = Profile.open(slot, Quests.get, os.time())
+		profile.saves = saves
+		if change then
+			change(profile)
+		end
+		LootService.rewind(slot.at)
+		AIService.clearBodies(slot.at)
+		if slot.hour then
+			Lighting.ClockTime = slot.hour
+		end
+		PlayerService.adopt(s, profile)
+		PlayerService.spawnCharacter(s, standing(slot.pos) or RespawnService.spawnPoint(s))
+		Net.send(s.player, "Respawned")
+	end)
+end
+
+-- Сюжет кончился: игра возвращается к слепку, а концовка остаётся записанной.
+function SaveService.rewind(s: Session, kind: string, ending: string)
+	local saves: { [string]: Types.SaveSlot } = s.profile.saves or {}
+	local slot = saves[kind]
+	if slot == nil then
+		s.profile.ending = ending
+		s.profile.quests.active = {}
+		PlayerService.adopt(s, s.profile)
+		return
+	end
+	local ok, err = restore(s, slot, function(profile)
+		profile.ending = ending
+	end)
+	if not ok then
+		warn("[Zone] ending error: " .. tostring(err))
+	end
+	storeLater(s)
+end
+
 local function loadGame(player: Player, kind: any)
 	local s = PlayerService.ready(player)
 	if s == nil then
@@ -162,18 +207,7 @@ local function loadGame(player: Player, kind: any)
 		return Net.fail("RATE_LIMITED", "Подождите несколько секунд")
 	end
 	loading[player] = true
-	local ok, err = (pcall :: any)(function()
-		local profile = Profile.open(slot, Quests.get, os.time())
-		profile.saves = saves
-		LootService.rewind(slot.at)
-		AIService.clearBodies(slot.at)
-		if slot.hour then
-			Lighting.ClockTime = slot.hour
-		end
-		PlayerService.adopt(s, profile)
-		PlayerService.spawnCharacter(s, standing(slot.pos) or RespawnService.spawnPoint(s))
-		Net.send(player, "Respawned")
-	end)
+	local ok, err = restore(s, slot)
 	loading[player] = nil
 	readyAt[player] = os.clock() + Config.Data.LoadCooldown
 	if not ok then

@@ -22,7 +22,13 @@ local signals: { [string]: EndingDef } = {
 	},
 }
 
-local defs: { [string]: EndingDef } = {}
+local defs: { [string]: EndingDef } = {
+	refusal = {
+		id = "refusal",
+		title = "Отказ",
+		text = "Капсулы пусты, и над станцией впервые за много лет тихо. Зона осталась, но её больше никто не ведёт. Меченого искали среди живых и среди мёртвых. Не нашли.",
+	},
+}
 
 local Endings = {}
 

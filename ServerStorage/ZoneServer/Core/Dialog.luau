@@ -11,7 +11,8 @@ export type Condition = {
 }
 
 export type Option = { text: string, to: string, when: Condition? }
-export type Node = { text: string, options: { Option }?, when: Condition? }
+-- act: что происходит, когда разговор дошёл до этого узла (TraderService.acts). С такого узла обратно не возвращаются.
+export type Node = { text: string, options: { Option }?, when: Condition?, act: string? }
 -- Корневой узел всегда "root". Узел "intro" (знакомство) открывает разговор, пока верно его условие when.
 export type Tree = { [string]: Node }
 
@@ -65,7 +66,7 @@ function Dialog.view(tree: Tree, nodeId: string, log: Log): (string, { Choice })
 			table.insert(choices, { index = i, text = o.text })
 		end
 	end
-	if id ~= "root" then
+	if id ~= "root" and node.act == nil then
 		table.insert(choices, { index = 0, text = BACK })
 	end
 	return node.text, choices
@@ -73,10 +74,10 @@ end
 
 -- Следующий узел или nil, если такой реплики сейчас нет.
 function Dialog.choose(tree: Tree, nodeId: string, index: number, log: Log): string?
-	if index == 0 then
-		return "root"
-	end
 	local node = tree[nodeId]
+	if index == 0 then
+		return if node and node.act then nil else "root"
+	end
 	local option = node and node.options and node.options[index]
 	if option == nil or not allowed(option.when, log) or tree[option.to] == nil then
 		return nil

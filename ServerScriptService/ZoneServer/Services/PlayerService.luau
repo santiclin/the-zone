@@ -69,6 +69,7 @@ export type Session = {
 	lastDamageBy: string?,
 	-- на арене дерутся выданным снаряжением: свои вещи и самочувствие ждут здесь
 	held: { inventory: Types.Inventory, stats: Types.SurvivalStats }?,
+	staged: boolean, -- идёт последняя сцена: для мира игрока сейчас нет
 	god: boolean, -- чит-код GOD: урон не проходит, силы не кончаются. Живёт до выхода из игры
 	leaseToken: string?, -- какой арендой профиля владеет эта сессия
 	life: number, -- растёт при смене профиля: отложенное возрождение прежней жизни не сработает
@@ -107,7 +108,7 @@ end
 -- Сессия живого игрока с персонажем.
 function PlayerService.alive(player: Player): Session?
 	local s = sessions[player]
-	if s and s.loaded and not s.dead and s.character and s.root and s.humanoid then
+	if s and s.loaded and not s.dead and not s.staged and s.character and s.root and s.humanoid then
 		return s
 	end
 	return nil
@@ -437,6 +438,7 @@ local function newSession(player: Player): Session
 		joinedAt = os.clock(),
 		lastDamageBy = nil,
 		held = nil,
+		staged = false,
 		god = false,
 		leaseToken = nil,
 		life = 0,

@@ -19,10 +19,17 @@ export type WorldInfo = {
 	shelter: boolean, -- есть ли укрытие от выброса
 	arena: boolean, -- есть ли ворота на ринг
 	posts: Set, -- Garrison точек появления: места, которые можно зачистить
+	finale: Set, -- Role точек Zone_FinalePoint
 	escorts: Set, -- GuestId людей, которых можно довести до места
 }
 
 local Reachability = {}
+
+local FINALE: { [string]: { string } } = {
+	finale_battle = { "Start", "Portal" },
+	finale_portal = { "Final", "Hall" },
+	finale_capsules = { "Capsule" },
+}
 
 local function objectiveProblem(kind: string, target: string, world: WorldInfo): string?
 	if kind == "Kill" then
@@ -51,6 +58,15 @@ local function objectiveProblem(kind: string, target: string, world: WorldInfo):
 		local guest = string.match(target, "^Escort:(.+)$")
 		if guest then
 			return if world.escorts[guest] then nil else "некого довести: GuestId=" .. guest
+		end
+		local parts = FINALE[target]
+		if parts then
+			for _, role in parts do
+				if not world.finale[role] then
+					return "нет Zone_FinalePoint с Role=" .. role
+				end
+			end
+			return nil
 		end
 		return "неизвестное событие " .. target
 	end

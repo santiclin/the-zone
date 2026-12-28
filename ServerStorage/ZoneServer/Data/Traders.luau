@@ -214,6 +214,13 @@ local traders: { [string]: TraderDef } = {
 }
 
 local givers: { [string]: GiverDef } = {
+	-- говорит из-за пульта, на карте его нет (FinaleService)
+	choir_voice = {
+		id = "choir_voice",
+		name = "О-Сознание",
+		faction = "Choir",
+		greeting = "Здравствуй, Стрелок.",
+	},
 	giver_medic = {
 		id = "giver_medic",
 		name = "Мама македонки",

@@ -79,10 +79,20 @@ end
 
 local calmUntil = 0 -- os.clock, когда начнётся следующий выброс
 
+-- Пока идёт сюжетная сцена, выброс не начинается: до него всегда не меньше минуты.
+WorldEventService.quiet = nil :: (() -> boolean)?
+
 local function waitOrForce(seconds: number)
 	calmUntil = os.clock() + seconds
 	while os.clock() < calmUntil and not forceEmission do
 		task.wait(1)
+		local quiet = WorldEventService.quiet
+		if quiet and calmUntil - os.clock() < 60 and quiet() then
+			calmUntil = os.clock() + 120
+			emission.endsAt = now() + 120
+			ReplicatedStorage.Zone:SetAttribute("EmissionEndsAt", emission.endsAt)
+			Net.sendAll("WorldEvent", emission)
+		end
 	end
 end
 

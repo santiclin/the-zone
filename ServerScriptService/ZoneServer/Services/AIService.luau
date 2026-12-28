@@ -74,6 +74,7 @@ export type SpawnOptions = {
 	lifetime: number?,
 	assetHint: string?,
 	fromSky: boolean?, -- высота точки приблизительная: искать поверхность сверху
+	must: boolean?, -- выходит, даже если людей в Зоне уже предельно много
 	anchor: Vector3?, -- точка на карте: место появления должно быть видно от неё, а не за стеной
 	onRemoved: ((npc: any, died: boolean) -> ())?,
 	bout: Player?, -- бой на арене: противник один этот игрок
@@ -461,10 +462,10 @@ local function heldWeapon(model: Model, a: Archetype): string?
 end
 
 function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): Npc?
-	if AIService.count() >= A.MaxActiveNpcs then
+	local o: SpawnOptions = opts or {}
+	if AIService.count() >= A.MaxActiveNpcs and not o.must then
 		return nil
 	end
-	local o: SpawnOptions = opts or {}
 	local worn: { [string]: number } = {}
 	if a.looks then
 		for _, other in npcs do

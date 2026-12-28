@@ -120,6 +120,7 @@ return function(H)
 			arena = true,
 			posts = set({ "motor_pool", "convoy_raid", "pripyat_echo", "doctor_house", "npp_gate", "hotel_raid" }),
 			escorts = set({ "guest_witness" }),
+			finale = set({ "Start", "Portal", "Final", "Hall", "Capsule" }),
 		}
 	end
 
@@ -139,7 +140,7 @@ return function(H)
 	-- «Радар» идёт после маяка в лесу, «Затон» после бури; рубильники стоят в алфавите между ними
 	local RADAR = "side_radar_burner,side_radar_group,side_radar_puppeteer,side_radar_roster"
 	local ZATON = "side_zaton_barge,side_zaton_parcel,side_zaton_shore,side_zaton_watch"
-	local NEW = "main_convoy,main_doctor,main_lake,main_polissya,main_struck,main_witness," -- вставлены в основную линию позже, стоят раньше по алфавиту
+	local NEW = "main_convoy,main_doctor,main_lake,main_polissya,main_refusal,main_struck,main_witness," -- вставлены в основную линию позже, стоят раньше по алфавиту
 	local LATE = "side_node_beta,side_node_gamma," .. RADAR .. ",side_reactor_heart"
 
 	describe("Reachability", function()
@@ -182,7 +183,7 @@ return function(H)
 			expect(blocked(w):find("main_polissya", 1, true)).toBe(nil)
 			w.objectives.reach_reactor_core = nil -- общий конец всех трёх
 			expect(blocked(w)).toBe(
-				"main_polissya,side_control_room,side_reactor_heart,story_10_researchers,story_11_open_air,story_11_silence,story_11_tuned"
+				"main_polissya,main_refusal,side_control_room,side_reactor_heart,story_10_researchers,story_11_open_air,story_11_silence,story_11_tuned"
 			)
 		end)
 

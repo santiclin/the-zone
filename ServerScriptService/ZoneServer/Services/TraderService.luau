@@ -33,6 +33,9 @@ type Session = PlayerService.Session
 
 local TraderService = {}
 
+-- Что делает разговор, дошедший до узла с act. Заполняют другие сервисы.
+TraderService.acts = {} :: { [string]: (PlayerService.Session) -> () }
+
 type StockSlot = Barter.Slot
 
 type Trader = {
@@ -233,6 +236,11 @@ local function choose(player: Player, npcId: any, index: any)
 	end
 	it.node = node
 	local text, choices = Dialog.view(tree, node, s.profile.quests)
+	local act = tree[node].act
+	local run = if act then TraderService.acts[act] else nil
+	if run then
+		run(s)
+	end
 	return Net.ok({ text = text, choices = choices })
 end
 

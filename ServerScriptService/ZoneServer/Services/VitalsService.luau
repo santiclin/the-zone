@@ -57,7 +57,7 @@ function VitalsService.kill(s: Session, cause: string, killer: string?)
 	if s.dead then
 		return
 	end
-	if s.god and s.humanoid and s.humanoid.Health > 0 then
+	if (s.god or s.staged) and s.humanoid and s.humanoid.Health > 0 then
 		restore(s)
 		return
 	end
@@ -238,7 +238,7 @@ local function tick(dt: number)
 			safeHeal = s.safeHeal,
 			safeRadClear = s.safeRadClear,
 		})
-		if s.god then
+		if s.god or s.staged then
 			restore(s)
 		end
 		local humanoid = s.humanoid :: Humanoid

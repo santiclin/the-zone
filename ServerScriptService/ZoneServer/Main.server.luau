@@ -33,6 +33,7 @@ local order: { ModuleScript } = {
 	Services.CaptiveService,
 	Services.RespawnService,
 	Services.SaveService,
+	Services.LeaderService,
 	Services.FinaleService,
 	Services.MetricsService, -- только слушает остальных
 	Services.ReachabilityService, -- последним: только отчёт в Output

@@ -34,6 +34,7 @@ local kills: { [string]: number } = {
 	village_guard = 14,
 	military_patrol = 14,
 	choir_exo = 30,
+	leader = 60,
 }
 
 -- Каким бойца считают в Зоне, если своего счёта у него нет.

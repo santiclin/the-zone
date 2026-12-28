@@ -192,6 +192,79 @@ return function(H)
 		end)
 	end)
 
+	describe("Wish", function()
+		local Wish = H.module("ServerStorage.ZoneServer.Core.Wish")
+		local Karma = H.module("ServerStorage.ZoneServer.Core.Karma")
+		local Leaders = H.module("ServerStorage.ZoneServer.Data.Leaders")
+
+		it("is judged from the top: leaders, money, then deeds", function()
+			for _, case in
+				{
+					{ 0, 0, 0, "power" },
+					{ 0, 90000, 900, "power" },
+					{ 1, 50000, 900, "wealth" },
+					{ 2, 50000, -900, "wealth" },
+					{ 2, 49999, Karma.Excellent, "clean" },
+					{ 1, 0, Karma.Excellent - 1, "immortality" },
+					{ 1, 0, 0, "immortality" },
+					{ 1, 0, Karma.VeryBad + 1, "immortality" },
+					{ 1, 0, Karma.VeryBad, "mankind" },
+					{ 2, 0, Karma.Terrible, "mankind" },
+				}
+			do
+				expect(Wish.grant(case[1], case[2], case[3])).toBe(case[4])
+				expect(Endings.get(case[4]) ~= nil).toBe(true)
+			end
+			expect(Karma.name(Karma.VeryBad)).toBe("очень плохо")
+			expect(Karma.name(Karma.VeryBad + 1)).toBe("плохо")
+			expect(Karma.name(499)).toBe("очень хорошо")
+		end)
+
+		it("counts the leaders and keeps the dead ones in the save", function()
+			expect(Leaders.alive(nil)).toBe(2)
+			expect(Leaders.alive({ giver_lukash = true })).toBe(1)
+			expect(Leaders.alive({ giver_lukash = true, giver_voronin = true })).toBe(0)
+			local p = Profile.new(0)
+			expect(Profile.sanitize(p, Quests.get, 1).fallen).toBe(nil)
+			p.fallen = { giver_voronin = true, giver_doctor = true, giver_lukash = "yes" }
+			local kept = Profile.sanitize(p, Quests.get, 1).fallen
+			expect(kept.giver_voronin).toBe(true)
+			expect(kept.giver_doctor).toBe(nil)
+			expect(kept.giver_lukash).toBe(nil)
+		end)
+
+		it("a leader can only die after everything he gives or takes is closed by one quest", function()
+			local Npcs = H.module("ServerStorage.ZoneServer.Data.Npcs")
+			for _, def in Leaders.all() do
+				expect(Npcs.get(def.archetype) ~= nil).toBe(true)
+				for id, q in Quests.all() do
+					if (q.giver == def.id or q.receiver == def.id) and id ~= def.quest then
+						error(def.name .. " is still needed by " .. id)
+					end
+				end
+			end
+		end)
+
+		it("every ending is kept by the save and has a scene of its own", function()
+			local Scenes = H.module("ReplicatedStorage.Zone.Client.EndingLines")
+			for id in Endings.all() do
+				local p = Profile.new(0)
+				p.ending = id
+				expect(Profile.sanitize(p, Quests.get, 1).ending).toBe(id)
+				local s = Scenes[id]
+				if s == nil then
+					error("no scene for " .. id)
+				end
+				local at = 0
+				for _, line in s.lines do
+					expect(line.from >= at and line.to > line.from).toBe(true)
+					at = line.to
+				end
+				expect(at < s.dark and s.dark < s.title and s.title < s.finish).toBe(true)
+			end
+		end)
+	end)
+
 	describe("Story", function()
 		for ending, path in PATHS do
 			it("decides the signal " .. ending .. ", closes the others and goes on", function()

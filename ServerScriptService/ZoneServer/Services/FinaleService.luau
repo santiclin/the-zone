@@ -1,7 +1,8 @@
 --!strict
--- Канонический финал: разговор за пультом, бой с О-Сознанием по всей ЧАЭС, капсулы и последняя сцена.
+-- Концовки. Канонический финал: разговор за пультом, бой с О-Сознанием по всей ЧАЭС, капсулы и последняя сцена.
+-- Ещё шесть не требуют боя: согласиться у пульта (joined) или загадать желание Монолиту (Core/Wish).
 -- Шаг финала берётся из журнала (Core/Finale). Порталы ведут друг в друга, из них же выходят бойцы.
--- Перед отказом пишется слепок «finale»: после сцены игрок снова стоит у пульта и может выбрать иначе.
+-- Перед любой из них пишется слепок «finale»: после сцены игрок снова стоит там, где решал, и может выбрать иначе.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -11,9 +12,11 @@ local Tags = require(Shared.Tags)
 local Config = require(Shared.Config)
 local Types = require(Shared.Types)
 local Finale = require(ServerStorage.ZoneServer.Core.Finale)
+local Wish = require(ServerStorage.ZoneServer.Core.Wish)
 local Dialog = require(ServerStorage.ZoneServer.Core.Dialog)
 local Dialogs = require(ServerStorage.ZoneServer.Data.Dialogs)
 local Endings = require(ServerStorage.ZoneServer.Data.Endings)
+local Leaders = require(ServerStorage.ZoneServer.Data.Leaders)
 local Lines = require(ServerStorage.ZoneServer.Data.FinaleLines)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 local Quests = require(ServerStorage.ZoneServer.Data.Quests)
@@ -182,14 +185,14 @@ local function capsuleOf(part: Instance): Capsule?
 	return nil
 end
 
--- ============================================================ пульт
+-- ============================================================ пульт и Монолит
 
-local function view(node: string, log: Types.QuestLog): Types.DialogView
-	local tree = Dialogs.get(Finale.Voice) :: Dialog.Tree
+local function view(voice: string, node: string, log: Types.QuestLog): Types.DialogView
+	local tree = Dialogs.get(voice) :: Dialog.Tree
 	local text, choices = Dialog.view(tree, node, log)
 	return {
-		giverId = Finale.Voice,
-		name = Traders.displayName(Finale.Voice),
+		giverId = voice,
+		name = Traders.displayName(voice),
 		faction = "Choir",
 		greeting = text,
 		choices = choices,
@@ -206,18 +209,38 @@ local function console(s: Session, at: Vector3): boolean
 		return false
 	end
 	s.interaction = { kind = "Dialog", id = Finale.Voice, position = at, node = "root" }
-	Net.send(s.player, "DialogOpen", view("root", log))
+	Net.send(s.player, "DialogOpen", view(Finale.Voice, "root", log))
 	return true
 end
 
-local function refuse(s: Session)
+-- Монолит отвечает любому, кто до него дошёл. Пока над станцией идёт бой, он молчит.
+local function stone(s: Session, at: Vector3): boolean
+	local log = s.profile.quests
+	if log.active[Finale.Quest] then
+		PlayerService.notify(s.player, "Info", "Камень молчит")
+		return true
+	end
+	s.interaction = { kind = "Dialog", id = Wish.Voice, position = at, node = "root" }
+	Net.send(s.player, "DialogOpen", view(Wish.Voice, "root", log))
+	return true
+end
+
+-- Последняя реплика прочитана: разговор закрыт, к этому месту игрок потом вернётся. false: он погиб или уже решил.
+local function decided(s: Session): boolean
 	task.wait(C.Farewell)
-	if PlayerService.alive(s.player) ~= s or s.profile.quests.active[Finale.Quest] then
-		return
+	if PlayerService.alive(s.player) ~= s or ending[s.player] or s.profile.quests.active[Finale.Quest] then
+		return false
 	end
 	s.interaction = nil
 	Net.send(s.player, "InteractionClosed")
 	SaveService.keep(s, "finale")
+	return true
+end
+
+local function refuse(s: Session)
+	if not decided(s) then
+		return
+	end
 	QuestService.begin(s, Finale.Quest)
 	nextFoe = os.clock() + C.Calm
 	local start = points("Start")[1]
@@ -413,15 +436,45 @@ end
 
 -- ============================================================ последняя сцена
 
+-- Сцена «Восьмой» идёт в зале капсул и у дома Доктора, далеко от пульта. Пока она идёт, карта грузится и там.
+local function lend(player: Player, id: string): { BasePart }
+	local out: { BasePart } = {}
+	if id ~= "joined" then
+		return out
+	end
+	local hall = points("Hall")[1]
+	local spots: { Vector3 } = if hall then { hall.Position } else {}
+	for _, inst in Markers.all(Tags.QuestGiver) do
+		local at = if Markers.str(inst, "GiverId") == "giver_doctor" then Markers.position(inst) else nil
+		if at then
+			table.insert(spots, at)
+		end
+	end
+	for _, at in spots do
+		local part = Instance.new("Part")
+		part.Name = "ZoneSceneFocus"
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+		part.Transparency = 1
+		part.Position = at
+		part.Parent = workspace
+		pcall(function()
+			player:AddReplicationFocus(part)
+		end)
+		table.insert(out, part)
+	end
+	return out
+end
+
 -- Игрок смотрит сцену, а игра уже вернулась к пульту с записанным итогом: выйти посреди сцены не страшно.
-local function finish(s: Session)
+local function finish(s: Session, id: string)
 	local player = s.player
 	if ending[player] then
 		return
 	end
 	ending[player] = true
 	s.staged = true
-	local def = Endings.get("refusal") :: Endings.EndingDef
+	local def = Endings.get(id) :: Endings.EndingDef
+	local far = lend(player, id)
 	Net.send(player, "EndingScene", { id = def.id, title = def.title, text = def.text })
 	task.wait(C.FadeOut)
 	if player.Parent == nil then
@@ -435,6 +488,23 @@ local function finish(s: Session)
 	end
 	ending[player] = nil
 	s.staged = false
+	for _, part in far do
+		pcall(function()
+			player:RemoveReplicationFocus(part)
+		end)
+		part:Destroy()
+	end
+end
+
+function FinaleService.wish(s: Session): string
+	return Wish.grant(Leaders.alive(s.profile.fallen), s.profile.inventory.money, s.profile.karma)
+end
+
+-- Показать концовку с того места, где игрок стоит.
+function FinaleService.play(s: Session, id: string)
+	if Endings.get(id) and decided(s) then
+		finish(s, id)
+	end
 end
 
 -- ============================================================ часы
@@ -464,7 +534,7 @@ local function step(s: Session)
 	end
 	fought = stage == "Battle"
 	if stage == "Done" and not ending[s.player] then
-		task.spawn(finish, s)
+		task.spawn(finish, s, "refusal")
 	end
 	local alive = PlayerService.alive(s.player) == s
 	if stage == "Battle" then
@@ -501,6 +571,7 @@ function FinaleService.init()
 		shown = -1
 	end)
 	QuestService.talks[Finale.Console] = console
+	QuestService.talks[Wish.Stone] = stone
 	RespawnService.staged = function(s)
 		local stage, done = Finale.stage(s.profile.quests, quest())
 		if stage == nil or stage == "Done" then
@@ -513,6 +584,12 @@ function FinaleService.init()
 	end
 	TraderService.acts.refuse = function(s)
 		task.spawn(refuse, s)
+	end
+	TraderService.acts.join = function(s)
+		task.spawn(FinaleService.play, s, "joined")
+	end
+	TraderService.acts.wish = function(s)
+		task.spawn(FinaleService.play, s, FinaleService.wish(s))
 	end
 	QuestService.spots[Finale.Battle] = function()
 		-- ушедшему с участка метка показывает участок, остальным самих бойцов
@@ -539,14 +616,14 @@ function FinaleService.init()
 		local final = points("Final")[1]
 		return if final then { final.Position } else {}
 	end
-	CombatService.struck = function(s, part, damage)
+	table.insert(CombatService.struck, function(s, part, damage)
 		local c = capsuleOf(part)
 		if c then
 			strike(s, c, damage)
 			return true
 		end
 		return false
-	end
+	end)
 	ThrowService.burst:Connect(function(player, position, radius, damage)
 		local s = if player then PlayerService.alive(player) else nil
 		if s == nil then

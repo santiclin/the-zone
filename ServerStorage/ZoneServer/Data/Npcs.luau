@@ -260,6 +260,33 @@ add({
 	body = humanBody(Color3.fromRGB(100, 110, 80)),
 })
 
+-- Командир группировки, на которого подняли оружие (LeaderService). Имя, облик и группировку даёт Data/Leaders.
+add({
+	id = "leader",
+	name = "Командир",
+	faction = "Drifters",
+	kind = "Human",
+	health = 220,
+	walkSpeed = 5.4,
+	runSpeed = 9.5,
+	detectRange = 130,
+	fov = 180,
+	hearingRange = 130,
+	attack = {
+		kind = "Ranged",
+		damage = 14,
+		damageType = "Bullet",
+		range = 220,
+		cooldown = 0.32,
+		accuracy = 0.55,
+		weaponId = "rifle_tr301",
+	},
+	protection = { Bullet = 0.25 },
+	lootTable = "corpse_drifter_rich",
+	model = "Drifter_Armor",
+	body = humanBody(Color3.fromRGB(90, 84, 76)),
+})
+
 add({
 	id = "campfire_drifter",
 	name = "Бродяга у костра",

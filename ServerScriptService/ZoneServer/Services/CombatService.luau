@@ -30,8 +30,15 @@ type Session = PlayerService.Session
 local C = Config.Combat
 local CombatService = {}
 
--- Попадание не в NPC, а в предмет карты: разбиваемым занимается тот, кто его расставил. true: предмет его.
-CombatService.struck = nil :: ((PlayerService.Session, BasePart, number) -> boolean)?
+-- Попадание не в NPC, а во что-то на карте: этим занимается тот, кто его расставил. true: предмет его.
+CombatService.struck = {} :: { (PlayerService.Session, BasePart, number) -> boolean }
+local function strike(s: PlayerService.Session, part: BasePart, damage: number)
+	for _, take in CombatService.struck do
+		if take(s, part, damage) then
+			return
+		end
+	end
+end
 local rng = Random.new()
 
 local function spreadDirection(dir: Vector3, degrees: number): (Vector3, number)
@@ -188,9 +195,9 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 			local npc = AIService.fromPart(result.Instance)
 			if npc and npc.alive then
 				wound(npc, result.Position, Combat.isHeadshotPart(result.Instance.Name))
-			elseif npc == nil and CombatService.struck then
+			elseif npc == nil then
 				local gap = (result.Position - originVec).Magnitude
-				CombatService.struck(s, result.Instance, Combat.firearmDamage(weapon, ammo, item.condition, gap, false))
+				strike(s, result.Instance, Combat.firearmDamage(weapon, ammo, item.condition, gap, false))
 			end
 		else
 			table.insert(endpoints, originVec + dir * weapon.range)
@@ -287,11 +294,11 @@ local function melee(player: Player, direction: any)
 			item.condition = math.max(0, item.condition - def.weapon.conditionLossPerShot)
 			InventoryService.changed(s)
 		end
-	elseif CombatService.struck then
+	else
 		local from = (s.head or root) :: BasePart
 		local result = Markers.raycast(from.Position, dirVec.Unit * (range + 2), charactersToIgnore(s))
 		if result then
-			CombatService.struck(s, result.Instance, damage)
+			strike(s, result.Instance, damage)
 		end
 	end
 	AIService.noise(root.Position, C.NoiseRadiusMelee, player)

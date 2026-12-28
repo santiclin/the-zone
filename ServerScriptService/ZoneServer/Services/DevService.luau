@@ -521,6 +521,16 @@ local function command(player: Player, text: string)
 			p.progress[1] = tonumber(args[2]) or 0
 			PlayerService.markDirty(s, "Quests")
 		end
+	elseif cmd == "/ending" then
+		-- /ending id — показать концовку, /ending — какую сейчас даст Монолит
+		local finale: any = require(Services.FinaleService)
+		if args[2] then
+			task.spawn(finale.play, s, args[2])
+		else
+			PlayerService.notify(player, "Info", finale.wish(s), 10)
+		end
+	elseif cmd == "/karma" then
+		require(Services.FactionService).deed(s, tonumber(args[2]) or 100)
 	elseif cmd == "/alife" then
 		print("[Zone] отряды:\n" .. require(Services.ALifeService).describe())
 	elseif cmd == "/squad" then
@@ -591,7 +601,7 @@ local function command(player: Player, text: string)
 		PlayerService.notify(
 			player,
 			"Info",
-			"/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /event id, /war, /rating n, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /finale n, /take id, /crowd n, /npc id n, /cull id, /load",
+			"/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /event id, /war, /rating n, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /finale n, /ending id, /karma n, /take id, /crowd n, /npc id n, /cull id, /load",
 			10
 		)
 	end

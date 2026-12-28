@@ -11,8 +11,10 @@ local Karma = {}
 Karma.Id = "Karma" -- ключ в снимке репутации
 Karma.Excellent = 500
 Karma.Terrible = -500
+Karma.VeryBad = -350
 
 local MOST = 1000
+local VERY_GOOD = 350
 local NOTICED = 150 -- дальше этого о человеке уже говорят
 local MURDER = -75
 
@@ -28,10 +30,14 @@ end
 function Karma.name(value: number): string
 	if value >= Karma.Excellent then
 		return "отлично"
+	elseif value >= VERY_GOOD then
+		return "очень хорошо"
 	elseif value >= NOTICED then
 		return "хорошо"
 	elseif value <= Karma.Terrible then
 		return "ужасно"
+	elseif value <= Karma.VeryBad then
+		return "очень плохо"
 	elseif value <= -NOTICED then
 		return "плохо"
 	end

@@ -256,6 +256,7 @@ export type ProfileData = {
 	kills: { [string]: number },
 	createdAt: number,
 	ending: string?, -- достигнутая концовка
+	fallen: { [string]: boolean }?, -- GiverId убитых командиров (Data/Leaders)
 	alife: { [string]: SavedSquad }?, -- состояние отрядов Зоны
 	points: { [string]: string }?, -- id точки -> группировка, которая её держит
 	rating: number, -- счёт игрока среди сталкеров (Core/Rating)

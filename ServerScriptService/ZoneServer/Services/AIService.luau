@@ -1135,7 +1135,7 @@ local function chooseTarget(npc: Npc, now: number): (Session?, boolean)
 	local bestDist = math.huge
 	local bestPerceived = false
 	for _, s in PlayerService.all() do
-		if not s.loaded or s.dead or s.root == nil then
+		if not s.loaded or s.dead or s.staged or s.root == nil then
 			continue
 		end
 		local root = s.root :: BasePart
@@ -1648,7 +1648,7 @@ local function attack(npc: Npc, s: Session, dist: number, now: number)
 		task.delay(atk.windup or 0, slam, npc, atk.slam)
 	elseif atk.kind == "Melee" then
 		local function strike()
-			if not npc.alive or s.dead or s.root == nil then
+			if not npc.alive or s.dead or s.staged or s.root == nil then
 				return
 			end
 			-- за время замаха игрок мог уйти за стену или в безопасную зону
@@ -1827,7 +1827,14 @@ function slam(npc: Npc, radius: number)
 	local center = Markers.floor(npc.root.Position + npc.root.CFrame.LookVector * 2, { folder })
 	for _, s in PlayerService.all() do
 		local root = s.root
-		if not s.loaded or s.dead or root == nil or playerTruce(npc, s.player, root) or not clearToPlayer(npc, s) then
+		if
+			not s.loaded
+			or s.dead
+			or s.staged
+			or root == nil
+			or playerTruce(npc, s.player, root)
+			or not clearToPlayer(npc, s)
+		then
 			continue
 		end
 		local humanoid = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")

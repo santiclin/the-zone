@@ -208,7 +208,7 @@ function RoutineService.start()
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		for _, a in actors do
-			if a.model.Parent then
+			if a.model.Parent and a.model:GetAttribute("Absent") ~= true then -- убитого командира на карте нет
 				step(a, dt, now)
 			end
 		end

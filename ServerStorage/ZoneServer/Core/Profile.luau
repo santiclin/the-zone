@@ -17,6 +17,7 @@ local War = require(script.Parent.War)
 local Rating = require(script.Parent.Rating)
 local People = require(script.Parent.People)
 local Endings = require(game:GetService("ServerStorage").ZoneServer.Data.Endings)
+local Leaders = require(game:GetService("ServerStorage").ZoneServer.Data.Leaders)
 
 type ProfileData = Types.ProfileData
 
@@ -239,6 +240,7 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		kills = kills,
 		createdAt = if type(raw.createdAt) == "number" then raw.createdAt else now,
 		ending = if type(raw.ending) == "string" and Endings.get(raw.ending) then raw.ending else nil,
+		fallen = Leaders.sanitize(raw.fallen),
 		alife = ALife.sanitize(raw.alife),
 		points = War.sanitize(raw.points),
 		nests = numbers(raw.nests, 12, 400),

@@ -221,6 +221,13 @@ local givers: { [string]: GiverDef } = {
 		faction = "Choir",
 		greeting = "Здравствуй, Стрелок.",
 	},
+	-- Монолит, на карте это сам камень (FinaleService)
+	stone_voice = {
+		id = "stone_voice",
+		name = "Монолит",
+		faction = "Choir",
+		greeting = "Подойди.",
+	},
 	giver_medic = {
 		id = "giver_medic",
 		name = "Мама македонки",

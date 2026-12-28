@@ -244,6 +244,7 @@ local function start(root: Frame, options: { [string]: boolean })
 	end
 	Collection:GetInstanceAddedSignal(Tags.FinalePoint):Connect(add)
 
+	local frame = 0
 	Run.PreRender:Connect(function(dt: number)
 		if glare > 0 then
 			glare = math.max(0, glare - dt / fade)
@@ -253,6 +254,7 @@ local function start(root: Frame, options: { [string]: boolean })
 		if cam == nil or next(portals) == nil then
 			return
 		end
+		frame += 1
 		local now = os.clock()
 		for part, p in portals do
 			local want = if part.Parent ~= nil and part:GetAttribute("Open") == true then 1 else 0
@@ -273,7 +275,11 @@ local function start(root: Frame, options: { [string]: boolean })
 			elseif p.hum.busy() then
 				p.hum.stop()
 			end
-			if gap > FAR then
+			-- порталов три десятка: за спиной не рисуются, дальние обновляются через два кадра на третий
+			if gap > FAR or gap > 24 and cam.CFrame.LookVector:Dot(part.Position - cam.CFrame.Position) < 0 then
+				continue
+			end
+			if gap > 170 and (frame + math.floor(p.phase)) % 3 ~= 0 then
 				continue
 			end
 			local wave = 1 + 0.03 * math.sin(now * 2.3 + p.phase)

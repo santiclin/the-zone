@@ -350,6 +350,19 @@ local function start(screen:ScreenGui)
 	local function press(name:string)
 		if UIS:GetFocusedTextBox() or Gui.MenuIsOpen or panels.capturing() then return end
 		if name=="Skip" then cinema.skip(); return end
+		if name=="QuickSave" or name=="QuickLoad" then
+			local page=panels.current()
+			local saving=name=="QuickSave"
+			-- сохраниться можно только в игре, загрузиться и с экрана смерти
+			if not s.online or cinema.mode()~="" or not (page=="" or (page=="Death" and not saving)) then return end
+			click()
+			task.spawn(function()
+				local answer=Data.request(s,if saving then "save" else "loadgame",6)
+				if not saving and answer=="Загружено" and panels.current()=="Death" then panels.show("") end
+				say(answer)
+			end)
+			return
+		end
 		if name=="Pause" or name=="Bag" or name=="PDA" then
 			if panels.current()=="Main" or panels.current()=="Intro" or panels.current()=="Death" or panels.current()=="Loading" then return end
 			if menu then panels.close() else panels.show(name) end

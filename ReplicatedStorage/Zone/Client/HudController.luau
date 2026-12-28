@@ -94,6 +94,36 @@ local function new(root:Frame,s:Data.State)
 	local boltIcon,boltCount=counter("bolt",0)
 	local nadeIcon,nadeCount=counter("grenade",58)
 
+	-- Лекарства с клавиш: сколько осталось и чем применить ------------------------
+	local belt,beltScale=group("Quick",V(176,58),V(0,1))
+	type Quick={action:string,ids:{string},icon:ImageLabel,count:TextLabel,key:TextLabel}
+	local quicks:{Quick}={}
+	for i,q in {{"Bandage","med_bandage"},{"Medkit","med_kit","med_kit_army"},{"Energy","drink_energy"}} do
+		local back=W.image(belt,q[1],Art.slot,O((i-1)*60,0),O(56,56))
+		back.ImageColor3=rgb(200,200,186)
+		local icon=W.icon(back,q[2],O(8,6),O(42,42))
+		local count=W.label(back,"0",O(22,36),O(30,18),17,W.paper,W.head)
+		count.TextXAlignment=Enum.TextXAlignment.Right
+		count.TextStrokeTransparency=.15
+		local key=W.label(back,"",O(5,2),O(48,15),13,W.brass,W.head)
+		key.TextStrokeTransparency=.15
+		local ids:{string}={}
+		for n=2,#q do table.insert(ids,q[n]) end
+		quicks[i]={action=q[1],ids=ids,icon=icon,count=count,key=key}
+	end
+	local function supplies()
+		for _,q in quicks do
+			local n=0
+			for _,item in s.bag do
+				if item.id and table.find(q.ids,item.id) then n+=item.count or 1 end
+			end
+			q.count.Text=tostring(n)
+			q.count.TextColor3=if n==0 then W.red else W.paper
+			q.icon.ImageTransparency=if n==0 then .65 else 0
+			q.key.Text=Keys.text(q.action)
+		end
+	end
+
 	-- Значки состояний -----------------------------------------------------------
 	local column,columnScale=group("Conditions",V(34,240),V(1,1))
 	local list=Instance.new("UIListLayout")
@@ -463,7 +493,7 @@ local function new(root:Frame,s:Data.State)
 		local narrow=size.X<620
 		local k=math.clamp(math.min(size.Y/720,size.X/1100),.62,1.5)
 		if touch and not narrow then k=math.clamp(size.Y/700,.62,1.1) end
-		for _,scale in {radarScale,detectorScale,gunScale,pouchScale,columnScale,taskScale,feedScale,alarmScale,hintScale,progressScale,gripScale} do scale.Scale=k end
+		for _,scale in {radarScale,detectorScale,gunScale,pouchScale,columnScale,taskScale,feedScale,beltScale,alarmScale,hintScale,progressScale,gripScale} do scale.Scale=k end
 		if touch then
 			-- На телефоне мелкие подписи нечитаемы: крупнее шрифт, меньше строк.
 			for _,scale in {hintScale,feedScale,alarmScale,progressScale,gripScale} do scale.Scale=math.max(k,.85) end
@@ -506,7 +536,9 @@ local function new(root:Frame,s:Data.State)
 		end
 		task_.Visible=not touch
 		task_.Position=U(1,-edge,0,edge)
-		feed.Position=if touch then U(0,edge,.72,0) else U(0,edge,1,-edge)
+		belt.Visible=not touch
+		belt.Position=U(0,edge,1,-edge)
+		feed.Position=if touch then U(0,edge,.72,0) else U(0,edge,1,-edge-64*k)
 		alarm.Position=U(.5,0,0,edge)
 		local center=cam.ViewportSize*.5-W.gui:GetGuiInset()-root.AbsolutePosition
 		cross.Position=O(center.X,center.Y)
@@ -588,6 +620,7 @@ local function new(root:Frame,s:Data.State)
 		ticks+=1
 		if ticks%5==0 then
 			radarPins()
+			supplies()
 			if expanded and signature()~=lastCard then showCard() end
 			local _,far,side=target()
 			local lead=Card.focus(s)

@@ -228,16 +228,17 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 	local function open(name:string) back=page; show(name) end
 	-- Слепки, к которым можно вернуться: 1..5 — ячейки игрока, 0 — автоматический.
 	type Slot={index:number,name:string,at:number,place:string} -- at=0: ячейка пуста
-	local SLOTS=5
+	local SLOTS,QUICK=5,6 -- 6 — быстрое сохранение
+	local function slotKey(i:number):string return "ZoneSave_"..(if i==0 then "auto" elseif i==QUICK then "quick" else "manual"..i) end
 	local function slot(i:number):Slot
-		local key="ZoneSave_"..(if i==0 then "auto" else "manual"..i)
+		local key=slotKey(i)
 		local at,place=player:GetAttribute(key.."At"),player:GetAttribute(key.."Place")
-		return {index=i,name=if i==0 then "Автосохранение" else "Ячейка "..i,at=if type(at)=="number" then at else 0,place=if type(place)=="string" then place else ""}
+		return {index=i,name=if i==0 then "Автосохранение" elseif i==QUICK then "Быстрое сохранение" else "Ячейка "..i,at=if type(at)=="number" then at else 0,place=if type(place)=="string" then place else ""}
 	end
 	-- Занятые, свежие впереди.
 	local function slots():{Slot}
 		local out:{Slot}={}
-		for i=0,SLOTS do
+		for i=0,QUICK do
 			local one=slot(i)
 			if one.at>0 then table.insert(out,one) end
 		end
@@ -315,8 +316,8 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			fact("Последняя запись",if type(saved)=="number" then (if workspace:GetServerTimeNow()-saved<60 then "только что" else math.floor((workspace:GetServerTimeNow()-saved)/60).." мин назад") else "в этом сеансе не было")
 			y+=4
 			local living=back~="Death"
-			for i=1,SLOTS+1 do
-				local one=slot(i%(SLOTS+1)) -- автосохранение последним
+			for i=1,QUICK+1 do
+				local one=slot(i%(QUICK+1)) -- быстрое и автосохранение последними
 				local full=one.at>0
 				W.label(area,one.name,O(4,y),O(190,20),16,if full then W.brass else W.dim,W.head)
 				local note=W.label(area,describe(one),O(4,y+20),O(room-284,20),14,if full then W.paper else W.dim)
@@ -332,12 +333,12 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 					end,sure)
 					b.Name=token
 				end
-				if one.index>0 and living and s.online then act("Записать",room-264,"save",full) end
+				if one.index>0 and one.index<=SLOTS and living and s.online then act("Записать",room-264,"save",full) end
 				if full then act("Загрузить",room-130,"loadgame",true) end
 				W.frame(area,"Rule",O(0,y+high+4),O(room,1),W.key).BackgroundTransparency=.5
 				y+=high+10
 			end
-			text("Загрузка возвращает вас и Зону к тому моменту: всё, что было после, пропадёт. Автосохранение обновляется каждые две минуты, если рядом нет боя, и после отдыха у костра.",14,W.dim)
+			text("Быстрое сохранение: "..Keys.text("QuickSave")..", загрузка: "..Keys.text("QuickLoad")..", без вопроса. Загрузка возвращает вас и Зону к тому моменту: всё, что было после, пропадёт. Автосохранение обновляется каждые две минуты, если рядом нет боя, и после отдыха у костра.",14,W.dim)
 			if living then press("Начать заново",function() show("NewGame") end,false,"skull") end
 		elseif page=="NewGame" then
 			text("Рюкзак, деньги, задания и репутация начнутся с нуля. Записанные вами ячейки сохранений останутся, автосохранение перезапишется.",17)
@@ -722,8 +723,8 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 	end
 	cover:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() draw() end)
 	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(function() draw() end)
-	for i=0,SLOTS do
-		player:GetAttributeChangedSignal("ZoneSave_"..(if i==0 then "auto" else "manual"..i).."At"):Connect(function() if page=="Save" or page=="Death" then draw() end end)
+	for i=0,QUICK do
+		player:GetAttributeChangedSignal(slotKey(i).."At"):Connect(function() if page=="Save" or page=="Death" then draw() end end)
 	end
 	player:GetAttributeChangedSignal("ZoneNewGame"):Connect(function() if page=="Main" then draw() end end)
 	local function tick()

@@ -260,14 +260,16 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		return response or {ok=false,message="Нет ответа. Проверьте состояние перед повтором."}
 	end
 	local F=Net.Functions
+	local QUICK=6 -- номер ячейки быстрого сохранения в меню
 	local function perform(action:string,i:number,j:number?):T.ActionResult
 		local it=s.bag[i]
-		if action=="save" then return invoke(F.SaveGame,"manual"..i)
+		if action=="save" then return invoke(F.SaveGame,if i==QUICK then "quick" else "manual"..i)
 		elseif action=="loadgame" then
 			quiet=os.clock()+15
-			local response=invoke(F.LoadGame,if i==0 then "auto" else "manual"..i)
+			local response=invoke(F.LoadGame,if i==0 then "auto" elseif i==QUICK then "quick" else "manual"..i)
 			quiet=os.clock()+3
 			return response
+		elseif action=="belt" and it and it.uid and j then return invoke(F.EquipItem,it.uid,"Artifact"..j)
 		elseif action=="quick" and it and it.uid then return invoke(F.UseItem,it.uid)
 		elseif action=="newgame" then return invoke(F.NewGame)
 		elseif action=="abandon" and s.sideQuests[i] then

@@ -17,7 +17,7 @@ local function actions(c:Types.Ctx,k:number,item:Data.Item):{Types.Action}
 	local s=c.s
 	local out:{Types.Action}={}
 	if item.usable~=false then
-		local text=if s.equipped==k or item.worn then "Снять" elseif item.slot or item.kind=="Оружие" then "Надеть" else "Использовать"
+		local text=if s.equipped==k or item.worn then "Снять" elseif item.kind=="Artifact" then "На пояс" elseif item.slot or item.kind=="Оружие" then "Надеть" else "Использовать"
 		if text=="Надеть" and (item.kind=="Weapon" or item.kind=="Оружие") then text="Снарядить" end
 		table.insert(out,{text=text,fn=function() c.request("use",k) end,primary=true})
 	end
@@ -100,6 +100,12 @@ local function draw(body:Frame,c:Types.Ctx)
 		c.drop(b,function(from)
 			if k and charge(from,k) then return end
 			local it=s.bag[from]
+			local cellAt=tonumber(slotName:match("^Artifact(%d)$"))
+			if cellAt then
+				-- на пояс: в эту самую ячейку, прежний артефакт остаётся в рюкзаке
+				if it and it.kind=="Artifact" and it.worn~=slotName then c.request("belt",from,cellAt) end
+				return
+			end
 			if it and not it.worn and it.slot then c.request("use",from) end
 		end)
 	end
@@ -165,21 +171,16 @@ local function draw(body:Frame,c:Types.Ctx)
 		soft.Rotation=90
 		soft.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.5,.78),NumberSequenceKeypoint.new(1,1)})
 		soft.Parent=halo
-		local doll=W.image(figure,"Doll","",O(93,8),O(124,248))
+		local doll=W.image(figure,"Doll","",O(97,8),O(116,232))
 		local suit=worn.Armor
 		Art.doll(doll,if suit then s.bag[suit].id else nil)
 		for i,g in slots do
 			local pos=if i<=3 then O(left-72,28+(i-1)*76) else O(14,28+(i-4)*76)
 			gear(figure,g[1],g[2],g[3],pos,58,true)
 		end
-		for i=1,3 do
-			if i<=s.artifactSlots then gear(figure,"Artifact"..i,"","radiation",O(62+(i-1)*64,252),56,false)
-			else
-				local b=W.slot(figure,"Locked"..i,O(62+(i-1)*64,252),56,nil,false,"lock")
-				b.ImageColor3=Color3.fromRGB(110,110,104)
-				b.Selectable=false
-			end
-		end
+		local title=W.label(figure,"Пояс: артефакты действуют только здесь",O(8,241),O(left-16,15),12,W.brass)
+		title.TextXAlignment=Enum.TextXAlignment.Center
+		for i=1,s.artifactSlots do gear(figure,"Artifact"..i,"","radiation",O(10+(i-1)*59,257),54,false) end
 		local state=W.recess(body,O(0,326),O(left,height-326))
 		vitals(state,14,12,left-24,if s.bleeding>0 then 22 else 26,1)
 		grid(W.recess(body,O(left+12,0),O(right,gridHigh)),right,gridHigh,64)
@@ -187,12 +188,10 @@ local function draw(body:Frame,c:Types.Ctx)
 		return
 	end
 	local function quick(parent:Instance,w:number)
-		local px=math.floor((w-20)/4)
-		local all={{"Primary","bullet"},{"Secondary","bullet"},{"Melee","claw"},{"Helmet","shield"},{"Armor","shield"},{"Artifact1","radiation"},{"Artifact2","radiation"},{"Artifact3","radiation"}}
+		local px=math.floor((w-20)/5)
+		local all={{"Primary","bullet"},{"Secondary","bullet"},{"Melee","claw"},{"Helmet","shield"},{"Armor","shield"},{"Artifact1","radiation"},{"Artifact2","radiation"},{"Artifact3","radiation"},{"Artifact4","radiation"},{"Artifact5","radiation"}}
 		for i,g in all do
-			local pos=O(10+((i-1)%4)*px,10+math.floor((i-1)/4)*px)
-			if i>5 and i-5>s.artifactSlots then W.slot(parent,"Locked"..i,pos,px-4,nil,false,"lock").Selectable=false
-			else gear(parent,g[1],"",g[2],pos,px-4,false) end
+			gear(parent,g[1],"",g[2],O(10+((i-1)%5)*px,10+math.floor((i-1)/5)*px),px-4,false)
 		end
 		return px*2+14
 	end

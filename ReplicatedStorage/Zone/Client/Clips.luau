@@ -23,6 +23,9 @@ local Clips = {
 	INTRO_HAUL = "88298417059783",
 	INTRO_STORM = "80508912264690",
 	INTRO_TRUCK = "72904570538300",
+	-- финал (scripts/audio/finale.py), границы в FinaleController и EndingLines
+	FINALE = "111201092906308",
+	MEADOW = "114266497521392",
 	WHOLE = NumberRange.new(0, 60000), -- весь файл
 	-- имена файлов из VoiceLines. Файла здесь нет — реплика идёт текстом (что отклонила модерация, записано в ASSETS.md)
 	FILES = {

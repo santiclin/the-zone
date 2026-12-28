@@ -21,9 +21,9 @@ type State=Data.State
 type Drag={index:number,side:string,start:Vector2,input:InputObject,ghost:ImageLabel?}
 type Target={gui:GuiObject,fn:(number)->(),side:string}
 local player=game:GetService("Players").LocalPlayer
-local titles:{[string]:string}={Loading="THE ZONE",Save="Сохранение",Pause="Пауза",Controls="Управление",NewGame="Новая игра",Bag="Снаряжение",Trade="Обмен",Loot="Обыск",Guide="Как выжить в Зоне",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Тихий сигнал",Death="Сигнал потерян"}
+local titles:{[string]:string}={Loading="THE ZONE",Save="Сохранение",Pause="Пауза",Controls="Управление",NewGame="Новая игра",Bag="Снаряжение",Trade="Обмен",Loot="Обыск",Guide="Как выжить в Зоне",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Конец истории",Death="Сигнал потерян"}
 local signs:{[string]:string}={Save="journal",Pause="lock",Controls="info",NewGame="skull",Bag="stash",Trade="money",Loot="stash",Guide="info",PDA="map",Talk="chat",Settings="wrench",Ending="emission",Death="skull"}
-local endingNames:{[string]:string}={}
+local endingNames:{[string]:string}={refusal="Отказ"}
 -- Размер окна на большом экране; остальные страницы занимают LARGE.
 local LARGE=V(980,640)
 local sizes:{[string]:Vector2?}={Pause=V(420,478),Guide=V(940,600),Settings=V(620,520),Save=V(700,610),NewGame=V(560,340),Controls=V(860,680),Ending=V(640,460),PDA=V(960,560)}
@@ -228,17 +228,17 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 	local function open(name:string) back=page; show(name) end
 	-- Слепки, к которым можно вернуться: 1..5 — ячейки игрока, 0 — автоматический.
 	type Slot={index:number,name:string,at:number,place:string} -- at=0: ячейка пуста
-	local SLOTS,QUICK=5,6 -- 6 — быстрое сохранение
-	local function slotKey(i:number):string return "ZoneSave_"..(if i==0 then "auto" elseif i==QUICK then "quick" else "manual"..i) end
+	local SLOTS,QUICK,FINALE=5,6,7 -- 6 — быстрое сохранение, 7 — слепок перед финалом, его пишет сервер
+	local function slotKey(i:number):string return "ZoneSave_"..(if i==0 then "auto" elseif i==QUICK then "quick" elseif i==FINALE then "finale" else "manual"..i) end
 	local function slot(i:number):Slot
 		local key=slotKey(i)
 		local at,place=player:GetAttribute(key.."At"),player:GetAttribute(key.."Place")
-		return {index=i,name=if i==0 then "Автосохранение" elseif i==QUICK then "Быстрое сохранение" else "Ячейка "..i,at=if type(at)=="number" then at else 0,place=if type(place)=="string" then place else ""}
+		return {index=i,name=if i==0 then "Автосохранение" elseif i==QUICK then "Быстрое сохранение" elseif i==FINALE then "Перед финалом" else "Ячейка "..i,at=if type(at)=="number" then at else 0,place=if type(place)=="string" then place else ""}
 	end
 	-- Занятые, свежие впереди.
 	local function slots():{Slot}
 		local out:{Slot}={}
-		for i=0,QUICK do
+		for i=0,FINALE do
 			local one=slot(i)
 			if one.at>0 then table.insert(out,one) end
 		end
@@ -316,9 +316,10 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			fact("Последняя запись",if type(saved)=="number" then (if workspace:GetServerTimeNow()-saved<60 then "только что" else math.floor((workspace:GetServerTimeNow()-saved)/60).." мин назад") else "в этом сеансе не было")
 			y+=4
 			local living=back~="Death"
-			for i=1,QUICK+1 do
-				local one=slot(i%(QUICK+1)) -- быстрое и автосохранение последними
+			for _,index in {1,2,3,4,5,QUICK,0,FINALE} do
+				local one=slot(index)
 				local full=one.at>0
+				if index==FINALE and not full then continue end
 				W.label(area,one.name,O(4,y),O(190,20),16,if full then W.brass else W.dim,W.head)
 				local note=W.label(area,describe(one),O(4,y+20),O(room-284,20),14,if full then W.paper else W.dim)
 				note.TextTruncate=Enum.TextTruncate.AtEnd
@@ -333,7 +334,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 					end,sure)
 					b.Name=token
 				end
-				if one.index>0 and one.index<=SLOTS and living and s.online then act("Записать",room-264,"save",full) end
+				if index>0 and index<=SLOTS and living and s.online then act("Записать",room-264,"save",full) end
 				if full then act("Загрузить",room-130,"loadgame",true) end
 				W.frame(area,"Rule",O(0,y+high+4),O(room,1),W.key).BackgroundTransparency=.5
 				y+=high+10
@@ -525,7 +526,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		for _,d in box:GetDescendants() do if d:IsA("GuiObject") then d.ZIndex+=32 end end
 	end
 	draw=function()
-		if page=="" or page=="Intro" then return end
+		if page=="" or page=="Intro" or page=="Epilogue" then return end
 		cancel()
 		panel.Visible=page~="Main"
 		menu.view.Visible=page=="Main"
@@ -716,14 +717,14 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		waiting,sliding=nil,nil
 		page=nextPage
 		s.message=""
-		cover.Visible=page~="" and page~="Intro"
+		cover.Visible=page~="" and page~="Intro" and page~="Epilogue"
 		if not cover.Visible then W.gui.SelectedObject=nil end
 		onChange(page)
 		draw()
 	end
 	cover:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() draw() end)
 	UIS:GetPropertyChangedSignal("PreferredInput"):Connect(function() draw() end)
-	for i=0,QUICK do
+	for i=0,FINALE do
 		player:GetAttributeChangedSignal(slotKey(i).."At"):Connect(function() if page=="Save" or page=="Death" then draw() end end)
 	end
 	player:GetAttributeChangedSignal("ZoneNewGame"):Connect(function() if page=="Main" then draw() end end)

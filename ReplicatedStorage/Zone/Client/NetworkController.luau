@@ -9,7 +9,7 @@ local Factions=require(Shared.Factions)
 local Reward=require(Shared.Reward)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->()}
+export type Effects={hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->(),finale:(string)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -132,7 +132,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		if not id or id=="" or id==s.ending then return end
 		s.ending=id
 		if os.clock()<quiet then return end
-		if s.online and current()~="Death" and current()~="Main" and current()~="Loading" then show("Ending") end
+		if s.online and current()~="Death" and current()~="Main" and current()~="Loading" and current()~="Epilogue" then show("Ending") end
 	end
 	player:GetAttributeChangedSignal("ZoneEnding"):Connect(function()
 		ending(player:GetAttribute("ZoneEnding"))
@@ -146,7 +146,8 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		return ""
 	end
 	local function quests(v:T.QuestSnapshot)
-		if not v.ending then s.ending=nil; s.endingText=nil end
+		-- во время последней сцены журнал ещё прежний: её текст не стираем
+		if v.ending then s.endingText=v.endingText elseif current()~="Epilogue" then s.ending=nil; s.endingText=nil end
 		ending(v.ending or player:GetAttribute("ZoneEnding"))
 		s.signal=v.signal
 		s.quests={}
@@ -193,7 +194,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		end
 	end
 	local function trader(v:T.TraderView)
-		if current()=="Ending" or current()=="Death" then return end
+		if current()=="Ending" or current()=="Epilogue" or current()=="Death" then return end
 		s.npc=v.name
 		s.trader=v.traderId
 		s.speaker=v.traderId
@@ -235,7 +236,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		end
 	end
 	local function dialog(v:T.DialogView)
-		if current()=="Ending" or current()=="Death" then return end
+		if current()=="Ending" or current()=="Epilogue" or current()=="Death" then return end
 		s.npc=v.name
 		s.trader=""
 		s.speaker=v.giverId
@@ -267,7 +268,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		if action=="save" then return invoke(F.SaveGame,if i==QUICK then "quick" else "manual"..i)
 		elseif action=="loadgame" then
 			quiet=os.clock()+15
-			local response=invoke(F.LoadGame,if i==0 then "auto" elseif i==QUICK then "quick" else "manual"..i)
+			local response=invoke(F.LoadGame,if i==0 then "auto" elseif i==QUICK then "quick" elseif i==QUICK+1 then "finale" else "manual"..i)
 			quiet=os.clock()+3
 			return response
 		elseif action=="belt" and it and it.uid and j then return invoke(F.EquipItem,it.uid,"Artifact"..j)
@@ -392,6 +393,11 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	end)
 	Net.event(E.InteractionClosed).OnClientEvent:Connect(function()
 		if current()=="Talk" or current()=="Trade" or current()=="Loot" then show("") end
+	end)
+	Net.event(E.FinaleStep).OnClientEvent:Connect(effects.finale)
+	Net.event(E.EndingScene).OnClientEvent:Connect(function(v:{id:string,title:string,text:string})
+		s.ending,s.endingText=v.id,v.text
+		show("Epilogue")
 	end)
 	Net.event(E.Death).OnClientEvent:Connect(function(info:T.DeathInfo)
 		s.respawnAt=info.respawnAt

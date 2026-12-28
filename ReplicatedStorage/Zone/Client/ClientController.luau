@@ -29,6 +29,7 @@ local Beast=require(script.Parent.BeastController)
 local Lamp=require(script.Parent.LampController)
 local Steps=require(script.Parent.StepController)
 local Fans=require(script.Parent.FanController)
+local Finale=require(script.Parent.FinaleController)
 local Fx=require(script.Parent.Fx)
 local Keys=require(script.Parent.Keys)
 local Mixer=require(script.Parent.Mixer)
@@ -88,6 +89,7 @@ local function start(screen:ScreenGui)
 	local lamp=Lamp.new()
 	local steps=Steps.start()
 	Fans.start(s.options)
+	local finale=Finale.start(root,s.options)
 	Fx.touch(screen.Parent::Instance)
 	local humanoid:Humanoid?=nil
 	local menu=true
@@ -137,6 +139,11 @@ local function start(screen:ScreenGui)
 			cinema.intro(function()
 				s.send("IntroDone")
 				open("")
+			end)
+		elseif page=="Epilogue" then
+			cinema.epilogue(function()
+				s.send("EndingDone")
+				open("Ending")
 			end)
 		elseif not nested[page] then cinema.stop() end
 		menu=page~=""
@@ -213,6 +220,7 @@ local function start(screen:ScreenGui)
 		boom=feedback.boom,
 		slam=feedback.slam,
 		sleep=function(duration:number,hours:number) panels.show(""); hud.sleep(duration,hours) end,
+		finale=finale,
 		phrase=function(who:Instance?,text:string) -- тела на клиенте может уже не быть
 			if who then phrases.show(Phrases.name(who),text,math.max(voice.phrase(who,text),Phrases.seconds(text))) end
 		end,
@@ -364,7 +372,7 @@ local function start(screen:ScreenGui)
 			return
 		end
 		if name=="Pause" or name=="Bag" or name=="PDA" then
-			if panels.current()=="Main" or panels.current()=="Intro" or panels.current()=="Death" or panels.current()=="Loading" then return end
+			if panels.current()=="Main" or panels.current()=="Intro" or panels.current()=="Epilogue" or panels.current()=="Death" or panels.current()=="Loading" then return end
 			if menu then panels.close() else panels.show(name) end
 			click()
 			return
@@ -558,7 +566,7 @@ local function start(screen:ScreenGui)
 		local page=panels.current()
 		if scene=="intro" then return if cinema.part()=="road" then "intro" else "none" end
 		if scene=="title" or page=="Loading" then return "title" end
-		if page=="Death" or page=="Ending" then return "none" end
+		if page=="Death" or page=="Ending" or page=="Epilogue" then return "none" end
 		if s.eventPhase=="Warning" or s.eventPhase=="Active" then return "storm" end
 		local cam=workspace.CurrentCamera
 		local now=os.clock()

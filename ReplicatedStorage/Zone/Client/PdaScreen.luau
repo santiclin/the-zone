@@ -10,7 +10,7 @@ local U=UDim2.new
 local O=UDim2.fromOffset
 local V=Vector2.new
 local rgb=Color3.fromRGB
-local endingNames:{[string]:string}={}
+local endingNames:{[string]:string}={refusal="Отказ"}
 local tabs={{"Карта","map"},{"Журнал","journal"},{"Справочник","info"},{"Люди","people"}}
 -- Что показано на карте и какие записи открыты: переживает перерисовку страницы.
 local zoom=1.6

@@ -1,10 +1,12 @@
 --!strict
--- Фон главного меню и вступление новой игры: дорога смерти, грузовик, удар молнии, потом чёрный экран с голосом Пидоровича.
+-- Фон главного меню, вступление новой игры и последняя сцена (MeadowScene): дорога смерти, грузовик, удар молнии, потом чёрный экран с голосом Пидоровича.
 -- Картинка идёт по времени звука, поэтому молния и субтитры не расходятся с записью (scripts/audio/intro.py).
 local W=require(script.Parent.Widgets)
 local Road=require(script.Parent.RoadScene)
 local Clips=require(script.Parent.Clips)
 local Lines=require(script.Parent.IntroLines)
+local Meadow=require(script.Parent.MeadowScene)
+local Last=require(script.Parent.EndingLines)
 local U=UDim2.new
 local V=Vector3.new
 local STORM=NumberRange.new(0,24)
@@ -15,6 +17,8 @@ local THUNDER:{[string]:{at:number,wait:number,volume:number}}={ -- границ
 }
 local HAUL_FLASH={.25,11.1,21.9} -- отсветы грозы сквозь закрытые веки
 local LOAD=6 -- сколько ждать звук, прежде чем начать без него
+local DIM=1.4 -- за сколько гаснет экран после последней капсулы
+local HUSH=3.6 -- сколько стоит чёрный экран перед лугом
 -- Веки при пробуждении: время и насколько открыты.
 local LIDS={{0,0},{.5,0},{1,.3},{1.45,.04},{2.4,.62},{3.2,1}}
 local WAKE=3.2
@@ -49,6 +53,11 @@ local function new(root:Frame,options:{[string]:boolean})
 	local who=W.label(layer,"ПИДОРОВИЧ",U(.5,0,.5,-70),U(0,300,0,24),15,W.brass,W.head)
 	who.AnchorPoint=Vector2.new(.5,1)
 	who.TextXAlignment=Enum.TextXAlignment.Center
+	local big=W.label(layer,"THE ZONE",U(.5,0,.47,0),U(.9,0,0,90),62,W.paper,W.head)
+	big.Name="LastTitle"
+	big.AnchorPoint=Vector2.new(.5,.5)
+	big.TextXAlignment=Enum.TextXAlignment.Center
+	big.Visible=false
 	local grade=Instance.new("ColorCorrectionEffect")
 	grade.Name="ZoneCinema"
 	grade.Enabled=false
@@ -61,11 +70,12 @@ local function new(root:Frame,options:{[string]:boolean})
 
 	local storm,thunder,truck,tale,rescue=Clips.flat(),Clips.flat(),Clips.flat(),Clips.flat(),Clips.flat()
 	local mode=""
-	local part="" -- вступление: "wait", "road", "haul"
+	local part="" -- вступление: "wait", "road", "haul"; последняя сцена: "dim", "black", "meadow"
 	local clock=0
 	local dark=1
 	local waking=false
 	local scene:Road.Scene?=nil
+	local field:Meadow.Scene?=nil
 	local finish:(()->())?=nil
 	local rolls:{{at:number,kind:string}}={}
 	local loud=false -- звучит ли сейчас ливень меню
@@ -80,6 +90,7 @@ local function new(root:Frame,options:{[string]:boolean})
 	end
 	local function clear()
 		if scene then scene.destroy(); scene=nil end
+		if field then field.destroy(); field=nil end
 	end
 	local function hush()
 		for _,v in {storm,thunder,truck,tale,rescue} do v.stop() end
@@ -139,6 +150,28 @@ local function new(root:Frame,options:{[string]:boolean})
 		rescue.preload(Clips.INTRO_HAUL)
 		finish=done
 	end
+	-- Последняя сцена: экран гаснет ещё в зале капсул, под чёрным собирается луг.
+	local function epilogue(done:()->())
+		hush()
+		mode="epilogue"
+		part="dim"
+		clock=0
+		dark=0
+		waking=false
+		black.BackgroundColor3=Color3.new()
+		black.BackgroundTransparency=1
+		blur.Enabled=false
+		grade.Enabled=false
+		caption.Text=""
+		who.Visible=false
+		big.TextTransparency=1
+		big.Visible=true
+		layer.Visible=true
+		bars(false)
+		skip.Visible=false
+		tale.preload(Clips.MEADOW)
+		finish=done
+	end
 	-- Hands the camera back to the player, looking where the character looks.
 	local function stop()
 		if mode=="" or mode=="out" then return end
@@ -164,6 +197,7 @@ local function new(root:Frame,options:{[string]:boolean})
 		black.BackgroundTransparency=if waking then 1 else 0
 		caption.Text=""
 		who.Visible=false
+		big.Visible=false
 		skip.Visible=false
 		grade.Enabled=false
 		bars(waking)
@@ -238,6 +272,47 @@ local function new(root:Frame,options:{[string]:boolean})
 			black.BackgroundTransparency=1-dark
 			if dark==0 then mode=""; layer.Visible=false end
 			return nil
+		end
+		if mode=="epilogue" then
+			if part=="dim" then
+				clock+=dt
+				black.BackgroundTransparency=1-math.clamp(clock/DIM,0,1)
+				if clock>=DIM then part="black"; clock=0 end
+				return nil
+			end
+			if part=="black" then
+				clock+=dt
+				black.BackgroundTransparency=0
+				skip.Visible=clock>1.5
+				if not field then
+					local zone=game:GetService("ReplicatedStorage"):FindFirstChild("Zone")
+					local kit=zone and zone:FindFirstChild("WorldAssets")
+					if kit and kit:FindFirstChild("Meadow") then field=Meadow.new(kit) end
+				end
+				if field then look(cam,(field.view(-1))) end
+				local heard=not options.sound or tale.ready()
+				if clock>HUSH and (field==nil or field.ready()) and (heard or clock>HUSH+LOAD) then
+					part="meadow"
+					clock=0
+					bars(true)
+					play(tale,Clips.MEADOW,Last.finish+1.4)
+				end
+				return 46
+			end
+			tick(dt,tale,Last.finish+1.4)
+			speak(Last.refusal,clock,false)
+			-- из темноты в свет, между кадрами мягкая склейка, в конце снова темнота
+			local shade=1-math.clamp((clock-.8)/3.2,0,1)
+			for _,cut in Last.cuts do shade=math.max(shade,1-math.clamp(math.abs(clock-cut)/.32,0,1)) end
+			shade=math.max(shade,math.clamp((clock-Last.dark)/3,0,1))
+			black.BackgroundTransparency=1-shade
+			local k=math.clamp((clock-Last.title)/1.6,0,1)*(1-math.clamp((clock-Last.finish+1.2)/1.1,0,1))
+			big.TextTransparency=1-k
+			if clock>=Last.finish then complete() end
+			if not field then return 46 end
+			local at,fov=field.view(clock)
+			look(cam,at)
+			return fov
 		end
 		local now=if mode=="title" or part=="wait" then stage() else scene
 		if mode=="title" then
@@ -314,8 +389,8 @@ local function new(root:Frame,options:{[string]:boolean})
 		if clock>=Lines.haulEnd-.05 then complete() end
 		return 50
 	end
-	return {prepare=prepare,title=title,intro=intro,stop=stop,update=update,
-		skip=function() if mode=="intro" and (part~="wait" or clock>1) then complete() end end,
+	return {prepare=prepare,title=title,intro=intro,epilogue=epilogue,stop=stop,update=update,
+		skip=function() if mode=="epilogue" and part~="dim" and (part~="black" or clock>1.5) then complete() end; if mode=="intro" and (part~="wait" or clock>1) then complete() end end,
 		part=function():string return part end,
 		waking=function():boolean return waking end,
 		mode=function():string return mode end}

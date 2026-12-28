@@ -143,7 +143,7 @@ local function start(screen:ScreenGui)
 				open("")
 			end)
 		elseif page=="Epilogue" then
-			cinema.epilogue(function()
+			cinema.epilogue(s.ending or "refusal",function()
 				s.send("EndingDone")
 				open("Ending")
 			end)

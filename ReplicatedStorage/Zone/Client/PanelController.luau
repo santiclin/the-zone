@@ -23,7 +23,7 @@ type Target={gui:GuiObject,fn:(number)->(),side:string}
 local player=game:GetService("Players").LocalPlayer
 local titles:{[string]:string}={Loading="THE ZONE",Save="Сохранение",Pause="Пауза",Controls="Управление",NewGame="Новая игра",Bag="Снаряжение",Trade="Обмен",Loot="Обыск",Guide="Как выжить в Зоне",PDA="КПК",Talk="Разговор",Settings="Настройки",Ending="Конец истории",Death="Сигнал потерян"}
 local signs:{[string]:string}={Save="journal",Pause="lock",Controls="info",NewGame="skull",Bag="stash",Trade="money",Loot="stash",Guide="info",PDA="map",Talk="chat",Settings="wrench",Ending="emission",Death="skull"}
-local endingNames:{[string]:string}={refusal="Отказ"}
+local endingNames:{[string]:string}={refusal="Отказ",joined="Восьмой",power="Власть",wealth="Богатство",clean="Исчезновение Зоны",mankind="Уничтожение человечества",immortality="Бессмертие"}
 -- Размер окна на большом экране; остальные страницы занимают LARGE.
 local LARGE=V(980,640)
 local sizes:{[string]:Vector2?}={Pause=V(420,478),Guide=V(940,600),Settings=V(620,520),Save=V(700,610),NewGame=V(560,340),Controls=V(860,680),Ending=V(640,460),PDA=V(960,560)}

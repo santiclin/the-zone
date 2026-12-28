@@ -359,6 +359,9 @@ function Light.mix(a:Look,b:Look,t:number):Look return mixLook(a,b,t) end
 function Light.storm():Weather return WEATHER.HeavyStorm end
 -- ясный летний день за Зоной: редкие белые облака
 function Light.clear():Weather return weather(1,0,0,0,.52,.42,0) end
+function Light.grey():Weather return table.clone(WEATHER.Overcast) end
+-- вид в этот час суток, его можно менять: это копия
+function Light.hour(hour:number):Look return table.clone(hourly(hour)) end
 
 function Light.start(zone:Instance)
 	local assets=zone:WaitForChild("WorldAssets",30)

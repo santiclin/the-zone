@@ -6,7 +6,7 @@ local Art={
 	plate=id("140155626014760"),recess=id("76073166183583"),strip=id("88506468078395"),slot=id("76149278283570"),
 	button=id("79087742940736"),tab=id("111553863852157"),weapon=id("114801239021191"),ring=id("121522729169488"),
 	glass=id("120119336235658"),grunge=id("99448988985436"),glyphs=id("117625580053646"),pda=id("103631109334280"),
-	icons=id("118834171309948"),guns=id("86234837242216"),dolls=id("92395183443677"),faces=id("91951093996039"),crowd=id("106232917039389"),camp=id("82651516552477"),
+	icons=id("118834171309948"),guns=id("86234837242216"),dolls=id("92395183443677"),faces=id("91951093996039"),crowd=id("106232917039389"),camp=id("82651516552477"),voices=id("76195966150144"),
 	logo=id("75532940234588"),road=id("88102196232557"), -- название (scripts/ui/logo.py) и кадр дороги для экрана загрузки
 	-- Снимок местности: общий вид и шесть чётких листов 2×3 (Roblox ужимает картинки крупнее 1024 px).
 	map=id("72580284686275"),
@@ -25,6 +25,7 @@ local glyphs=index("health blood radiation food water weight stamina crouch stan
 local guns=index("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser pistol_hawk rifle_aks74u rifle_tr301 rifle_vintar mg_pkm rifle_gauss launcher_rg6 launcher_rpg7")
 local dolls=index("armor_jacket armor_drifter armor_garrison armor_hazmat armor_raincoat armor_assault armor_exo")
 local faces:{[string]:number}={trader_yakov=0,giver_tavern=1,giver_medic=2,trader_lab=3,trader_garrison=4,giver_tower=5,trader_skadovsk=7}
+local voices:{[string]:number}={stone_voice=0,choir_voice=1} -- у этих лица нет (scripts/ui/voices.py)
 -- Прохожие: портрет по имени модели (scripts/ui/crowd_faces.py).
 local crowd=index("Drifter_Leather Drifter_Green Drifter_Balaclava Drifter_Grey Drifter_Raincoat Drifter_Gasmask Drifter_Armor Drifter_Glasses Drifter_Vest Drifter_Rookie Bandit_Scout Military_Trooper Military_Exo Researcher_Scientist")
 local camp=index("Drifter_Wolf Drifter_Runner") -- второй лист, 2 ячейки
@@ -56,6 +57,7 @@ function Art.doll(image:ImageLabel,armor:string?)
 end
 -- Седьмой портрет (капюшон): собеседник без своего лица.
 function Art.face(image:ImageLabel,speaker:string)
+	if voices[speaker] then set(image,Art.voices,voices[speaker],2,V(416,520)) return end
 	local name=looks[speaker] or ""
 	local own=camp[name]
 	if own then set(image,Art.camp,own,2,V(200,250)) return end

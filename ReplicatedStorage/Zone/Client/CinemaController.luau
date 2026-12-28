@@ -6,6 +6,8 @@ local Road=require(script.Parent.RoadScene)
 local Clips=require(script.Parent.Clips)
 local Lines=require(script.Parent.IntroLines)
 local Meadow=require(script.Parent.MeadowScene)
+local Wish=require(script.Parent.WishScene)
+local Capsule=require(script.Parent.CapsuleScene)
 local Last=require(script.Parent.EndingLines)
 local U=UDim2.new
 local V=Vector3.new
@@ -75,7 +77,9 @@ local function new(root:Frame,options:{[string]:boolean})
 	local dark=1
 	local waking=false
 	local scene:Road.Scene?=nil
-	local field:Meadow.Scene?=nil
+	local field:any=nil -- MeadowScene, WishScene или CapsuleScene
+	local last:Last.Scene=Last.refusal
+	local fate="refusal"
 	local finish:(()->())?=nil
 	local rolls:{{at:number,kind:string}}={}
 	local loud=false -- звучит ли сейчас ливень меню
@@ -150,9 +154,11 @@ local function new(root:Frame,options:{[string]:boolean})
 		rescue.preload(Clips.INTRO_HAUL)
 		finish=done
 	end
-	-- Последняя сцена: экран гаснет ещё в зале капсул, под чёрным собирается луг.
-	local function epilogue(done:()->())
+	-- Последняя сцена: экран гаснет там, где игрок решил, под чёрным собирается место из EndingLines.
+	local function epilogue(id:string,done:()->())
 		hush()
+		fate=if Last[id] then id else "refusal"
+		last=Last[fate]
 		mode="epilogue"
 		part="dim"
 		clock=0
@@ -169,7 +175,7 @@ local function new(root:Frame,options:{[string]:boolean})
 		layer.Visible=true
 		bars(false)
 		skip.Visible=false
-		tale.preload(Clips.MEADOW)
+		tale.preload((Clips::any)[last.sound])
 		finish=done
 	end
 	-- Hands the camera back to the player, looking where the character looks.
@@ -212,8 +218,8 @@ local function new(root:Frame,options:{[string]:boolean})
 		cam.CFrame=at
 		cam.Focus=at
 	end
-	local function speak(list:{Lines.Line},t:number,middle:boolean)
-		local line:Lines.Line?=nil
+	local function speak(list:{Last.Line},t:number,middle:boolean)
+		local line:Last.Line?=nil
 		for _,l in list do
 			if t>=l.from-.15 and t<l.to+.55 then line=l end
 		end
@@ -234,9 +240,11 @@ local function new(root:Frame,options:{[string]:boolean})
 		local open=math.clamp(math.min((t-line.from+.15)/.25,(line.to+.55-t)/.4),0,1)
 		caption.TextTransparency=1-open
 		caption.TextStrokeTransparency=1-.6*open
-		who.Visible=middle
+		-- в чёрном кадре вступления говорит один Пидорович, в последних сценах имя есть у всех, кроме Меченого
+		who.Visible=middle or line.who~=nil
+		who.Text=string.upper(if middle then "Пидорович" else line.who or "")
 		who.TextTransparency=1-open
-		who.Position=U(.5,0,.5,55-caption.TextBounds.Y-8)
+		who.Position=if middle then U(.5,0,.5,55-caption.TextBounds.Y-8) else U(.5,0,.965,-caption.TextBounds.Y-8)
 	end
 	-- Часы сцены идут ровно и подтягиваются к звуку; без звука идут сами.
 	local function tick(dt:number,voice:Clips.Voice,length:number)
@@ -287,7 +295,12 @@ local function new(root:Frame,options:{[string]:boolean})
 				if not field then
 					local zone=game:GetService("ReplicatedStorage"):FindFirstChild("Zone")
 					local kit=zone and zone:FindFirstChild("WorldAssets")
-					if kit and kit:FindFirstChild("Meadow") then field=Meadow.new(kit) end
+					if kit and kit:FindFirstChild("Meadow") then
+						if fate=="refusal" then field=Meadow.new(kit)
+						elseif kit:FindFirstChild("Endings") then
+							field=if fate=="joined" then Capsule.new(kit) else Wish.new(kit,fate)
+						end
+					end
 				end
 				if field then look(cam,(field.view(-1))) end
 				local heard=not options.sound or tale.ready()
@@ -295,20 +308,26 @@ local function new(root:Frame,options:{[string]:boolean})
 					part="meadow"
 					clock=0
 					bars(true)
-					play(tale,Clips.MEADOW,Last.finish+1.4)
+					play(tale,(Clips::any)[last.sound],last.finish+1.4)
 				end
 				return 46
 			end
-			tick(dt,tale,Last.finish+1.4)
-			speak(Last.refusal,clock,false)
+			tick(dt,tale,last.finish+1.4)
+			speak(last.lines,clock,false)
 			-- из темноты в свет, между кадрами мягкая склейка, в конце снова темнота
 			local shade=1-math.clamp((clock-.8)/3.2,0,1)
-			for _,cut in Last.cuts do shade=math.max(shade,1-math.clamp(math.abs(clock-cut)/.32,0,1)) end
-			shade=math.max(shade,math.clamp((clock-Last.dark)/3,0,1))
+			for _,cut in last.cuts do shade=math.max(shade,1-math.clamp(math.abs(clock-cut)/.32,0,1)) end
+			shade=math.max(shade,math.clamp((clock-last.dark)/3,0,1))
+			local tone=Color3.new()
+			if field and field.veil then
+				local over,color=field.veil(clock)
+				if over>shade then shade,tone=over,color end
+			end
+			black.BackgroundColor3=tone
 			black.BackgroundTransparency=1-shade
-			local k=math.clamp((clock-Last.title)/1.6,0,1)*(1-math.clamp((clock-Last.finish+1.2)/1.1,0,1))
+			local k=math.clamp((clock-last.title)/1.6,0,1)*(1-math.clamp((clock-last.finish+1.2)/1.1,0,1))
 			big.TextTransparency=1-k
-			if clock>=Last.finish then complete() end
+			if clock>=last.finish then complete() end
 			if not field then return 46 end
 			local at,fov=field.view(clock)
 			look(cam,at)
@@ -357,7 +376,7 @@ local function new(root:Frame,options:{[string]:boolean})
 		end
 		if part=="road" then
 			tick(dt,tale,Lines.roadEnd)
-			speak(Lines.road,clock,false)
+			speak(Lines.road::any,clock,false)
 			if clock<Lines.strike+.16 and now then
 				local at,fov=now.road(clock)
 				look(cam,at)
@@ -379,7 +398,7 @@ local function new(root:Frame,options:{[string]:boolean})
 			return 50
 		end
 		tick(dt,rescue,Lines.haulEnd)
-		speak(Lines.haul,clock,true)
+		speak(Lines.haul::any,clock,true)
 		local glow=0
 		for _,at in HAUL_FLASH do
 			local t=clock-at

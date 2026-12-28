@@ -24,8 +24,9 @@ local REST=V(0,0,-7) -- где он ложится
 local PATH=33 -- сколько проходит до этого места
 local STOP=13.2 -- секунда, когда остановился
 local SIT,DOWN=20.2,24.6 -- начал садиться, начал ложиться
+local LEAVE=26.6 -- взлетела стрекоза
 
-export type Scene={ready:()->boolean,view:(t:number)->(CFrame,number),destroy:()->()}
+export type Scene={ready:()->boolean,view:(t:number)->(CFrame,number),light:(on:boolean)->(),destroy:()->()}
 
 local DAY:Light.Look={sun=3.1,exposure=.06,density=.27,haze=.9,glare=.12,offset=.1,rays=.09,bloom=.45,saturation=.06,contrast=.1,
 	ambient=rgb(92,102,104),sky=rgb(150,168,176),shift=rgb(60,46,22),air=rgb(196,218,236),decay=rgb(150,182,214),cloud=rgb(255,255,255),tint=rgb(255,252,244)}
@@ -39,7 +40,8 @@ local function land(x:number,z:number):number
 end
 
 local Meadow={}
-function Meadow.new(assets:Instance):Scene
+-- later: свет луга включит сама сцена (light), до того он только собирается вдали.
+function Meadow.new(assets:Instance,later:boolean?):Scene
 	local kit=assets:FindFirstChild("Meadow") :: any
 	local root=Instance.new("Folder")
 	root.Name="ZoneMeadowScene"
@@ -195,7 +197,74 @@ function Meadow.new(assets:Instance):Scene
 			return ORIGIN*CFrame.lookAt(p,p+V(-math.sin(a),.08*math.cos(t*.4+i),math.cos(a)))*A(0,0,.35)
 		end)
 	end
+	-- Стрекоза сидит на стебле у его плеча и взлетает, когда он ложится. По два узких крыла с каждой стороны, тело из члеников.
+	local stem=V(3.1,0,-9.2)
+	local function dragon(t:number):CFrame
+		local sit=ORIGIN*V(stem.X,land(stem.X,stem.Z)+1.85,stem.Z)
+		local q=math.max(0,t-LEAVE)
+		local rise=smooth(q,0,1.2)
+		-- сперва зависает, потом уходит вверх рывками
+		local dart=smooth(q,2.6,3.6)*1.2+smooth(q,4.6,5.4)*2.2+smooth(q,7,16)*9
+		local p=V(noise(t*.9,3)*.5*rise-.9*rise-dart*.5,.55*rise+dart*.8+noise(t*1.3,7)*.35*rise,noise(t*.8,5)*.6*rise-dart*.9)
+		return CFrame.lookAt(sit+p,sit+p+V(-.6,.15+.25*rise,-1))*A(0,noise(t*.5,11)*.5*rise,0)
+	end
+	local SCALE=.46
+	type Bit={part:Part,at:CFrame,wing:number,phase:number}
+	local bits:{Bit}={}
+	local function bit(size:Vector3,at:CFrame,color:Color3,shape:Enum.MeshType?,wing:number?,phase:number?)
+		local p=Instance.new("Part")
+		p.Size=V(.05,.05,.05):Max(size*SCALE)
+		p.Material,p.Color,p.Reflectance=Enum.Material.SmoothPlastic,color,.12
+		p.Anchored,p.CanCollide,p.CanQuery,p.CanTouch,p.CastShadow=true,false,false,false,false
+		local mesh=Instance.new("SpecialMesh")
+		mesh.MeshType=shape or Enum.MeshType.Sphere
+		mesh.Scale=size*SCALE/p.Size
+		mesh.Parent=p
+		if wing then p.Transparency,p.Reflectance=.5,.25 end
+		p.Parent=root
+		table.insert(bits,{part=p,at=CFrame.new(at.Position*SCALE)*at.Rotation,wing=wing or 0,phase=phase or 0})
+	end
+	bit(V(.17,.19,.34),CF(0,0,-.1),rgb(36,92,104)) -- грудь
+	bit(V(.13,.13,.12),CF(0,.01,-.31),rgb(30,60,58))
+	for i=1,7 do -- брюшко: тонкие членики, голубые с тёмными перехватами
+		local w=if i==7 then .085 else .1-.006*i
+		bit(V(w,w,.115),CF(0,-.004*i,.02+i*.098),if i%2==0 then rgb(24,60,78) else rgb(52,138,170))
+	end
+	for side=-1,1,2 do
+		bit(V(.12,.13,.13),CF(side*.065,.03,-.32),rgb(74,128,96)) -- глаза
+		for pair=0,1 do
+			bit(V(.74,.012,if pair==0 then .14 else .18),CF(side*.04,.09,-.19+pair*.13)*A(0,side*math.rad(if pair==0 then -9 else 10),0),
+				rgb(222,236,238),nil,side,pair*1.6)
+		end
+		for leg=0,2 do bit(V(.014,.13,.014),CF(side*.05,-.12,-.2+leg*.07)*A(0,0,side*.5),rgb(24,34,34),Enum.MeshType.Brick) end
+	end
+	do -- травинка, на которой она сидит
+		local foot=ORIGIN*V(stem.X+.14,land(stem.X,stem.Z)-.1,stem.Z+.1)
+		local top=dragon(0)*V(0,-.18*SCALE,-.1*SCALE)
+		local from=foot
+		for i=1,6 do -- к верху тоньше, под стрекозой чуть клонится
+			local k=i/6
+			local to=foot:Lerp(top,k)+(ORIGIN.RightVector*.16+ORIGIN.LookVector*.08)*math.sin(math.pi*k)
+			local stalk=Instance.new("Part")
+			stalk.Size=V(.034-.018*k,.034-.018*k,(to-from).Magnitude+.02)
+			stalk.CFrame=CFrame.lookAt((to+from)/2,to)
+			stalk.Material,stalk.Color=Enum.Material.SmoothPlastic,rgb(96,132,52):Lerp(rgb(150,156,84),k)
+			stalk.Anchored,stalk.CanCollide,stalk.CanQuery,stalk.CanTouch,stalk.CastShadow=true,false,false,false,false
+			stalk.Parent=root
+			from=to
+		end
+	end
 	local function fly(t:number)
+		local d=dragon(t)
+		local wake=smooth(t,LEAVE-.5,LEAVE) -- сидит, распластав крылья, перед взлётом они начинают дрожать
+		for _,b in bits do
+			if b.wing==0 then
+				b.part.CFrame=d*b.at
+			else
+				local swing=math.rad(6)+math.sin(t*88+b.phase)*.62*wake
+				b.part.CFrame=d*b.at*A(0,0,b.wing*swing)*CF(b.wing*.37*SCALE,0,0)
+			end
+		end
 		for _,w in wings do
 			local at=w.at(t)
 			local up=math.sin(t*w.beat+w.phase)*.85+.25
@@ -294,13 +363,27 @@ function Meadow.new(assets:Instance):Scene
 	local loop=Run.PreSimulation:Connect(function() act(clock) end)
 
 	-- ============================================================ небо и свет
-	local theirs=Lighting:FindFirstChildOfClass("Sky")
+	local theirs:Sky?=nil
 	local mine=kit.MeadowSky:Clone()
-	if theirs then theirs.Parent=nil end
-	mine.Parent=Lighting
 	local weather=Light.clear()
-	Light.stage(function() return DAY,weather,HOUR,0 end)
-	Rain.hold("Clear")
+	local shining=false
+	local function light(on:boolean)
+		if on==shining then return end
+		shining=on
+		if on then
+			theirs=Lighting:FindFirstChildOfClass("Sky")
+			if theirs then theirs.Parent=nil end
+			mine.Parent=Lighting
+			Light.stage(function() return DAY,weather,HOUR,0 end)
+			Rain.hold("Clear")
+		else
+			Light.stage(nil)
+			Rain.hold(nil)
+			mine.Parent=nil
+			if theirs then theirs.Parent=Lighting end
+		end
+	end
+	if not later then light(true) end
 
 	-- ============================================================ кадры
 	local function at(x:number,up:number,z:number):Vector3 return ORIGIN*V(x,land(x,z)+up,z) end
@@ -348,13 +431,12 @@ function Meadow.new(assets:Instance):Scene
 	return {
 		ready=function() return built or os.clock()-started>12 end,
 		view=view,
+		light=light,
 		destroy=function()
 			dead=true
 			loop:Disconnect()
-			Light.stage(nil)
-			Rain.hold(nil)
+			light(false)
 			mine:Destroy()
-			if theirs then theirs.Parent=Lighting end
 			root:Destroy()
 		end,
 	}

@@ -6,42 +6,8 @@ import os, re, subprocess, sys, tempfile
 import numpy as np
 import soundfile as sf
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-R = 44100
-rng = np.random.default_rng(2012)
-TAU = 2 * np.pi
-hz = lambda m: 440 * 2 ** ((m - 69) / 12)
-
-
-def t(sec): return np.arange(int(sec * R)) / R
-
-
-def noise(n, lo, hi, tilt=0.0):
-    f = np.fft.rfftfreq(n, 1 / R); s = np.exp(2j * np.pi * rng.random(len(f)))
-    s *= 1 / (1 + (lo / np.maximum(f, 1)) ** 4) / (1 + (f / hi) ** 4) * np.maximum(f, 20) ** tilt
-    x = np.fft.irfft(s, n); return x / x.std()
-
-
-def env(q, a, d): return np.minimum(q / a, 1) * np.exp(-np.maximum(q - a, 0) / d)
-
-
-def smooth(x, a, b):
-    k = np.clip((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k)
-
-
-def add(x, at, y, g=1.0):
-    i = int(at * R); m = min(len(y), len(x) - i)
-    if m > 0: x[i:i + m] += y[:m] * g
-
-
-def norm(x, peak): return x / np.abs(x).max() * peak
-
-
-def shard(f, sec):
-    """Осколок стекла: несколько неродственных высоких призвуков."""
-    q = t(sec); y = np.zeros(len(q))
-    for k in (1, 1.51, 2.32, 3.17, 4.6):
-        y += rng.uniform(.3, 1) / k * np.sin(TAU * f * k * rng.uniform(.98, 1.02) * q + rng.uniform(0, 6)) * np.exp(-q / (sec * .22 / k ** .6))
-    return y * np.minimum(q / .0008, 1)
+sys.path.insert(0, os.path.dirname(__file__))
+from synth import R, TAU, add, env, hz, lark, noise, norm, pad, pluck, rng, shard, smooth, t
 
 
 def hum():   # круг 6 с: низкий гул, биение, шорох воздуха
@@ -113,17 +79,6 @@ for c, f in ((0, 4300), (1, 4750), (2, 5200)):
     beat = np.convolve(beat, np.ones(300) / 300, "same"); mix += pan(np.sin(TAU * f * q + 3 * np.sin(TAU * 60 * q)) * beat * .0045, (c - 1) * .8)
 
 
-def lark(sec):   # жаворонок: быстрые трели
-    y = np.zeros(int(sec * R)); at = 0
-    while at < sec - .25:
-        d = rng.uniform(.04, .11); z = t(d); f0, f1 = rng.uniform(2600, 5200, 2); reps = rng.integers(2, 7)
-        for _ in range(reps):
-            if at > sec - .25: break
-            i = int(at * R); w = np.sin(TAU * np.cumsum(f0 + (f1 - f0) * z / d + 160 * np.sin(TAU * 34 * z)) / R) * np.sin(np.pi * z / d) ** 1.5; y[i:i + len(w)] += w; at += d * 1.15
-        at += rng.uniform(.02, .12)
-    return y * np.sin(np.pi * np.arange(len(y)) / len(y)) ** .5
-
-
 def cuckoo():
     y = np.zeros(int(1.1 * R))
     for a, f in ((0, 640), (.42, 520)): z = t(.3); add(y, a, (np.sin(TAU * f * z) + .15 * np.sin(TAU * 2 * f * z)) * np.sin(np.pi * z / .3) ** .7)
@@ -139,24 +94,6 @@ def tit():
 for at, sec, g, p in ((2.5, 6, .020, .5), (11, 7, .016, -.4), (23, 8, .018, .7), (37, 7, .014, -.6), (50, 8, .013, .2)): put(at, lark(sec), g, p)
 for at in (8.2, 9.8, 11.4, 30.0, 31.6, 33.2, 34.8, 54.0, 55.6): put(at, cuckoo(), .016, -.85)
 for at in (5, 17.5, 27, 43.5, 58): put(at, tit(), .010, .9)
-
-
-def pluck(m, sec, bright):   # своя струна: Карплус — Стронг, высота доведена передискретизацией
-    f = hz(m); N = int(R / f); total = int(R * sec); s = rng.uniform(-1, 1, N + 1)
-    for _ in range(int(6 - 5 * bright)): s = (s + np.roll(s, 1)) / 2
-    s = s - np.roll(s, int(N * .2)) * .7; y = np.zeros(total + N + 2); y[:N + 1] = s; i = N + 1
-    while i < len(y):
-        m_ = min(N, len(y) - i); y[i:i + m_] = .9972 * (.52 * y[i - N:i - N + m_] + .48 * y[i - N - 1:i - N - 1 + m_]); i += m_
-    y = np.interp(np.arange(total) * f / (R / (N + .48)), np.arange(total), y[:total], right=0)
-    return y * smooth(np.arange(total) / R, 0, .002) * smooth(sec - np.arange(total) / R, 0, .4)
-
-
-def pad(notes, sec):
-    z = t(sec); y = np.zeros(len(z))
-    for m in notes:
-        for det in (-.12, .0, .13):
-            for h, g in ((1, 1), (2, .4), (3, .16), (4, .06)): y += g * np.sin(TAU * hz(m + det * .4) * h * z + rng.uniform(0, 6.28))
-    return y * smooth(z, 0, sec * .35) * smooth(sec - z, 0, sec * .4)
 
 
 # соль мажор с тоской: G, D/F#, Em, C | G, D, C, G. Музыка входит, когда Меченый остановился.
@@ -180,12 +117,12 @@ for c in (0, 1):
 mix = keep + mix + wet * .55
 mix *= (smooth(q, 0, 3.5) * smooth(L - q, 0, 6))[:, None]
 mix = np.tanh(mix / np.abs(mix).max() * 1.15) * .8
-sys.path.insert(0, os.path.dirname(__file__))
 import voices
 LINES = os.path.join(ROOT, "ReplicatedStorage", "Zone", "Client", "EndingLines.luau")
 with open(LINES, encoding="utf-8", newline="") as f: script = f.read()
 speech = np.zeros(n); quiet = np.zeros(n)
-for whole, a, b, text in re.findall(r'(from = ([\d.]+), to = ([\d.]+), text = "(.*?)")', script):
+own = script[script.index("refusal = {"):script.index("power = {")]   # голос есть только у этой сцены, остальные в wishes.py
+for whole, a, b, text in re.findall(r'(from = ([\d.]+), to = ([\d.]+), text = "(.*?)")', own):
     y = voices.finish(voices.recorded("marked", text), 0, .04, 1); a = float(a); add(speech, a, y); b = a + len(y) / R
     quiet = np.maximum(quiet, smooth(q, a - .5, a) * smooth(b + .7 - q, 0, .7))
     script = script.replace(whole, f'from = {a:g}, to = {b:.1f}, text = "{text}"'); print(f"{a:.1f}-{b:.1f}", text)

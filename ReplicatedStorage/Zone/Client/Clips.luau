@@ -26,6 +26,13 @@ local Clips = {
 	-- финал (scripts/audio/finale.py), границы в FinaleController и EndingLines
 	FINALE = "111201092906308",
 	MEADOW = "108796997939306",
+	-- остальные концовки (scripts/audio/wishes.py), границы в EndingLines
+	WISH_POWER = "88482032296345",
+	WISH_WEALTH = "78524060512297",
+	WISH_CLEAN = "71800077179400",
+	WISH_MANKIND = "140384060936649",
+	WISH_IMMORTALITY = "115588380082840",
+	WISH_JOINED = "90816719897984",
 	WHOLE = NumberRange.new(0, 60000), -- весь файл
 	-- имена файлов из VoiceLines. Файла здесь нет — реплика идёт текстом (что отклонила модерация, записано в ASSETS.md)
 	FILES = {

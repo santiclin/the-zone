@@ -3,7 +3,7 @@
 Проект **The Zone**: одиночная survival RPG в Roblox. Репозиторий `E:\rbx` синхронизируется со Studio через **Rojo** (`default.project.json`).
 Структура папок в репозитории повторяет дерево DataModel: `ReplicatedStorage/Zone/Shared` → `ReplicatedStorage.Zone.Shared`.
 
-Основной разработчик: **Claude Code**, он отвечает и за код, и за мир. С 28.12.2026 ему помогает **Gemini** (решение владельца), скорее всего с моделями; точная роль ещё не закреплена. Вводные, границы и порядок сдачи работы для Gemini: `HANDOFF_GEMINI.md`. Codex в проекте не участвует.
+С 28.12.2026 проект ведёт **Gemini**: и код, и мир (решение владельца, у Claude Code кончаются лимиты). Состояние, порядок работы и первая задача: `HANDOFF_GEMINI.md`. Claude Code подключается, когда попросит владелец; одновременно в папке и в Studio работает один агент. Codex в проекте не участвует.
 
 ## Что где лежит
 
@@ -16,7 +16,7 @@
 
 - `CONTRACTS.md` — теги, атрибуты и remotes: мир §1–4, код §5–6. Любое изменение контракта записывается в журнал.
 - `TASKS.md` — задачи, `BLOCKERS.md` — что мешает, `ROADMAP.md` — этапы, `CHANGELOG.md` — история, `ASSETS.md` — реестр ассетов.
-- `docs/status/claude.md` — текущий статус, `docs/status/gemini.md` — записи Gemini. `docs/status/neon.md`, `codex.md`, `antigravity.md` — архив прежних агентов, новые записи туда не вносятся.
+- `docs/status/gemini.md` — текущий статус, `docs/status/claude.md` — журнал Claude до 28.12.2026. `docs/status/neon.md`, `codex.md`, `antigravity.md` — архив прежних агентов, новые записи туда не вносятся.
 - `HANDOFF_GEMINI.md` — передача проекта Gemini. `handoff_*.txt` и `handoff_claude.md` от 23.12.2026 устарели.
 
 ## Правила работы

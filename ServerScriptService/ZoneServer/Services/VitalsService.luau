@@ -44,8 +44,24 @@ local function shown(s: Session): number
 	return math.max(s.profile.stats.health, if s.held then 1 else 0)
 end
 
+-- Всё, что даёт чит-код: полное здоровье, никакой крови, полные силы.
+local function restore(s: Session)
+	local st = s.profile.stats
+	st.health, st.bleeding, st.stamina = st.maxHealth, 0, S.MaxStamina
+	if s.humanoid and s.humanoid.Health > 0 then
+		s.humanoid.Health = st.health
+	end
+end
+
 function VitalsService.kill(s: Session, cause: string, killer: string?)
-	if s.dead or (VitalsService.knockout and VitalsService.knockout(s)) then
+	if s.dead then
+		return
+	end
+	if s.god and s.humanoid and s.humanoid.Health > 0 then
+		restore(s)
+		return
+	end
+	if VitalsService.knockout and VitalsService.knockout(s) then
 		return
 	end
 	s.dead = true
@@ -67,7 +83,7 @@ end
 -- Нанести урон игроку с учётом брони. Возвращает фактический урон.
 function VitalsService.damage(player: Player, amount: number, damageType: string, opts: DamageOptions?): number
 	local s = PlayerService.alive(player)
-	if s == nil or amount <= 0 then
+	if s == nil or amount <= 0 or s.god then
 		return 0
 	end
 	local o: DamageOptions = opts or {}
@@ -222,6 +238,9 @@ local function tick(dt: number)
 			safeHeal = s.safeHeal,
 			safeRadClear = s.safeRadClear,
 		})
+		if s.god then
+			restore(s)
+		end
 		local humanoid = s.humanoid :: Humanoid
 		if math.abs(humanoid.Health - s.profile.stats.health) > 0.05 then
 			humanoid.Health = shown(s)
@@ -291,6 +310,18 @@ function VitalsService.init()
 			end
 			updateMovement(s)
 		end
+	end)
+	Net.onEvent("Cheat", 2, 3, function(player: Player, code: any)
+		local s = PlayerService.ready(player)
+		if s == nil or code ~= "GOD" then
+			return
+		end
+		s.god = not s.god
+		if s.god and not s.dead then
+			restore(s)
+		end
+		PlayerService.markDirty(s, "State")
+		PlayerService.notify(player, "Info", if s.god then "GOD включён" else "GOD выключен", 2.5)
 	end)
 	Net.onEvent("SetLamp", 6, 6, function(player: Player, on: any)
 		local s = PlayerService.alive(player)

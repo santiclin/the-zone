@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Config = require(Shared.Config)
+local Prefs = require(Shared.Prefs)
 
 local Core = ServerStorage.ZoneServer.Core
 local InventoryCore = require(Core.Inventory)
@@ -68,6 +69,7 @@ export type Session = {
 	lastDamageBy: string?,
 	-- на арене дерутся выданным снаряжением: свои вещи и самочувствие ждут здесь
 	held: { inventory: Types.Inventory, stats: Types.SurvivalStats }?,
+	god: boolean, -- чит-код GOD: урон не проходит, силы не кончаются. Живёт до выхода из игры
 	leaseToken: string?, -- какой арендой профиля владеет эта сессия
 	life: number, -- растёт при смене профиля: отложенное возрождение прежней жизни не сработает
 }
@@ -342,6 +344,7 @@ function PlayerService.capture(s: Session): any
 	gather(s)
 	local data = snapshotProfile(s)
 	data.saves = nil
+	data.prefs = nil
 	return data
 end
 
@@ -363,13 +366,13 @@ end
 
 -- Сменить профиль в той же сессии: новая игра или загрузка слепка. Аренда сохранения остаётся за ней.
 function PlayerService.adopt(s: Session, profile: Types.ProfileData)
+	profile.prefs = s.profile.prefs
 	s.profile = profile
 	s.life += 1
 	s.held = nil
 	s.dead = false
 	s.player:SetAttribute("ZoneDead", false)
 	s.player:SetAttribute("ZoneNewGame", not profile.introSeen)
-	s.player:SetAttribute("ZoneGuide", profile.guideSeen ~= true)
 	s.player:SetAttribute("ZoneEnding", profile.ending or "")
 	s.player:SetAttribute("ZonePlayTime", math.floor(profile.playTime))
 	s.joinedAt = os.clock()
@@ -389,7 +392,15 @@ function PlayerService.adopt(s: Session, profile: Types.ProfileData)
 end
 
 function PlayerService.resetProfile(s: Session)
-	PlayerService.adopt(s, Profile.new(os.time()))
+	local profile = Profile.new(os.time())
+	local kept = s.profile.saves
+	if kept then
+		-- записанное вручную переживает новую игру, автосохранение начинается заново
+		kept = table.clone(kept);
+		(kept :: any).auto = nil
+		profile.saves = kept
+	end
+	PlayerService.adopt(s, profile)
 end
 
 local function newSession(player: Player): Session
@@ -426,6 +437,7 @@ local function newSession(player: Player): Session
 		joinedAt = os.clock(),
 		lastDamageBy = nil,
 		held = nil,
+		god = false,
 		leaseToken = nil,
 		life = 0,
 	}
@@ -475,7 +487,6 @@ local function onPlayerAdded(player: Player)
 	s.joinedAt = os.clock()
 	player:SetAttribute("ZonePlayTime", math.floor(s.profile.playTime))
 	player:SetAttribute("ZoneNewGame", not s.profile.introSeen)
-	player:SetAttribute("ZoneGuide", s.profile.guideSeen ~= true)
 	player:SetAttribute("ZoneLoaded", true)
 	player:SetAttribute("ZoneDead", false)
 	player.CharacterAdded:Connect(function(char)
@@ -507,6 +518,7 @@ function PlayerService.fullSync(s: Session): Types.FullSync
 		reputation = PlayerService.buildSnapshot(s, "Reputation"),
 		worldEvent = PlayerService.buildSnapshot(s, "WorldEvent"),
 		war = PlayerService.buildSnapshot(s, "War"),
+		prefs = Prefs.sanitize(s.profile.prefs),
 		serverTime = Workspace:GetServerTimeNow(),
 		contractVersion = Config.ContractVersion,
 	}
@@ -530,6 +542,12 @@ function PlayerService.init()
 		return InventoryCore.snapshot(s.profile.inventory)
 	end, 0.15)
 
+	Net.onEvent("SavePrefs", 2, 6, function(player: Player, raw: any)
+		local s = PlayerService.ready(player)
+		if s then
+			s.profile.prefs = Prefs.sanitize(raw)
+		end
+	end)
 	Net.onInvoke("RequestFullSync", function(player: Player)
 		local s = PlayerService.ready(player)
 		if s == nil then

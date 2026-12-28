@@ -33,9 +33,9 @@ local loading: { [Player]: boolean } = {}
 -- Меню узнаёт о слепках из атрибутов игрока.
 local function publish(s: Session)
 	local saves: { [string]: Types.SaveSlot } = s.profile.saves or {}
-	local names: { [string]: string } = { manual = "ZoneManual", auto = "ZoneAuto" }
-	for kind, name in names do
+	for _, kind in Profile.Slots do
 		local slot = saves[kind]
+		local name = "ZoneSave_" .. kind -- ZoneSave_manual1At, ZoneSave_autoPlace…
 		s.player:SetAttribute(name .. "At", if slot then slot.at else 0)
 		s.player:SetAttribute(name .. "Place", if slot then slot.place or "" else "")
 	end
@@ -77,7 +77,10 @@ local function auto(s: Session)
 	end
 end
 
-local function saveGame(player: Player)
+local function saveGame(player: Player, kind: any)
+	if not Net.isString(kind) or kind == "auto" or table.find(Profile.Slots, kind) == nil then
+		return Net.fail("INVALID_ARGS")
+	end
 	local s = PlayerService.ready(player)
 	if s == nil then
 		return Net.fail("NOT_READY", "Загрузка профиля…")
@@ -90,7 +93,7 @@ local function saveGame(player: Player)
 		return Net.fail("RATE_LIMITED", "Подождите несколько секунд")
 	end
 	readyAt[player] = now + Config.Data.ManualCooldown
-	take(s, "manual")
+	take(s, kind)
 	if not PlayerService.save(s, false) then
 		return Net.fail("SAVE_FAILED", "Сохранить не удалось. Попробуйте позже")
 	end
@@ -128,7 +131,6 @@ local function loadGame(player: Player, kind: any)
 	local ok, err = (pcall :: any)(function()
 		local profile = Profile.open(slot, Quests.get, os.time())
 		profile.saves = saves
-		profile.guideSeen = profile.guideSeen or s.profile.guideSeen -- прочитанное второй раз не показывать
 		LootService.rewind(slot.at)
 		AIService.clearBodies(slot.at)
 		if slot.hour then
@@ -157,9 +159,9 @@ function SaveService.init()
 	PlayerService.Reset:Connect(publish)
 	PlayerService.CharacterSpawned:Connect(function(s)
 		-- начало игры и первые минуты после обновления: вернуться должно быть куда
-		if s.profile.saves == nil then
+		if s.profile.saves == nil or s.profile.saves.auto == nil then
 			task.delay(8, function()
-				if s.profile.saves == nil then
+				if s.profile.saves == nil or s.profile.saves.auto == nil then
 					auto(s)
 				end
 			end)

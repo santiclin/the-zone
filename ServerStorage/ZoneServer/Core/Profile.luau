@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Config = require(Shared.Config)
+local Prefs = require(Shared.Prefs)
 
 local InventoryCore = require(script.Parent.Inventory)
 local Survival = require(script.Parent.Survival)
@@ -57,11 +58,11 @@ function Profile.new(now: number): ProfileData
 		reputation = ReputationCore.new(),
 		respawnPoint = nil,
 		introSeen = false,
-		guideSeen = false,
 		playTime = 0,
 		deaths = 0,
 		kills = {},
 		createdAt = now,
+		prefs = Prefs.default(),
 	}
 end
 
@@ -82,6 +83,15 @@ local migrations: { [number]: (any) -> any } = {
 	end,
 	-- 4 → 5: необязательные saves, nests и boxes
 	[4] = function(raw)
+		return raw
+	end,
+	-- 5 → 6: ручных ячеек пять, прежняя единственная стала первой; необязательные prefs
+	[5] = function(raw)
+		local saves = raw.saves
+		if type(saves) == "table" and saves.manual ~= nil then
+			saves.manual1 = saves.manual1 or saves.manual
+			saves.manual = nil
+		end
 		return raw
 	end,
 }
@@ -130,7 +140,7 @@ local function numbers(raw: any, most: number, limit: number): { [string]: numbe
 	return out
 end
 
-Profile.Slots = { "manual", "auto" }
+Profile.Slots = { "manual1", "manual2", "manual3", "manual4", "manual5", "auto" }
 
 -- Слепки проверяются только снаружи: сам профиль внутри чистится при загрузке.
 local function slots(raw: any): { [string]: Types.SaveSlot }?
@@ -175,6 +185,7 @@ end
 function Profile.open(slot: Types.SaveSlot, getQuest: (string) -> Types.QuestDef?, now: number): ProfileData
 	local data = copy(slot.data)
 	data.saves = nil
+	data.prefs = nil
 	return Profile.sanitize(data, getQuest, now)
 end
 
@@ -200,7 +211,6 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		reputation = ReputationCore.sanitize(raw.reputation),
 		respawnPoint = if type(raw.respawnPoint) == "string" then raw.respawnPoint else nil,
 		introSeen = raw.introSeen ~= false, -- в прежних сохранениях поля нет: игра уже начата
-		guideSeen = raw.guideSeen == true,
 		playTime = if type(raw.playTime) == "number" then math.max(0, raw.playTime) else 0,
 		deaths = if type(raw.deaths) == "number" then math.max(0, math.floor(raw.deaths)) else 0,
 		kills = kills,
@@ -211,6 +221,7 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		nests = numbers(raw.nests, 12, 400),
 		boxes = numbers(raw.boxes, 86400, 400),
 		saves = slots(raw.saves),
+		prefs = Prefs.sanitize(raw.prefs),
 	}
 end
 

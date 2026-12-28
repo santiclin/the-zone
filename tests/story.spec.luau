@@ -169,7 +169,7 @@ return function(H)
 			local frozen = Profile.sanitize(p, Quests.get, 1)
 			p.inventory.money = 3
 			p.saves = {
-				manual = { at = 10, place = "Свалка", pos = { 1, 2, 3 }, hour = 5, data = frozen },
+				manual2 = { at = 10, place = "Свалка", pos = { 1, 2, 3 }, hour = 5, data = frozen },
 				auto = { at = "soon", data = frozen },
 				other = { at = 1, data = frozen },
 			}
@@ -180,16 +180,20 @@ return function(H)
 			expect(again.boxes.box).toBe(90)
 			expect(again.saves.auto).toBe(nil)
 			expect(again.saves.other).toBe(nil)
-			expect(again.saves.manual.pos[3]).toBe(3)
+			expect(again.saves.manual2.pos[3]).toBe(3)
 			for _ = 1, 2 do
-				local back = Profile.open(again.saves.manual, Quests.get, 1)
+				local back = Profile.open(again.saves.manual2, Quests.get, 1)
 				expect(back.inventory.money).toBe(500)
 				expect(back.nests.rail_dogs_01).toBe(2)
 				expect(back.saves).toBe(nil)
 				back.inventory.money = 0 -- загруженная игра слепок не портит
 			end
-			p.saves.manual.pos = { 1, 0 / 0, 3 }
-			expect(Profile.sanitize(p, Quests.get, 1).saves.manual.pos).toBe(nil)
+			p.saves.manual2.pos = { 1, 0 / 0, 3 }
+			expect(Profile.sanitize(p, Quests.get, 1).saves.manual2.pos).toBe(nil)
+			-- прежняя единственная ячейка становится первой
+			p.version = 5
+			p.saves = { manual = { at = 4, data = frozen } }
+			expect(Profile.sanitize(p, Quests.get, 1).saves.manual1.at).toBe(4)
 		end)
 	end)
 end

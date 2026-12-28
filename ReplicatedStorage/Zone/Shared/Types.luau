@@ -233,7 +233,6 @@ export type ProfileData = {
 	reputation: { [string]: number },
 	respawnPoint: string?,
 	introSeen: boolean, -- вступление показано, игра начата
-	guideSeen: boolean?, -- обучение у выхода из бункера показано
 	playTime: number,
 	deaths: number,
 	kills: { [string]: number },
@@ -243,7 +242,8 @@ export type ProfileData = {
 	points: { [string]: string }?, -- id точки -> группировка, которая её держит
 	nests: { [string]: number }?, -- SpawnId -> сколько там осталось живых (полные точки не пишутся)
 	boxes: { [string]: number }?, -- ContainerId -> через сколько секунд ящик снова наполнится
-	saves: { [string]: SaveSlot }?, -- "manual" и "auto": слепки, к которым игрок может вернуться
+	saves: { [string]: SaveSlot }?, -- "manual1".."manual5" и "auto": слепки, к которым игрок может вернуться
+	prefs: any, -- личные настройки (Shared/Prefs); от хода игры не зависят
 }
 
 export type SaveSlot = {
@@ -448,6 +448,7 @@ export type FullSync = {
 	reputation: ReputationSnapshot,
 	worldEvent: WorldEventSnapshot,
 	war: WarSnapshot,
+	prefs: any, -- Shared/Prefs
 	serverTime: number,
 	contractVersion: number,
 }

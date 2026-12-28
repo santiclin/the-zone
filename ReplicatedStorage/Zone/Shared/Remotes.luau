@@ -50,7 +50,8 @@ Remotes.ClientEvents = {
 	ThrowItem = "ThrowItem", -- (itemId: string, direction: Vector3) болт или граната из рюкзака
 	Respawn = "Respawn", -- () очнуться у костра после смерти, не раньше DeathInfo.respawnAt
 	IntroDone = "IntroDone", -- () вступление показано или пропущено
-	GuideDone = "GuideDone", -- () обучение прочитано или пропущено
+	SavePrefs = "SavePrefs", -- (prefs: Prefs) личные настройки: звук, мышь, клавиши (Shared/Prefs)
+	Cheat = "Cheat", -- (code: string) "GOD" включает и выключает неуязвимость
 	CloseInteraction = "CloseInteraction", -- () игрок закрыл окно торговли/диалога/обыска
 }
 
@@ -71,8 +72,8 @@ Remotes.Functions = {
 	DetachMod = "DetachMod", -- (weaponUid: string, slot: ModSlot)
 	UnloadWeapon = "UnloadWeapon", -- (weaponUid: string) патроны из магазина в рюкзак
 	LoadWeapon = "LoadWeapon", -- (weaponUid: string, ammoId: string) набить магазин патронами из рюкзака
-	SaveGame = "SaveGame", -- () сохранить сейчас
-	LoadGame = "LoadGame", -- (kind: "manual" | "auto") вернуться к сохранению, в том числе после смерти
+	SaveGame = "SaveGame", -- (kind: "manual1".."manual5") сохранить сейчас в эту ячейку
+	LoadGame = "LoadGame", -- (kind: "manual1".."manual5" | "auto") вернуться к сохранению, в том числе после смерти
 	NewGame = "NewGame", -- () стереть прогресс и начать заново
 	DialogChoose = "DialogChoose", -- (npcId: string, index: number) -> {text, choices: {DialogChoice}}
 	Buy = "Buy", -- (traderId: string, itemId: string, count: number)

@@ -450,9 +450,15 @@ return function(H)
 			expect(again.inventory.money).toBe(p.inventory.money)
 			expect(again.createdAt).toBe(5)
 			expect(again.introSeen).toBe(false)
-			expect(again.guideSeen).toBe(false)
-			p.guideSeen = true
-			expect(Profile.sanitize(p, Quests.get, 9).guideSeen).toBe(true)
+			p.prefs.sens = 2
+			p.prefs.fov = 0 / 0
+			p.prefs.keys.Use = "Y"
+			local prefs = Profile.sanitize(p, Quests.get, 9).prefs
+			expect(prefs.sens).toBe(2)
+			expect(prefs.fov).toBe(75)
+			expect(prefs.keys.Use).toBe("Y")
+			p.prefs.keys.Bag = "Y" -- две команды на одной клавише
+			expect(Profile.sanitize(p, Quests.get, 9).prefs.keys.Use).toBe("F")
 			expect(Profile.sanitize({ playTime = 7 }, Quests.get, 1).introSeen).toBe(true)
 			local fresh = Profile.sanitize("garbage", Quests.get, 9)
 			expect(fresh.createdAt).toBe(9)

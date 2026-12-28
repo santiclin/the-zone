@@ -10,6 +10,7 @@ local rng = Random.new(2027)
 local function known(x: number, z: number): boolean
 	return (x > -600 and x < 600 and z > -920 and z < 130) or (x > -300 and x < 295 and z > -1590 and z < -900) or (x > 60 and x < 455 and z > -1260 and z < -870)
 		or (x > -692 and x < -260 and z > -1385 and z < -935) or (x > 290 and x < 700 and z > -1580 and z < -1250)
+		or (x > -650 and x < 256 and z < -1550) or (x > -650 and x < -230 and z < -1385) -- площадка ЧАЭС, горы за ней сажает npp_grounds
 end
 local GREEN = { C(66, 82, 56), C(76, 88, 58), C(58, 74, 54) }
 local GOLD = { C(136, 104, 52), C(120, 112, 58), C(112, 78, 42) }
@@ -50,7 +51,7 @@ batch.Parent = wilds
 local B = Instance.new("Folder")
 B.Name = "Border"
 B.Parent = wilds
-for _, q in { { 0, -1748, 1520, 4 }, { 0, 348, 1520, 4 }, { -748, -700, 4, 2100 }, { 748, -700, 4, 2100 } } do
+for _, q in { { 0, -1796, 1520, 4 }, { 0, 348, 1520, 4 }, { -748, -700, 4, 2100 }, { 748, -700, 4, 2100 } } do
 	local p = part(B, CF(q[1], 150, q[2]), V3(q[3], 340, q[4]), M.Concrete, C(120, 120, 120), true)
 	p.Transparency, p.CastShadow, p.Name = 1, false, "Border"
 	p.CanQuery = false

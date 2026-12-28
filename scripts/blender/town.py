@@ -21,7 +21,7 @@ class K:
             bpy.ops.object.shade_smooth_by_angle(angle=angle); items.setdefault(s.name, []).append(o)
 
 
-FLUSH = PART in ("works", "pool", "hub", "ship", "base", "plant", "gates")   # раздвигать грани, лёгшие в одну плоскость
+FLUSH = PART in ("works", "pool", "hub", "ship", "base", "plant", "gates", "grounds")   # раздвигать грани, лёгшие в одну плоскость
 boxes = 0
 def box(m, c, s, r=(0, 0, 0), j=0.0, skip=()):
     global boxes

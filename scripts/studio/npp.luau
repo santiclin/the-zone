@@ -1,6 +1,6 @@
 -- ART:npp
 -- ЧАЭС по снимкам владельца: саркофаг уступами, труба, машзал, третий блок, химводоочистка, баки, эстакады, пути, АБК, огонь на крышах.
--- Портал, задание, враги и аномалии у саркофага стоят на прежних местах. Запуск: Edit, впереди world_kit.luau и npp_kit.luau. Можно повторять.
+-- Портал, задание, враги и аномалии у саркофага стоят на прежних местах. Запуск: Edit, впереди world_kit.luau и npp_kit.luau. Можно повторять, после этого заново npp_gate.luau и npp_grounds.luau (стадии 2–4).
 -- Цвет земли на площадке свой: отдельные ячейки материалов рельефа (Terrain:SetMaterialSlot). Paint/sculpt по площадке после этого не запускать.
 local R = WORLD.Regions.CentralZone
 local A, H = fresh(R.Architecture, "Station"), R.GameplayHooks
@@ -301,7 +301,7 @@ local function fence(x0: number, z0: number, x1: number, z1: number, gaps: { { n
 end
 fence(-236, -1259, 232, -1259, { { 24, 27 } }) -- ворота у дороги, x 4..44
 fence(238, -1259, 238, -1420, { { 9, 11 } })
-fence(-238, -1262, -238, -1540, { { 8, 9 }, { 19, 20 } })
+fence(-238, -1262, -238, -1422, { { 8, 9 } }) -- дальше открытый проход на новую площадку
 for _, s in { 2, 46 } do part(G, CF(s, Y + 5, -1259), V3(2.4, 11, 2.4), M.Concrete, C(112, 110, 102)) end
 for _, q in { { 6, -1284, 25 }, { 32, -1278, -14 }, { 33, -1310, 5 } } do
 	part(G, CF(q[1], Y + 1.4, q[2]) * yaw(q[3]), V3(9, 3, 3), M.Concrete, C(108, 106, 98))
@@ -309,7 +309,7 @@ end
 
 -- 10. Техника и мелочи
 prop(G, "Helicopter", CF(-97, Y - 3, -1351) * yaw(84) * CFrame.Angles(0.06, 0, 0.16), C(84, 88, 74))
-prop(G, "Helicopter", CF(-95, B + 28.6, -1414) * yaw(96) * CFrame.Angles(0, 0, -0.1), C(78, 82, 70), false).Name = "RoofHelicopter"
+prop(G, "Helicopter", CF(-95, B + 28.6, -1414) * yaw(96) * CFrame.Angles(0, 0, -0.1), C(78, 82, 70), false).Name = "RoofHelicopter" -- на верх саркофага его переносит npp_grounds
 prop(G, "APC", CF(52, Y, -1306) * yaw(200), C(80, 86, 68))
 prop(G, "Truck", CF(118, Y, -1346) * yaw(80), C(90, 90, 76))
 prop(G, "Truck", CF(-122, Y, -1272) * yaw(-20), C(80, 86, 70))

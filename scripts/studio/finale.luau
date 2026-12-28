@@ -1,5 +1,5 @@
 -- ART:finale
--- Канонический финал: зал с капсулами О-Сознания под ЧАЭС и места порталов на станции (тег Zone_FinalePoint).
+-- Канонический финал: зал с капсулами О-Сознания под ЧАЭС, начало боя и последний портал (тег Zone_FinalePoint).
 -- Перёд каждой точки смотрит туда, куда из портала выходят. Запуск: world_kit + lab_kit + этот скрипт, после npp.luau. Можно повторять.
 local Y = -134.2
 local X, Z = -200, -1450 -- середина зала
@@ -105,19 +105,9 @@ local function spot(parent: Instance, role: string, order: number, at: Vector3, 
 end
 spot(H, "Hall", 1, V3(X, Y + 5.5, Z + R - 2.5), V3(0, 0, -1), V3(9, 11, 1))
 local YARD = WORLD.Regions.CentralZone.GameplayHooks
-for _, d in YARD:GetChildren() do if d.Name:find("^Finale_") then d:Destroy() end end
+for _, d in YARD:GetChildren() do if d.Name == "Finale_Start1" or d.Name == "Finale_Final1" then d:Destroy() end end
 local N, S, E, W = V3(0, 0, -1), V3(0, 0, 1), V3(1, 0, 0), V3(-1, 0, 0)
--- соседние по кругу стоят в разных концах станции
-local GATES: { { any } } = {
-	{ 72, -1304, N }, { -192, -1402, S }, { 228, -1384, W }, { -140, -1290, N }, { 0, -1552, W }, { 226, -1334, W },
-	{ -216, -1312, E }, { 200, -1552, W }, { -130, -1452, S }, { 212, -1262, W }, { -214, -1552, E }, { 100, -1384, S }, { -60, -1382, S }, { 60, -1340, S },
-}
-local low = {}
-for i, q in GATES do
-	local y = ground(q[1], q[2])
-	table.insert(low, math.floor(y))
-	spot(YARD, "Portal", i, V3(q[1], y + 5.5, q[2]), q[3], V3(9, 11, 1))
-end
+-- порталы и участки боя ставит npp_grounds.luau (_G.NppStage = 4)
 spot(YARD, "Start", 1, V3(18, ground(18, -1330) + 5.5, -1330), S, V3(4, 6, 1))
 spot(YARD, "Final", 1, V3(18, ground(18, -1272) + 6.5, -1272), N, V3(11, 13, 1))
-return ("Финал: деталей %d, порталов %d, земля %s"):format(#g:GetDescendants(), #GATES, table.concat(low, " "))
+return ("Финал: деталей %d"):format(#g:GetDescendants())

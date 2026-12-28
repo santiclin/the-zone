@@ -419,7 +419,9 @@ local function new(root:Frame,s:Data.State)
 			if (s.eventPhase=="Warning" or s.eventPhase=="Active") and shelter:IsA("PVInstance") and shelter:IsDescendantOf(workspace) then put(shelter:GetPivot().Position,"shelter",W.sage,false) end
 		end
 		if s.stash then put(s.stash,"stash",W.paper,true) end
-		if s.eventPoint and s.eventEnds>workspace:GetServerTimeNow() then put(s.eventPoint,if s.eventName=="SupplyDrop" then "stash" else "skull",W.red,true) end
+		for _,e in s.events do
+			if e.x and e.z and e.endsAt>workspace:GetServerTimeNow() then put(Vector3.new(e.x,0,e.z),e.glyph,if e.danger then W.red else W.brass,true) end
+		end
 		for i=used+1,#pool do pool[i].Visible=false end
 	end
 

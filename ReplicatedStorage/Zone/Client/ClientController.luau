@@ -29,6 +29,7 @@ local Beast=require(script.Parent.BeastController)
 local Lamp=require(script.Parent.LampController)
 local Steps=require(script.Parent.StepController)
 local Fans=require(script.Parent.FanController)
+local Wrecks=require(script.Parent.WreckController)
 local Finale=require(script.Parent.FinaleController)
 local Fx=require(script.Parent.Fx)
 local Keys=require(script.Parent.Keys)
@@ -89,6 +90,7 @@ local function start(screen:ScreenGui)
 	local lamp=Lamp.new()
 	local steps=Steps.start()
 	Fans.start(s.options)
+	Wrecks.start()
 	local finale=Finale.start(root,s.options)
 	Fx.touch(screen.Parent::Instance)
 	local humanoid:Humanoid?=nil
@@ -223,6 +225,9 @@ local function start(screen:ScreenGui)
 		finale=finale,
 		phrase=function(who:Instance?,text:string) -- тела на клиенте может уже не быть
 			if who then phrases.show(Phrases.name(who),text,math.max(voice.phrase(who,text),Phrases.seconds(text))) end
+		end,
+		overheard=function(who:Instance?,text:string,seconds:number)
+			if who and panels.current()=="" then phrases.overhear(Phrases.name(who),text,seconds) end
 		end,
 		wound=function(model:Model?,position:Vector3,direction:Vector3,headshot:boolean,killed:boolean)
 			if model then

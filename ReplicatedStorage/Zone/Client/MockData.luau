@@ -5,6 +5,7 @@ export type Upgrade={id:string,name:string,note:string,level:number,max:number,p
 export type Feed = {label:string,ammo:string}
 export type Item = {key:number?,loaded:number?,feeds:{Feed}?,upgrades:{Upgrade}?,usable:boolean?,mods:{ModAction}?,name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string,
 	title:string?,condition:number?,weight:number?,rarity:string?,facts:{Fact}?}
+local Shared=require(script.Parent.Parent.Shared.Types)
 export type Fact={label:string,value:string,good:boolean?}
 export type Quest={id:string,title:string,text:string,story:boolean,ready:boolean,giver:string,reward:string,steps:{{text:string,current:number,required:number,done:boolean,hint:string?,spots:{Vector3}?}},back:Vector3?}
 export type Brief={about:string,where:string,why:string,danger:string}
@@ -17,7 +18,8 @@ export type State = {
 	bolt:string?, bolts:number, grenade:string?, grenades:number,
 	ending:string?, endingText:string?, signal:{id:string,title:string,text:string}?, bleeding:number, weight:number, maxWeight:number, hardWeight:number, dose:number, maxDose:number,
 	respawnAt:number, stash:Vector3?, useEnds:number, useTime:number,
-	emissionEnds:number, eventName:string, eventPhase:string, eventEnds:number, eventPoint:Vector3?,
+	emissionEnds:number, eventPhase:string,
+	events:{Shared.EventView}, news:{{text:string,hour:number}}, ladder:Shared.LadderSnapshot?, sides:{{id:string,points:number,squads:number,people:number}}, -- события, эфир, рейтинг, силы группировок
 	send:(string,...any)->(), invoke:((string,number,number?)->string)?, online:boolean,
 	offers:{{id:string,title:string,turn:boolean,reward:string,brief:Brief?}}, -- что можно взять или сдать этому собеседнику
 	tasks:{{title:string,where:string,step:string}}, -- взятое у него и ещё не сделанное
@@ -37,7 +39,7 @@ local function item(name:string, price:number, kind:string, note:string):Item
 end
 local function new(preview:boolean):State
 	local s:State={speaker="",choices={},weapon="",recoil=1,fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
-		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventName="",eventPhase="",eventEnds=0,send=function() end,online=false,offers={},tasks={},track="",trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,sens=1,musicVolume=1,soundVolume=1,store=function() end,message="",npc="Проводник  /  Седой",
+		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventPhase="",events={},news={},ladder=nil,sides={},send=function() end,online=false,offers={},tasks={},track="",trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,sens=1,musicVolume=1,soundVolume=1,store=function() end,message="",npc="Проводник  /  Седой",
 		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",points={},quests={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},loot={},lootName="",lootEnds=0,equipped=nil,
 		cash=0, stats={},accepted=false,known=false}
 	if not s.preview then s.npc=""; s.greeting="" end

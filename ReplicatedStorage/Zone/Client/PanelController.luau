@@ -621,7 +621,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 				b.Position=O(872,150+46*(i-1))
 				b.Size=O(46,34)
 				b.Parent=panel
-				local spec=Pda.tabs[i]
+				local spec=if i<5 then Pda.tabs[i] else nil
 				local g=W.glyph(b,if spec then spec[2] else "lock",O(14,8),18,if ctx.tab==i then W.brass else W.dim)
 				b.MouseEnter:Connect(function() g.ImageColor3=W.paper end)
 				b.MouseLeave:Connect(function() g.ImageColor3=if ctx.tab==i then W.brass else W.dim end)

@@ -4,12 +4,15 @@ local Tween = game:GetService("TweenService")
 
 local LETTER = 0.055 -- секунд чтения на букву
 local PAPER = Color3.fromRGB(226, 216, 188)
+local FAR = Color3.fromRGB(190, 190, 176) -- чужой разговор тише и бледнее
 local BRASS = "#c9a45c"
+local ASIDE = "#9aa886"
 local INK = Color3.fromRGB(12, 13, 11)
 local FONT = Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Medium)
 
 export type Phrases = {
 	show: (name: string, text: string, seconds: number) -> (),
+	overhear: (name: string, text: string, seconds: number) -> (), -- чужой разговор: слова, сказанные игроку, он не перебивает
 	hide: () -> (),
 }
 
@@ -56,34 +59,46 @@ function Phrases.new(root: Frame): Phrases
 
 	local turn = 0 -- новая фраза отменяет гашение прежней
 	local fading: Tween? = nil
+	local spokenUntil = 0 -- до этого времени на экране слова, обращённые к игроку
 	local function hide()
 		turn += 1
 		label.Visible = false
 	end
+	local function show(name: string, text: string, seconds: number, aside: boolean)
+		turn += 1
+		local mine = turn
+		if fading then
+			fading:Cancel()
+			fading = nil
+		end
+		label.Text = `<font color="{if aside then ASIDE else BRASS}">{plain(name)}:</font> {plain(text)}`
+		label.TextSize = if aside then 20 else 23
+		label.TextColor3 = if aside then FAR else PAPER
+		label.TextTransparency, label.BackgroundTransparency = 0, 0.35
+		label.Visible = true
+		task.delay(seconds, function()
+			if turn ~= mine then
+				return
+			end
+			local t = Tween:Create(label, TweenInfo.new(0.35), { TextTransparency = 1, BackgroundTransparency = 1 })
+			fading = t
+			t:Play()
+			t.Completed:Wait()
+			if turn == mine then
+				hide()
+			end
+		end)
+	end
 	return {
 		hide = hide,
 		show = function(name, text, seconds)
-			turn += 1
-			local mine = turn
-			if fading then
-				fading:Cancel()
-				fading = nil
+			spokenUntil = os.clock() + seconds
+			show(name, text, seconds, false)
+		end,
+		overhear = function(name, text, seconds)
+			if os.clock() >= spokenUntil then
+				show(name, text, seconds, true)
 			end
-			label.Text = `<font color="{BRASS}">{plain(name)}:</font> {plain(text)}`
-			label.TextTransparency, label.BackgroundTransparency = 0, 0.35
-			label.Visible = true
-			task.delay(seconds, function()
-				if turn ~= mine then
-					return
-				end
-				local t = Tween:Create(label, TweenInfo.new(0.35), { TextTransparency = 1, BackgroundTransparency = 1 })
-				fading = t
-				t:Play()
-				t.Completed:Wait()
-				if turn == mine then
-					hide()
-				end
-			end)
 		end,
 	}
 end

@@ -9,7 +9,7 @@ local Factions=require(Shared.Factions)
 local Reward=require(Shared.Reward)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->(),finale:(string)->()}
+export type Effects={overheard:(Instance?,string,number)->(),hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->(),finale:(string)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -173,10 +173,19 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	end
 	local function war(v:T.WarSnapshot)
 		s.points={}
+		s.sides=v.sides
 		for _,p in v.points do
 			local owner,taker=Factions.get(p.owner),if p.taker then Factions.get(p.taker) else nil
 			table.insert(s.points,{name=p.name,at=Vector3.new(p.x,0,p.z),owner=p.owner,color=if owner then owner.color else Color3.new(1,1,1),taker=if taker then taker.name else nil})
 		end
+		if current()=="PDA" then refresh() end
+	end
+	local function ladder(v:T.LadderSnapshot)
+		s.ladder=v
+		if current()=="PDA" then refresh() end
+	end
+	local function zone(v:T.ZoneSnapshot)
+		s.events,s.news=v.events,v.news
 		if current()=="PDA" then refresh() end
 	end
 	local steps:{[string]:string}={}
@@ -348,8 +357,6 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	local function world(v:T.WorldEventSnapshot)
 		if v.kind=="Emission" then
 			s.eventPhase,s.emissionEnds=v.phase,v.endsAt
-		else
-			s.eventName,s.eventEnds,s.eventPoint=v.kind,v.endsAt,v.position
 		end
 		if current()=="PDA" then refresh() end
 	end
@@ -383,6 +390,9 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.QuestSync).OnClientEvent:Connect(quests)
 	Net.event(E.ReputationSync).OnClientEvent:Connect(reputation)
 	Net.event(E.WarSync).OnClientEvent:Connect(war)
+	Net.event(E.LadderSync).OnClientEvent:Connect(ladder)
+	Net.event(E.ZoneSync).OnClientEvent:Connect(zone)
+	Net.event(E.Overheard).OnClientEvent:Connect(effects.overheard)
 	Net.event(E.TraderOpen).OnClientEvent:Connect(trader)
 	Net.event(E.DialogOpen).OnClientEvent:Connect(dialog)
 	Net.event(E.Phrase).OnClientEvent:Connect(effects.phrase)
@@ -436,6 +446,8 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			quests(full.quests)
 			reputation(full.reputation)
 			war(full.war)
+			ladder(full.ladder)
+			zone(full.zone)
 			s.online=true
 			s.message=""
 			s.send=function(name:string,...:any)

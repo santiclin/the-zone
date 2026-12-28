@@ -5,13 +5,16 @@ local Art=require(script.Parent.Art)
 local Data=require(script.Parent.MockData)
 local Types=require(script.Parent.ScreenTypes)
 local Card=require(script.Parent.QuestCard)
+local Factions=require(script.Parent.Parent.Shared.Factions)
+local Ranks=require(script.Parent.Parent.Shared.Ranks)
 local player=game:GetService("Players").LocalPlayer
 local U=UDim2.new
 local O=UDim2.fromOffset
 local V=Vector2.new
 local rgb=Color3.fromRGB
 local endingNames:{[string]:string}={refusal="Отказ"}
-local tabs={{"Карта","map"},{"Журнал","journal"},{"Справочник","info"},{"Люди","people"}}
+-- КПК открывает «Карту» и «Журнал» по номерам 1 и 2 (PanelController)
+local tabs={{"Карта","map"},{"Журнал","journal"},{"Зона","emission"},{"Рейтинг","skull"},{"Люди","people"},{"Справочник","info"}}
 -- Что показано на карте и какие записи открыты: переживает перерисовку страницы.
 local zoom=1.6
 local centre:Vector2?=nil
@@ -91,9 +94,10 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 	local list:{Pin}={}
 	if at then table.insert(list,{text="Вы здесь",glyph="arrow",color=rgb(255,206,96),at=at}) end
 	if s.stash then table.insert(list,{text="Потерянный рюкзак",glyph="stash",color=W.paper,at=Art.project(s.stash.X,s.stash.Z)}) end
-	if s.eventPoint and s.eventEnds>workspace:GetServerTimeNow() then
-		local drop=s.eventName=="SupplyDrop"
-		table.insert(list,{text=if drop then "Сброс припасов" else "Стая мутантов",glyph=if drop then "stash" else "skull",color=W.red,at=Art.project(s.eventPoint.X,s.eventPoint.Z)})
+	for _,e in s.events do
+		if e.x and e.z and e.endsAt>workspace:GetServerTimeNow() then
+			table.insert(list,{text=e.title,glyph=e.glyph,color=if e.danger then W.red else W.brass,at=Art.project(e.x,e.z)})
+		end
 	end
 	-- точки группировок: цвет щита — хозяин
 	for _,point in s.points do
@@ -376,6 +380,9 @@ local articles={
 	{"Добыча","money","Подойдите к телу и нажмите «Обыскать». У человека откроется окно: слева ваш рюкзак, справа его вещи. Берите нужное двойным нажатием или мышью, лишнее можно оставить там же. С мутанта шкура или клык сразу попадают в рюкзак. У крысы шкура есть всегда. Тела исчезают через три минуты."},
 	{"Подмога","people","Бандиты на блокпосту ждут вас, а не чужие отряды: пока они на своём месте, бродяги с ними не связываются. В автопарк Крейн посылает своих людей: они возьмут ворота, но дома обыскивать вам. Тяжело одному — раньте бандита и отступайте в лагерь. Он побежит следом, а там его встретит охрана. Такое убийство засчитается вам."},
 	{"Война за точки","shield","Группировки воюют за шесть точек: свалку, завод, промзону, Мёртвый лес, Затон и НИИ. На карте точка отмечена щитом цвета хозяина, красная рамка — её прямо сейчас занимают. Перебейте охрану врагов бродяг, подождите рядом сорок пять секунд, и точка перейдёт к бродягам: смена придёт сама."},
+	{"Наступления","shield","Время от времени группировка собирает отряды и идёт отбивать чужую точку. О начале скажут по радио, место появится на карте. Вмешиваться не обязательно. Но если вы перебьёте кого-то у самой точки, та сторона, которой это помогло, запомнит: растут отношения и рейтинг. Кто чем владеет и сколько у кого людей, видно на странице «Зона»."},
+	{"Ранги и рейтинг","skull","Рейтинг растёт за убитых врагов, сданные задания, артефакты, помощь в событиях и взятые точки. Рангов пять: новичок, опытный, ветеран, мастер, легенда Зоны. На странице «Рейтинг» двадцать лучших сталкеров. Они живут своей жизнью: ходят на охоту, торгуют и гибнут, и место погибшего занимает следующий. Убийство мирных очков не даёт."},
+	{"События","emission","Сбросы припасов, сигналы бедствия, логова, упавшие вертолёты и всплески аномалий случаются сами. О каждом сообщают по радио, место видно на карте, а подробности и время — на странице «Зона». Можно пройти мимо. За помощь люди отдают вещи, а не деньги."},
 	{"Ночь","chemical","Ночью мутанты видят и слышат дальше, а люди хуже: от патруля в темноте уйти проще, от стаи труднее. Фонарь [L] освещает дорогу, но с ним люди видят вас как днём. Кто долго бродит в поле, того находят псы. У горящего костра можно поспать до утра: раны затянутся, но есть и пить захочется сильнее. Не уснёте, если рядом враги, течёт кровь или идёт выброс."},
 	{"Зверь и Зона","skull","Люди обходят аномалии стороной, а зверь в погоне дороги не разбирает: заманите его в разряд. Выброс убивает мутантов под открытым небом, и после него на земле остаются туши."},
 	{"Вес","weight","До 50 кг вы идёте свободно, дальше шаг становится тяжёлым, а потом вы едва плетётесь. Лишнее продайте. Некоторые костюмы и артефакты прибавляют запас веса."},
@@ -432,6 +439,146 @@ local function drawPeople(area:Frame,c:Types.Ctx,w:number,h:number)
 	if #s.factions==0 then W.label(page,"Сведений пока нет.",O(0,0),O(room,24),15,W.dim) end
 	c.fit(page,math.max(tops[1],tops[2]))
 end
+local function sideName(id:string):(string,Color3)
+	local def=Factions.get(id)
+	return if def then def.name else id,if def then def.color else W.dim
+end
+local function left(endsAt:number):string
+	-- страница не перерисовывается каждую секунду, поэтому минуты
+	return string.format("%d мин",math.max(1,math.ceil((endsAt-workspace:GetServerTimeNow())/60)))
+end
+-- Что происходит в Зоне: события, расклад сил, эфир.
+local function drawZone(area:Frame,c:Types.Ctx,w:number,h:number)
+	local s=c.s
+	local wide=not c.tall
+	local leftW=if wide then math.floor(w*.5) else w
+	local topH=if wide then h else math.floor(h*.55)
+	local page=c.scroll(area,"Events",O(0,0),O(leftW-6,topH))
+	local room=leftW-22
+	local y=0
+	header(page,"СЕЙЧАС В ЗОНЕ",W.brass,y,room)
+	y+=28
+	local now=workspace:GetServerTimeNow()
+	local some=false
+	for _,e in s.events do
+		if e.endsAt<=now then continue end
+		some=true
+		local note=W.tall(e.text,14,room-48)
+		local card=W.frame(page,"Event",O(0,y),O(room,34+note),rgb(24,30,23))
+		card.BackgroundTransparency=.25
+		local color=if e.danger then W.red else W.brass
+		W.frame(card,"Side",U(),U(0,3,1,0),color)
+		W.glyph(card,e.glyph,O(12,8),22,color)
+		W.label(card,e.title,O(42,4),O(room-110,22),16,W.paper,W.head).TextTruncate=Enum.TextTruncate.AtEnd
+		local clock=W.label(card,left(e.endsAt),O(room-64,5),O(54,20),14,W.brass,W.mono)
+		clock.TextXAlignment=Enum.TextXAlignment.Right
+		W.label(card,e.text,O(42,26),O(room-48,note),14,W.dim).TextYAlignment=Enum.TextYAlignment.Top
+		-- на место события ведёт карта
+		if e.x and e.z then
+			local go=Instance.new("TextButton")
+			go.Name="Go"
+			go.Text=""
+			go.BackgroundTransparency=1
+			go.Size=U(1,0,1,0)
+			go.Parent=card
+			local spot=Art.project(e.x,e.z)
+			go.Activated:Connect(function() c.click(); centre=spot; zoom=math.max(zoom,2.4); c.tab=1; c.draw() end)
+		end
+		y+=40+note
+	end
+	if not some then W.label(page,"Пока тихо. О событиях сообщают по радио.",O(0,y),O(room,22),14,W.dim); y+=28 end
+	y+=6
+	header(page,"РАССТАНОВКА СИЛ",W.brass,y,room)
+	y+=28
+	local most=1
+	for _,f in s.sides do most=math.max(most,f.points) end
+	for _,f in s.sides do
+		local name,color=sideName(f.id)
+		W.label(page,name,O(0,y),O(room*.4,20),15,W.paper,W.head).TextTruncate=Enum.TextTruncate.AtEnd
+		local bar=W.frame(page,"Bar",O(room*.4,y+7),O(room*.24,6),rgb(8,10,8))
+		W.frame(bar,"Level",U(),U(f.points/most,0,1,0),color:Lerp(rgb(230,230,210),.15))
+		local count=W.label(page,string.format("точек %d  бойцов %d",f.points,f.people),O(room*.66,y),O(room*.34,20),12,W.dim,W.mono)
+		count.TextXAlignment=Enum.TextXAlignment.Right
+		y+=22
+	end
+	y+=6
+	for _,p in s.points do
+		local name=sideName(p.owner)
+		W.glyph(page,"shield",O(0,y+1),15,p.color)
+		W.label(page,p.name,O(22,y),O(room*.5-22,18),14,W.paper).TextTruncate=Enum.TextTruncate.AtEnd
+		local who=W.label(page,if p.taker then name..", занимают: "..p.taker else name,O(room*.5,y),O(room*.5,18),13,if p.taker then W.red else W.dim)
+		who.TextXAlignment=Enum.TextXAlignment.Right
+		who.TextTruncate=Enum.TextTruncate.AtEnd
+		y+=20
+	end
+	c.fit(page,y+6)
+	if wide then W.frame(area,"Rule",O(leftW,0),O(1,h),W.key) end
+	local radio=c.scroll(area,"Radio",if wide then O(leftW+12,0) else O(0,topH+8),if wide then O(w-leftW-12,h) else O(w,h-topH-8))
+	local lineW=(if wide then w-leftW-12 else w)-16
+	header(radio,"ЭФИР",W.brass,0,lineW)
+	local ry=28
+	for i,n in s.news do
+		local high=W.tall(n.text,14,lineW-52)
+		W.label(radio,string.format("%02d:%02d",math.floor(n.hour),math.floor(n.hour%1*60)),O(0,ry),O(46,18),13,W.sage,W.mono)
+		W.label(radio,n.text,O(52,ry),O(lineW-52,high),14,if i==1 then W.paper else W.dim).TextYAlignment=Enum.TextYAlignment.Top
+		ry+=high+8
+	end
+	if #s.news==0 then W.label(radio,"Эфир молчит.",O(0,ry),O(lineW,20),14,W.dim); ry+=24 end
+	c.fit(radio,ry)
+end
+-- Рейтинг сталкеров: ваш ранг, двадцать лучших и те, кого больше нет.
+local function drawLadder(area:Frame,c:Types.Ctx,w:number,h:number)
+	local v=c.s.ladder
+	if not v then W.label(area,"Сведений пока нет.",O(0,0),O(w,24),15,W.dim); return end
+	local wide=not c.tall
+	local mineW=if wide then math.floor(w*.36) else w
+	local mineH=if wide then h else math.floor(h*.42)
+	local mine=c.scroll(area,"Mine",O(0,0),O(mineW-6,mineH))
+	local room=mineW-22
+	local rank=Ranks.of(v.score)
+	local ahead=Ranks.next(v.score)
+	W.label(mine,"МЕЧЕНЫЙ",O(0,0),O(room,18),13,W.sage,W.mono)
+	W.label(mine,rank.name,O(0,18),O(room,30),24,W.brass,W.head)
+	W.label(mine,string.format("Рейтинг %d.  Место %d из %d",v.score,v.place,v.total),O(0,50),O(room,20),15,W.paper)
+	local track=W.frame(mine,"Track",O(0,76),O(room,7),rgb(8,10,8))
+	W.frame(track,"Level",U(),U(if ahead then math.clamp((v.score-rank.from)/(ahead.from-rank.from),0,1) else 1,0,1,0),W.brass)
+	W.label(mine,if ahead then string.format("До ранга «%s»: %d",ahead.name,ahead.from-v.score) else "Выше ранга в Зоне нет",O(0,87),O(room,18),13,W.dim)
+	local y=118
+	header(mine,"НЕ ВЕРНУЛИСЬ",W.dim,y,room)
+	y+=28
+	for _,g in v.graves do
+		local side=sideName(g.faction)
+		W.label(mine,g.name,O(0,y),O(room,18),14,W.paper).TextTruncate=Enum.TextTruncate.AtEnd
+		W.label(mine,string.format("«%s», место %d%s",side,g.place,if g.killer then ". Убил: "..g.killer else ""),O(0,y+17),O(room,16),12,W.dim).TextTruncate=Enum.TextTruncate.AtEnd
+		y+=38
+	end
+	if #v.graves==0 then W.label(mine,"Пока все живы.",O(0,y),O(room,18),14,W.dim); y+=22 end
+	c.fit(mine,y)
+	if wide then W.frame(area,"Rule",O(mineW,0),O(1,h),W.key) end
+	local list=c.scroll(area,"Top",if wide then O(mineW+12,0) else O(0,mineH+8),if wide then O(w-mineW-12,h) else O(w,h-mineH-8))
+	local tw=(if wide then w-mineW-12 else w)-16
+	header(list,"ДВАДЦАТЬ ЛУЧШИХ СТАЛКЕРОВ",W.brass,0,tw)
+	local ty=28
+	local function row(place:number,name:string,faction:string,score:number,you:boolean)
+		local line=W.frame(list,"Row",O(0,ty),O(tw,24),if you then rgb(70,58,28) else rgb(24,30,23))
+		line.BackgroundTransparency=if you then .1 elseif place%2==0 then .45 else 1
+		local side,color=sideName(faction)
+		W.label(line,tostring(place),O(4,2),O(26,20),14,if place<=3 then W.brass else W.dim,W.mono)
+		W.frame(line,"Side",O(34,5),O(3,14),color)
+		W.label(line,name,O(44,2),O(tw*.42-44,20),15,if you then W.brass else W.paper,W.head).TextTruncate=Enum.TextTruncate.AtEnd
+		W.label(line,side,O(tw*.42,2),O(tw*.24,20),13,W.dim).TextTruncate=Enum.TextTruncate.AtEnd
+		W.label(line,(Ranks.of(score)).name,O(tw*.66,2),O(tw*.2,20),13,W.dim).TextTruncate=Enum.TextTruncate.AtEnd
+		W.label(line,tostring(score),O(tw*.86,2),O(tw*.14-6,20),14,W.paper,W.mono).TextXAlignment=Enum.TextXAlignment.Right
+		ty+=25
+	end
+	for _,r in v.rows do row(r.place,r.name,r.faction,r.score,r.you) end
+	if v.place>#v.rows then
+		W.label(list,"…",O(4,ty-4),O(26,18),14,W.dim)
+		ty+=16
+		row(v.place,"Меченый","Drifters",v.score,true)
+	end
+	c.fit(list,ty)
+end
 local function draw(body:Frame,c:Types.Ctx)
 	local w,h=c.size.X,c.size.Y
 	local high=if c.compact then 36 else 32
@@ -458,7 +605,7 @@ local function draw(body:Frame,c:Types.Ctx)
 	end
 	W.frame(body,"Line",O(0,high+3),O(w-4,1),W.key)
 	local area=W.box(body,"Screen",O(0,high+10),O(w,h-high-10))
-	local pages={drawMap,drawJournal,drawInfo,drawPeople}
+	local pages={drawMap,drawJournal,drawZone,drawLadder,drawPeople,drawInfo}
 	pages[c.tab](area,c,w,h-high-10)
 end
 return {draw=draw,tabs=tabs,opened=function() centre=nil end,select=function(id:string) quest=id; shown=id end}

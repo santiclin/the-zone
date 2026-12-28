@@ -64,6 +64,8 @@ return function(H)
 				"take_convoy_recorder",
 				"start_archive_power",
 				"take_strelok_file",
+				"find_hotel_room",
+				"take_strelok_decoder",
 				"steal_institute_docs",
 				"recover_x18_journal",
 				"find_pioneer_flashdrive",
@@ -116,7 +118,7 @@ return function(H)
 			items = set({ "loot_hide", "loot_tusk", "med_kit", "category:Artifact" }),
 			shelter = true,
 			arena = true,
-			posts = set({ "motor_pool", "convoy_raid", "pripyat_echo", "doctor_house" }),
+			posts = set({ "motor_pool", "convoy_raid", "pripyat_echo", "doctor_house", "npp_gate", "hotel_raid" }),
 			escorts = set({ "guest_witness" }),
 		}
 	end
@@ -137,7 +139,7 @@ return function(H)
 	-- «Радар» идёт после маяка в лесу, «Затон» после бури; рубильники стоят в алфавите между ними
 	local RADAR = "side_radar_burner,side_radar_group,side_radar_puppeteer,side_radar_roster"
 	local ZATON = "side_zaton_barge,side_zaton_parcel,side_zaton_shore,side_zaton_watch"
-	local NEW = "main_convoy,main_doctor,main_lake,main_struck,main_witness," -- вставлены в основную линию позже, стоят раньше по алфавиту
+	local NEW = "main_convoy,main_doctor,main_lake,main_polissya,main_struck,main_witness," -- вставлены в основную линию позже, стоят раньше по алфавиту
 	local LATE = "side_node_beta,side_node_gamma," .. RADAR .. ",side_reactor_heart"
 
 	describe("Reachability", function()
@@ -171,6 +173,16 @@ return function(H)
 					.. ZATON
 					.. ",story_02_depot,story_03_first_artifact,story_04_the_storm,"
 					.. AFTER_SIGNAL
+			)
+		end)
+
+		it("branches that meet again need only one of them", function()
+			local w = fullWorld()
+			w.objectives.activate_eco_beacon = nil -- ветка Вельца
+			expect(blocked(w):find("main_polissya", 1, true)).toBe(nil)
+			w.objectives.reach_reactor_core = nil -- общий конец всех трёх
+			expect(blocked(w)).toBe(
+				"main_polissya,side_control_room,side_reactor_heart,story_10_researchers,story_11_open_air,story_11_silence,story_11_tuned"
 			)
 		end)
 

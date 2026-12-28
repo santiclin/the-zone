@@ -472,7 +472,16 @@ local function command(player: Player, text: string)
 		local completed = s.profile.quests.completed
 		local function open(id: string)
 			local def = Quests.get(id)
-			for _, need in (def and def.requires or {}) :: { string } do
+			local needs: { string } = table.clone(if def and def.requires then def.requires else {})
+			local any = def and def.requiresAny
+			if any then
+				local one = any[1]
+				for _, other in any do
+					one = if completed[other] then other else one
+				end
+				table.insert(needs, one)
+			end
+			for _, need in needs do
 				if not completed[need] then
 					completed[need] = 1
 					s.profile.quests.active[need] = nil

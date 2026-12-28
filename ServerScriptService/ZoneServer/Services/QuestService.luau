@@ -270,7 +270,14 @@ local function snapshot(s: Session): Types.QuestSnapshot
 		table.insert(completed, id)
 	end
 	table.sort(completed)
-	return { active = active, completed = completed, ending = s.profile.ending }
+	local signal: Endings.EndingDef? = nil
+	for _, id in completed do
+		local def = Quests.get(id)
+		if def and def.signal then
+			signal = Endings.signal(def.signal)
+		end
+	end
+	return { active = active, completed = completed, ending = s.profile.ending, signal = signal }
 end
 
 local function briefed(view: Types.QuestView): Types.QuestView
@@ -567,11 +574,14 @@ local function turnIn(player: Player, questId: any)
 	InventoryService.changed(s)
 	PlayerService.markDirty(s, "Quests")
 	PlayerService.notify(player, "Quest", "Задание выполнено: " .. def.title, 5)
-	local ending = if def.ending then Endings.get(def.ending) else nil
-	if ending then
-		s.profile.ending = ending.id
-		player:SetAttribute("ZoneEnding", ending.id)
-		PlayerService.notify(player, "Quest", ("Концовка «%s». %s"):format(ending.title, ending.text), 20)
+	local signal = if def.signal then Endings.signal(def.signal) else nil
+	if signal then
+		PlayerService.notify(
+			player,
+			"Quest",
+			("Судьба сигнала: «%s». %s"):format(signal.title, signal.text),
+			20
+		)
 	end
 	if QuestService.onOffersChanged then
 		QuestService.onOffersChanged(s)
@@ -611,8 +621,32 @@ local function abandon(player: Player, questId: any)
 	return Net.ok(nil, "Задание отменено")
 end
 
+-- Takeaway: взятую вещь на месте больше не видно, и после загрузки сохранения тоже.
+local function clearTaken(s: PlayerService.Session)
+	for _, inst in Markers.all(Tags.QuestObject) do
+		local target = if inst:GetAttribute("Takeaway") then Markers.str(inst, "ObjectiveId") else nil
+		if target == nil then
+			continue
+		end
+		local taken = QuestLogic.did(s.profile.quests, Quests.all(), "Interact", target)
+		for _, item in inst:GetChildren() do
+			if not item:IsA("Model") then
+				continue
+			end
+			for _, d in item:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Transparency = if taken then 1 else 0
+				end
+			end
+		end
+	end
+end
+
 function QuestService.init()
-	PlayerService.registerSnapshot("Quests", "QuestSync", snapshot, 0.3)
+	PlayerService.registerSnapshot("Quests", "QuestSync", function(s)
+		clearTaken(s)
+		return snapshot(s)
+	end, 0.3)
 	PlayerService.Loaded:Connect(function(s)
 		s.player:SetAttribute("ZoneEnding", s.profile.ending or "")
 		grantEarned(s) -- сохранения до появления ключей

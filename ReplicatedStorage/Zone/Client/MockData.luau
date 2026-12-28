@@ -15,7 +15,7 @@ export type State = {
 	weapon:string, recoil:number, -- множитель отдачи от улучшений
 	fitted:{[string]:string}, -- оружие в руках: id предмета и модификации по слотам
 	bolt:string?, bolts:number, grenade:string?, grenades:number,
-	ending:string?, endingText:string?, bleeding:number, weight:number, maxWeight:number, hardWeight:number, dose:number, maxDose:number,
+	ending:string?, endingText:string?, signal:{id:string,title:string,text:string}?, bleeding:number, weight:number, maxWeight:number, hardWeight:number, dose:number, maxDose:number,
 	respawnAt:number, stash:Vector3?, useEnds:number, useTime:number,
 	emissionEnds:number, eventName:string, eventPhase:string, eventEnds:number, eventPoint:Vector3?,
 	send:(string,...any)->(), invoke:((string,number,number?)->string)?, online:boolean,

@@ -124,6 +124,17 @@ function Reachability.check(quests: { [string]: QuestDef }, world: WorldInfo): {
 						changed = true
 					end
 				end
+				local any = def.requiresAny
+				if any and out[id] == nil then
+					local open = false
+					for _, req in any do
+						open = open or (quests[req] ~= nil and out[req] == nil)
+					end
+					if not open then
+						add(id, "не выполнить ни одну из веток перед заданием")
+						changed = true
+					end
+				end
 			end
 		end
 	end

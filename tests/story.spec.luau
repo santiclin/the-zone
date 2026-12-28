@@ -49,9 +49,12 @@ return function(H)
 		open_air = { "story_10_drifters", "story_11_open_air" },
 	}
 
+	-- ветки сходятся: дальше все идут одной дорогой
+	local LAST = { "main_polissya", "side_reactor_heart", "side_control_room" }
+
 	describe("Story", function()
 		for ending, path in PATHS do
-			it("reaches ending " .. ending .. " and closes the others", function()
+			it("decides the signal " .. ending .. ", closes the others and goes on", function()
 				local log = QL.newLog()
 				for _, id in TRUNK do
 					complete(log, id)
@@ -59,7 +62,7 @@ return function(H)
 				for _, id in path do
 					complete(log, id)
 				end
-				expect(Quests.get(path[2]).ending).toBe(ending)
+				expect(Quests.get(path[2]).signal).toBe(ending)
 				for other, p in PATHS do
 					if other ~= ending then
 						for _, id in p do
@@ -67,6 +70,12 @@ return function(H)
 						end
 					end
 				end
+				for _, id in LAST do
+					complete(log, id)
+				end
+				expect(table.concat(QL.earnedKeys(log, Quests.all()), ","):find("key_decoder", 1, true) ~= nil).toBe(
+					true
+				)
 			end)
 		end
 
@@ -78,7 +87,30 @@ return function(H)
 				expect(Quests.step(path[1])).toBe(#TRUNK + 1)
 				expect(Quests.step(path[2])).toBe(#TRUNK + 2)
 			end
+			for i, id in LAST do
+				expect(Quests.step(id)).toBe(#TRUNK + 2 + i)
+			end
 			expect(Quests.step("side_scout_pda")).toBe(nil)
+		end)
+
+		it("a save from after the old ending goes on, errands done early stay done", function()
+			local raw = Profile.new(0)
+			raw.ending = "silence"
+			for _, id in TRUNK do
+				raw.quests.completed[id] = 1
+			end
+			for _, id in { "story_10_garrison", "story_11_silence", "side_reactor_heart" } do
+				raw.quests.completed[id] = 1
+			end
+			local p = Profile.sanitize(raw, Quests.get, 1)
+			expect(p.ending).toBe(nil)
+			expect((QL.isAvailable(p.quests, Quests.get("side_control_room"), {}))).toBe(true)
+			expect((QL.isAvailable(p.quests, Quests.get("main_polissya"), {}))).toBe(true)
+			-- Монолит осмотрен раньше сюжета: ничего посреди главы не засчитано
+			local early =
+				QL.sanitize({ completed = { story_05_signal = 1, side_reactor_heart = 1 }, active = {} }, Quests.get)
+			expect(early.completed.main_polissya).toBe(nil)
+			expect((QL.isAvailable(early, Quests.get("main_polissya"), {}))).toBe(false)
 		end)
 
 		it("a save from the middle of the story keeps its place when quests are inserted before it", function()
@@ -187,12 +219,12 @@ return function(H)
 			expect((QL.abandon(log, Quests.get("story_10_garrison")))).toBe(false)
 		end)
 
-		it("every ending has a quest and every excluded quest exists", function()
+		it("every fate of the signal has a quest and every excluded quest exists", function()
 			local used = {}
 			for id, q in Quests.all() do
-				if q.ending then
-					expect(Endings.get(q.ending) ~= nil).toBe(true)
-					used[q.ending] = true
+				if q.signal then
+					expect(Endings.signal(q.signal) ~= nil).toBe(true)
+					used[q.signal] = true
 				end
 				for _, other in q.excludes or {} do
 					if Quests.get(other) == nil or other == id then
@@ -200,7 +232,7 @@ return function(H)
 					end
 				end
 			end
-			for id in Endings.all() do
+			for id in Endings.signals() do
 				expect(used[id]).toBe(true)
 			end
 		end)
@@ -239,12 +271,10 @@ return function(H)
 			end
 		end)
 
-		it("ending and squads survive a save, junk does not", function()
+		it("squads survive a save, junk does not", function()
 			local p = Profile.new(0)
-			p.ending = "silence"
 			p.alife = { drifters_a = { size = 1, region = "swamps", progress = 0, timer = 5 } }
 			local again = Profile.sanitize(p, Quests.get, 1)
-			expect(again.ending).toBe("silence")
 			expect(again.alife.drifters_a.size).toBe(1)
 			p.ending = "nope"
 			p.alife = 5

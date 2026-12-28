@@ -267,9 +267,17 @@ Harness.silent = {
 		main_witness = true,
 		main_doctor = true,
 		side_radar_burner = true,
+		main_polissya = true,
+		side_reactor_heart = true,
+		side_control_room = true,
 	},
 	guests = { guest_witness = true },
-	next = { story_07_forest_beacon = true },
+	next = {
+		story_07_forest_beacon = true,
+		story_11_tuned = true,
+		story_11_silence = true,
+		story_11_open_air = true,
+	},
 	-- слова, после смены которых старая запись не подходит
 	names = {} :: { string },
 }

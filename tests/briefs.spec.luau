@@ -53,6 +53,10 @@ return function(H)
 					after[id] = after[id] or {}
 					table.insert(after[id], q)
 				end
+				for _, id in q.requiresAny or {} do
+					after[id] = after[id] or {}
+					table.insert(after[id], q)
+				end
 			end
 			for id, b in Briefs.all() do
 				expect((b.next ~= nil) == (b.lead ~= nil)).toBe(true)

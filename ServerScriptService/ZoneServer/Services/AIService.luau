@@ -1184,17 +1184,23 @@ local function requestPath(npc: Npc, dest: Vector3, now: number)
 	pathJobs += 1
 	task.spawn(function()
 		local size = npc.root.Size
-		local path = PathfindingService:CreatePath({
-			-- в укрытие ведут узкие двери: там запас от стен минимальный
-			AgentRadius = if npc.needPath
-				then math.max(size.X, size.Z) / 2 + 0.1
-				else math.max(2, math.max(size.X, size.Z) / 2 + 0.5),
-			AgentHeight = 5,
-			AgentCanJump = true,
-		})
-		local ok = pcall(function()
-			path:ComputeAsync(npc.root.Position, dest)
-		end)
+		local wide = math.max(size.X, size.Z) / 2
+		local function compute(radius: number): (boolean, Path)
+			local path = PathfindingService:CreatePath({
+				AgentRadius = radius,
+				AgentHeight = 5,
+				AgentCanJump = true,
+			})
+			local ok = pcall(function()
+				path:ComputeAsync(npc.root.Position, dest)
+			end)
+			return ok, path
+		end
+		-- в укрытие ведут узкие двери: там запас от стен минимальный
+		local ok, path = compute(if npc.needPath then wide + 0.1 else math.max(2, wide + 0.5))
+		if ok and not npc.needPath and wide < 1.5 and path.Status ~= Enum.PathStatus.Success then
+			ok, path = compute(1) -- лестницы и двери в домах уже обычного запаса
+		end
 		pathJobs -= 1
 		npc.pathing = false
 		if not npc.alive or npc.dest == nil then
@@ -1235,6 +1241,12 @@ local function wallAhead(npc: Npc, dest: Vector3): boolean
 	end
 	local model = hit.Instance:FindFirstAncestorOfClass("Model")
 	return model == nil or model:FindFirstChildOfClass("Humanoid") == nil
+end
+
+-- Цель почти над головой или под ногами: по прямой не дойти, нужна лестница.
+local function otherFloor(npc: Npc, dest: Vector3): boolean
+	local offset = dest - npc.root.Position
+	return math.abs(offset.Y) > 7 and offset.X * offset.X + offset.Z * offset.Z < 900
 end
 
 -- Куда отойти от тех, кто стоит слишком близко. Длина: 0 — места хватает, 1 — тела совпали.
@@ -1405,7 +1417,7 @@ local function steer(npc: Npc, now: number)
 		else
 			npc.route = nil
 		end
-	elseif npc.nearPlayer and (npc.needPath or wallAhead(npc, dest)) then
+	elseif npc.nearPlayer and (npc.needPath or otherFloor(npc, dest) or wallAhead(npc, dest)) then
 		requestPath(npc, dest, now)
 		if npc.needPath then
 			return -- по прямой в укрытие не попасть: ждём маршрут
@@ -2659,6 +2671,20 @@ local function questState(id: string): (boolean, boolean)
 	return active, done
 end
 
+-- Облава по заданию приходит один раз: отбил её, больше на этом месте никого.
+local function beaten(sp: Spawner): boolean
+	local post = if sp.assault and sp.after then sp.garrison else nil
+	if post == nil then
+		return false
+	end
+	for _, s in PlayerService.all() do
+		if s.loaded and QuestLogic.did(s.profile.quests, Quests.all(), "Event", "Clear:" .. post) then
+			return true
+		end
+	end
+	return false
+end
+
 -- WakeAfter: эти люди приходят, только когда игрок сделал шаг задания. ForQuest: когда он взял задание.
 local function arrived(sp: Spawner): boolean
 	if sp.quest then
@@ -2670,6 +2696,9 @@ local function arrived(sp: Spawner): boolean
 	local target = sp.after
 	if target == nil then
 		return true
+	end
+	if beaten(sp) then
+		return false
 	end
 	for _, s in PlayerService.all() do
 		if s.loaded and QuestLogic.did(s.profile.quests, Quests.all(), "Interact", target) then
@@ -2791,7 +2820,7 @@ local function updateSpawners(now: number)
 			local pos = Markers.position(sp.marker)
 			if pos and not playerNear(pos, A.SpawnDistance) then
 				table.remove(sp.pending, i)
-				if sp.alive < sp.count then
+				if sp.alive < sp.count and not beaten(sp) then
 					spawnFrom(sp)
 				end
 			end

@@ -192,6 +192,11 @@ return function(H)
 						error("quest " .. id .. " requires unknown " .. r)
 					end
 				end
+				for _, r in q.requiresAny or {} do
+					if not Quests.get(r) then
+						error("quest " .. id .. " requires unknown " .. r)
+					end
+				end
 				for _, o in q.objectives do
 					-- игрок должен знать, где искать цель, и подпись не должна занимать пол-экрана
 					if o.kind ~= "Talk" and (o.hint == nil or utf8.len(o.hint) > 215) then

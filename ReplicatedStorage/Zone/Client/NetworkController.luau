@@ -148,6 +148,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	local function quests(v:T.QuestSnapshot)
 		if not v.ending then s.ending=nil; s.endingText=nil end
 		ending(v.ending or player:GetAttribute("ZoneEnding"))
+		s.signal=v.signal
 		s.quests={}
 		s.sideQuests={}
 		s.finished=#v.completed

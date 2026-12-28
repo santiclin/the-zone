@@ -10,7 +10,7 @@ local U=UDim2.new
 local O=UDim2.fromOffset
 local V=Vector2.new
 local rgb=Color3.fromRGB
-local endingNames:{[string]:string}={tuned="Настройка",silence="Тишина",open_air="Открытый эфир"}
+local endingNames:{[string]:string}={}
 local tabs={{"Карта","map"},{"Журнал","journal"},{"Справочник","info"},{"Люди","people"}}
 -- Что показано на карте и какие записи открыты: переживает перерисовку страницы.
 local zoom=1.6
@@ -281,16 +281,29 @@ local function drawJournal(area:Frame,c:Types.Ctx,w:number,h:number)
 	local followed=Card.focus(s)
 	local open=followed
 	for _,q in s.quests do if q.id==quest then open=q end end
+	local signal=s.signal -- что стало с сигналом: остаётся в журнале после выбора стороны
+	if signal and quest=="signal" then open=nil end
 	local entries:{Entry}={}
 	for _,q in s.quests do
 		table.insert(entries,{text=q.title,glyph=Card.symbol(q),group=if q.story then "ОСНОВНЫЕ" else "ПОБОЧНЫЕ",color=Card.tint(q),
 			badge=if q.ready then "chat" elseif q==followed then "map" else nil,on=q==open,fn=function() quest=q.id; c.ask(""); c.draw() end})
+	end
+	if signal then
+		table.insert(entries,{text="Сигнал: "..signal.title,glyph="emission",group="ИСТОРИЯ",on=quest=="signal",fn=function() quest="signal"; c.ask(""); c.draw() end})
 	end
 	if s.ending then
 		table.insert(entries,{text="Итог: "..(endingNames[s.ending] or "история завершена"),glyph="emission",group="ИСТОРИЯ",on=false,fn=function() c.show("Ending") end})
 	end
 	local page,room=split(area,c,w,h,"Journal",entries)
 	local add,where,gap=writer(page,room)
+	if signal and quest=="signal" then
+		add(signal.title,20,W.brass,W.head)
+		add("Судьба сигнала",14,W.dim)
+		gap(2)
+		add(signal.text,15,W.paper)
+		c.fit(page,where())
+		return
+	end
 	if not open then
 		add("Активных заданий нет",19,W.paper,W.head)
 		add("Поговорите с торговцами и жителями лагерей: работа в Зоне есть всегда.",15,W.dim)

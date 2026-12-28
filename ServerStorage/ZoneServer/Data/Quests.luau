@@ -438,7 +438,7 @@ add({
 	},
 	rewards = {
 		money = 2800,
-		items = { { id = "key_decoder", count = 1 }, { id = "ammo_545", count = 60 } },
+		items = { { id = "ammo_545", count = 90 }, { id = "med_antirad", count = 1 } },
 		reputation = { Researchers = 120 },
 	},
 })
@@ -665,11 +665,11 @@ branch({
 add({
 	id = "story_11_tuned",
 	title = "Настройка",
-	description = "Дойдите до Тихого реактора и передайте ответ Вельца в точке, откуда идёт сигнал.",
+	description = "Дойдите до реактора и передайте ответ Вельца там, откуда идёт сигнал. Потом дождитесь, что он скажет.",
 	giver = "trader_lab",
 	story = true,
 	requires = { "story_10_researchers" },
-	ending = "tuned",
+	signal = "tuned",
 	objectives = {
 		{
 			kind = "Reach",
@@ -683,20 +683,29 @@ add({
 			target = "reach_reactor_core",
 			count = 1,
 			text = "Передать ответ у реактора",
-			hint = "Точка — у пролома в стене реактора. Там сильная радиация и пси-поле",
+			hint = "Транспортный коридор в стене реактора, ворота открыты. Щит связи на левой площадке, у перил. Там сильная радиация",
+			note = "Запись кончилась, и коридор ответил. Не Вельцу. «Стрелок. Ключ ты оставил в двадцать шестом. Мы подождём». Внизу лязгнул затвор.",
+		},
+		{
+			kind = "Event",
+			target = "Clear:npp_gate",
+			count = 1,
+			inOrder = true,
+			text = "Отбить атаку из реактора",
+			hint = "Затвор внизу открылся, Хор поднимается по коридору. Держитесь у створок ворот",
 		},
 	},
-	rewards = { money = 10000, items = { { id = "art_lodestar", count = 1 } }, reputation = { Researchers = 300 } },
+	rewards = { money = 6000, items = { { id = "art_lodestar", count = 1 } }, reputation = { Researchers = 300 } },
 })
 
 add({
 	id = "story_11_silence",
 	title = "Тишина",
-	description = "Дойдите до Тихого реактора и заставьте передатчик замолчать.",
+	description = "Дойдите до реактора и заставьте передатчик замолчать.",
 	giver = "trader_garrison",
 	story = true,
 	requires = { "story_10_garrison" },
-	ending = "silence",
+	signal = "silence",
 	objectives = {
 		{
 			kind = "Reach",
@@ -710,20 +719,29 @@ add({
 			target = "reach_reactor_core",
 			count = 1,
 			text = "Заложить заряд у реактора",
-			hint = "Точка — у пролома в стене реактора. Там сильная радиация и пси-поле",
+			hint = "Транспортный коридор в стене реактора, ворота открыты. Щит связи на левой площадке, у перил. Там сильная радиация",
+			note = "Передатчик захлебнулся. В тишине, без всякого приёмника, голос сказал: «Это был только рупор, Стрелок. Ключ ты оставил в двадцать шестом». Внизу лязгнул затвор.",
+		},
+		{
+			kind = "Event",
+			target = "Clear:npp_gate",
+			count = 1,
+			inOrder = true,
+			text = "Отбить атаку из реактора",
+			hint = "Затвор внизу открылся, Хор поднимается по коридору. Держитесь у створок ворот",
 		},
 	},
-	rewards = { money = 15000, items = { { id = "armor_garrison", count = 1 } }, reputation = { Garrison = 300 } },
+	rewards = { money = 7500, items = { { id = "armor_garrison", count = 1 } }, reputation = { Garrison = 300 } },
 })
 
 add({
 	id = "story_11_open_air",
 	title = "Открытый эфир",
-	description = "Дойдите до Тихого реактора и пустите записи «Глубины» через сам передатчик.",
+	description = "Дойдите до реактора и пустите записи «Глубины» через сам передатчик.",
 	giver = "trader_yakov",
 	story = true,
 	requires = { "story_10_drifters" },
-	ending = "open_air",
+	signal = "open_air",
 	objectives = {
 		{
 			kind = "Reach",
@@ -737,10 +755,115 @@ add({
 			target = "reach_reactor_core",
 			count = 1,
 			text = "Подключить рацию у реактора",
-			hint = "Точка — у пролома в стене реактора. Там сильная радиация и пси-поле",
+			hint = "Транспортный коридор в стене реактора, ворота открыты. Щит связи на левой площадке, у перил. Там сильная радиация",
+			note = "Запись пошла на всех частотах, и её перебили: «Спасибо, что представил нас, Стрелок. Ключ ты оставил в двадцать шестом». Внизу лязгнул затвор.",
+		},
+		{
+			kind = "Event",
+			target = "Clear:npp_gate",
+			count = 1,
+			inOrder = true,
+			text = "Отбить атаку из реактора",
+			hint = "Затвор внизу открылся, Хор поднимается по коридору. Держитесь у створок ворот",
 		},
 	},
-	rewards = { money = 10000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 300 } },
+	rewards = { money = 6000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 300 } },
+})
+
+-- Ветки сходятся: сигналом говорили те, кто внутри, и они назвали место.
+
+add({
+	id = "main_polissya",
+	title = "Номер в «Полісье»",
+	description = "Голос из реактора сказал: «Ключ ты оставил в двадцать шестом». Доктор помнит это число: Меченый повторял его в бреду. Номер 26 в припятской гостинице снимал Стрелок.",
+	giver = "giver_doctor",
+	story = true,
+	requiresAny = { "story_11_tuned", "story_11_silence", "story_11_open_air" },
+	objectives = {
+		{
+			kind = "Interact",
+			target = "find_hotel_room",
+			count = 1,
+			text = "Найти номер 26",
+			hint = "Гостиница «Полісся» в центре Припяти, восточнее дома культуры. Лестница слева от стойки, второй этаж, дверь направо по коридору. На столе магнитофон",
+			note = "Голос на плёнке ваш: «Если я это слушаю, значит, меня вернули пустым. Камень в реакторе — картинка. Настоящая дверь рядом, за щитовой. Прибор в отдушине, у кровати».",
+		},
+		{
+			kind = "Interact",
+			target = "take_strelok_decoder",
+			count = 1,
+			inOrder = true,
+			gives = "key_decoder",
+			text = "Достать прибор из отдушины",
+			hint = "Сорванная решётка у пола, у кровати, в том же номере",
+			note = "Декодер Стрелка собран аккуратнее, чем у Вельца, и ещё тёплый. На корпусе выцарапано: «Не проси. Спроси». Внизу, в вестибюле, хрустнуло стекло.",
+		},
+		{
+			kind = "Event",
+			target = "Clear:hotel_raid",
+			count = 1,
+			inOrder = true,
+			text = "Отбиться от Хора в гостинице",
+			hint = "Они поднимаются по лестнице. Держите коридор или уходите через окно на козырёк",
+		},
+	},
+	rewards = {
+		money = 6500,
+		items = { { id = "med_kit_army", count = 2 }, { id = "ammo_545", count = 120 } },
+		reputation = { Drifters = 80 },
+	},
+})
+
+add({
+	id = "side_reactor_heart",
+	title = "Третий рубильник",
+	description = "Стрелок записал: камень в реакторе — картинка. Доктор хочет, чтобы вы посмотрели на неё своими глазами и ничего у неё не просили.",
+	giver = "giver_doctor",
+	story = true,
+	requires = { "main_polissya" },
+	objectives = {
+		{
+			kind = "Reach",
+			target = "silent_reactor_interior",
+			count = 1,
+			text = "Войти в Саркофаг",
+			hint = "ЧАЭС, транспортный коридор в стене реактора. Внизу бронированный затвор. Возьмите антирад и лучшую броню",
+		},
+		{
+			kind = "Interact",
+			target = "interact_reactor_core",
+			count = 1,
+			text = "Осмотреть Монолит",
+			hint = "Он в середине большого зала за входным коридором. Зал держит Хор, обойти его можно боковыми коридорами",
+		},
+	},
+	rewards = { money = 7000, items = { { id = "med_antirad", count = 4 } }, reputation = { Drifters = 120 } },
+})
+
+add({
+	id = "side_control_room",
+	title = "Кто сидит у пульта",
+	description = "За щитовой Саркофага есть дверь, которую открывает прибор Стрелка. За ней те, кто показывает картинку и говорит голосами. Дойдите до пульта.",
+	giver = "giver_doctor",
+	story = true,
+	requires = { "side_reactor_heart" }, -- за дверь пускает декодер из номера 26
+	objectives = {
+		{
+			kind = "Reach",
+			target = "choir_control",
+			count = 1,
+			text = "Пройти за секретную дверь",
+			hint = "Дверь в щитовой, она за восточным коридором Саркофага. Рядом с ней кодовый замок",
+		},
+		{
+			kind = "Interact",
+			target = "confront_control_core",
+			count = 1,
+			text = "Подключиться к пульту",
+			hint = "Большой зал в конце бетонного коридора, пульт посередине",
+		},
+	},
+	rewards = { money = 8000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },
 })
 
 -- ============================================================ побочные
@@ -925,58 +1048,6 @@ add({
 		},
 	},
 	rewards = { money = 3200, items = { { id = "med_kit_army", count = 2 } }, reputation = { Researchers = 100 } },
-})
-
-add({
-	id = "side_reactor_heart",
-	title = "Третий рубильник",
-	description = "В записи первопроходца узлов два, а рубильников четыре. Третий — внутри Тихого реактора, у самого сердца. Дальше ЧАЭС дороги нет, и налегке её не проходили. Хозяин привала хочет знать, зачем там рубильник.",
-	giver = "giver_tavern",
-	story = false,
-	requires = { "side_node_gamma", "side_radar_burner" }, -- до «Выжигателя» станция под пси-полем
-	objectives = {
-		{
-			kind = "Reach",
-			target = "silent_reactor_interior",
-			count = 1,
-			text = "Войти в Тихий реактор",
-			hint = "Пролом в стене реактора на ЧАЭС. Рядом радиация и пси-поле: возьмите антирад",
-		},
-		{
-			kind = "Interact",
-			target = "interact_reactor_core",
-			count = 1,
-			text = "Осмотреть сердце реактора",
-			hint = "Монолит — в середине большого зала за входным коридором. Зал держит Хор, обойти его можно боковыми коридорами",
-		},
-	},
-	rewards = { money = 5000, items = { { id = "med_antirad", count = 4 } }, reputation = { Drifters = 120 } },
-})
-
-add({
-	id = "side_control_room",
-	title = "Кто сидит у пульта",
-	description = "За залом реактора есть дверь, а за ней — пульт, на котором кто-то до сих пор держит смену. Дойдите до пульта и посмотрите, чей это почерк.",
-	giver = "giver_tavern",
-	story = false,
-	requires = { "side_reactor_heart", "story_08_decoder" }, -- за дверь пускает декодер
-	objectives = {
-		{
-			kind = "Reach",
-			target = "choir_control",
-			count = 1,
-			text = "Дойти до центра управления",
-			hint = "Дверь — в щитовой, она за восточным коридором Саркофага. Её открывает декодер: его собирает Вельц, задание «Чужая азбука»",
-		},
-		{
-			kind = "Interact",
-			target = "confront_control_core",
-			count = 1,
-			text = "Подключиться к пульту",
-			hint = "Большой зал в конце бетонного коридора, пульт посередине",
-		},
-	},
-	rewards = { money = 7000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },
 })
 
 -- ============================================================ «Затон»: «Скадовск» и его берега
@@ -1509,6 +1580,10 @@ function Quests.step(id: string): number?
 	local before = 0
 	local requires: { string } = def.requires or {}
 	for _, req in requires do
+		before = math.max(before, Quests.step(req) or 0)
+	end
+	local any: { string } = def.requiresAny or {}
+	for _, req in any do
 		before = math.max(before, Quests.step(req) or 0)
 	end
 	return before + 1

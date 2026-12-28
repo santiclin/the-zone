@@ -1204,7 +1204,6 @@ Bot.side={
 	{id="side_behemoth_hunt",giver=G.matvey,shop=tavern,work=function() Bot.hunt("side_behemoth_hunt",{V(-150,21,-575),V(-165,21,-590)},4) end},
 	{id="side_node_beta",giver=G.velts,shop=lab,work=under("side_node_beta",V(-428,9,-138),V(-380,-88,-74),V(-380,-86,-178))},
 	{id="side_node_gamma",giver=G.velts,shop=lab,work=under("side_node_gamma",V(-195,16,-802),V(-140,-88,-754),V(-140,-85,-875))},
-	{id="side_reactor_heart",giver=G.matvey,shop=tavern,work=under("side_reactor_heart",V(0,29,-1392),V(0,-93,-1372),V(0,-92,-1450),V(62,29,-1386))},
 }
 -- Подземелья по одному, начиная от входа: задание берётся командой, наверх переносит, внизу всё пешком.
 -- {задание, вход, {что трогать по порядку}, выход, проход в глубину?}
@@ -1214,7 +1213,7 @@ Bot.labs={
 	{"side_node_gamma",V(-195,16,-802),{V(-140,-85,-875)},V(-140,-88,-754)},
 	{"side_x18_journal",V(648,16,-717),{V(641,-71,-744)},V(640,-73,-594)},
 	{"story_09_depth",V(472,20,-654),{V(439,-71,-768)},V(440,-73,-634)},
-	{"side_reactor_heart",V(0,29,-1392),{V(0,-92,-1450)},V(0,-93,-1372)},
+	{"side_reactor_heart",V(0,20,-1439),{V(0,-92,-1450)},V(0,-93,-1372)},
 }
 function Bot.dive(spec):boolean
 	local id,entry,things,out=spec[1],spec[2],spec[3],spec[4]
@@ -1233,10 +1232,35 @@ local function finale(id:string,giver)
 	return {id=id,giver=giver,work=function()
 		Bot.rest("crossroads")
 		Bot.go(V(20,30,-1290),8)
-		Bot.care(true)
-		fetch(id,V(0,30,-1384))
+		for _=1,4 do
+			if Bot.ready(id) then return end
+			Bot.care(true)
+			fetch0(V(-11,30,-1397))
+			Bot.hold(id,V(-11,29,-1395),90) -- из затвора выходит Хор
+			Bot.recover()
+		end
 	end}
 end
+-- После выбора стороны дорога у всех одна
+Bot.last={
+	{id="main_polissya",giver=G.doctor,hop=true,work=function()
+		local id="main_polissya"
+		for _=1,4 do
+			if Bot.ready(id) then return end
+			Bot.hop(V(340,23,-1196))
+			Bot.go(V(340,22,-1218),4)
+			Bot.go(V(310,22,-1223),4)
+			Bot.go(V(305,22,-1223),2)
+			Bot.go(V(305,33,-1239),3)
+			Bot.go(V(334,33,-1240),3)
+			fetch0(V(341,36,-1230.6))
+			fetch0(V(332,33,-1232))
+			Bot.hold(id,V(326,33,-1240),120)
+			Bot.recover()
+		end
+	end},
+	{id="side_reactor_heart",giver=G.doctor,hop=true,work=under("side_reactor_heart",V(0,20,-1439),V(0,-93,-1372),V(0,-92,-1450),V(0,30,-1380))},
+}
 Bot.branches={
 	researchers={
 		{id="story_10_researchers",giver=G.velts,work=function() fetch("story_10_researchers",V(-345,9,-135)) end},

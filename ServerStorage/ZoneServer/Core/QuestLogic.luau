@@ -101,6 +101,15 @@ function QuestLogic.isAvailable(log: QuestLog, def: QuestDef, rep: ReputationCor
 			end
 		end
 	end
+	if def.requiresAny then
+		local one = false
+		for _, id in def.requiresAny do
+			one = one or log.completed[id] ~= nil
+		end
+		if not one then
+			return false, "Сначала выполните предыдущие задания"
+		end
+	end
 	if def.excludes then
 		for _, other in def.excludes do
 			if log.active[other] or log.completed[other] then

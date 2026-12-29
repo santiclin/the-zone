@@ -25,8 +25,14 @@ local TICK = 0.3
 local PAUSE = 2 -- один человек не тараторит
 local LOOK = 4 -- столько секунд он смотрит на игрока
 
+local BAR_GUARD_PHRASE = { "Проходи, не задерживайся" }
+local GUARD_ENTER = 14
+local GUARD_LEAVE = 22
+
 local rng = Random.new()
 local prompts: { [string]: ProximityPrompt } = {} -- NpcId -> подсказка
+local barGuards: { Instance } = {} -- стражи на входе в бар (повторяют свою фразу при каждом входе)
+local nearGuard: { [Player]: { [Instance]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 local last: { [Instance]: { text: string, at: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Человек говорит фразу вслух: клиент играет запись и пишет субтитр внизу экрана.
@@ -104,6 +110,26 @@ local function update(s: Session)
 			prompts[id] = nil -- сама подсказка исчезла вместе с телом (AIService.die)
 		end
 	end
+	-- Страж у решётки на входе в бар «Перекрёсток»: повторяет фразу при каждом входе игрока.
+	local seen = nearGuard[s.player]
+	if seen == nil then
+		seen = {}
+		nearGuard[s.player] = seen
+	end
+	for _, guard in barGuards do
+		local at = Markers.position(guard)
+		if at == nil then
+			continue
+		end
+		local dist = (at - root.Position).Magnitude
+		if dist <= GUARD_ENTER and not seen[guard] and not s.dead and s.held == nil then
+			seen[guard] = true
+			local fixed = Markers.str(guard, "FixedPhrase")
+			SmallTalkService.speak(s.player, guard, if fixed then { fixed } else BAR_GUARD_PHRASE)
+		elseif dist >= GUARD_LEAVE and seen[guard] then
+			seen[guard] = false
+		end
+	end
 end
 
 -- Посетители, которые просто стоят на карте: у них нет ни товара, ни заданий.
@@ -116,6 +142,11 @@ local function registerGuest(inst: Instance)
 	end
 	local name = Markers.str(inst, "DisplayName", "Бродяга") or "Бродяга"
 	local faction = Markers.str(inst, "Faction", "Drifters") or "Drifters"
+	local fixed = Markers.str(inst, "FixedPhrase")
+	local isBarGuard = inst.Name == "BarGuard" or fixed ~= nil
+	if isBarGuard then
+		table.insert(barGuards, inst)
+	end
 	local prompt =
 		Markers.prompt(inst, { kind = "Talk", action = "Поговорить", object = name, distance = REACH })
 	if prompt == nil then
@@ -126,7 +157,8 @@ local function registerGuest(inst: Instance)
 		if s == nil or s.held or FactionService.isHostile(s, faction) then
 			return
 		end
-		SmallTalkService.speak(player, inst, SmallTalk.phrases())
+		local list = if isBarGuard then (if fixed then { fixed } else BAR_GUARD_PHRASE) else SmallTalk.phrases()
+		SmallTalkService.speak(player, inst, list)
 	end)
 end
 

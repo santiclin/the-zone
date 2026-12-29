@@ -176,6 +176,9 @@ export type Npc = {
 	expiresAt: number?,
 	listen: { player: Player, till: number }?, -- игрок с ним разговаривает
 	den: { home: Vector3, till: number }?, -- вышел на охоту: где его логово и когда пора назад
+	finds: { string }, -- артефакты, найденные NPC в аномалиях по пути
+	artTarget: { holder: Instance, pos: Vector3, since: number }?, -- замеченный артефакт, к которому идёт NPC
+	nextArtScan: number,
 	alive: boolean,
 	stealthParts: { BasePart },
 	bout: Player?, -- боец арены: ни с кем другим не дерётся, добычи с него нет
@@ -669,6 +672,9 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		rouse = nil,
 		spawner = o.spawner,
 		expiresAt = if o.lifetime then os.clock() + o.lifetime else nil,
+		finds = {},
+		artTarget = nil,
+		nextArtScan = os.clock() + rng:NextNumber(2, 6),
 		alive = true,
 		stealthParts = stealthParts,
 		bout = o.bout,
@@ -756,10 +762,13 @@ local function die(npc: Npc, killer: Player?)
 	local held = npc.model:FindFirstChild("Weapon")
 	local weapon =
 		LootService.carried(heldWeapon(npc.model, npc.archetype), if held and held:IsA("Model") then held else nil)
-	if npc.bout == nil and (npc.archetype.lootTable or weapon) then
+	if npc.bout == nil and (npc.archetype.lootTable or weapon or #npc.finds > 0) then
 		local drops, money = {}, 0
 		if npc.archetype.lootTable then
 			drops, money = LootService.roll(npc.archetype.lootTable)
+		end
+		for _, artId in npc.finds do
+			table.insert(drops, { id = artId, count = 1 })
 		end
 		LootService.createStash(nil, drops, money, {
 			weapon = weapon,
@@ -1355,6 +1364,14 @@ local function shunned(npc: Npc): { Route.Circle }
 	end
 	for _, h in npc.hazards do
 		if math.abs(h.y - npc.root.Position.Y) < h.radius then
+			-- если NPC идёт за артефактом прямо внутри этой аномалии, не отворачиваем его от цели
+			local art = npc.artTarget
+			if
+				art
+				and ((art.pos - Vector3.new(h.x, art.pos.Y, h.z)) * Vector3.new(1, 0, 1)).Magnitude <= h.radius + 4
+			then
+				continue
+			end
 			table.insert(out, { x = h.x, z = h.z, radius = h.radius + A.HazardMargin })
 		end
 	end
@@ -2292,6 +2309,58 @@ function AIService.sociable(npc: Npc, s: Session): boolean
 		and not isHostileTo(npc, s)
 end
 
+-- Поиск артефактов в зоне видимости: любой бродячий NPC любой человеческой фракции может заметить
+-- артефакт в аномалии, подойти и забрать его себе в лут.
+local ART_SCAN_RANGE = 75
+local ART_MAX_CARRY = 3
+local function scavengeArtifact(npc: Npc, now: number): boolean
+	if not thinking(npc) or npc.bout ~= nil or (npc.spawner and npc.spawner.post ~= nil) then
+		npc.artTarget = nil
+		return false
+	end
+	local art = npc.artTarget
+	if art then
+		if art.holder.Parent == nil or now - art.since > 25 then
+			npc.artTarget = nil
+			return false
+		end
+		local gap = ((art.pos - npc.root.Position) * Vector3.new(1, 0, 1)).Magnitude
+		if gap <= 7 then
+			local taken = AnomalyService.npcTake(art.holder)
+			if taken then
+				table.insert(npc.finds, taken)
+			end
+			npc.artTarget = nil
+			npc.nextArtScan = now + 20
+			stop(npc)
+			setState(npc, "Idle")
+			return true
+		end
+		moveTo(npc, art.pos, false)
+		setState(npc, "Patrol")
+		return true
+	end
+	if npc.seat ~= nil or #npc.finds >= ART_MAX_CARRY or now < npc.nextArtScan then
+		return false
+	end
+	npc.nextArtScan = now + rng:NextNumber(3, 5)
+	local range = math.min(npc.archetype.detectRange, ART_SCAN_RANGE)
+	local holder, pos = AnomalyService.findVisibleArtifact(npc.root.Position, range, { folder })
+	if holder == nil or pos == nil then
+		return false
+	end
+	for _, other in npcs do
+		if other ~= npc and other.alive and other.artTarget and other.artTarget.holder == holder then
+			return false
+		end
+	end
+	npc.artTarget = { holder = holder, pos = pos, since = now }
+	npc.goal = nil
+	moveTo(npc, pos, false)
+	setState(npc, "Patrol")
+	return true
+end
+
 local function patrol(npc: Npc, now: number)
 	if rest(npc, now) then
 		return
@@ -2501,7 +2570,7 @@ local function think(npc: Npc, now: number)
 			npc.humanoid.Health = npc.health
 			npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
 		end
-		if attend(npc, now) or chatting(npc, now) or runErrand(npc, now) then
+		if attend(npc, now) or chatting(npc, now) or runErrand(npc, now) or scavengeArtifact(npc, now) then
 			return
 		end
 		-- далеко от дома — вернуться

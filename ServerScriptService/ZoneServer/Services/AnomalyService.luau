@@ -59,11 +59,29 @@ type ArtifactPoint = {
 
 local anomalies: { [Instance]: Anomaly } = {}
 local points: { [Instance]: ArtifactPoint } = {}
+local takeCallbacks: { [Instance]: () -> () } = {}
 local folder: Folder
 local rng = Random.new()
 local TICK = 0.2
 local nextQuiet = 0
 local WIDE, EDGE = 60, 8 -- поле такого радиуса накрывает целое место; отступ наружу от его края
+local ARTIFACT_CHANCE_MULT = 0.45 -- меньше артефактов в аномалиях
+local MAX_ACTIVE_ARTIFACTS = 14 -- общий потолок одновременно лежащих на карте артефактов
+
+-- Детерминированное прореживание фоновых аномалий (~40% отключено, сюжетные QuietAfter не трогаем).
+local FORCE_QUIET: { [string]: boolean } = {
+	Anomaly_works_vortex_01 = true, -- стояла вплотную к щиту архива
+}
+local function shouldThin(inst: Instance): boolean
+	if FORCE_QUIET[inst.Name] then
+		return true
+	end
+	local h = 0
+	for i = 1, #inst.Name do
+		h = (h * 31 + string.byte(inst.Name, i)) % 997
+	end
+	return (h % 10) < 4
+end
 
 local function rand(): number
 	return rng:NextNumber()
@@ -115,6 +133,10 @@ local function createPickup(itemId: string, position: Vector3, onTaken: () -> ()
 	holder:SetAttribute("ItemId", itemId)
 	holder.Parent = folder
 	CollectionService:AddTag(holder, Tags.ArtifactPickup)
+	takeCallbacks[holder] = onTaken
+	holder.Destroying:Connect(function()
+		takeCallbacks[holder] = nil
+	end)
 	local prompt = Markers.prompt(holder, {
 		kind = "PickUp",
 		action = "Подобрать",
@@ -138,23 +160,88 @@ local function createPickup(itemId: string, position: Vector3, onTaken: () -> ()
 				"Success",
 				"Найден артефакт: " .. (if def then def.name else itemId)
 			)
+			local cb = takeCallbacks[holder]
+			takeCallbacks[holder] = nil
 			holder:Destroy()
-			onTaken()
+			if cb then
+				cb()
+			end
 			AnomalyService.ArtifactTaken:Fire(s, itemId)
 		end)
 	end
 	return holder
 end
 
+-- Ближайший видимый артефакт в радиусе range (для бродячих NPC всех фракций).
+function AnomalyService.findVisibleArtifact(
+	position: Vector3,
+	range: number,
+	ignore: { Instance }
+): (Instance?, Vector3?, string?)
+	local eye = position + Vector3.new(0, 2, 0)
+	local best: Instance? = nil
+	local bestPos: Vector3? = nil
+	local bestId: string? = nil
+	local bestDist = range
+	for _, holder in folder:GetChildren() do
+		local at = Markers.position(holder)
+		local itemId = holder:GetAttribute("ItemId")
+		if at == nil or type(itemId) ~= "string" then
+			continue
+		end
+		if math.abs(at.Y - position.Y) > 18 then
+			continue
+		end
+		local dist = (at - position).Magnitude
+		if dist >= bestDist then
+			continue
+		end
+		local hit = Markers.raycast(eye, at - eye, ignore)
+		if hit == nil or hit.Instance == holder or hit.Instance:IsDescendantOf(holder) then
+			best, bestPos, bestId, bestDist = holder, at, itemId, dist
+		end
+	end
+	return best, bestPos, bestId
+end
+
+-- NPC забирает найденный артефакт с земли. Возвращает id артефакта или nil, если его уже забрали.
+function AnomalyService.npcTake(holder: Instance): string?
+	if holder.Parent == nil or holder.Parent ~= folder then
+		return nil
+	end
+	local itemId = holder:GetAttribute("ItemId")
+	if type(itemId) ~= "string" then
+		return nil
+	end
+	local cb = takeCallbacks[holder]
+	takeCallbacks[holder] = nil
+	holder:Destroy()
+	if cb then
+		cb()
+	end
+	return itemId
+end
+
+function AnomalyService.activeCount(): (number, number)
+	local n = 0
+	for _ in anomalies do
+		n += 1
+	end
+	return n, if folder then #folder:GetChildren() else 0
+end
+
 local function spawnAtPoint(p: ArtifactPoint, multiplier: number)
 	if p.artifact and p.artifact.Parent then
+		return
+	end
+	if #folder:GetChildren() >= MAX_ACTIVE_ARTIFACTS then
 		return
 	end
 	local def = p.def
 	if def == nil then
 		return
 	end
-	local chance = math.clamp(Markers.num(p.inst, "SpawnChance", 0.5) * multiplier, 0, 1)
+	local chance = math.clamp(Markers.num(p.inst, "SpawnChance", 0.5) * ARTIFACT_CHANCE_MULT * multiplier, 0, 1)
 	if rand() > chance then
 		return
 	end
@@ -173,10 +260,13 @@ local function spawnAtAnomaly(a: Anomaly, multiplier: number)
 	if a.artifact and a.artifact.Parent then
 		return
 	end
+	if #folder:GetChildren() >= MAX_ACTIVE_ARTIFACTS then
+		return
+	end
 	if a.artifactChance <= 0 then
 		return
 	end
-	if rand() > math.clamp(a.artifactChance * multiplier, 0, 1) then
+	if rand() > math.clamp(a.artifactChance * ARTIFACT_CHANCE_MULT * multiplier, 0, 1) then
 		return
 	end
 	local itemId = Anomalies.rollArtifact(a.def, a.tier, rand)
@@ -189,7 +279,7 @@ local function spawnAtAnomaly(a: Anomaly, multiplier: number)
 	local pos = Markers.floor(center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r), { folder })
 	a.artifact = createPickup(itemId, pos + Vector3.new(0, HOVER, 0), function()
 		a.artifact = nil
-		a.nextArtifactRoll = os.clock() + 600
+		a.nextArtifactRoll = os.clock() + 1500
 	end)
 end
 
@@ -443,7 +533,7 @@ local function tick(dt: number)
 	end
 	for _, a in anomalies do
 		if (a.artifact == nil or a.artifact.Parent == nil) and now >= a.nextArtifactRoll then
-			a.nextArtifactRoll = now + 900
+			a.nextArtifactRoll = now + 1500
 			spawnAtAnomaly(a, 1)
 		end
 	end
@@ -462,6 +552,12 @@ function AnomalyService.init()
 			warn(("[Zone] unknown AnomalyType '%s' on %s"):format(tostring(typeName), inst:GetFullName()))
 			return
 		end
+		local quietAfter = Markers.str(inst, "QuietAfter")
+		if quietAfter == nil and shouldThin(inst) then
+			inst:SetAttribute("IsActive", false)
+			inst:SetAttribute("Quiet", true)
+			return
+		end
 		local a: Anomaly = {
 			inst = inst,
 			def = def,
@@ -473,7 +569,7 @@ function AnomalyService.init()
 			artifactChance = Markers.num(inst, "ArtifactSpawnChance", 0),
 			artifact = nil,
 			nextArtifactRoll = 0,
-			quietAfter = Markers.str(inst, "QuietAfter"),
+			quietAfter = quietAfter,
 			quiet = nil,
 		}
 		anomalies[inst] = a
@@ -487,7 +583,7 @@ function AnomalyService.init()
 			inst = inst,
 			def = Anomalies.resolve(Markers.str(inst, "AnomalyType")) or Anomalies.resolve("Thermal"),
 			tier = Markers.num(inst, "Tier", 1),
-			respawn = Markers.num(inst, "RespawnSeconds", 900),
+			respawn = math.max(Markers.num(inst, "RespawnSeconds", 900), 1400),
 			artifact = nil,
 			nextRoll = 0,
 		}

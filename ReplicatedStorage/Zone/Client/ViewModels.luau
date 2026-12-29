@@ -590,7 +590,7 @@ local fittings: { [string]: Fitting } = {
 		scoped = true,
 		zoom = 38,
 		reticle = "pso1",
-		aim = 0.16,
+		aim = 0.185,
 		eye = 0.9,
 		parts = {
 			box("body", "steel", v(0.08, 0.09, 0.28), v(0, 0.04, 0.02)),
@@ -607,7 +607,7 @@ local fittings: { [string]: Fitting } = {
 		scoped = true,
 		zoom = 36,
 		reticle = "susat",
-		aim = 0.16,
+		aim = 0.18,
 		eye = 0.88,
 		parts = {
 			box("body", "dark", v(0.11, 0.08, 0.26), v(0, 0.04, 0)),

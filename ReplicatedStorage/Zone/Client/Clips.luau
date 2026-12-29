@@ -9,6 +9,7 @@ export type Voice = {
 	preload: (asset: string) -> (),
 	volume: (number) -> (),
 	busy: () -> boolean,
+	left: () -> number, -- сколько секунд ещё звучать
 	ready: () -> boolean, -- файл загружен
 	time: () -> number?, -- секунда файла, пока он звучит
 }
@@ -36,6 +37,10 @@ local Clips = {
 	WHOLE = NumberRange.new(0, 60000), -- весь файл
 	-- имена файлов из VoiceLines. Файла здесь нет — реплика идёт текстом (что отклонила модерация, записано в ASSETS.md)
 	FILES = {
+		voice_bandit_1 = "71755390045914",
+		voice_bandit_2 = "99582444298089",
+		voice_bandit_3 = "121438727718486",
+		voice_bar_guard = "119502330894236",
 		voice_choir_voice_1 = "109490901247934",
 		voice_choir_voice_2 = "121888134964142",
 		voice_choir_voice_3 = "115347315046834",
@@ -165,6 +170,9 @@ local function make(player: AudioPlayer): Voice
 		end,
 		busy = function()
 			return os.clock() < untilAt
+		end,
+		left = function()
+			return math.max(0, untilAt - os.clock())
 		end,
 		ready = function()
 			return player.IsReady

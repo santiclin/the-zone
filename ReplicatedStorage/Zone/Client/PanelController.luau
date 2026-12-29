@@ -13,6 +13,7 @@ local Talk=require(script.Parent.TalkScreen)
 local Pda=require(script.Parent.PdaScreen)
 local Keys=require(script.Parent.Keys)
 local Prefs=require(script.Parent.Parent.Shared.Prefs)
+local Difficulty=require(script.Parent.Parent.Shared.Difficulty)
 local UIS=game:GetService("UserInputService")
 local U=UDim2.new
 local O=UDim2.fromOffset
@@ -26,7 +27,7 @@ local signs:{[string]:string}={Save="journal",Pause="lock",Controls="info",NewGa
 local endingNames:{[string]:string}={refusal="Отказ",joined="Восьмой",power="Власть",wealth="Богатство",clean="Исчезновение Зоны",mankind="Уничтожение человечества",immortality="Бессмертие"}
 -- Размер окна на большом экране; остальные страницы занимают LARGE.
 local LARGE=V(980,640)
-local sizes:{[string]:Vector2?}={Pause=V(420,478),Guide=V(940,600),Settings=V(620,520),Save=V(700,610),NewGame=V(560,340),Controls=V(860,680),Ending=V(640,460),PDA=V(960,560)}
+local sizes:{[string]:Vector2?}={Pause=V(420,478),Guide=V(940,600),Settings=V(620,520),Save=V(700,610),NewGame=V(620,520),Controls=V(860,680),Ending=V(640,460),PDA=V(960,560)}
 -- voice произносит реплики собеседника
 type Voice={say:(string,string,string?)->(),hush:()->()}
 local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)->())
@@ -46,6 +47,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 	local selectedUid:string?=nil
 	local selectedItem:Data.Item?=nil
 	local confirm=""
+	local tier=0 -- выбранная в новой игре сложность, 0 — ещё не трогали
 	local blockedUntil=0
 	local pending=false
 	local drag:Drag?=nil
@@ -88,7 +90,12 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		blockedUntil=os.clock()+(if origin=="Loot" then .08 else .4) -- перекладывают быстро, одно за другим
 		if origin~=page then return end
 		if action=="loadgame" and message=="Загружено" then show(""); return end
-		if action=="newgame" and message=="Новая игра начата" then show("Intro"); return end
+		if action=="newgame" and message=="Новая игра начата" then tier=0; show("Intro"); return end
+		if action=="difficulty" and message=="Сложность выбрана" then
+			tier=0
+			if page=="NewGame" then show("Intro") else s.message=""; draw() end
+			return
+		end
 		s.message=if message=="Готово" then "" else message
 		draw()
 	end
@@ -261,7 +268,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		local fresh=player:GetAttribute("ZoneNewGame")==true
 		local entries:{Title.Entry}={}
 		if not ready then table.insert(entries,{text="Подключение…",fn=function() end,off=true})
-		elseif fresh then table.insert(entries,{text="Новая игра",fn=function() show("Intro") end})
+		elseif fresh then table.insert(entries,{text="Новая игра",fn=function() if s.online then open("NewGame") else show("Intro") end end})
 		else
 			table.insert(entries,{text="Продолжить",fn=function() show("") end})
 			if s.online then
@@ -342,9 +349,19 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			text("Быстрое сохранение: "..Keys.text("QuickSave")..", загрузка: "..Keys.text("QuickLoad")..", без вопроса. Загрузка возвращает вас и Зону к тому моменту: всё, что было после, пропадёт. Автосохранение обновляется каждые две минуты, если рядом нет боя, и после отдыха у костра.",14,W.dim)
 			if living then press("Начать заново",function() show("NewGame") end,false,"skull") end
 		elseif page=="NewGame" then
-			text("Рюкзак, деньги, задания и репутация начнутся с нуля. Записанные вами ячейки сохранений останутся, автосохранение перезапишется.",17)
+			local first=player:GetAttribute("ZoneNewGame")==true
+			if tier==0 then tier=Difficulty.index(player:GetAttribute("ZoneDifficulty")) end
+			local half=(room-8)/2
+			for i,one in Difficulty.TIERS do
+				local b=W.button(area,one.name,O(((i-1)%2)*(half+8),y+math.floor((i-1)/2)*(high+8)),O(half,high),function() click(); tier=i; draw() end,i==tier)
+				b.Name="Tier"..i
+			end
+			y+=2*(high+8)+4
+			text(Difficulty.TIERS[tier].text,17)
+			text("Сменить сложность можно в любой момент в настройках.",14,W.dim)
+			if not first then text("Рюкзак, деньги, задания и репутация начнутся с нуля. Записанные вами ячейки сохранений останутся, автосохранение перезапишется.",15,W.dim) end
 			y+=6
-			press("Начать заново",function() request("newgame",0) end,true,"skull")
+			press(if first then "Начать игру" else "Начать заново",function() request(if first then "difficulty" else "newgame",tier) end,true,"skull")
 			press("Отмена",close)
 		elseif page=="Ending" then
 			text("ИТОГ ЭКСПЕДИЦИИ",13,W.dim,W.mono)
@@ -353,6 +370,14 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			text("Запись сохранена в журнале КПК.",14,W.dim)
 			press("Вернуться в Зону",function() show("") end,true,"run")
 		elseif page=="Settings" then
+			if s.online and player:GetAttribute("ZoneNewGame")~=true then
+				local now=Difficulty.index(player:GetAttribute("ZoneDifficulty"))
+				W.label(area,"Сложность",O(4,y),O(room-190,high),17,W.paper)
+				local b=W.button(area,Difficulty.TIERS[now].name,O(room-176,y),O(176,high),function() click(); request("difficulty",now%#Difficulty.TIERS+1) end,true)
+				b.Name="Difficulty"
+				W.frame(area,"Rule",O(0,y+high+3),O(room,1),W.key).BackgroundTransparency=.5
+				y+=high+8
+			end
 			for _,pair in {{"sound","Весь звук"},{"music","Музыка"},{"bob","Покачивание камеры"},{"fx","Эффекты состояний"}} do
 				local id=pair[1]
 				local on=s.options[id]

@@ -2,15 +2,17 @@
 -- Русские голоса: реплики собеседника в окне разговора и крики бойцов в поле.
 -- Что происходит, клиент узнаёт из атрибута ZoneState и события NpcHit; на сервер ничего не уходит.
 local Collection = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local Clips = require(script.Parent.Clips)
 local Lines = require(script.Parent.VoiceLines)
 local Passers = require(script.Parent.PasserLines)
+local Bandits = require(script.Parent.BanditLines)
 
 local RANGE = 110 -- дальше голос не слышен
 local rng = Random.new()
 
 type Mouth = {
-	voice: string, -- "a" или "b", у зомбированных "z"
+	voice: string, -- "a" или "b", у зомбированных "z", у бандитов "s1".."s3"
 	pitch: number,
 	sound: Clips.Voice?,
 	head: Instance?,
@@ -20,12 +22,25 @@ type Mouth = {
 	watch: RBXScriptConnection,
 }
 
+-- Загруженные записи крика. Нет ни одной своей — общий голос "a".
+local function shouts(kind: string, voice: string): { Bandits.Clip }
+	local own = (Bandits.barks[kind] and Bandits.barks[kind][voice]) or Lines.barks[kind][voice] or {}
+	local ready = {}
+	for _, clip in own do
+		if Clips.FILES[clip.file] then
+			table.insert(ready, clip)
+		end
+	end
+	return if #ready > 0 then ready else Lines.barks[kind].a
+end
+
 local function new(options: { [string]: boolean })
 	local speech = Clips.flat()
 	local air = Clips.flat() -- реплики финала
 	local airUntil = 0
 	local mouths: { [Instance]: Mouth } = {}
 	local crowdUntil = 0 -- чтобы отряд не кричал хором
+	local spokenTill: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any -- до этого времени человек занят словами
 
 	-- kind: ключ VoiceLines.barks; urgent перебивает прежнюю фразу и общую паузу
 	local function bark(model: Instance, kind: string, chance: number, urgent: boolean)
@@ -43,7 +58,9 @@ local function new(options: { [string]: boolean })
 			return
 		end
 		-- начатую фразу договаривает до конца, обрывает её только смерть
-		if kind ~= "death" and mouth.sound and mouth.sound.busy() then
+		if kind == "death" then
+			spokenTill[model] = nil
+		elseif (mouth.sound and mouth.sound.busy()) or now < (spokenTill[model] or 0) then
 			return
 		end
 		-- тело могло выгрузиться и вернуться с новой головой
@@ -51,7 +68,7 @@ local function new(options: { [string]: boolean })
 			mouth.sound = Clips.on(head, RANGE)
 			mouth.head = head
 		end
-		local set = Lines.barks[kind][mouth.voice]
+		local set = shouts(kind, mouth.voice)
 		local clip = set[rng:NextInteger(1, #set)]
 		local sound = mouth.sound :: Clips.Voice
 		sound.play(Clips.FILES[clip.file], NumberRange.new(clip.from, clip.to), 1.3, mouth.pitch)
@@ -72,7 +89,10 @@ local function new(options: { [string]: boolean })
 		elseif state == "Cover" or (state == "Attack" and before == "Chase") then
 			bark(model, "fight", 0.45, false)
 		elseif fighting and (state == "Patrol" or state == "Idle" or state == "Alert") then
-			bark(model, "lost", 0.6, false)
+			local character = Players.LocalPlayer.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local won = humanoid ~= nil and humanoid.Health <= 0
+			bark(model, if won then "kill" else "lost", if won then 1 else 0.6, false)
 		end
 	end
 
@@ -86,7 +106,11 @@ local function new(options: { [string]: boolean })
 			seed = (seed * 31 + code) % 9973
 		end
 		mouths[model] = {
-			voice = if model:GetAttribute("Gait") == "Shamble" then "z" elseif seed % 2 == 0 then "a" else "b",
+			voice = if model:GetAttribute("Gait") == "Shamble"
+				then "z"
+				elseif model:GetAttribute("Faction") == "Scavengers" then "s" .. (seed % 3 + 1)
+				elseif seed % 2 == 0 then "a"
+				else "b",
 			pitch = 0.92 + (seed % 17) / 100,
 			state = tostring(model:GetAttribute("ZoneState")),
 			quietUntil = 0,
@@ -124,7 +148,11 @@ local function new(options: { [string]: boolean })
 					camera
 					and at
 					and (at - camera.CFrame.Position).Magnitude < 28
-					and (model:GetAttribute("Faction") == "Drifters" or mouth.voice == "z")
+					and (
+						model:GetAttribute("Faction") == "Drifters"
+						or model:GetAttribute("Faction") == "Scavengers"
+						or mouth.voice == "z"
+					)
 					and (mouth.state == "Patrol" or mouth.state == "Idle" or mouth.state == "Rest")
 				then
 					table.insert(near, model)
@@ -139,7 +167,7 @@ local function new(options: { [string]: boolean })
 	local turn = 0 -- номер реплики: отложенное продолжение прежней молчит
 	local extras: { [Instance]: Clips.Voice } = setmetatable({}, { __mode = "k" }) :: any -- гости карты без ИИ
 
-	-- Сказать запись из головы человека. Возвращает её длину, без записи ноль.
+	-- Сказать запись из головы человека, когда он договорит прежнее. Возвращает, через сколько секунд закончит, без записи ноль.
 	local function aloud(who: Instance, clip: Lines.Clip?): number
 		local head = who:FindFirstChild("Head")
 		local mouth = mouths[who]
@@ -154,14 +182,34 @@ local function new(options: { [string]: boolean })
 				mouth.head = head
 			end
 			sound = mouth.sound :: Clips.Voice
-			mouth.quietUntil = os.clock() + 12
 		else
 			sound = extras[who] or Clips.on(head, RANGE)
 			extras[who] = sound
 		end
-		crowdUntil = os.clock() + 14
-		sound.play(file, NumberRange.new(clip.from, clip.to), 1.3, if mouth then mouth.pitch else 1)
-		return clip.to - clip.from
+		local now = os.clock()
+		local pitch = if mouth then mouth.pitch else 1
+		local wait = math.max(sound.left(), (spokenTill[who] or 0) - now, 0)
+		local length = wait + (clip.to - clip.from) / pitch
+		local till = now + length
+		spokenTill[who] = till
+		if mouth then
+			mouth.quietUntil = till + 6
+		end
+		crowdUntil = till + 1
+		local function play()
+			sound.play(file, NumberRange.new(clip.from, clip.to), 1.3, pitch)
+		end
+		if wait == 0 then
+			play()
+		else
+			task.delay(wait, function()
+				-- погиб или исчез, не договорив
+				if options.sound and spokenTill[who] ~= nil and head:IsDescendantOf(workspace) then
+					play()
+				end
+			end)
+		end
+		return length
 	end
 
 	return {
@@ -213,16 +261,16 @@ local function new(options: { [string]: boolean })
 		phrase = function(who: Instance, text: string): number
 			local mouth = mouths[who]
 			local seed = string.byte(who.Name, -1) or 0
-			local letter = if mouth then mouth.voice elseif seed % 2 == 0 then "a" else "b"
+			local letter = if mouth and Passers[mouth.voice] then mouth.voice elseif seed % 2 == 0 then "a" else "b"
 			-- у пленных свои голоса
-			return aloud(who, Passers[letter] and Passers[letter][text] or Passers.guest[text] or Passers.witness[text])
+			return aloud(who, Passers[letter][text] or Passers.guest[text] or Passers.witness[text] or Bandits.guard[text])
 		end,
 		-- Слова чужого разговора. Записаны не все, остальные идут текстом.
 		overheard = function(who: Instance, text: string)
 			local letter = if Passers.talk_a[text] then "a" else "b"
 			local clip = Passers["talk_" .. letter][text]
 			local mouth = mouths[who]
-			if clip and mouth and mouth.voice ~= "z" then
+			if clip and mouth and Passers[mouth.voice] then
 				mouth.voice = letter -- и дальше говорит этим же голосом
 			end
 			aloud(who, clip)

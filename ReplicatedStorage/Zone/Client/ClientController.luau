@@ -158,6 +158,8 @@ local function start(screen:ScreenGui)
 		UIS.MouseIconEnabled=menu
 		if menu then UIS.MouseBehavior=Enum.MouseBehavior.Default end
 		game:GetService("ProximityPromptService").Enabled=not menu
+		-- Окно чата, даже погасшее, забирает клики левого верхнего угла: кнопки меню под ним не нажимаются.
+		Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Chat,not menu)
 	end)
 	open=panels.show
 	hud.events(function() if not menu then click(); point(not pointing) end end,function(id:string) click(); panels.journal(id,false) end)

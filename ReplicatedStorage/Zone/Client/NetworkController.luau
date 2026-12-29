@@ -4,6 +4,7 @@ local T=require(Shared.Types)
 local Net=require(Shared.Remotes)
 local Items=require(Shared.Items)
 local Config=require(Shared.Config)
+local Difficulty=require(Shared.Difficulty)
 local Upgrades=require(Shared.Upgrades)
 local Factions=require(Shared.Factions)
 local Reward=require(Shared.Reward)
@@ -299,7 +300,9 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			return response
 		elseif action=="belt" and it and it.uid and j then return invoke(F.EquipItem,it.uid,"Artifact"..j)
 		elseif action=="quick" and it and it.uid then return invoke(F.UseItem,it.uid)
-		elseif action=="newgame" then return invoke(F.NewGame)
+		elseif action=="newgame" or action=="difficulty" then
+			local tier=Difficulty.TIERS[i]
+			return invoke(if action=="newgame" then F.NewGame else F.SetDifficulty,if tier then tier.id else nil)
 		elseif action=="abandon" and s.sideQuests[i] then
 			return invoke(F.AbandonQuest,s.sideQuests[i].id)
 		elseif action=="repair" and it and it.uid and it.repair then

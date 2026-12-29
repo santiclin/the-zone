@@ -233,7 +233,7 @@ Id всех записей — в `Client/Clips.luau`, границы репли
 | бандиты, три голоса (модель `eleven_v4`, `scripts/audio/bandits.py`) | David Zhelezny, Viktor Sever, Andrew | `Ga0Zjw9ZBbevb3wIda0V`, `JGgwrjLxIJIJmHRAjdVN`, `v51ymEttSm5ZPov6wHYz` |
 | страж «Перекрёстка» (модель `eleven_v4`) | Geremy | `GquPFn9xormgmHaJ2KdN` |
 
-Файлы бандитов: `voice_bandit_1` `71755390045914`, `voice_bandit_2` `99582444298089`, `voice_bandit_3` `121438727718486`; страж `voice_bar_guard` `119502330894236`. Загружены 29.12.2026 с другого аккаунта, чем владеет местом: пока им не выдано право для этой игры, Roblox отвечает «Requester does not have permission».
+Файлы бандитов: `voice_bandit_1` `71755390045914`, `voice_bandit_3` `121438727718486`; страж `voice_bar_guard` `119502330894236`. Загружены 29.12.2026 с другого аккаунта, чем владеет местом; право для этой игры выдано 29.12.2026 с разрешения владельца. `voice_bandit_2` `99582444298089` модерация Roblox отклонила, в игре его нет.
 | бродяги, голос а и голос б | Mikhail, Marko | `RvcToHi9ENVDatbeYNJe`, `85bJFRap3VIXOThFHxk3` |
 
 Модерация Roblox отклонила 28.12.2026 (58 реплик, в игре они идут текстом):

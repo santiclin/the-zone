@@ -31,7 +31,7 @@ VOICES = {
     "trader_garrison": ("pM78bgjPVk0JXtaEnFoj", 0.5, 0.8, 0.25, 1.04),  # Nester Surovy – бывалый командир
     "trader_lab": ("AcvYIdxAokX5Ipfbi2t0", 0.5, 0.8, 0.2, 1.0),  # Alexei – пожилой, сухой
     "giver_medic": ("5GicahFOMKFL54i6OguM", 0.45, 0.8, 0.3, 1.0),  # Svetlana – взрослая, тёплая
-    "giver_tavern": ("1eNbUPoawAd4HXDoj8vU", 0.42, 0.8, 0.35, 1.0),  # Vasili – с белорусским говорком
+    "giver_tavern": ("c7WqOA9MMYkDnQ69Cw6W", 0.42, 0.8, 0.35, 1.0),  # Dmitrii – Deep, Warm & Charismatic
     "trader_skadovsk": ("RLRdvNFwJJct2XZOgfzy", 0.42, 0.8, 0.35, 1.0),  # Mishka Yaponcik – одесский говор
     "giver_arena": ("VlXLedwkU4YDM3HBGpiI", 0.35, 0.8, 0.5, 1.06),  # Miron – напористый рассказчик
     "giver_mole": ("9fof2VPjlqYRNgXCv1cT", 0.5, 0.8, 0.2, 0.98),  # Broken Future – тихий, вымотанный

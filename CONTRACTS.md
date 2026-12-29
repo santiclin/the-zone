@@ -551,6 +551,14 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 
 ### 5.12 Журнал изменений серверного контракта
 
+- **Сюжет, обвесы, аномалии, нож ПКМ и бар (2026-12-29)**: `ProfileVersion` и `ContractVersion` не менялись; все новые поля и аргументы необязательные и совместимы со старыми сохранениями.
+  - Квесты: добавлен авто-квест `story_01b_talk_wolf` (`auto = true`, выдаётся сервером автоматически при сдаче `story_01_first_steps`, закрывается при разговоре с `giver_wolf`); убран `story_04_the_storm` (`story_05_signal` и `side_zaton_parcel` требуют `story_03_first_artifact`, награда противогаза и антирадов перенесена на `story_03_first_artifact`); все задания `trader_yakov`, кроме `story_01_first_steps`, переданы `giver_wolf`; денежные награды всех заданий уменьшены в 2 раза; планшеты и документы (`TAKEAWAY_OBJECTIVES` в `QuestService`) скрываются с карты (включая `ProximityPrompt`) после подбора/чтения.
+  - Наводка по сюжету: в `QuestSnapshot` добавлено поле `leads: { QuestLead }?` (`id`, `title`, `giver`, `giverName`, `at`, `hint`); отображается на карте КПК, в журнале КПК и на HUD при отсутствии активного задания.
+  - Обвесы: `ModSlot` дополнен `"Underbarrel"`; `ModStats` дополнен `recoil`, `scoped`, `zoom`, `reticle`, `underbarrel`; `ItemInstance` дополнен `glLoaded`, `glAmmo`. Новые id: `ammo_m209`, `mod_pso1`, `mod_susat`, `mod_gp25`, `mod_m203`, `mod_comp_soviet`, `mod_comp_nato`, `mod_mag_pistol`, `mod_mag_val`, `mod_mag_nato`, `mod_mag_762`.
+  - Remotes: `FireWeapon(..., underbarrel: boolean?)`, `Reload(underbarrel: boolean?)`, `MeleeAttack(direction: Vector3, heavy: boolean?)` (усиленный удар ножом ПКМ: 2.5× урон, 2× перезарядка). Клавиша `Underbarrel` (`V`) добавлена в `Shared/Prefs`.
+  - Аномалии и NPC: около 40 % фоновых аномалий (`QuietAfter == nil`) детерминированно погашены при старте (`Quiet = true`), шанс и лимит активных артефактов снижены (`MAX_ACTIVE_ARTIFACTS = 14`); бродячие NPC любых человеческих фракций (`AIService`) видят артефакты (`AnomalyService.findVisibleArtifact`), подбирают их (`AnomalyService.npcTake`) и оставляют в луте при гибели.
+  - Перекрёсток: страж у входа `BarGuard` (`SmallTalkService`) произносит только `"Проходи, не задерживайся"` и повторяет её при каждом входе игрока в бар.
+
 - **Концовки (2026-12-29)**: `ProfileVersion` не менялась, в профиле необязательное поле `fallen: {[GiverId]: true}?` (погибшие командиры, `Data/Leaders`). Новые `EndingScene.id` и значения `ZoneEnding`: `joined`, `power`, `wealth`, `clean`, `mankind`, `immortality`. Какое желание исполнится, решает `Core/Wish.grant(alive, money, karma)`, сверху вниз: оба командира мертвы → `power`; денег от 50 000 → `wealth`; репутация «отлично» → `clean`; «очень плохо» и хуже (≤ `Karma.VeryBad`, −350) → `mankind`; иначе `immortality`. Разговор: собеседник `stone_voice` у `interact_reactor_core`, действия реплик `wish` и `join`. Пока идёт бой финала, камень молчит.
   - `CombatService.struck` теперь список функций, а не одна: `table.insert(CombatService.struck, fn)`.
   - Атрибут модели `Absent: boolean?` у заказчика: человека сейчас нет на месте (вместо него дерётся боец или он погиб), `RoutineService` его не ведёт.
@@ -637,6 +645,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 | Действие / присед / бег | F / C / Shift | D-Pad ↓ / B / L3 |
 | Наклоны | Q, E | L1, R1 |
 | Огонь / прицел / перезарядка | ЛКМ / ПКМ / R | R2 / L2 / X |
+| Тяжёлый удар ножом / подствольник | ПКМ (с ножом) / V | L2 (с ножом) / нет |
 | Оружие | 1, 2, 3 | D-Pad ←, →, R3 |
 | Болт / граната | T / G | нет свободных кнопок |
 | Бинт / аптечка / энергетик | F1 / F2 / F3 | нет |

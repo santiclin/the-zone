@@ -218,7 +218,7 @@ Id всех записей — в `Client/Clips.luau`, границы репли
 | мама македонки | Svetlana | `5GicahFOMKFL54i6OguM` |
 | прапорщик Сомов | Nester Surovy | `pM78bgjPVk0JXtaEnFoj` |
 | доктор Вельц | Alexei | `AcvYIdxAokX5Ipfbi2t0` |
-| Матвей Котелок | Vasili | `1eNbUPoawAd4HXDoj8vU` |
+| Матвей Бодяг | Dmitrii (переозвучка локально в `art/audio/voice_giver_tavern_*.ogg`, ждёт загрузки в Roblox; ранее Vasili `1eNbUPoawAd4HXDoj8vU`) | `c7WqOA9MMYkDnQ69Cw6W` |
 | Кохан | Mishka Yaponcik | `RLRdvNFwJJct2XZOgfzy` |
 | Арни | Miron | `VlXLedwkU4YDM3HBGpiI` |
 | Крот | Broken Future | `9fof2VPjlqYRNgXCv1cT` |

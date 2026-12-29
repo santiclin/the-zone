@@ -116,7 +116,59 @@ local aliases: { [string]: string } = {
 	PsiField = "Psi",
 }
 
+-- Погашенные аномалии: фоновых на карте мало, но в каждом районе хотя бы одна действует (решение владельца — «поменьше»).
+-- Поля, о которых говорят задания (well_psi_01/02 в колодце «Янтаря», for_psi_01 у лесного маяка), сюда не вносить.
+local quiet: { [string]: boolean } = {}
+for _, name in
+	{
+		"vil_acid_02",
+		"vil_burner_01",
+		"vil_electro_02",
+		"vil_spring_01",
+		"rail_electro_01",
+		"rail_vortex_01",
+		"tunnel_arc_2",
+		"scrap_burner_01",
+		"scrap_burner_02",
+		"scrap_electro_01",
+		"scrap_hill_burner",
+		"swamp_acid_02",
+		"swamp_acid_03",
+		"inst_arc_01",
+		"works_vortex_01", -- стояла вплотную к щиту архива
+		"col_acid_01",
+		"wild_arc_01",
+		"yantar_vortex_01",
+		"fac_electro_01",
+		"fac_electro_02",
+		"lab_psi_01",
+		"x18_electro_01",
+		"for_spring_01",
+		"for_vortex_01",
+		"radar_electro_01",
+		"radar_electro_02",
+		"prip_electro_01",
+		"prip_psi_01",
+		"zaton_burner_01",
+		"zaton_electro_01",
+		"cen_burner_01",
+		"cen_electro_01",
+		"cen_vortex_01",
+		"cen_vortex_02",
+	}
+do
+	quiet["Anomaly_" .. name] = true
+end
+
 local Anomalies = {}
+
+function Anomalies.isQuiet(name: string): boolean
+	return quiet[name] == true
+end
+
+function Anomalies.quietNames(): { [string]: boolean }
+	return quiet
+end
 
 function Anomalies.resolve(value: string?): AnomalyDef?
 	if value == nil then

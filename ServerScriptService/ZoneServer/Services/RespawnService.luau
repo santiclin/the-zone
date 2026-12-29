@@ -150,13 +150,7 @@ local function onDied(s: Session, cause: string, killer: string?, position: Vect
 		for uid, item in inv.items do
 			local def = Items.get(item.id)
 			if def and def.category ~= "Quest" and InventoryCore.equippedSlotOf(inv, uid) == nil then
-				table.insert(drops, {
-					id = item.id,
-					count = item.count,
-					condition = item.condition,
-					mods = item.mods,
-					upgrades = item.upgrades,
-				})
+				table.insert(drops, LootCore.whole(item))
 				table.insert(toRemove, uid)
 			end
 		end

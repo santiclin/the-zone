@@ -32,6 +32,7 @@ export type AddOptions = {
 	upgrades: { [string]: number }?, -- улучшения поднятого предмета
 	loaded: number?, -- патронов в магазине поднятого оружия
 	loadedAmmo: string?,
+	glLoaded: number?, -- граната в подствольнике поднятого оружия
 }
 
 local Inventory = {}
@@ -286,8 +287,14 @@ function Inventory.add(
 			item.mods = WeaponMods.sanitize(options.mods, id)
 			local ammo = options.loadedAmmo
 			if options.loaded and ammo and table.find(def.weapon.ammoTypes or {}, ammo) then
-				item.loaded = math.clamp(math.floor(options.loaded), 0, def.weapon.magazine or 0)
+				local magazine = WeaponMods.effective(def.weapon, item.mods).magazine or 0
+				item.loaded = math.clamp(math.floor(options.loaded), 0, magazine)
 				item.loadedAmmo = ammo
+			end
+			local ub = WeaponMods.underbarrel(item.mods)
+			if ub and (options.glLoaded or 0) >= 1 then
+				item.glLoaded = 1
+				item.glAmmo = ub.ammo
 			end
 		end
 		inv.items[uid] = item

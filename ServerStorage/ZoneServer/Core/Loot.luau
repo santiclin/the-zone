@@ -1,6 +1,10 @@
 --!strict
 -- Чистая логика случайного лута. ГСЧ передаётся снаружи: () -> [0,1).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Types = require(ReplicatedStorage.Zone.Shared.Types)
+local InventoryCore = require(script.Parent.Inventory)
+
 local Loot = {}
 
 export type LootEntry = {
@@ -27,6 +31,7 @@ export type LootDrop = {
 	upgrades: { [string]: number }?,
 	loaded: number?, -- патронов в магазине
 	loadedAmmo: string?,
+	glLoaded: number?, -- граната в подствольнике
 }
 
 local function randInt(rng: () -> number, lo: number, hi: number): number
@@ -58,6 +63,43 @@ function Loot.carried(rng: () -> number, id: string, magazine: number, ammo: str
 		loaded = if ammo then randInt(rng, 0, magazine) else nil,
 		loadedAmmo = ammo,
 	}
+end
+
+-- Вещь из рюкзака целиком: с патронами в магазине и гранатой в подствольнике.
+function Loot.whole(item: Types.ItemInstance): LootDrop
+	return {
+		id = item.id,
+		count = item.count,
+		condition = item.condition,
+		mods = item.mods,
+		upgrades = item.upgrades,
+		loaded = item.loaded,
+		loadedAmmo = item.loadedAmmo,
+		glLoaded = item.glLoaded,
+	}
+end
+
+-- Вынуть n штук из рюкзака. Патроны из магазина и граната из подствольника возвращаются в рюкзак,
+-- а что не влезло — уходит вместе с оружием.
+function Loot.takeOut(inv: Types.Inventory, item: Types.ItemInstance, n: number): { LootDrop }
+	local drop = Loot.whole(item)
+	drop.count = n
+	drop.loaded, drop.loadedAmmo, drop.glLoaded = nil, nil, nil
+	local drops: { LootDrop } = { drop }
+	local rounds, grenades = item.loaded or 0, item.glLoaded or 0
+	InventoryCore.remove(inv, item.uid, n)
+	local function back(id: string?, count: number)
+		if id == nil or count <= 0 then
+			return
+		end
+		local _, _, _, added = InventoryCore.add(inv, id, count, { force = true, partial = true })
+		if added < count then
+			table.insert(drops, { id = id, count = count - added })
+		end
+	end
+	back(item.loadedAmmo, rounds)
+	back(item.glAmmo, grenades)
+	return drops
 end
 
 -- Патроны, которые ещё лежат в магазине оружия убитого.

@@ -202,9 +202,9 @@ return function(H)
 				{
 					{ 0, 0, 0, "power" },
 					{ 0, 90000, 900, "power" },
-					{ 1, 50000, 900, "wealth" },
-					{ 2, 50000, -900, "wealth" },
-					{ 2, 49999, Karma.Excellent, "clean" },
+					{ 1, 25000, 900, "wealth" },
+					{ 2, 25000, -900, "wealth" },
+					{ 2, 24999, Karma.Excellent, "clean" },
 					{ 1, 0, Karma.Excellent - 1, "immortality" },
 					{ 1, 0, 0, "immortality" },
 					{ 1, 0, Karma.VeryBad + 1, "immortality" },

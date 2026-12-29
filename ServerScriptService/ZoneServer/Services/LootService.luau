@@ -105,6 +105,7 @@ function LootService.transfer(s: Session, drops: { LootDrop }, money: number): (
 			upgrades = d.upgrades,
 			loaded = d.loaded,
 			loadedAmmo = d.loadedAmmo,
+			glLoaded = d.glLoaded,
 			partial = true,
 		})
 		if ok and added > 0 then
@@ -458,22 +459,6 @@ local function boxesLeft(): { [string]: number }
 	return out
 end
 
--- Вынуть вещь из рюкзака. Патроны из магазина возвращаются в рюкзак, а что не влезло — уходит вместе с оружием.
-local function takeOut(s: Session, item: Types.ItemInstance, n: number): { LootDrop }
-	local inv = s.profile.inventory
-	local drops: { LootDrop } =
-		{ { id = item.id, count = n, condition = item.condition, mods = item.mods, upgrades = item.upgrades } }
-	local loaded, loadedAmmo = item.loaded or 0, item.loadedAmmo
-	InventoryCore.remove(inv, item.uid, n)
-	if loaded > 0 and loadedAmmo then
-		local _, _, _, added = InventoryCore.add(inv, loadedAmmo, loaded, { force = true, partial = true })
-		if added < loaded then
-			table.insert(drops, { id = loadedAmmo, count = loaded - added })
-		end
-	end
-	return drops
-end
-
 local function dropItem(player: Player, uid: any, count: any)
 	if not Net.isString(uid) or (count ~= nil and not Net.isCount(count)) then
 		return Net.fail("INVALID_ARGS")
@@ -493,7 +478,7 @@ local function dropItem(player: Player, uid: any, count: any)
 	if Items.isKey(item.id) then
 		return Net.fail("LOCKED", "Это ещё пригодится")
 	end
-	local drops = takeOut(s, item, if count then math.min(count, item.count) else item.count)
+	local drops = LootCore.takeOut(inv, item, if count then math.min(count, item.count) else item.count)
 	InventoryService.changed(s)
 	local root = s.root :: BasePart
 	-- не выбрасывать сквозь стену: предмет остаётся там, откуда его можно поднять
@@ -644,7 +629,7 @@ local function lootPut(player: Player, uid: any, count: any): Types.ActionResult
 		return Net.fail("NO_SPACE", "Сюда больше не влезет")
 	end
 	local name = itemName(item.id)
-	for _, drop in takeOut(s, item, if count then math.min(count, item.count) else item.count) do
+	for _, drop in LootCore.takeOut(inv, item, if count then math.min(count, item.count) else item.count) do
 		LootCore.put(stash.drops, drop)
 	end
 	InventoryService.changed(s)

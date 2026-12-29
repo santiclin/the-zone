@@ -2,6 +2,7 @@
 return function(H)
 	local Mods = H.module("ServerStorage.ZoneServer.Core.WeaponMods")
 	local Inv = H.module("ServerStorage.ZoneServer.Core.Inventory")
+	local Loot = H.module("ServerStorage.ZoneServer.Core.Loot")
 	local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
 	local describe, it, expect = H.describe, H.it, H.expect
 
@@ -144,6 +145,53 @@ return function(H)
 			expect(Mods.effective(Items.get("pistol_vektor").weapon, inv.items[pm[1]].mods).magazine).toBe(14)
 			expect(Mods.fits("shotgun_chaser", "mod_mag_val")).toBe(false)
 			expect(Mods.fits("shotgun_hound", "mod_drum")).toBe(false)
+		end)
+
+		it("dropping a gun loses neither its rounds nor the loaded grenade", function()
+			local function armed(modId: string, gunId: string, ammo: string, grenade: string?)
+				local inv = Inv.new(0)
+				local _, _, gun = Inv.add(inv, gunId, 1)
+				local _, _, mod = Inv.add(inv, modId, 1)
+				expect((Inv.attachMod(inv, gun[1], mod[1]))).toBe(true)
+				Inv.add(inv, ammo, 45, { force = true })
+				expect((Inv.load(inv, gun[1], ammo))).toBe(true)
+				if grenade then
+					Inv.add(inv, grenade, 1, { force = true })
+					expect((Inv.loadUnderbarrel(inv, gun[1]))).toBe(true)
+				end
+				return inv, inv.items[gun[1]]
+			end
+			-- выбросил: патроны и граната остались в рюкзаке
+			local inv, gun = armed("mod_gp25", "rifle_kvr", "ammo_545", "ammo_vog")
+			expect(Inv.countOf(inv, "ammo_vog")).toBe(0)
+			local drops = Loot.takeOut(inv, gun, 1)
+			expect(#drops).toBe(1)
+			expect(drops[1].glLoaded).toBe(nil)
+			expect(Inv.countOf(inv, "ammo_vog")).toBe(1)
+			expect(Inv.countOf(inv, "ammo_545")).toBe(45)
+			-- в рюкзаке нет места: граната ложится рядом с оружием
+			local full, heavy = armed("mod_gp25", "rifle_kvr", "ammo_545", "ammo_vog")
+			while Inv.freeSlotCount(full) > 0 do
+				Inv.add(full, "rifle_kvr", 1, { force = true })
+			end
+			local left = 0
+			for _, d in Loot.takeOut(full, heavy, 1) do
+				left += if d.id == "ammo_vog" then d.count else 0
+			end
+			expect(left + Inv.countOf(full, "ammo_vog")).toBe(1)
+			-- рюкзак погибшего: оружие возвращается заряженным, удлинённый магазин не урезан
+			local _, dead = armed("mod_mag_nato", "rifle_tr301", "ammo_556")
+			local whole = Loot.whole(dead)
+			local found = Inv.new(0)
+			local _, _, back = Inv.add(found, whole.id, 1, whole)
+			expect(found.items[back[1]].loaded).toBe(45)
+			local _, lost = armed("mod_gp25", "rifle_kvr", "ammo_545", "ammo_vog")
+			local _, _, again = Inv.add(found, "rifle_kvr", 1, Loot.whole(lost))
+			expect(found.items[again[1]].glLoaded).toBe(1)
+			expect(found.items[again[1]].glAmmo).toBe("ammo_vog")
+			-- без подствольника граната не появляется
+			local _, _, bare = Inv.add(found, "rifle_kvr", 1, { glLoaded = 1 })
+			expect(found.items[bare[1]].glLoaded).toBe(nil)
 		end)
 	end)
 end

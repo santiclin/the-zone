@@ -72,21 +72,6 @@ local EASY_TIER = 2 -- до этого уровня аномалии годят�
 local DEEP = -20 -- ниже этой высоты начинаются подземелья
 local PROMISE_CHECK, PROMISE_PAUSE = 5, 600 -- секунды: как часто проверяем обещанный артефакт и пауза после подбора
 
--- Детерминированное прореживание фоновых аномалий (~40% отключено, сюжетные QuietAfter не трогаем).
-local FORCE_QUIET: { [string]: boolean } = {
-	Anomaly_works_vortex_01 = true, -- стояла вплотную к щиту архива
-}
-local function shouldThin(inst: Instance): boolean
-	if FORCE_QUIET[inst.Name] then
-		return true
-	end
-	local h = 0
-	for i = 1, #inst.Name do
-		h = (h * 31 + string.byte(inst.Name, i)) % 997
-	end
-	return (h % 10) < 4
-end
-
 local function rand(): number
 	return rng:NextNumber()
 end
@@ -623,7 +608,7 @@ function AnomalyService.init()
 			return
 		end
 		local quietAfter = Markers.str(inst, "QuietAfter")
-		if quietAfter == nil and shouldThin(inst) then
+		if Anomalies.isQuiet(inst.Name) then
 			inst:SetAttribute("IsActive", false)
 			inst:SetAttribute("Quiet", true)
 			return

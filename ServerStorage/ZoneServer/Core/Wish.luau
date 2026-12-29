@@ -8,7 +8,7 @@ local Wish = {}
 
 Wish.Stone = "interact_reactor_core" -- Zone_QuestObject Монолита
 Wish.Voice = "stone_voice" -- собеседник
-Wish.Rich = 50000
+Wish.Rich = 25000
 
 -- alive: сколько командиров (Data/Leaders) ещё живо.
 function Wish.grant(alive: number, money: number, karma: number): string

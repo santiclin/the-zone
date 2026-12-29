@@ -159,6 +159,13 @@ return function(H)
 			end
 		end)
 
+		it("psi fields named by quests are never quiet", function()
+			for _, name in { "Anomaly_well_psi_01", "Anomaly_well_psi_02", "Anomaly_for_psi_01" } do
+				expect(Anomalies.isQuiet(name)).toBe(false)
+			end
+			expect(Anomalies.isQuiet("Anomaly_works_vortex_01")).toBe(true)
+		end)
+
 		it("traders and pools valid", function()
 			for id, t in Traders.allTraders() do
 				if not Traders.pool(t.pool) then

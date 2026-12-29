@@ -528,6 +528,7 @@ return function(H)
 			p.inventory.money = 500
 			p.nests = { rail_dogs_01 = 2, junk = "x" }
 			p.boxes = { box = 90.7 }
+			p.anomalyTurn = 4
 			local frozen = Profile.sanitize(p, Quests.get, 1)
 			p.inventory.money = 3
 			p.saves = {
@@ -540,6 +541,7 @@ return function(H)
 			expect(again.nests.rail_dogs_01).toBe(2)
 			expect(again.nests.junk).toBe(nil)
 			expect(again.boxes.box).toBe(90)
+			expect(again.anomalyTurn).toBe(4)
 			expect(again.saves.auto).toBe(nil)
 			expect(again.saves.other).toBe(nil)
 			expect(again.saves.manual2.pos[3]).toBe(3)

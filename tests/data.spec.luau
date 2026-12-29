@@ -8,6 +8,7 @@ return function(H)
 	local Traders = H.module("ServerStorage.ZoneServer.Data.Traders")
 	local Quests = H.module("ServerStorage.ZoneServer.Data.Quests")
 	local Anomalies = H.module("ServerStorage.ZoneServer.Data.Anomalies")
+	local Field = H.module("ServerStorage.ZoneServer.Core.AnomalyField")
 	local describe, it, expect = H.describe, H.it, H.expect
 
 	local function mustItem(id, where)
@@ -159,11 +160,57 @@ return function(H)
 			end
 		end)
 
-		it("psi fields named by quests are never quiet", function()
-			for _, name in { "Anomaly_well_psi_01", "Anomaly_well_psi_02", "Anomaly_for_psi_01" } do
-				expect(Anomalies.isQuiet(name)).toBe(false)
+		it("every emission moves the anomalies but keeps their number", function()
+			local function awake(turn: number): { [string]: boolean }
+				local asleep, out = Field.asleep(turn), {}
+				for _, group in Anomalies.groups() do
+					local n = 0
+					for _, name in group.names do
+						if not asleep["Anomaly_" .. name] then
+							out[name] = true
+							n += 1
+						end
+					end
+					expect(n).toBe(group.awake)
+				end
+				return out
 			end
-			expect(Anomalies.isQuiet("Anomaly_works_vortex_01")).toBe(true)
+			local met: { [string]: boolean } = {}
+			for turn = 0, Field.Period - 1 do
+				local now, later = awake(turn), awake(Field.next(turn))
+				for name in now do
+					met[name] = true
+				end
+				for id, group in Anomalies.groups() do
+					local moved = false
+					for _, name in group.names do
+						moved = moved or now[name] ~= later[name]
+					end
+					if not moved then
+						error(("group %s stands still at turn %d"):format(id, turn))
+					end
+				end
+				-- поля из заданий горят всегда, дуги тоннеля не горят вместе
+				local asleep = Field.asleep(turn)
+				for _, name in { "Anomaly_well_psi_01", "Anomaly_well_psi_02", "Anomaly_for_psi_01" } do
+					expect(asleep[name]).toBe(nil)
+				end
+				expect(asleep.Anomaly_works_vortex_01).toBe(true)
+				expect(now.tunnel_arc_1 and now.tunnel_arc_2).toBe(nil)
+			end
+			for id, group in Anomalies.groups() do
+				for i, name in group.names do
+					if not met[name] then
+						error(id .. " never wakes " .. name)
+					end
+					expect(Field.asleep(0)["Anomaly_" .. name] == nil).toBe(i <= group.awake)
+				end
+			end
+			expect(Field.sanitize(nil)).toBe(0)
+			expect(Field.sanitize(7.9)).toBe(7)
+			expect(Field.sanitize(-3)).toBe(0)
+			expect(Field.sanitize(0 / 0)).toBe(0)
+			expect(Field.sanitize(math.huge)).toBe(Field.Period - 1)
 		end)
 
 		it("traders and pools valid", function()

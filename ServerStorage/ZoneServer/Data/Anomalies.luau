@@ -116,58 +116,65 @@ local aliases: { [string]: string } = {
 	PsiField = "Psi",
 }
 
--- Погашенные аномалии: фоновых на карте мало, но в каждом районе хотя бы одна действует (решение владельца — «поменьше»).
--- Поля, о которых говорят задания (well_psi_01/02 в колодце «Янтаря», for_psi_01 у лесного маяка), сюда не вносить.
-local quiet: { [string]: boolean } = {}
-for _, name in
-	{
-		"vil_acid_02",
-		"vil_burner_01",
-		"vil_electro_02",
-		"vil_spring_01",
-		"rail_electro_01",
-		"rail_vortex_01",
-		"tunnel_arc_2",
-		"scrap_burner_01",
-		"scrap_burner_02",
-		"scrap_electro_01",
-		"scrap_hill_burner",
-		"swamp_acid_02",
-		"swamp_acid_03",
-		"inst_arc_01",
-		"works_vortex_01", -- стояла вплотную к щиту архива
-		"col_acid_01",
-		"wild_arc_01",
-		"yantar_vortex_01",
-		"fac_electro_01",
-		"fac_electro_02",
-		"lab_psi_01",
-		"x18_electro_01",
-		"for_spring_01",
-		"for_vortex_01",
-		"radar_electro_01",
-		"radar_electro_02",
-		"prip_electro_01",
-		"prip_psi_01",
-		"zaton_burner_01",
-		"zaton_electro_01",
-		"cen_burner_01",
-		"cen_electro_01",
-		"cen_vortex_01",
-		"cen_vortex_02",
-	}
-do
-	quiet["Anomaly_" .. name] = true
-end
+-- Фоновых аномалий на карте мало (решение владельца). В каждом районе действуют awake штук из списка, и каждый
+-- выброс их меняет (Core/AnomalyField). Первые awake имён — раскладка новой игры. Имена без приставки "Anomaly_".
+-- Кого нет ни здесь, ни в never, те действуют всегда. Поля, о которых говорят задания (well_psi_01/02 в колодце
+-- «Янтаря», for_psi_01 у лесного маяка), сюда не вносить.
+export type Group = { awake: number, names: { string } }
+local groups: { [string]: Group } = {
+	camp = {
+		awake = 3,
+		names = { "vil_vortex_01", "vil_electro_01", "vil_spring_01", "vil_burner_01", "vil_electro_02" },
+	},
+	railway = {
+		awake = 2,
+		-- две дуги тоннеля не должны гореть вместе: пройти будет негде
+		names = { "rail_electro_02", "tunnel_arc_1", "rail_electro_01", "rail_vortex_01", "tunnel_arc_2" },
+	},
+	graveyard = {
+		awake = 2,
+		names = {
+			"scrap_vortex_01",
+			"scrap_hill_electro",
+			"scrap_burner_01",
+			"scrap_hill_burner",
+			"scrap_electro_01",
+			"scrap_burner_02",
+		},
+	},
+	swamps = { awake = 2, names = { "swamp_acid_01", "swamp_vortex_01", "swamp_acid_02", "swamp_acid_03" } },
+	institute = { awake = 1, names = { "inst_acid_01", "inst_arc_01" } },
+	corridor = { awake = 1, names = { "wild_thermal_01", "wild_arc_01" } },
+	yantar = { awake = 1, names = { "yantar_acid_01", "yantar_vortex_01" } },
+	factory = { awake = 1, names = { "fac_burner_01", "fac_electro_01", "fac_electro_02" } },
+	forest = { awake = 1, names = { "for_vortex_01", "for_spring_01" } },
+	radar = { awake = 1, names = { "radar_burner_01", "radar_electro_01", "radar_electro_02" } },
+	pripyat = { awake = 2, names = { "prip_burner_01", "prip_electro_02", "prip_psi_01", "prip_electro_01" } },
+	zaton = { awake = 1, names = { "zaton_vortex_01", "zaton_electro_01", "zaton_burner_01" } },
+	npp_west = { awake = 1, names = { "cen_electro_02", "cen_vortex_02" } },
+}
+
+-- Не действуют никогда.
+local never = {
+	"works_vortex_01", -- стояла вплотную к щиту архива
+	"vil_acid_01", -- обе лужи заходят в безопасную зону лагеря
+	"vil_acid_02",
+	"col_acid_01", -- подземелья проверены без них
+	"lab_psi_01",
+	"x18_electro_01",
+	"cen_burner_01", -- двор ЧАЭС: дорога к воротам и так трудная
+	"cen_electro_01",
+	"cen_vortex_01",
+}
 
 local Anomalies = {}
 
-function Anomalies.isQuiet(name: string): boolean
-	return quiet[name] == true
+function Anomalies.groups(): { [string]: Group }
+	return groups
 end
 
-function Anomalies.quietNames(): { [string]: boolean }
-	return quiet
+function Anomalies.never(): { string }
+	return never
 end
 
 function Anomalies.resolve(value: string?): AnomalyDef?

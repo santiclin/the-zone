@@ -165,13 +165,14 @@ local function runEmission()
 			PlayerService.notify(
 				player,
 				"Success",
-				"Вы пережили выброс. Аномалии породили новые артефакты",
+				"Вы пережили выброс. Аномалии сместились и породили новые артефакты",
 				6
 			)
 		end
 	end
 	survivors = {}
 	spared = {}
+	AnomalyService.shift()
 	AnomalyService.respawnArtifacts(E.ArtifactRespawnMultiplier)
 	task.wait(E.AftermathDuration)
 end

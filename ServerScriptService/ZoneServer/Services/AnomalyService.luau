@@ -12,6 +12,7 @@ local Items = require(Shared.Items)
 local Config = require(Shared.Config)
 
 local Anomalies = require(ServerStorage.ZoneServer.Data.Anomalies)
+local AnomalyField = require(ServerStorage.ZoneServer.Core.AnomalyField)
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local QuestLogic = require(ServerStorage.ZoneServer.Core.QuestLogic)
 local Quests = require(ServerStorage.ZoneServer.Data.Quests)
@@ -57,7 +58,10 @@ type ArtifactPoint = {
 	nextRoll: number,
 }
 
-local anomalies: { [Instance]: Anomaly } = {}
+local anomalies: { [Instance]: Anomaly } = {} -- действующие
+local sleeping: { [Instance]: Anomaly } = {} -- погасшие до одного из следующих выбросов
+local turn = 0 -- сколько раз выбросы сдвигали аномалии
+local asleep = AnomalyField.asleep(0) -- имена тех, кому сейчас положено спать
 local points: { [Instance]: ArtifactPoint } = {}
 local takeCallbacks: { [Instance]: () -> () } = {}
 local folder: Folder
@@ -70,6 +74,7 @@ local ARTIFACT_CHANCE_MULT = 0.45 -- меньше артефактов в ано
 local MAX_ACTIVE_ARTIFACTS = 14 -- общий потолок одновременно лежащих на карте артефактов
 local EASY_TIER = 2 -- до этого уровня аномалии годятся новичку
 local DEEP = -20 -- ниже этой высоты начинаются подземелья
+local CLEARANCE = 10 -- аномалия не загорается, пока игрок стоит ближе этого к её краю
 local PROMISE_CHECK, PROMISE_PAUSE = 5, 600 -- секунды: как часто проверяем обещанный артефакт и пауза после подбора
 
 local function rand(): number
@@ -429,7 +434,11 @@ local function keepPromise(s: Session, now: number)
 			wants = wants or (obj.kind == "Collect" and obj.source == "anomaly")
 		end
 	end
-	if not wants or s.root == nil or InventoryCore.countOfCategory(s.profile.inventory, "Artifact") > 0 then
+	if not wants then
+		promised[s.player] = nil
+		return
+	end
+	if s.root == nil or InventoryCore.countOfCategory(s.profile.inventory, "Artifact") > 0 then
 		return
 	end
 	local kept = promised[s.player]
@@ -456,6 +465,71 @@ local function keepPromise(s: Session, now: number)
 	if a.artifact then
 		a.artifact:SetAttribute("Promised", true)
 	end
+end
+
+-- ============================================================ смена после выброса
+
+local function isPromised(a: Anomaly): boolean
+	for _, kept in promised do
+		if kept.a == a then
+			return true
+		end
+	end
+	return false
+end
+
+local function playerInside(a: Anomaly): boolean
+	local center = Markers.position(a.inst)
+	for _, s in PlayerService.all() do
+		if center and s.root and (s.root.Position - center).Magnitude < a.radius + CLEARANCE then
+			return true
+		end
+	end
+	return false
+end
+
+-- Привести карту к раскладке asleep. Кому пока нельзя (игрок внутри, там ждёт артефакт по заданию), сменится позже.
+local function settle()
+	for inst, a in table.clone(anomalies) do
+		if asleep[inst.Name] and not isPromised(a) then
+			anomalies[inst] = nil
+			sleeping[inst] = a
+			a.armedAt = math.huge
+			inst:SetAttribute("IsActive", false)
+			inst:SetAttribute("Quiet", true)
+		end
+	end
+	for inst, a in table.clone(sleeping) do
+		if not asleep[inst.Name] and not playerInside(a) then
+			sleeping[inst] = nil
+			anomalies[inst] = a
+			a.armedAt = 0
+			inst:SetAttribute("Quiet", false)
+			inst:SetAttribute("IsActive", true)
+		end
+	end
+end
+
+-- Выброс прошёл: в каждом районе одни аномалии гаснут, другие загораются. Уже лежащие артефакты остаются.
+function AnomalyService.shift()
+	turn = AnomalyField.next(turn)
+	asleep = AnomalyField.asleep(turn)
+	settle()
+	for _, s in PlayerService.all() do
+		PlayerService.markDirty(s, "Quests") -- метки «где искать артефакт»
+	end
+end
+
+-- Раскладку помнит профиль. Вошедший к другим игрокам видит их Зону.
+local function restoreTurn(s: Session)
+	for _, other in PlayerService.all() do
+		if other ~= s and other.loaded then
+			return
+		end
+	end
+	turn = AnomalyField.sanitize(s.profile.anomalyTurn)
+	asleep = AnomalyField.asleep(turn)
+	settle()
 end
 
 -- Аномалии, которые держит установка: игрок её отключил, и они погасли.
@@ -570,6 +644,7 @@ local function tick(dt: number)
 	if now >= nextQuiet then
 		nextQuiet = now + 1
 		updateQuiet()
+		settle()
 	end
 	if now >= nextPromise then
 		nextPromise = now + PROMISE_CHECK
@@ -608,11 +683,6 @@ function AnomalyService.init()
 			return
 		end
 		local quietAfter = Markers.str(inst, "QuietAfter")
-		if Anomalies.isQuiet(inst.Name) then
-			inst:SetAttribute("IsActive", false)
-			inst:SetAttribute("Quiet", true)
-			return
-		end
 		local a: Anomaly = {
 			inst = inst,
 			def = def,
@@ -627,10 +697,23 @@ function AnomalyService.init()
 			quietAfter = quietAfter,
 			quiet = nil,
 		}
-		anomalies[inst] = a
-		inst:SetAttribute("IsActive", true)
+		if asleep[inst.Name] then
+			a.armedAt = math.huge
+			sleeping[inst] = a
+			inst:SetAttribute("Quiet", true)
+		else
+			anomalies[inst] = a
+		end
+		inst:SetAttribute("IsActive", not asleep[inst.Name])
 	end, function(inst)
 		anomalies[inst] = nil
+		sleeping[inst] = nil
+	end)
+
+	PlayerService.Loaded:Connect(restoreTurn)
+	PlayerService.Reset:Connect(restoreTurn)
+	PlayerService.onBeforeSave(function(s)
+		s.profile.anomalyTurn = turn
 	end)
 
 	Markers.each(Tags.ArtifactSpawn, function(inst)

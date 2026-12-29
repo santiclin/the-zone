@@ -17,6 +17,7 @@ local ALife = require(script.Parent.ALife)
 local War = require(script.Parent.War)
 local Rating = require(script.Parent.Rating)
 local People = require(script.Parent.People)
+local AnomalyField = require(script.Parent.AnomalyField)
 local Endings = require(game:GetService("ServerStorage").ZoneServer.Data.Endings)
 local Leaders = require(game:GetService("ServerStorage").ZoneServer.Data.Leaders)
 
@@ -247,6 +248,7 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		points = War.sanitize(raw.points),
 		nests = numbers(raw.nests, 12, 400),
 		boxes = numbers(raw.boxes, 86400, 400),
+		anomalyTurn = AnomalyField.sanitize(raw.anomalyTurn),
 		saves = slots(raw.saves),
 		prefs = Prefs.sanitize(raw.prefs),
 		difficulty = Difficulty.get(raw.difficulty).id,

@@ -201,6 +201,7 @@ export type QuestObjectiveDef = {
 	hint: string?, -- где искать и что делать, простыми словами
 	gives: string?, -- Interact: предмет, который остаётся у игрока (ключ)
 	finds: string?, -- Interact: вещь, которую игрок нашёл на этом шаге. Выдаётся один раз
+	camp: boolean?, -- Interact: место рядом с костром запоминается, после гибели игрок очнётся здесь
 	source: string?, -- Collect: с кого это добывают (archetypeId), чтобы показать место на карте
 	inOrder: boolean?, -- засчитывается только после всех предыдущих целей
 	note: string?, -- Interact: что игрок при этом увидел или услышал
@@ -280,6 +281,7 @@ export type ProfileData = {
 	boxes: { [string]: number }?, -- ContainerId -> через сколько секунд ящик снова наполнится
 	saves: { [string]: SaveSlot }?, -- "manual1".."manual5", "quick" (F5) и "auto": слепки, к которым игрок может вернуться
 	prefs: any, -- личные настройки (Shared/Prefs); от хода игры не зависят
+	difficulty: string, -- Shared/Difficulty; выбирается в новой игре, меняется в настройках
 }
 
 export type SaveSlot = {

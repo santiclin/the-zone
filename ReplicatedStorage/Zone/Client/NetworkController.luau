@@ -36,6 +36,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.equipped=nil
 		s.ammo=""
 		s.loaded,s.magazine,s.reserve,s.gunCondition=nil,nil,0,nil
+		s.glLoaded,s.glReserve,s.glName,s.glAmmo=0,0,"",nil
 		s.artifactSlots=v.artifactSlots
 		s.bolt,s.bolts,s.grenade,s.grenades=nil,0,nil,0
 		for _,entry in v.items do
@@ -60,6 +61,21 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 				s.weapon=entry.id
 				s.fitted=entry.mods or {}
 				s.recoil=Upgrades.recoil(entry.upgrades)
+				for _,id in s.fitted do
+					local mod=Items.get(id)
+					if mod and mod.mod then
+						if mod.mod.recoil then s.recoil*=mod.mod.recoil end
+						if mod.mod.underbarrel then
+							s.glName=mod.name
+							s.glAmmo=mod.mod.underbarrel.ammo
+							s.glLoaded=entry.glLoaded or 0
+							for _,other in v.items do
+								if other.id==mod.mod.underbarrel.ammo then s.glReserve+=other.count end
+							end
+						end
+					end
+				end
+				if s.glAmmo==nil then s.glMode=false end
 				s.rpm=def.weapon.rpm
 				s.melee=def.weapon.kind=="Melee"
 				s.automatic=def.weapon.automatic
@@ -151,6 +167,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		ending(v.ending or player:GetAttribute("ZoneEnding"))
 		s.signal=v.signal
 		s.quests={}
+		s.leads=v.leads or {}
 		s.sideQuests={}
 		s.finished=#v.completed
 		for _,q in v.active do

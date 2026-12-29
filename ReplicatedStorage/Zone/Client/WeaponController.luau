@@ -21,6 +21,10 @@ type Rig = {
 	sight: number,
 	quiet: boolean,
 	scope: BasePart?,
+	scopeParts: { BasePart },
+	scoped: boolean,
+	scopeZoom: number?,
+	reticle: string?,
 	eye: number?,
 	magGrip: Models.Grip?,
 	lens: Lens?,
@@ -123,8 +127,10 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 		muzzleGroup = if spec.hinge then "barrel" else "body",
 		sight = spec.sight,
 		quiet = spec.quiet == true,
+		scopeParts = {},
+		scoped = false,
 	}
-	local function add(look: string, size: Vector3, offset: CFrame, group: string, cylinder: boolean?)
+	local function add(look: string, size: Vector3, offset: CFrame, group: string, cylinder: boolean?): BasePart
 		local style = LOOKS[look]
 		local part = Instance.new("Part")
 		part.Name = group
@@ -143,10 +149,11 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 		part.Parent = parent
 		table.insert(rig.parts, part)
 		table.insert(rig.built, { part = part :: BasePart, group = group, offset = offset })
+		return part
 	end
-	local function place(piece: Models.Piece, origin: Vector3)
+	local function place(piece: Models.Piece, origin: Vector3): BasePart
 		local offset = CFrame.new(origin + piece.p) * CFrame.Angles(math.rad(piece.tilt or 0), 0, 0)
-		add(piece.m, piece.s, if piece.tube then offset * ALONG else offset, piece.g, piece.tube)
+		return add(piece.m, piece.s, if piece.tube then offset * ALONG else offset, piece.g, piece.tube)
 	end
 	local function mesh(source: BasePart, offset: CFrame, group: string): BasePart
 		local part = source:Clone()
@@ -192,6 +199,7 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 		local origin = if fitting.slot == "Muzzle"
 			then spec.muzzle
 			elseif fitting.slot == "Sight" then spec.rail
+			elseif fitting.slot == "Underbarrel" then spec.underbarrel
 			else spec.mag
 		if not origin then
 			continue
@@ -199,11 +207,22 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 		local own = fitting.on and fitting.on[id]
 		local shape = shapes[if own then own.mesh else fitting.mesh]
 		if shape then
-			mesh(shape, CFrame.new(origin) * shape.CFrame, fitting.group)
+			local p = mesh(shape, CFrame.new(origin) * shape.CFrame, fitting.group)
+			if fitting.scoped then
+				table.insert(rig.scopeParts, p)
+			end
 		else
 			for _, piece in fitting.parts do
-				place(piece, origin)
+				local p = place(piece, origin)
+				if fitting.scoped then
+					table.insert(rig.scopeParts, p)
+				end
 			end
+		end
+		if fitting.scoped then
+			rig.scoped = true
+			rig.scopeZoom = fitting.zoom
+			rig.reticle = fitting.reticle
 		end
 		local glass = fitting.lens and shapes[fitting.lens]
 		if glass then
@@ -471,7 +490,7 @@ local function new(cue: ((string, string?) -> ())?)
 
 		-- ствол отстаёт от взгляда и догоняет его
 		local look = camera.CFrame
-		if rig and rig.scope and view.aim > Scope.FROM then
+		if rig and (rig.scope or rig.scoped) and view.aim > Scope.FROM then
 			look -= look.UpVector * 6 -- глаз у окуляра: оружие видно только через прицел, то есть не видно
 		end
 		if lastLook then
@@ -673,9 +692,13 @@ local function new(cue: ((string, string?) -> ())?)
 		light.Enabled = flare > 0
 		flash.CFrame = groups[current.muzzleGroup] * CFrame.new(current.muzzle)
 		-- прицеливание через оптику: сама трубка не должна закрывать цель
+		local fade = math.clamp((aim - 0.55) * 4, 0, 1)
 		local scope = current.scope
 		if scope then
-			scope.LocalTransparencyModifier = math.clamp((aim - 0.55) * 4, 0, 1)
+			scope.LocalTransparencyModifier = fade
+		end
+		for _, part in current.scopeParts do
+			part.LocalTransparencyModifier = fade
 		end
 	end
 
@@ -701,8 +724,8 @@ local function new(cue: ((string, string?) -> ())?)
 			busyUntil = os.clock() + 0.6
 			return 0.85 * Clips.TOSS_RELEASE
 		end,
-		-- Возвращает имя приглушённого звука, если стоит глушитель.
-		fire = function(bright: boolean): string?
+		-- Возвращает имя приглушённого звука, если стоит глушитель. heavy: усиленный удар ножом (ПКМ).
+		fire = function(bright: boolean, heavy: boolean?): string?
 			local current = rig
 			sinceShot, pumped = 0, 0
 			turns += 1
@@ -711,8 +734,12 @@ local function new(cue: ((string, string?) -> ())?)
 			end
 			local spec = current.spec
 			if spec.melee then
-				slash = slash % #Clips.slashes + 1
-				start(Clips.slashes[slash], 0.52)
+				if heavy then
+					start(Clips.heavySlash, 0.85)
+				else
+					slash = slash % #Clips.slashes + 1
+					start(Clips.slashes[slash], 0.52)
+				end
 				return nil
 			end
 			if clip == Clips.inspect then
@@ -734,11 +761,15 @@ local function new(cue: ((string, string?) -> ())?)
 		end,
 		-- Насколько прицел сужает взгляд, градусы.
 		zoom = function(): number
-			return if rig and rig.scope then rig.spec.zoom or 24 else 24
+			return if rig and (rig.scope or rig.scoped) then rig.scopeZoom or rig.spec.zoom or 24 else 24
 		end,
-		-- Стоит ли на стволе родная оптика: тогда при прицеливании открывается вид через неё.
+		-- Стоит ли на стволе оптика (родная или прицел-модификация): открывается вид через неё.
 		scoped = function(): boolean
-			return rig ~= nil and rig.scope ~= nil
+			return rig ~= nil and (rig.scope ~= nil or rig.scoped)
+		end,
+		-- Сетка оптического прицела: "pso1", "susat" или nil (обычная).
+		reticle = function(): string?
+			return if rig then rig.reticle else nil
 		end,
 		-- Дульный срез, если выстрел этого ствола оставляет светящийся след.
 		streak = function(): Vector3?

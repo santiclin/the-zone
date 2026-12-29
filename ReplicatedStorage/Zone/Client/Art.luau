@@ -21,6 +21,17 @@ end
 -- Порядок совпадает с печатью scripts/ui/atlas.py и scripts/ui/glyphs.py.
 local icons=index("ammo_12g ammo_45 ammo_545 ammo_556 ammo_762 ammo_939 ammo_9x18 ammo_gauss ammo_og7 ammo_vog armor_assault armor_drifter armor_exo armor_garrison armor_hazmat armor_jacket armor_raincoat art_battery art_bubble art_cinder art_droplet art_goldfish art_lodestar art_moonglass art_nightstar art_shellstone art_soul art_stormheart art_twist art_veinroot backpack dmr_lance drink_energy drink_spirit drink_water food_bread food_canned grenade_burr helmet_combat helmet_gasmask key_decoder key_lab_access key_lab_safe key_mil_armory key_prip_stadium key_prip_store key_zaton_chest knife_field launcher_rg6 launcher_rpg7 loot_hide loot_scrap loot_tusk med_antirad med_bandage med_kit med_kit_army mg_pkm mod_choke mod_damper mod_drum mod_sight pistol_hawk pistol_vektor quest_datapad quest_radio_part rifle_aks74u rifle_gauss rifle_kvr rifle_tr301 rifle_val rifle_vintar shotgun_chaser shotgun_hound smg_kestrel tool_bolt tool_detector")
 icons.helmet_psi=icons.helmet_combat -- своего рисунка пока нет
+icons.ammo_m209=icons.ammo_vog
+icons.mod_pso1=icons.mod_sight
+icons.mod_susat=icons.mod_sight
+icons.mod_gp25=icons.launcher_rg6
+icons.mod_m203=icons.launcher_rg6
+icons.mod_comp_soviet=icons.mod_choke
+icons.mod_comp_nato=icons.mod_choke
+icons.mod_mag_pistol=icons.mod_drum
+icons.mod_mag_val=icons.mod_drum
+icons.mod_mag_nato=icons.mod_drum
+icons.mod_mag_762=icons.mod_drum
 local glyphs=index("health blood radiation food water weight stamina crouch stand run arrow quest skull money stash shelter emission lock shield claw fire chemical electric bullet chat map journal info people grenade bolt wrench")
 local guns=index("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser pistol_hawk rifle_aks74u rifle_tr301 rifle_vintar mg_pkm rifle_gauss launcher_rg6 launcher_rpg7")
 local dolls=index("armor_jacket armor_drifter armor_garrison armor_hazmat armor_raincoat armor_assault armor_exo")

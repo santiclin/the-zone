@@ -311,14 +311,22 @@ local function new(root:Frame,s:Data.State)
 	-- Метки на мини-карте: событие, потерянный рюкзак, собеседники рядом ----------
 	local Collection=game:GetService("CollectionService")
 	local pool:{ImageLabel}={}
-	-- Ближайшее место, где выполняется отслеживаемое задание.
+	-- Ближайшее место, где выполняется отслеживаемое задание (или наводка на следующий сюжетный квест).
 	local function target():(Vector3?,number,string)
 		local quest,from=Card.focus(s),Card.here()
-		if not quest or not from then return nil,0,"" end
-		local spot=Card.places(quest,from)[1]
-		if not spot then return nil,0,"" end
-		local far,side=Card.way(from,spot.at)
-		return spot.at,far,side
+		if not from then return nil,0,"" end
+		if quest then
+			local spot=Card.places(quest,from)[1]
+			if not spot then return nil,0,"" end
+			local far,side=Card.way(from,spot.at)
+			return spot.at,far,side
+		end
+		local lead=s.leads[1]
+		if lead and lead.at then
+			local far,side=Card.way(from,lead.at)
+			return lead.at,far,side
+		end
+		return nil,0,""
 	end
 	-- Значки всех взятых заданий. На каждый можно нажать: откроется карточка.
 	type Spot={button:ImageButton,glyph:ImageLabel,edge:UIStroke,corner:UICorner,quest:string,at:Vector2}
@@ -420,6 +428,11 @@ local function new(root:Frame,s:Data.State)
 			if (s.eventPhase=="Warning" or s.eventPhase=="Active") and shelter:IsA("PVInstance") and shelter:IsDescendantOf(workspace) then put(shelter:GetPivot().Position,"shelter",W.sage,false) end
 		end
 		if s.stash then put(s.stash,"stash",W.paper,true) end
+		if Card.focus(s)==nil then
+			for _,l in s.leads do
+				if l.at then put(l.at,"quest",Card.MAIN,true) end
+			end
+		end
 		for _,e in s.events do
 			if e.x and e.z and e.endsAt>workspace:GetServerTimeNow() then put(Vector3.new(e.x,0,e.z),e.glyph,if e.danger then W.red else W.brass,true) end
 		end
@@ -569,9 +582,15 @@ local function new(root:Frame,s:Data.State)
 			empty.Visible=held==""
 		end
 		wear(s.gunCondition or 0)
-		rounds.Text=if held=="" or not s.magazine then "—" else (s.loaded or 0).."/"..s.magazine
-		rounds.TextColor3=if s.magazine and (s.loaded or 0)<=s.magazine*.25 then W.red else W.paper
-		reserve.Text=if held=="" then "" elseif s.magazine then "запас  "..s.reserve else "ближний бой"
+		if held~="" and s.glMode and s.glAmmo then
+			rounds.Text=tostring(s.glLoaded).."/1"
+			rounds.TextColor3=if s.glLoaded==0 then W.red else W.brass
+			reserve.Text="подств.  "..s.glReserve
+		else
+			rounds.Text=if held=="" or not s.magazine then "—" else (s.loaded or 0).."/"..s.magazine
+			rounds.TextColor3=if s.magazine and (s.loaded or 0)<=s.magazine*.25 then W.red else W.paper
+			reserve.Text=if held=="" then "" elseif s.magazine then (if s.glAmmo then "запас "..s.reserve.."  [ГП:"..s.glLoaded.."]" else "запас  "..s.reserve) else "ближний бой"
+		end
 		boltIcon.Visible,boltCount.Text=s.bolts>0,if s.bolts>0 then tostring(s.bolts) else ""
 		nadeIcon.Visible,nadeCount.Text=s.grenades>0,if s.grenades>0 then tostring(s.grenades) else ""
 		Art.glyph(stance,pose)
@@ -596,8 +615,16 @@ local function new(root:Frame,s:Data.State)
 				if not q.done then step.Text=q.text..(if q.required>1 then "  "..q.current.."/"..q.required else ""); tip.Text=q.hint or ""; break end
 			end
 			if quest.ready or step.Text=="" then step.Text="Вернуться: "..quest.giver end
+		elseif #s.leads>0 then
+			local lead=s.leads[1]
+			goal.Text=lead.title
+			goal.TextColor3=Card.MAIN
+			Art.glyph(mark,"chat")
+			mark.ImageColor3=Card.MAIN
+			step.Text="Поговорить: "..lead.giverName
+			tip.Text=lead.hint
 		end
-		mark.Visible=quest~=nil
+		mark.Visible=quest~=nil or #s.leads>0
 		local left=s.useEnds-os.clock()
 		progress.Visible=left>0 and s.useTime>0 and not grip.Visible
 		if progress.Visible then fill(1-left/s.useTime) end

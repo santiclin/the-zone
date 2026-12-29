@@ -77,8 +77,15 @@ local function facts(def:T.ItemDef,levels:Upgrades.Levels?):{Fact}
 		if k.noise then change("Шум",(k.noise-1)*100,"%",true) end
 		if k.range then change("Дальность",(k.range-1)*100,"%") end
 		if k.spread then change("Разброс",(k.spread-1)*100,"%",true) end
+		if k.recoil then change("Отдача",(k.recoil-1)*100,"%",true) end
+		if k.scoped then add("Оптика","есть",true) end
 		if k.magazine then change("Магазин",k.magazine,"") end
 		if k.reload then change("Перезарядка",(k.reload-1)*100,"%",true) end
+		if k.underbarrel then
+			local ammo=Items.get(k.underbarrel.ammo)
+			add("Выстрел",if ammo then ammo.name else k.underbarrel.ammo,true)
+			add("Урон взрыва",tostring(k.underbarrel.damage),true)
+		end
 	end
 	local g=def.throwable
 	if g and g.damage then

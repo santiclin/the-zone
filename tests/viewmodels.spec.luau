@@ -120,7 +120,9 @@ return function(H)
 				end
 				expect(Arsenal.hands[id].ready).toBeTruthy()
 			end
-			for _, clip in { Clips.draw, Clips.holster, Clips.toss, Clips.slashes[1], Clips.slashes[2] } do
+			for _, clip in
+				{ Clips.draw, Clips.holster, Clips.toss, Clips.slashes[1], Clips.slashes[2], Clips.heavySlash }
+			do
 				for _, cue in clip.sounds do
 					expect(cue.at == "ready" or common[cue.at] ~= nil).toBe(true)
 				end
@@ -192,7 +194,7 @@ return function(H)
 		end)
 
 		it("every weapon mod is visible on every gun it fits", function()
-			local anchor = { Muzzle = "muzzle", Sight = "rail", Magazine = "mag" }
+			local anchor = { Muzzle = "muzzle", Sight = "rail", Magazine = "mag", Underbarrel = "underbarrel" }
 			for id, def in Items.all() do
 				if def.mod then
 					local fitting = Models.fittings[id]
@@ -248,7 +250,15 @@ return function(H)
 		end)
 
 		it("clip keys go forward in time and end at rest", function()
-			local all = { Clips.draw, Clips.holster, Clips.inspect, Clips.toss, Clips.slashes[1], Clips.slashes[2] }
+			local all = {
+				Clips.draw,
+				Clips.holster,
+				Clips.inspect,
+				Clips.toss,
+				Clips.slashes[1],
+				Clips.slashes[2],
+				Clips.heavySlash,
+			}
 			for _, set in Clips.reload do
 				table.insert(all, set[1])
 				table.insert(all, set[2])

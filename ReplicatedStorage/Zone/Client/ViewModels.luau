@@ -14,7 +14,8 @@ export type Spec = {
 	lift: number?, -- на сколько градусов поднять ствол в прицеле, чтобы мушка встала вровень с целиком
 	muzzle: Vector3, -- дульный срез: вспышка и насадки
 	rail: Vector3?, -- место прицела-модификации
-	mag: Vector3?, -- место барабана-модификации
+	mag: Vector3?, -- место барабана/удлинённого магазина
+	underbarrel: Vector3?, -- место подствольного гранатомёта
 	hold: Pose, -- у бедра, относительно камеры
 	turn: Pose?, -- поворот оружия в руке: движения заданы до него, сдвиг p не нужен
 	dash: Pose, -- добавка на бегу
@@ -83,6 +84,7 @@ specs.pistol_vektor = {
 	},
 	sight = 0.204,
 	muzzle = v(0, 0.098, -0.47),
+	mag = v(0, -0.28, 0.25),
 	boltMove = 0.17,
 	hold = { p = v(0.33, -0.29, -1.08), pitch = 5, yaw = 6, roll = -5 }, -- двумя руками: левая ладонь под рукоятью
 	dash = { p = v(0.02, -0.24, 0.12), pitch = -34, yaw = 14, roll = 0 },
@@ -181,6 +183,7 @@ specs.rifle_kvr = {
 	muzzle = v(0, 0.01, -2.33),
 	rail = v(0, 0.182, -0.1),
 	mag = v(0, -0.22, -0.46),
+	underbarrel = v(0, -0.14, -1.12),
 	boltMove = 0.24,
 	hold = { p = v(0.44, -0.33, -1.1), pitch = 5, yaw = 5, roll = 0 },
 	dash = { p = v(-0.12, -0.2, 0.12), pitch = -16, yaw = 40, roll = 14 },
@@ -212,6 +215,7 @@ specs.rifle_val = {
 	sight = 0.26,
 	muzzle = v(0, 0.03, -2.05),
 	rail = v(0, 0.158, -0.05),
+	mag = v(0, -0.22, -0.48),
 	boltMove = 0.2,
 	hold = { p = v(0.6, -0.42, -1.25), pitch = 6, yaw = 6, roll = 0 },
 	dash = { p = v(-0.12, -0.2, 0.12), pitch = -16, yaw = 40, roll = 14 },
@@ -268,6 +272,7 @@ specs.rifle_vintar = {
 	sight = 0.315,
 	zoom = 42,
 	muzzle = v(0, 0.03, -2.05),
+	mag = v(0, -0.22, -0.47),
 	boltMove = 0.2,
 	magTop = v(0, -0.2, -0.58),
 	muffled = "rifle",
@@ -296,6 +301,8 @@ specs.rifle_tr301 = {
 	sight = 0.259,
 	muzzle = v(0, 0.02, -1.94),
 	rail = v(0, 0.178, 0.05),
+	mag = v(0, -0.24, -0.47),
+	underbarrel = v(0, -0.13, -1.06),
 	boltMove = 0.2,
 	magTop = v(0, -0.32, -0.55),
 	muffled = "rifle",
@@ -323,6 +330,8 @@ specs.rifle_aks74u = {
 	sight = 0.255,
 	muzzle = v(0, 0.02, -1.7),
 	rail = v(0, 0.156, 0.05),
+	mag = v(0, -0.22, -0.46),
+	underbarrel = v(0, -0.14, -0.96),
 	boltMove = 0.24,
 	magTop = v(0, -0.18, -0.58),
 	muffled = "rifle",
@@ -453,6 +462,7 @@ specs.pistol_hawk = {
 	},
 	sight = 0.198,
 	muzzle = v(0, 0.095, -0.52),
+	mag = v(0, -0.3, 0.28),
 	boltMove = 0.2,
 	magTop = v(0, -0.1, 0.24),
 	locks = true,
@@ -488,6 +498,7 @@ specs.dmr_lance = {
 	zoom = 38,
 	muzzle = v(0, -0.06, -2.7),
 	rail = v(0, 0.145, -0.28),
+	mag = v(0, -0.16, -0.2),
 	boltMove = 0.26,
 	hold = { p = v(0.6, -0.42, -1.25), pitch = 6, yaw = 6, roll = 0 },
 	dash = { p = v(-0.12, -0.2, 0.12), pitch = -16, yaw = 40, roll = 14 },
@@ -515,6 +526,9 @@ export type Fitting = {
 	lens: string?, -- стекло с маркой прицела
 	length: number?,
 	quiet: boolean?,
+	scoped: boolean?, -- оптический прицел (показывает сетку ScopeController)
+	zoom: number?,
+	reticle: string?,
 	hold: Grip?, -- хват магазина, относительно точки крепления
 }
 local SHORT = { mesh = "DamperShort", length = 0.55 }
@@ -567,6 +581,115 @@ local fittings: { [string]: Fitting } = {
 			box("mag", "dark", v(0.13, 0.26, 0.2), Vector3.zero),
 			tube("mag", "steel", 0.46, 0.2, v(0, -0.26, 0)),
 			tube("mag", "dark", 0.3, 0.22, v(0, -0.26, 0)),
+		},
+	},
+	mod_pso1 = {
+		slot = "Sight",
+		mesh = "PSO1",
+		group = "body",
+		scoped = true,
+		zoom = 38,
+		reticle = "pso1",
+		aim = 0.16,
+		eye = 0.9,
+		parts = {
+			box("body", "steel", v(0.08, 0.09, 0.28), v(0, 0.04, 0.02)),
+			tube("body", "steel", 0.11, 0.68, v(0, 0.16, -0.06)),
+			tube("body", "dark", 0.145, 0.18, v(0, 0.16, -0.36)),
+			tube("body", "dark", 0.13, 0.22, v(0, 0.16, 0.26)),
+			box("body", "steel", v(0.06, 0.08, 0.06), v(0, 0.23, -0.06)),
+		},
+	},
+	mod_susat = {
+		slot = "Sight",
+		mesh = "SUSAT",
+		group = "body",
+		scoped = true,
+		zoom = 36,
+		reticle = "susat",
+		aim = 0.16,
+		eye = 0.88,
+		parts = {
+			box("body", "dark", v(0.11, 0.08, 0.26), v(0, 0.04, 0)),
+			tube("body", "dark", 0.14, 0.46, v(0, 0.16, -0.04)),
+			tube("body", "steel", 0.16, 0.12, v(0, 0.16, -0.24)),
+			tube("body", "dark", 0.15, 0.12, v(0, 0.16, 0.18)),
+		},
+	},
+	mod_gp25 = {
+		slot = "Underbarrel",
+		mesh = "GP25",
+		group = "body",
+		parts = {
+			box("body", "steel", v(0.14, 0.1, 0.34), v(0, 0.02, 0.04)),
+			tube("body", "dark", 0.17, 0.56, v(0, -0.08, -0.14)),
+			box("body", "dark", v(0.11, 0.26, 0.13), v(0, -0.2, 0.18), 16),
+		},
+	},
+	mod_m203 = {
+		slot = "Underbarrel",
+		mesh = "M203",
+		group = "body",
+		parts = {
+			box("body", "dark", v(0.15, 0.1, 0.52), v(0, 0.01, -0.06)),
+			tube("body", "dark", 0.165, 0.72, v(0, -0.08, -0.16)),
+			box("body", "steel", v(0.12, 0.14, 0.16), v(0, -0.12, 0.18)),
+		},
+	},
+	mod_comp_soviet = {
+		slot = "Muzzle",
+		mesh = "CompSoviet",
+		group = "body",
+		length = 0.26,
+		parts = {
+			tube("body", "steel", 0.115, 0.24, v(0, 0, -0.12)),
+			box("body", "dark", v(0.13, 0.09, 0.1), v(0, 0, -0.18)),
+		},
+	},
+	mod_comp_nato = {
+		slot = "Muzzle",
+		mesh = "CompNATO",
+		group = "body",
+		length = 0.24,
+		parts = {
+			tube("body", "dark", 0.105, 0.22, v(0, 0, -0.11)),
+			box("body", "steel", v(0.12, 0.08, 0.09), v(0, 0, -0.16)),
+		},
+	},
+	mod_mag_pistol = {
+		slot = "Magazine",
+		mesh = "MagPistolExt",
+		group = "mag",
+		parts = {
+			box("mag", "steel", v(0.095, 0.62, 0.155), v(0, -0.1, 0.02), 11),
+			box("mag", "dark", v(0.11, 0.07, 0.18), v(0, -0.4, 0.06), 11),
+		},
+	},
+	mod_mag_val = {
+		slot = "Magazine",
+		mesh = "MagValExt",
+		group = "mag",
+		parts = {
+			box("mag", "dark", v(0.125, 0.94, 0.25), v(0, -0.34, -0.02), -7),
+			box("mag", "steel", v(0.135, 0.05, 0.26), v(0, -0.8, -0.07), -7),
+		},
+	},
+	mod_mag_nato = {
+		slot = "Magazine",
+		mesh = "MagNATOExt",
+		group = "mag",
+		parts = {
+			box("mag", "steel", v(0.115, 0.78, 0.25), v(0, -0.34, -0.02), -7),
+			box("mag", "dark", v(0.13, 0.08, 0.26), v(0, -0.72, -0.06), -7),
+		},
+	},
+	mod_mag_762 = {
+		slot = "Magazine",
+		mesh = "Mag762Ext",
+		group = "mag",
+		parts = {
+			box("mag", "steel", v(0.16, 0.56, 0.34), v(0, -0.22, 0), -6),
+			box("mag", "dark", v(0.17, 0.06, 0.35), v(0, -0.5, -0.03), -6),
 		},
 	},
 }

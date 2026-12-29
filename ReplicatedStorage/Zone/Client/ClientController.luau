@@ -262,6 +262,7 @@ local function start(screen:ScreenGui)
 	end
 	local shot=0
 	local lastShot=0
+	local nextMeleeAt=0
 	local kickback=Recoil.new()
 	local aim=0
 	local calmUntil=0 -- нажата перезарядка, сервер ещё не ответил
@@ -313,9 +314,48 @@ local function start(screen:ScreenGui)
 		return if s.reserve>0 then "Магазин пуст: перезарядите" else "Патроны кончились"
 	end
 	local dry=false -- осечка уже прозвучала, пока спуск зажат
-	local function fire()
+	local function fire(heavy:boolean?)
 		local cam=workspace.CurrentCamera
-		if not cam or not s.equipped or gun.busy() or os.clock()<calmUntil or os.clock()-lastShot<60/math.max(s.rpm,1) then return end
+		local now=os.clock()
+		if not cam or not s.equipped or gun.busy() or now<calmUntil then return end
+		if s.melee then
+			if now<nextMeleeAt then return end
+			local baseCd=60/math.max(s.rpm,1)
+			nextMeleeAt=now+(if heavy then baseCd*2 else baseCd)
+			lastShot=now
+			shot+=1
+			gun.fire(s.options.fx,heavy)
+			s.send("MeleeAttack",cam.CFrame.LookVector,heavy==true)
+			return
+		end
+		if s.glMode and s.glAmmo then
+			if now-lastShot<1 then return end
+			if (s.gunCondition or 1)<=0 then
+				if not dry then dry=true; if s.options.sound then feedback.handle("dry",s.weapon) end; say("Оружие сломано: нужен ремонт") end
+				return
+			end
+			if s.glLoaded<=0 then
+				if not dry then dry=true; if s.options.sound then feedback.handle("dry",s.weapon) end; say(if s.glReserve>0 then "Подствольник пуст: перезарядите" else "Нет гранат для подствольника") end
+				return
+			end
+			local char=player.Character
+			local params=RaycastParams.new()
+			params.FilterDescendantsInstances={char,cam}
+			params.RespectCanCollide=true
+			if workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*8,params) then
+				if not dry then dry=true; say("Слишком близко: посечёт самого") end
+				return
+			end
+			lastShot=now
+			s.glLoaded=0
+			shot+=1
+			gun.fire(s.options.fx)
+			kickback.kick("launcher_rg6",aim,crouch,s.recoil)
+			if s.options.sound then feedback.report("launcher_rg6",nil) end
+			s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector,nil,ads,true)
+			return
+		end
+		if now-lastShot<60/math.max(s.rpm,1) then return end
 		local why=blocked()
 		if why then
 			if not dry then
@@ -325,15 +365,11 @@ local function start(screen:ScreenGui)
 			end
 			return
 		end
-		lastShot=os.clock()
-		if not s.melee then rounds.spend(lastShot) end
+		lastShot=now
+		rounds.spend(lastShot)
 		shot+=1
 		local muffled=gun.fire(s.options.fx)
-		if not s.melee then kickback.kick(s.weapon,aim,crouch,s.recoil) end
-		if s.melee then
-			s.send("MeleeAttack",cam.CFrame.LookVector)
-			return
-		end
+		kickback.kick(s.weapon,aim,crouch,s.recoil)
 		if s.options.sound then feedback.report(s.weapon,muffled) end
 		local muzzle=gun.streak()
 		if muzzle and s.options.fx then feedback.streak(muzzle,cam.CFrame,player.Character) end
@@ -398,9 +434,21 @@ local function start(screen:ScreenGui)
 			local on=not (char and char:GetAttribute("ZoneLamp")==true)
 			if s.options.sound then feedback.handle("click") end
 			s.send("SetLamp",on)
-		elseif name=="Fire" then dry=false; fire()
+		elseif name=="Fire" then dry=false; fire(false)
+		elseif name=="Aim" and s.melee and s.equipped then fire(true)
+		elseif name=="Underbarrel" and s.equipped and not s.melee then
+			if s.glAmmo then
+				s.glMode=not s.glMode
+				if s.options.sound then feedback.handle("click") end
+				say(if s.glMode then "Режим: подствольный гранатомёт" else "Режим: основной ствол")
+			else
+				say("Подствольный гранатомёт не установлен")
+			end
 		elseif name=="Reload" and s.equipped and not gun.busy() then
 			if s.preview then reload(1.65)
+			elseif s.glMode and s.glAmmo then
+				if s.glLoaded<1 and s.glReserve>0 then calmUntil=os.clock()+.35 end
+				s.send("Reload",true)
 			else
 				if s.reserve>0 and (s.loaded or 0)<(s.magazine or 0) then calmUntil=os.clock()+.35 end
 				s.send("Reload")
@@ -440,10 +488,11 @@ local function start(screen:ScreenGui)
 		elseif name=="Medkit" then quick({"med_kit","med_kit_army"},"Аптечек нет")
 		elseif name=="Energy" then quick({"drink_energy"},"Энергетиков нет")
 		elseif name=="Melee" then
+			s.glMode=false
 			local again=os.clock()-meleeAt<.5
 			meleeAt=if again then 0 else os.clock()
 			s.send("SwitchWeapon",if again then nil else name)
-		elseif name=="Primary" or name=="Secondary" then s.send("SwitchWeapon",name)
+		elseif name=="Primary" or name=="Secondary" then s.glMode=false; s.send("SwitchWeapon",name)
 		elseif name=="Jump" and Keys.map.Jump~="Space" then rise()
 		end
 	end
@@ -682,7 +731,7 @@ local function start(screen:ScreenGui)
 		local head=if player.Character then player.Character:FindFirstChild("Head") else nil
 		hideBody(active or (cam.CameraType==Enum.CameraType.Custom and head~=nil and head:IsA("BasePart")
 			and (cam.CFrame.Position-head.Position).Magnitude<2))
-		if active and held.Fire and s.automatic then fire() end
+		if active and held.Fire and s.automatic and not (s.glMode and s.glAmmo) then fire(false) end
 		hud.track(cam,dt)
 		hud.spread(kickback.bloom()+travel*5*(if crouch then .4 elseif pace then 1.6 else 1))
 		lamp.set(player.Character~=nil and player.Character:GetAttribute("ZoneLamp")==true and (active or menu and entered))
@@ -692,7 +741,7 @@ local function start(screen:ScreenGui)
 			active=active and s.equipped~=nil and not cinema.waking(),aim=aim,phase=phase,travel=travel,sprint=pace and moving,
 			crouch=crouch,reduced=reduced,ammo=if s.magazine then s.loaded or 0 else 1,
 		},s.weapon,s.fitted)
-		scope.update(if active and gun.scoped() then aim else 0)
+		scope.update(if active and gun.scoped() then aim else 0,gun.reticle())
 		clock+=dt
 		if clock<.1 then return end
 		if h and not s.online then s.stats["Здоровье"]=100*h.Health/math.max(1,h.MaxHealth) end

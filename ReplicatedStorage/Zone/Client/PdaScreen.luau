@@ -90,13 +90,18 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		b.Parent=pins
 		b.Activated:Connect(function() c.click(); look(p) end)
 	end
-	type Pin={text:string,glyph:string,color:Color3,at:Vector2,extra:boolean?,quest:Data.Quest?}
+	type Pin={text:string,glyph:string,color:Color3,at:Vector2,extra:boolean?,quest:Data.Quest?,lead:any?}
 	local list:{Pin}={}
 	if at then table.insert(list,{text="Вы здесь",glyph="arrow",color=rgb(255,206,96),at=at}) end
 	if s.stash then table.insert(list,{text="Потерянный рюкзак",glyph="stash",color=W.paper,at=Art.project(s.stash.X,s.stash.Z)}) end
 	for _,e in s.events do
 		if e.x and e.z and e.endsAt>workspace:GetServerTimeNow() then
 			table.insert(list,{text=e.title,glyph=e.glyph,color=if e.danger then W.red else W.brass,at=Art.project(e.x,e.z)})
+		end
+	end
+	for _,l in s.leads do
+		if l.at then
+			table.insert(list,{text="Сюжет: "..l.giverName,glyph="chat",color=Card.MAIN,at=Art.project(l.at.X,l.at.Z),lead=l})
 		end
 	end
 	-- точки группировок: цвет щита — хозяин
@@ -130,11 +135,14 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		back.Parent=pins
 		back.AnchorPoint=V(.5,.5)
 		back.BackgroundTransparency=.3
-		back.Active=pin.quest~=nil
-		back.Interactable=pin.quest~=nil
+		back.Active=pin.quest~=nil or pin.lead~=nil
+		back.Interactable=pin.quest~=nil or pin.lead~=nil
 		local owner=pin.quest
+		local lead=pin.lead
 		if owner then
 			back.Activated:Connect(function() c.click(); shown=if shown==owner.id then "" else owner.id; if shown~="" then aim=pin.at end; c.draw() end)
+		elseif lead then
+			back.Activated:Connect(function() c.click(); local key="lead:"..lead.id; shown=if shown==key then "" else key; if shown~="" then aim=pin.at end; c.draw() end)
 		end
 		local corner=Instance.new("UICorner")
 		corner.Parent=back
@@ -144,7 +152,7 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		g.AnchorPoint=V(.5,.5)
 		if owner then Card.shape(back,corner,g,edge,owner,side,owner==followed) end
 		if pin.glyph=="arrow" then g.Rotation=turn end
-		back.ZIndex=if pin.extra then 5 elseif owner and owner==followed then 40 elseif owner and owner.story then 30 else 5+math.min(i,20)
+		back.ZIndex=if pin.extra then 5 elseif owner and owner==followed then 40 elseif lead then 35 elseif owner and owner.story then 30 else 5+math.min(i,20)
 	end
 	place()
 	local function scale(k:number) zoom=math.clamp(zoom*k,1,4); place() end
@@ -189,6 +197,23 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 			if d:IsA("GuiObject") and (d.Name=="QuestCard" or d:FindFirstAncestor("QuestCard")) then d.ZIndex+=60 end
 		end
 	end
+	-- Карточка наводки на следующее сюжетное задание.
+	for _,l in s.leads do
+		if shown~="lead:"..l.id then continue end
+		local wide=math.min(290,viewW-16)
+		local card=W.frame(view,"QuestCard",O(8,8),O(wide,196),rgb(20,24,18))
+		card.BackgroundTransparency=.06
+		W.stroke(card,Card.MAIN,1.5)
+		W.label(card,"СЛЕДУЮЩЕЕ ПО СЮЖЕТУ",O(12,10),O(wide-24,16),12,Card.MAIN,W.mono)
+		W.label(card,l.title,O(12,28),O(wide-24,24),18,W.paper,W.head).TextTruncate=Enum.TextTruncate.AtEnd
+		W.label(card,"Поговорить: "..l.giverName,O(12,56),O(wide-24,20),15,W.sage,W.body)
+		local hintH=W.tall(l.hint,14,wide-24)
+		W.label(card,l.hint,O(12,80),O(wide-24,math.min(60,hintH)),14,W.dim).TextYAlignment=Enum.TextYAlignment.Top
+		W.button(card,"Закрыть",O(12,150),O(wide-24,34),function() c.click(); shown=""; c.draw() end,false,"arrow")
+		for _,d in view:GetDescendants() do
+			if d:IsA("GuiObject") and (d.Name=="QuestCard" or d:FindFirstAncestor("QuestCard")) then d.ZIndex+=60 end
+		end
+	end
 	-- Масштаб, список меток, координаты.
 	local lx=if c.tall then 0 else viewW+10
 	local ly=if c.tall then viewH+8 else 0
@@ -210,16 +235,17 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 			end
 			local b=W.button(rows,pin.text,O(0,down),O(lw-8,38),function()
 				c.click()
-				if pin.quest then shown=pin.quest.id; aim=pin.at; c.draw() else look(pin.at) end
+				if pin.quest then shown=pin.quest.id; aim=pin.at; c.draw() elseif pin.lead then shown="lead:"..pin.lead.id; aim=pin.at; c.draw() else look(pin.at) end
 			end,pin.quest~=nil and pin.quest==followed,pin.glyph)
 			mark(b,pin.color)
 			down+=42
 		end
 		if head then down+=6 end
 	end
+	group("СЛЕДУЮЩЕЕ ПО СЮЖЕТУ",Card.MAIN,function(pin) return pin.lead~=nil end)
 	group("ОСНОВНЫЕ",Card.MAIN,function(pin) return pin.quest~=nil and pin.quest.story end)
 	group("ПОБОЧНЫЕ",Card.SIDE,function(pin) return pin.quest~=nil and not pin.quest.story end)
-	group("МЕТКИ",W.dim,function(pin) return pin.quest==nil end)
+	group("МЕТКИ",W.dim,function(pin) return pin.quest==nil and pin.lead==nil end)
 	c.fit(rows,down)
 	if not at then W.label(rows,"Под землёй сигнала нет.",O(2,down),O(lw-10,40),14,W.dim) end
 	if not c.compact then
@@ -284,10 +310,16 @@ local function drawJournal(area:Frame,c:Types.Ctx,w:number,h:number)
 	end
 	local followed=Card.focus(s)
 	local open=followed
+	local openLead:any=nil
 	for _,q in s.quests do if q.id==quest then open=q end end
+	for _,l in s.leads do if "lead:"..l.id==quest then open=nil; openLead=l end end
+	if open==nil and openLead==nil and #s.leads>0 then openLead=s.leads[1] end
 	local signal=s.signal -- что стало с сигналом: остаётся в журнале после выбора стороны
-	if signal and quest=="signal" then open=nil end
+	if signal and quest=="signal" then open=nil; openLead=nil end
 	local entries:{Entry}={}
+	for _,l in s.leads do
+		table.insert(entries,{text=l.title,glyph="chat",group="СЛЕДУЮЩЕЕ ПО СЮЖЕТУ",color=Card.MAIN,badge="map",on=openLead==l,fn=function() quest="lead:"..l.id; c.ask(""); c.draw() end})
+	end
 	for _,q in s.quests do
 		table.insert(entries,{text=q.title,glyph=Card.symbol(q),group=if q.story then "ОСНОВНЫЕ" else "ПОБОЧНЫЕ",color=Card.tint(q),
 			badge=if q.ready then "chat" elseif q==followed then "map" else nil,on=q==open,fn=function() quest=q.id; c.ask(""); c.draw() end})
@@ -305,6 +337,28 @@ local function drawJournal(area:Frame,c:Types.Ctx,w:number,h:number)
 		add("Судьба сигнала",14,W.dim)
 		gap(2)
 		add(signal.text,15,W.paper)
+		c.fit(page,where())
+		return
+	end
+	if openLead then
+		add("СЛЕДУЮЩЕЕ ПО СЮЖЕТУ",12,Card.MAIN,W.mono)
+		add(openLead.title,20,Card.MAIN,W.head)
+		add("Обратиться к: "..openLead.giverName,15,W.sage)
+		gap(4)
+		add(openLead.hint,15,W.paper)
+		if openLead.at then
+			gap(10)
+			W.button(page,"Показать на карте",O(0,where()),O(math.min(room,220),36),function()
+				c.click()
+				shown="lead:"..openLead.id
+				zoom=math.max(zoom,2.2)
+				aim=Art.project(openLead.at.X,openLead.at.Z)
+				c.tab=1
+				c.draw()
+			end,true,"map")
+			gap(44)
+		end
+		add("Выполнено заданий: "..s.finished,13,W.dim,W.mono)
 		c.fit(page,where())
 		return
 	end

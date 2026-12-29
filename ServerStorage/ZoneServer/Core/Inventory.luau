@@ -692,7 +692,26 @@ function Inventory.attachMod(inv: Inventory, weaponUid: string, modUid: string):
 	return true, nil
 end
 
--- Снять модификацию в рюкзак. Патроны сверх обычного магазина возвращаются стопкой.
+-- Зарядить подствольный гранатомёт одной гранатой из рюкзака.
+function Inventory.loadUnderbarrel(inv: Inventory, uid: string): (boolean, string?)
+	local item = inv.items[uid]
+	local ub = item and WeaponMods.underbarrel(item.mods)
+	if item == nil or ub == nil then
+		return false, "NOT_FOUND"
+	end
+	if (item.glLoaded or 0) >= 1 then
+		return false, "FULL"
+	end
+	if Inventory.countOf(inv, ub.ammo) <= 0 then
+		return false, "NOT_FOUND"
+	end
+	Inventory.removeById(inv, ub.ammo, 1)
+	item.glLoaded = 1
+	item.glAmmo = ub.ammo
+	return true, nil
+end
+
+-- Снять модификацию в рюкзак. Патроны сверх обычного магазина и граната из подствольника возвращаются.
 function Inventory.detachMod(inv: Inventory, weaponUid: string, slot: string): (boolean, string?)
 	local weapon = inv.items[weaponUid]
 	local modId = weapon and weapon.mods and weapon.mods[slot]
@@ -704,15 +723,25 @@ function Inventory.detachMod(inv: Inventory, weaponUid: string, slot: string): (
 	left[slot] = nil
 	local magazine = WeaponMods.effective(def.weapon, left).magazine or 0
 	local extra = math.max(0, (weapon.loaded or 0) - magazine)
+	local glReturn = if slot == "Underbarrel"
+			and (weapon.glLoaded or 0) > 0
+			and weapon.glAmmo
+		then weapon.glAmmo
+		else nil
 	local free = Inventory.freeSlotCount(inv)
-	-- один слот нужен самой модификации, остальное — патронам
+	-- один слот нужен самой модификации, остальное — патронам / гранате
 	local ammoId = weapon.loadedAmmo
 	local ammoRoom = 0
 	if extra > 0 and ammoId then
 		local ammoDef = Items.get(ammoId)
 		ammoRoom = Inventory.capacityFor(inv, ammoId, true) - (if ammoDef then ammoDef.maxStack else 0)
 	end
-	if free < 1 or (extra > 0 and ammoRoom < extra) then
+	local glRoom = 0
+	if glReturn then
+		local glDef = Items.get(glReturn)
+		glRoom = Inventory.capacityFor(inv, glReturn, true) - (if glDef then glDef.maxStack else 0)
+	end
+	if free < 1 or (extra > 0 and ammoRoom < extra) or (glReturn ~= nil and glRoom < 1) then
 		return false, "NO_SPACE"
 	end
 	weapon.mods = if next(left) then left else nil
@@ -720,6 +749,11 @@ function Inventory.detachMod(inv: Inventory, weaponUid: string, slot: string): (
 	if extra > 0 and ammoId then
 		weapon.loaded = magazine
 		Inventory.add(inv, ammoId, extra, { force = true })
+	end
+	if glReturn then
+		weapon.glLoaded = 0
+		weapon.glAmmo = nil
+		Inventory.add(inv, glReturn, 1, { force = true })
 	end
 	return true, nil
 end
@@ -816,6 +850,11 @@ function Inventory.sanitize(raw: any): Inventory
 				item.loadedAmmo = it.loadedAmmo
 			elseif item.loaded and item.loaded > 0 then
 				item.loaded = 0
+			end
+			local ub = WeaponMods.underbarrel(item.mods)
+			if ub and type(it.glLoaded) == "number" and it.glLoaded >= 1 then
+				item.glLoaded = 1
+				item.glAmmo = ub.ammo
 			end
 		end
 		if inv.items[uid] ~= nil then

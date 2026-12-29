@@ -78,7 +78,7 @@ end
 
 type NpcHit = { npc: AIService.Npc, damage: number, headshot: boolean, position: Vector3 }
 
-local function fire(player: Player, shotId: any, origin: any, direction: any, aimed: any, sights: any)
+local function fire(player: Player, shotId: any, origin: any, direction: any, aimed: any, sights: any, underbarrel: any)
 	if type(shotId) ~= "number" or not Net.isVector(origin) or not Net.isVector(direction) then
 		return
 	end
@@ -108,6 +108,45 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 	end
 	local weapon = WeaponMods.effective(def.weapon, item.mods, item.upgrades)
 	local now = os.clock()
+	if underbarrel == true then
+		local ub = WeaponMods.underbarrel(item.mods)
+		if ub == nil then
+			return
+		end
+		if not Combat.canFire(s.lastShot, now, 60) then
+			return
+		end
+		if (item.condition or 1) <= 0 then
+			notifyThrottled(s, "broken", "Danger", "Оружие сломано — нужен ремонт")
+			return
+		end
+		if (item.glLoaded or 0) <= 0 then
+			return
+		end
+		local ignore = charactersToIgnore(s)
+		if ThrowService.blocked(originVec, dirVec, ignore) then
+			notifyThrottled(s, "close", "Warning", "Слишком близко: посечёт самого")
+			return
+		end
+		s.lastShot = now
+		item.glLoaded = 0
+		item.condition = math.max(0, (item.condition or 1) - weapon.conditionLossPerShot * 2)
+		InventoryService.changed(s)
+		s.lastNoise = now
+		AIService.noise(originVec, C.NoiseRadiusShot, player)
+		Net.sendAllExcept(player, "ShotFired", s.character, originVec, {}, "launcher_rg6")
+		ThrowService.fire(
+			player,
+			def.id,
+			def.name,
+			ub.damage * Combat.conditionDamageFactor(item.condition),
+			ub.launch,
+			originVec,
+			dirVec,
+			ignore
+		)
+		return
+	end
 	if not Combat.canFire(s.lastShot, now, weapon.rpm) then
 		return
 	end
@@ -228,7 +267,7 @@ end
 
 -- ============================================================ ближний бой
 
-local function melee(player: Player, direction: any)
+local function melee(player: Player, direction: any, heavy: any)
 	if not Net.isVector(direction) then
 		return
 	end
@@ -247,6 +286,7 @@ local function melee(player: Player, direction: any)
 	local range = C.MeleeRange
 	local staminaCost = 5
 	local headMult = 1.5
+	local isHeavy = false
 	if item and def and def.weapon then
 		if def.weapon.kind ~= "Melee" then
 			return -- удар прикладом не реализован: только нож или кулаки
@@ -256,6 +296,11 @@ local function melee(player: Player, direction: any)
 		range = def.weapon.range
 		staminaCost = def.weapon.staminaCost or 6
 		headMult = def.weapon.headshotMultiplier
+		if heavy == true then
+			isHeavy = true
+			damage *= 2.5
+			staminaCost = math.round(staminaCost * 1.8)
+		end
 	end
 	local now = os.clock()
 	if not Combat.canFire(s.lastMelee, now, rpm) then
@@ -265,7 +310,8 @@ local function melee(player: Player, direction: any)
 		notifyThrottled(s, "stamina", "Warning", "Нет сил")
 		return
 	end
-	s.lastMelee = now
+	-- Усиленный удар ножом перезаряжается в 2 раза дольше (для любого следующего удара).
+	s.lastMelee = now + (if isHeavy then 60 / rpm else 0)
 	s.staminaIdle = 0
 	local root = s.root :: BasePart
 	local flat = Vector3.new(dirVec.X, 0, dirVec.Z)
@@ -321,7 +367,7 @@ local function pickAmmo(inv: Types.Inventory, item: Types.ItemInstance, weapon: 
 	return nil
 end
 
-local function reload(player: Player)
+local function reload(player: Player, underbarrel: any)
 	local s = PlayerService.alive(player)
 	if s == nil or s.reloading or os.clock() < s.busyUntil then
 		return
@@ -329,6 +375,41 @@ local function reload(player: Player)
 	local inv = s.profile.inventory
 	local item, def = InventoryCore.activeWeapon(inv)
 	if item == nil or def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
+		return
+	end
+	if underbarrel == true then
+		local ub = WeaponMods.underbarrel(item.mods)
+		if ub == nil or (item.glLoaded or 0) >= 1 then
+			return
+		end
+		if InventoryCore.countOf(inv, ub.ammo) <= 0 then
+			notifyThrottled(s, "noammo", "Warning", "Нет гранат для подствольника")
+			return
+		end
+		local duration = ub.reloadTime
+		s.reloadToken += 1
+		local token = s.reloadToken
+		s.reloading = true
+		s.sprintRequested = false
+		PlayerService.refreshCharacterAttributes(s)
+		Net.send(player, "ReloadState", true, duration)
+		PlayerService.markDirty(s, "State")
+		local uid = item.uid
+		task.delay(duration, function()
+			if s.reloadToken ~= token or s.dead then
+				return
+			end
+			s.reloading = false
+			local cur = InventoryCore.get(inv, uid)
+			local active = InventoryCore.activeWeapon(inv)
+			if cur and active == cur then
+				InventoryCore.loadUnderbarrel(inv, uid)
+				InventoryService.changed(s)
+			end
+			PlayerService.refreshCharacterAttributes(s)
+			Net.send(player, "ReloadState", false, 0)
+			PlayerService.markDirty(s, "State")
+		end)
 		return
 	end
 	local weapon = WeaponMods.effective(def.weapon, item.mods, item.upgrades)

@@ -56,6 +56,33 @@ function WeaponMods.noise(mods: Mods?): number
 	return k
 end
 
+-- Множитель отдачи от дульных компенсаторов.
+function WeaponMods.recoil(mods: Mods?): number
+	local k = 1
+	each(mods, function(m)
+		k *= m.recoil or 1
+	end)
+	return k
+end
+
+-- Характеристики установленного подствольного гранатомёта, если он есть.
+function WeaponMods.underbarrel(mods: Mods?): Types.UnderbarrelStats?
+	local id = mods and mods.Underbarrel
+	local def = if id then Items.get(id) else nil
+	return if def and def.mod then def.mod.underbarrel else nil
+end
+
+-- Оптический прицел, установленный в слот Sight.
+function WeaponMods.optic(mods: Mods?): (boolean, number?, string?)
+	local id = mods and mods.Sight
+	local def = if id then Items.get(id) else nil
+	local m = if def then def.mod else nil
+	if m and m.scoped then
+		return true, m.zoom, m.reticle
+	end
+	return false, nil, nil
+end
+
 function WeaponMods.weight(mods: Mods?): number
 	local total = 0
 	if mods then

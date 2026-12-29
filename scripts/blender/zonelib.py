@@ -243,7 +243,7 @@ def preview(name, objects, size=(900, 700), target=None, dist=None, yaw=35, pitc
 
 def gpu():
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    for kind in ("OPTIX", "CUDA"):
+    for kind in ("OPTIX", "CUDA", "METAL"):
         try:
             prefs.compute_device_type = kind
             prefs.get_devices()

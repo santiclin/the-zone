@@ -302,9 +302,10 @@ bandits("pool_gate_01", on(228, -52), 2, 7)
 bandits("pool_yard_01", on(260, -50), 2, 9)
 bandits("pool_garage_01", gi(6, 1, 0).Position, 1, 6)
 bandits("pool_office_01", o1(-6, 1, 0).Position, 1, 5)
--- люди Крейна: ждут на подступах, пока игрок с заданием не подойдёт (RallyRange), потом идут к воротам
+-- люди Крейна: ждут на подступах, пока игрок с заданием не подойдёт (RallyRange), потом идут к воротам.
+-- Шустрый освобождён (LeaveAfter): возвращаются в лагерь бродяг (LeaveAt)
 local function friends(id: string, p: Vector3, count: number, kind: string, attrs: { [string]: any })
-	for k, v in { SpawnId = id, Faction = "Drifters", NpcArchetype = kind, Count = count, PatrolRadius = 5, DangerTier = 0, ForQuest = "wolf_motor_pool", RallyRange = 26, RallyAt = on(234, -53), } :: { [string]: any } do attrs[k] = v end
+	for k, v in { SpawnId = id, Faction = "Drifters", NpcArchetype = kind, Count = count, PatrolRadius = 5, DangerTier = 0, ForQuest = "wolf_motor_pool", RallyRange = 26, RallyAt = on(234, -53), LeaveAfter = "free_captive", LeaveAt = V3(14, 14, 0) } :: { [string]: any } do attrs[k] = v end
 	spawnAt("NpcSpawn_" .. id, p, attrs)
 end
 friends("pool_friend_lead", on(178, -98), 1, "veteran_drifter", { NpcName = "Петруха", RallyLine = "Петруха: «Меченый? Крейн предупредил. Мы берём ворота, а ты заходи следом и держись стен»" })

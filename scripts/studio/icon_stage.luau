@@ -1,14 +1,15 @@
 --!strict
 -- Съёмочная площадка для иконок, фигур и портретов интерфейса (Edit). Модели игры не меняет, снимает копии.
 -- build(лист) ставит сетку, backdrop(true/false) меняет фон, clear() убирает площадку и возвращает свет.
--- Два кадра (чёрный и белый фон) сводит scripts/ui/atlas.py.
+-- Два кадра (чёрный и белый фон) сводит scripts/ui/atlas.py. Studio сбрасывает камеру между вызовами:
+-- снимайте screen_capture с camera_position и look_at_position из строки cam, которую вернул build.
 local Lighting = game:GetService("Lighting")
 local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Zone"):FindFirstChild("WorldAssets") :: any
 local store = (game:GetService("ServerStorage") :: any).ZoneWorldAssets
 local ORIGIN = Vector3.new(0, 3000, 0)
 local FOV, DIST = 25, 24
 local HEIGHT = 2 * DIST * math.tan(math.rad(FOV / 2))
-local ASPECT = 999 / 764
+local ASPECT = workspace.CurrentCamera.ViewportSize.X / workspace.CurrentCamera.ViewportSize.Y -- сетка кадра по фактическому окну
 local rad = math.rad
 local A = CFrame.Angles
 local EFFECTS = { "ZoneDepthOfField", "ZoneBloom", "ZoneSunRays", "ZoneColorGrade" }
@@ -16,6 +17,7 @@ local EFFECTS = { "ZoneDepthOfField", "ZoneBloom", "ZoneSunRays", "ZoneColorGrad
 type Cell = { src: { Instance }, turn: CFrame, fill: number?, head: boolean?, arms: boolean? }
 local V, Q, G = assets.ViewWeapons, assets.Equipment, assets.Weapons
 local side = A(0, rad(90), 0)
+local FIT = A(rad(14), 0, 0) * A(0, rad(62), 0)
 local three = A(rad(18), rad(32), 0)
 local function kit(name: string): { Instance }
 	local list = {}
@@ -45,6 +47,11 @@ local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 		{ src = { V.rifle_gauss }, turn = side },
 		{ src = { V.launcher_rg6 }, turn = side },
 		{ src = { V.launcher_rpg7 }, turn = side },
+	} },
+	-- обвесы со своими сетками (view_fittings2.luau): стволом влево, как остальные обвесы на листе
+	fittings = { cols = 3, rows = 2, cells = {
+		{ src = { V.Fittings.PSO1 }, turn = FIT }, { src = { V.Fittings.SUSAT }, turn = FIT }, { src = { V.Fittings.GP25 }, turn = FIT },
+		{ src = { V.Fittings.M203 }, turn = FIT }, { src = { V.Fittings.CompSoviet }, turn = FIT }, { src = { V.Fittings.CompNATO }, turn = FIT },
 	} },
 	goods = { cols = 5, rows = 4, cells = {
 		art("art_cinder"), art("art_shellstone"), art("art_moonglass"), art("art_veinroot"), art("art_stormheart"),

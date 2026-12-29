@@ -1,5 +1,5 @@
 """Собирает атласы интерфейса из кадров съёмочной площадки (чёрный и белый фон) и рендеров Blender.
-<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons, guns и dolls)
+<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons, guns и dolls, с fittings только fittings.png)
 Исходники: art/ui/shots/*.jpg (scripts/studio/icon_stage.luau), art/ui/items/*.png, art/ui/map/raw.png"""
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -74,6 +74,12 @@ def finish(img, gain=1.12, sat=0.86):
 def bleed(sheet):
     sheet[..., :3] = np.where(sheet[..., 3:] > 0, sheet[..., :3], 0.1); return sheet
 
+
+if "fittings" in sys.argv:  # отдельный лист 3 × 2: art/ui/fittings.png
+    shot = cutout("fittings"); M = 112
+    F = [finish(fit(crop(cell(shot, 3, 2, i)), M, M), 1.5) for i in range(6)]
+    sheet = np.concatenate([np.concatenate(F[:3], 1), np.concatenate(F[3:], 1)], 0)
+    png(R + "fittings.png", bleed(sheet)); print("fittings", sheet.shape); sys.exit()
 
 goods = cutout("goods"); guns = cutout("guns"); dolls = cutout("dolls")
 G = {n: crop(cell(goods, 5, 4, i)) for i, n in enumerate("art_cinder art_shellstone art_moonglass art_veinroot art_stormheart art_lodestar med_kit_army med_bandage med_antirad food_canned tool_detector helmet_gasmask backpack grenade_burr tool_bolt".split())}

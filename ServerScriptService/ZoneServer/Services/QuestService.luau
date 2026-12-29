@@ -33,6 +33,7 @@ local InventoryService = require(script.Parent.InventoryService)
 local FactionService = require(script.Parent.FactionService)
 local AIService = require(script.Parent.AIService)
 local EnvironmentService = require(script.Parent.EnvironmentService)
+local AnomalyService = require(script.Parent.AnomalyService)
 
 type Session = PlayerService.Session
 type QuestDef = Types.QuestDef
@@ -225,9 +226,7 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 		end
 	elseif target == "anomaly" then
 		-- только простые места: у опасных аномалий новичку делать нечего
-		for _, inst in Markers.all(Tags.ArtifactSpawn) do
-			check(inst, Markers.num(inst, "Tier", 1) <= 2)
-		end
+		out = AnomalyService.easySpots()
 	else
 		for _, inst in Markers.all(Tags.MutantSpawn) do
 			local a = Npcs.resolveMutant(Markers.str(inst, "MutantType"))
@@ -485,6 +484,9 @@ end
 
 local clearTaken: (PlayerService.Session) -> ()
 
+-- Шаг с camp: место запоминается как ночлег, впереди бой далеко от лагерей. Делает это RespawnService.
+QuestService.camped = function(_s: Session) end
+
 -- Игрок сделал что-то с предметом или человеком на карте. false: заданию это не нужно.
 -- Второе значение: игра уже рассказала, что он нашёл.
 function QuestService.interact(s: Session, objectiveId: string): (boolean, boolean)
@@ -504,6 +506,9 @@ function QuestService.interact(s: Session, objectiveId: string): (boolean, boole
 			end
 			if obj.finds then
 				InventoryService.give(s, obj.finds, 1, { force = true })
+			end
+			if obj.camp then
+				QuestService.camped(s)
 			end
 			if obj.note then
 				PlayerService.notify(s.player, "Quest", obj.note, 14)

@@ -6,7 +6,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Tags = require(ReplicatedStorage.Zone.Shared.Tags)
+local Recorded = require(ReplicatedStorage.Zone.Client.PasserLines) -- длина записанных фраз
+local Bandits = require(ReplicatedStorage.Zone.Client.BanditLines)
 local SmallTalk = require(ServerStorage.ZoneServer.Data.SmallTalk)
+local Conversation = require(ServerStorage.ZoneServer.Core.Conversation)
+local Speech = require(ServerStorage.ZoneServer.Core.Speech)
 
 local Lib = script.Parent.Parent.Lib
 local Markers = require(Lib.Markers)
@@ -22,8 +26,7 @@ local SmallTalkService = {}
 local REACH = 7 -- ближе, чем у торговцев: подсказки прохожих не должны перебивать прилавок
 local NOTICE = 26 -- дальше подсказка не нужна
 local TICK = 0.3
-local PAUSE = 2 -- один человек не тараторит
-local LOOK = 4 -- столько секунд он смотрит на игрока
+local LOOK = 4 -- не меньше стольких секунд он смотрит на игрока
 
 local BAR_GUARD_PHRASE = { "Проходи, не задерживайся" }
 local GUARD_ENTER = 14
@@ -33,18 +36,62 @@ local rng = Random.new()
 local prompts: { [string]: ProximityPrompt } = {} -- NpcId -> подсказка
 local barGuards: { Instance } = {} -- стражи на входе в бар (повторяют свою фразу при каждом входе)
 local nearGuard: { [Player]: { [Instance]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
-local last: { [Instance]: { text: string, at: number } } = setmetatable({}, { __mode = "k" }) :: any
+local mouths: { [Instance]: Speech.Mouth } = setmetatable({}, { __mode = "k" }) :: any
+
+local function mouthOf(who: Instance): Speech.Mouth
+	local mouth = mouths[who] or Speech.new()
+	mouths[who] = mouth
+	return mouth
+end
+
+-- Сколько звучит фраза. Голос выбирает клиент, поэтому берётся самая длинная запись.
+local function length(text: string): number
+	local longest: { from: number, to: number }? = Bandits.guard[text]
+	for _, book in Recorded do
+		local clip = book[text]
+		if clip and (longest == nil or clip.to - clip.from > longest.to - longest.from) then
+			longest = clip
+		end
+	end
+	return Conversation.seconds(text, longest)
+end
+
+-- Говорит ли он сейчас: сам с собой, с игроком или с соседом.
+function SmallTalkService.talking(who: Instance): boolean
+	return Speech.talking(mouths[who], os.clock())
+end
+
+-- Занять его чужим разговором на столько секунд (ChatterService): до конца реплики другого он не скажет.
+function SmallTalkService.occupy(who: Instance, text: string, seconds: number)
+	Speech.reserve(mouthOf(who), os.clock(), text, seconds, true)
+end
+
+-- Замолчать и забыть, что собирался сказать.
+function SmallTalkService.hush(who: Instance)
+	mouths[who] = nil
+end
 
 -- Человек говорит фразу вслух: клиент играет запись и пишет субтитр внизу экрана.
-function SmallTalkService.speak(player: Player, who: Instance, list: { string })
-	local before = last[who]
-	local now = os.clock()
-	if before and now - before.at < PAUSE and (#list > 1 or before.text == list[1]) then
-		return
+-- Начатую фразу он договаривает. Важная (patient) дождётся своей очереди, обычная пропадает.
+-- Возвращает, через сколько секунд он закончит; nil — промолчал.
+function SmallTalkService.speak(player: Player, who: Instance, list: { string }, patient: boolean?): number?
+	local mouth = mouthOf(who)
+	local text = SmallTalk.pick(list, mouth.text, rng:NextNumber())
+	local seconds = length(text)
+	local wait = Speech.reserve(mouth, os.clock(), text, seconds, patient == true)
+	if wait == nil then
+		return nil
 	end
-	local text = SmallTalk.pick(list, if before then before.text else nil, rng:NextNumber())
-	last[who] = { text = text, at = now }
-	Net.send(player, "Phrase", who, text)
+	if wait == 0 then
+		Net.send(player, "Phrase", who, text)
+	else
+		task.delay(wait, function()
+			if mouths[who] == mouth and player.Parent and who:IsDescendantOf(workspace) then
+				Net.send(player, "Phrase", who, text)
+			end
+		end)
+	end
+	return wait + seconds
 end
 
 local function open(player: Player, npc: AIService.Npc)
@@ -52,8 +99,10 @@ local function open(player: Player, npc: AIService.Npc)
 	if s == nil or s.held or not AIService.sociable(npc, s) then
 		return
 	end
-	AIService.listen(npc, player, LOOK)
-	SmallTalkService.speak(player, npc.model, SmallTalk.phrases())
+	local seconds = SmallTalkService.speak(player, npc.model, SmallTalk.phrases())
+	if seconds then
+		AIService.listen(npc, player, math.max(LOOK, seconds))
+	end
 end
 
 -- Рядом стоит тот, у кого есть дело или товар: прохожие ему не мешают.

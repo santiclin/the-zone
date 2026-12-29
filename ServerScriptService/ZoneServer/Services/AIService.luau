@@ -61,6 +61,9 @@ type Spawner = {
 	reserve: number, -- сколько живых ждёт, пока точка спит
 	post: string?, -- GuardPost: бойцы поста, "Gate" — держат проход на север
 	after: string?, -- WakeAfter: до этого шага задания здесь никого
+	delay: number, -- WakeDelay: столько секунд после шага игроку дают перевязаться
+	dueAt: number?, -- когда выйдет время WakeDelay
+	quietAfter: string?, -- QuietAfter: после этого шага здесь больше никого
 	assault: boolean, -- Assault: пришли за игроком, а не жить здесь
 	assaultUntil: number, -- до этого времени потерявшие игрока снова идут к нему
 	assaultAfter: number, -- игрок погиб: облава даёт ему прийти в себя и только потом идёт снова
@@ -68,6 +71,9 @@ type Spawner = {
 	quest: string?, -- ForQuest: люди приходят на помощь, пока задание взято, и остаются после него
 	rallyAt: Vector3?, -- RallyAt: куда идут, когда игрок подойдёт к месту сбора
 	rallied: boolean,
+	leaveAfter: string?, -- LeaveAfter: после этого шага задания помощники уходят
+	leaveAt: Vector3?, -- LeaveAt: куда уходят и где остаются жить
+	left: boolean,
 }
 
 export type SpawnOptions = {
@@ -2054,6 +2060,7 @@ end
 
 -- Свободное место у горящего костра рядом с домом.
 local SEAT_RADIUS = 5
+local SEAT_REACH = 14 -- дальше этого от костра мест не бывает
 type Place = { at: Vector3, look: Vector3, log: boolean }
 
 -- Места у костра: сначала на брёвнах, лицом к огню, потом просто на земле по кругу. Высоту потом даёт пол.
@@ -2573,8 +2580,15 @@ local function think(npc: Npc, now: number)
 		if attend(npc, now) or chatting(npc, now) or runErrand(npc, now) or scavengeArtifact(npc, now) then
 			return
 		end
-		-- далеко от дома — вернуться
-		if (npc.root.Position - npc.home).Magnitude > npc.radius * 2.5 then
+		-- далеко от дома — вернуться. К костру отпускают и дальше: иначе на границе NPC разворачивался
+		-- каждый шаг ИИ, то к огню, то к дому, и дёргался на месте.
+		local leash = npc.radius * 2.5
+		local seat = npc.seat
+		if seat and (seat.at - npc.home).Magnitude < A.RestRange + SEAT_REACH then
+			leash = math.max(leash, (seat.at - npc.home).Magnitude + 6)
+		end
+		if (npc.root.Position - npc.home).Magnitude > leash then
+			npc.seat = nil
 			local place = npc.home + npc.slot
 			npc.goal = place
 			moveTo(npc, place, false)
@@ -2675,6 +2689,7 @@ local function playerNear(position: Vector3, radius: number): boolean
 end
 
 local SPAWN_GAP = 2.5 -- от середины тела до стены, studs
+local LEFT_RADIUS = 12 -- по стольку гуляют помощники, вернувшись к своим
 
 local function spawnWalls(): RaycastParams
 	local params = RaycastParams.new()
@@ -2696,7 +2711,7 @@ local function spawnFrom(sp: Spawner)
 		retryLater(sp, 5)
 		return
 	end
-	local center = Markers.position(sp.marker)
+	local center = if sp.left then sp.leaveAt else Markers.position(sp.marker)
 	if center == nil then
 		return
 	end
@@ -2718,7 +2733,9 @@ local function spawnFrom(sp: Spawner)
 	})
 	if npc then
 		sp.alive += 1
-		if sp.rallied and sp.rallyAt then
+		if sp.left then
+			npc.radius = LEFT_RADIUS
+		elseif sp.rallied and sp.rallyAt then
 			npc.home = sp.rallyAt
 		end
 	else
@@ -2742,6 +2759,9 @@ local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHi
 		reserve = 0,
 		post = Markers.str(inst, "GuardPost"),
 		after = Markers.str(inst, "WakeAfter"),
+		delay = Markers.num(inst, "WakeDelay", 0),
+		dueAt = nil,
+		quietAfter = Markers.str(inst, "QuietAfter"),
 		assault = inst:GetAttribute("Assault") == true,
 		assaultUntil = 0,
 		assaultAfter = 0,
@@ -2749,11 +2769,50 @@ local function addSpawner(inst: Instance, a: Archetype, faction: string, assetHi
 		quest = Markers.str(inst, "ForQuest"),
 		rallyAt = nil,
 		rallied = false,
+		leaveAfter = Markers.str(inst, "LeaveAfter"),
+		leaveAt = nil,
+		left = false,
 	}
 	local rally = inst:GetAttribute("RallyAt")
 	sp.rallyAt = if typeof(rally) == "Vector3" then rally else nil
+	local leave = inst:GetAttribute("LeaveAt")
+	sp.leaveAt = if typeof(leave) == "Vector3" then leave else nil
 	sp.reserve = sp.count
 	table.insert(spawners, sp)
+end
+
+-- LeaveAfter: дело сделано, помощники уходят к своим. На поле боя им больше нечего делать.
+local function updateLeave()
+	for _, sp in spawners do
+		local step, goal = sp.leaveAfter, sp.leaveAt
+		if step == nil or goal == nil then
+			continue
+		end
+		local gone, someone = false, false
+		for _, s in PlayerService.all() do
+			if s.loaded then
+				someone = true
+				gone = gone or QuestLogic.did(s.profile.quests, Quests.all(), "Interact", step)
+			end
+		end
+		if not someone or gone == sp.left then
+			continue
+		end
+		sp.left = gone
+		if not gone then
+			sp.rallied = false -- загружено сохранение, где бой ещё впереди
+		end
+		local center = Markers.position(sp.marker)
+		for _, npc in npcs do
+			if npc.spawner == sp then
+				npc.home = if gone then goal else center or npc.home
+				npc.radius = if gone then LEFT_RADIUS else sp.radius
+				npc.seat = nil
+				npc.goal = nil
+				npc.nextRestAt = os.clock() + rng:NextNumber(A.RestPauseMin, A.RestPauseMax)
+			end
+		end
+	end
 end
 
 -- Точки вдали от игрока спят: NPC там нет, помнится только, сколько их живо.
@@ -2819,8 +2878,22 @@ local function beaten(sp: Spawner): boolean
 	return false
 end
 
+-- Сделал ли хоть кто-то этот шаг задания.
+local function stepDone(target: string): boolean
+	for _, s in PlayerService.all() do
+		if s.loaded and QuestLogic.did(s.profile.quests, Quests.all(), "Interact", target) then
+			return true
+		end
+	end
+	return false
+end
+
 -- WakeAfter: эти люди приходят, только когда игрок сделал шаг задания. ForQuest: когда он взял задание.
+-- WakeDelay: не сразу. Отсчёт идёт с первой проверки, то есть пока игрок рядом.
 local function arrived(sp: Spawner): boolean
+	if sp.quietAfter and stepDone(sp.quietAfter) then
+		return false
+	end
 	if sp.quest then
 		local active, done = questState(sp.quest)
 		if not (active or done) then
@@ -2831,15 +2904,28 @@ local function arrived(sp: Spawner): boolean
 	if target == nil then
 		return true
 	end
-	if beaten(sp) then
+	if beaten(sp) or not stepDone(target) then
 		return false
 	end
-	for _, s in PlayerService.all() do
-		if s.loaded and QuestLogic.did(s.profile.quests, Quests.all(), "Interact", target) then
-			return true
+	local due = sp.dueAt or os.clock() + sp.delay
+	sp.dueAt = due
+	return os.clock() >= due
+end
+
+-- QuietAfter: шаг сделан, обитатели уходят. Кто дерётся или стоит на виду, остаётся, пока игрок рядом.
+local function dismiss(sp: Spawner)
+	local mine: { Npc } = {}
+	for _, npc in npcs do
+		local busy = npc.target ~= nil or npc.foe ~= nil
+		if npc.spawner == sp and npc.alive and not busy and not playerNear(npc.root.Position, A.QuietRange) then
+			table.insert(mine, npc)
 		end
 	end
-	return false
+	for _, npc in mine do
+		npc.spawner = nil -- это не гибель
+		sp.alive -= 1
+		despawn(npc)
+	end
 end
 
 -- Assault: облава идёт к игроку, даже когда ещё не видит его. Убежавшего далеко не преследует.
@@ -2884,7 +2970,7 @@ end
 local function updateRally()
 	for _, sp in spawners do
 		local quest, goal = sp.quest, sp.rallyAt
-		if quest == nil or goal == nil or sp.rallied or not sp.awake then
+		if quest == nil or goal == nil or sp.rallied or sp.left or not sp.awake then
 			continue
 		end
 		local center = Markers.position(sp.marker)
@@ -2929,6 +3015,8 @@ local function updateSleep()
 		if sp.awake then
 			if not playerNear(pos, A.SleepRange) then
 				sleep(sp)
+			elseif sp.quietAfter and sp.alive > 0 and stepDone(sp.quietAfter) then
+				dismiss(sp)
 			end
 		elseif woken < A.WakePerTick and playerNear(pos, A.WakeRange) and arrived(sp) then
 			wake(sp)
@@ -3087,6 +3175,7 @@ function AIService.populate(saved: { [string]: number }?)
 		sp.awake = false
 		sp.pending = {}
 		sp.assaultUntil = 0 -- загружен слепок до облавы: она должна прийти заново
+		sp.dueAt = nil
 		sp.rallied = false
 		sp.reserve = math.clamp(left[sp.id] or sp.count, 0, sp.count)
 	end
@@ -3316,7 +3405,7 @@ function AIService.init()
 		for _, sp in spawners do
 			if sp.assault then
 				sp.assaultUntil = 0
-				sp.assaultAfter = os.clock() + A.AssaultPause
+				sp.assaultAfter = os.clock() + A.AssaultPause + sp.delay -- второй волной и во второй раз
 			end
 		end
 		for _, npc in npcs do
@@ -3388,6 +3477,7 @@ function AIService.start()
 					end
 				end
 			end
+			updateLeave()
 			updateSleep()
 			updateAssault(now)
 			updateRally()

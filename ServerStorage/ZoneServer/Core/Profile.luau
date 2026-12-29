@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Config = require(Shared.Config)
 local Prefs = require(Shared.Prefs)
+local Difficulty = require(Shared.Difficulty)
 
 local InventoryCore = require(script.Parent.Inventory)
 local Survival = require(script.Parent.Survival)
@@ -69,6 +70,7 @@ function Profile.new(now: number): ProfileData
 		kills = {},
 		createdAt = now,
 		prefs = Prefs.default(),
+		difficulty = Difficulty.DEFAULT,
 	}
 end
 
@@ -247,6 +249,7 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		boxes = numbers(raw.boxes, 86400, 400),
 		saves = slots(raw.saves),
 		prefs = Prefs.sanitize(raw.prefs),
+		difficulty = Difficulty.get(raw.difficulty).id,
 	}
 end
 

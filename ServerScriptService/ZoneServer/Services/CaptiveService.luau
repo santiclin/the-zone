@@ -108,6 +108,7 @@ local lead: (c: Captive) -> ()
 -- Поставить туда, где он должен быть по журналу игрока.
 local function restore(s: Session)
 	for _, c in captives do
+		SmallTalkService.hush(c.model)
 		if did(s, c, "FreeId") then
 			if lost(s, c) then
 				task.spawn(lead, c)
@@ -209,9 +210,9 @@ local function goHome(c: Captive)
 	end
 end
 
--- Одна фраза субтитром, как у любого прохожего.
+-- Одна фраза субтитром, как у любого прохожего. Слова по делу ждут, пока он договорит прежние.
 local function say(player: Player, c: Captive, ...: string)
-	SmallTalkService.speak(player, c.model, { ... })
+	SmallTalkService.speak(player, c.model, { ... }, c.stage ~= "Home")
 end
 
 -- За кем он идёт: живой игрок рядом, который его развязал.

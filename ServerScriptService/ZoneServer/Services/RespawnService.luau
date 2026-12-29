@@ -9,6 +9,7 @@ local Lighting = game:GetService("Lighting")
 local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Config = require(Shared.Config)
+local Difficulty = require(Shared.Difficulty)
 local Tags = require(Shared.Tags)
 local Items = require(Shared.Items)
 
@@ -288,9 +289,10 @@ end
 
 local function sleep(s: Session, pos: Vector3, hours: number)
 	local player = s.player
+	local here = campSpawn(s, pos) -- уснуть не вышло, а место всё равно запомнено
 	local why = awakeBecause(s, pos)
 	if why then
-		PlayerService.notify(player, "Warning", why)
+		PlayerService.notify(player, "Warning", why .. (if here then ". Точка возрождения сохранена" else ""))
 		return
 	end
 	local dark = Config.Night.SleepBlackout
@@ -305,7 +307,6 @@ local function sleep(s: Session, pos: Vector3, hours: number)
 	WorldEventService.skip(hours * Config.Night.SecondsPerHour)
 	Night.sleep(s.profile.stats, hours)
 	VitalsService.heal(s, 0)
-	campSpawn(s, pos)
 	PlayerService.markDirty(s, "State")
 	task.wait(dark * 0.6)
 	if PlayerService.alive(player) ~= s then
@@ -329,13 +330,20 @@ local function rest(player: Player, campfire: Instance)
 		end
 		return
 	end
+	-- перерыв касается только лечения: место запоминает каждый костёр
+	local pos = Markers.position(campfire) or Vector3.zero
+	local here = campSpawn(s, pos)
 	if now < (restCooldown[player] or 0) then
-		PlayerService.notify(player, "Info", "Вы уже отдохнули. Попробуйте позже")
+		PlayerService.notify(
+			player,
+			"Info",
+			if here
+				then "Точка возрождения сохранена. Отдохнуть снова можно чуть позже"
+				else "Вы уже отдохнули. Попробуйте позже"
+		)
 		return
 	end
 	restCooldown[player] = now + 90
-	local pos = Markers.position(campfire) or Vector3.zero
-	local here = campSpawn(s, pos)
 	VitalsService.heal(s, 15)
 	s.profile.stats.stamina = Config.Survival.MaxStamina
 	RespawnService.rested(s)
@@ -437,7 +445,7 @@ local function menuReady(player: Player): boolean
 	return true
 end
 
-local function newGame(player: Player)
+local function newGame(player: Player, difficulty: any)
 	local s = PlayerService.alive(player)
 	if s == nil then
 		return Net.fail("DEAD", "Недоступно")
@@ -445,11 +453,22 @@ local function newGame(player: Player)
 	if not menuReady(player) then
 		return Net.fail("RATE_LIMITED", "Подождите несколько секунд")
 	end
-	PlayerService.resetProfile(s)
+	PlayerService.resetProfile(s, if Difficulty.valid(difficulty) then difficulty else nil)
 	restCooldown[player] = nil
 	PlayerService.spawnCharacter(s, RespawnService.spawnPoint(s))
 	PlayerService.save(s, false)
 	return Net.ok(nil, "Новая игра начата")
+end
+
+-- Сложность можно сменить и посреди игры: тот, кому не по силам, не должен начинать заново.
+local function setDifficulty(player: Player, difficulty: any)
+	local s = PlayerService.ready(player)
+	if s == nil or not Difficulty.valid(difficulty) then
+		return Net.fail("BAD_REQUEST", "Недоступно")
+	end
+	s.profile.difficulty = difficulty
+	player:SetAttribute("ZoneDifficulty", difficulty)
+	return Net.ok(nil, "Сложность выбрана")
 end
 
 -- Клиент показал или пропустил вступление: меню дальше предлагает «Продолжить».
@@ -472,7 +491,13 @@ function RespawnService.init()
 	Net.onEvent("IntroDone", 1, 2, introDone)
 	Net.onEvent("Respawn", 2, 3, wake)
 	Net.onInvoke("NewGame", newGame)
+	Net.onInvoke("SetDifficulty", setDifficulty)
 	VitalsService.Died:Connect(onDied)
+	QuestService.camped = function(s: Session)
+		if s.root then
+			campSpawn(s, s.root.Position)
+		end
+	end
 	PlayerService.Loaded:Connect(function(s)
 		PlayerService.spawnCharacter(s, RespawnService.spawnPoint(s))
 	end)

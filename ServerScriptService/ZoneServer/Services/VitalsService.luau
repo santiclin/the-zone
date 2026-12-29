@@ -6,6 +6,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage.Zone.Shared
 local Config = require(Shared.Config)
+local Difficulty = require(Shared.Difficulty)
 
 local Core = ServerStorage.ZoneServer.Core
 local InventoryCore = require(Core.Inventory)
@@ -86,6 +87,7 @@ function VitalsService.damage(player: Player, amount: number, damageType: string
 	if s == nil or amount <= 0 or s.god then
 		return 0
 	end
+	amount *= Difficulty.damage(s.profile.difficulty, damageType)
 	local o: DamageOptions = opts or {}
 	local inv = s.profile.inventory
 	local dmg = amount
@@ -228,15 +230,17 @@ local function tick(dt: number)
 			s.staminaIdle += dt
 		end
 		local inv = s.profile.inventory
+		local tier = Difficulty.get(s.profile.difficulty)
 		local result = Survival.tick(s.profile.stats, dt, {
 			sprinting = s.sprinting,
 			moving = s.moving,
 			staminaIdleTime = s.staminaIdle,
-			environmentRadiation = s.envRadiation,
+			environmentRadiation = s.envRadiation * tier.harm,
 			radiationProtection = InventoryCore.protection(inv).Radiation or 0,
 			artifacts = InventoryCore.artifactEffects(inv),
 			safeHeal = s.safeHeal,
 			safeRadClear = s.safeRadClear,
+			harm = tier.harm,
 		})
 		if s.god or s.staged then
 			restore(s)

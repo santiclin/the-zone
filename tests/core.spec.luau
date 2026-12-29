@@ -8,6 +8,7 @@ return function(H)
 	local Rep = H.module("ServerStorage.ZoneServer.Core.Reputation")
 	local QL = H.module("ServerStorage.ZoneServer.Core.QuestLogic")
 	local Profile = H.module("ServerStorage.ZoneServer.Core.Profile")
+	local Difficulty = H.module("ReplicatedStorage.Zone.Shared.Difficulty")
 	local Quests = H.module("ServerStorage.ZoneServer.Data.Quests")
 	local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
 	local Config = H.module("ReplicatedStorage.Zone.Shared.Config")
@@ -475,6 +476,35 @@ return function(H)
 			local partial = Profile.sanitize({ stats = { health = -5, food = 1e9 } }, Quests.get, 1)
 			expect(partial.stats.health).toBe(1)
 			expect(partial.stats.food).toBe(100)
+		end)
+	end)
+
+	describe("Difficulty", function()
+		it("old saves and garbage fall back to stalker, the choice is kept", function()
+			expect(Profile.sanitize({ playTime = 7 }, Quests.get, 1).difficulty).toBe("stalker")
+			expect(Profile.sanitize({ difficulty = "god" }, Quests.get, 1).difficulty).toBe("stalker")
+			expect(Profile.sanitize({ difficulty = "master" }, Quests.get, 1).difficulty).toBe("master")
+		end)
+		it("multipliers follow the design table", function()
+			local want = { rookie = { 0.5, 0.6 }, stalker = { 0.75, 0.8 }, veteran = { 1, 1 }, master = { 1.3, 1.2 } }
+			for id, row in want do
+				for _, kind in { "Bullet", "Claw", "Melee" } do
+					expect(Difficulty.damage(id, kind)).toBe(row[1])
+				end
+				for _, kind in { "Fire", "Radiation", "Bleeding" } do
+					expect(Difficulty.damage(id, kind)).toBe(row[2])
+				end
+			end
+		end)
+		it("every next tier is harder, falls are the same", function()
+			local before = nil
+			for _, tier in Difficulty.TIERS do
+				expect(Difficulty.damage(tier.id, "Fall")).toBe(1)
+				if before then
+					expect(tier.hurt > before.hurt and tier.harm > before.harm).toBe(true)
+				end
+				before = tier
+			end
 		end)
 	end)
 end

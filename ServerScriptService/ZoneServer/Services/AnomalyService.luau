@@ -64,9 +64,13 @@ local folder: Folder
 local rng = Random.new()
 local TICK = 0.2
 local nextQuiet = 0
+local nextPromise = 0
 local WIDE, EDGE = 60, 8 -- поле такого радиуса накрывает целое место; отступ наружу от его края
 local ARTIFACT_CHANCE_MULT = 0.45 -- меньше артефактов в аномалиях
 local MAX_ACTIVE_ARTIFACTS = 14 -- общий потолок одновременно лежащих на карте артефактов
+local EASY_TIER = 2 -- до этого уровня аномалии годятся новичку
+local DEEP = -20 -- ниже этой высоты начинаются подземелья
+local PROMISE_CHECK, PROMISE_PAUSE = 5, 600 -- секунды: как часто проверяем обещанный артефакт и пауза после подбора
 
 -- Детерминированное прореживание фоновых аномалий (~40% отключено, сюжетные QuietAfter не трогаем).
 local FORCE_QUIET: { [string]: boolean } = {
@@ -186,7 +190,7 @@ function AnomalyService.findVisibleArtifact(
 	for _, holder in folder:GetChildren() do
 		local at = Markers.position(holder)
 		local itemId = holder:GetAttribute("ItemId")
-		if at == nil or type(itemId) ~= "string" then
+		if at == nil or type(itemId) ~= "string" or holder:GetAttribute("Promised") then
 			continue
 		end
 		if math.abs(at.Y - position.Y) > 18 then
@@ -210,7 +214,7 @@ function AnomalyService.npcTake(holder: Instance): string?
 		return nil
 	end
 	local itemId = holder:GetAttribute("ItemId")
-	if type(itemId) ~= "string" then
+	if type(itemId) ~= "string" or holder:GetAttribute("Promised") then
 		return nil
 	end
 	local cb = takeCallbacks[holder]
@@ -256,17 +260,18 @@ local function spawnAtPoint(p: ArtifactPoint, multiplier: number)
 	end
 end
 
-local function spawnAtAnomaly(a: Anomaly, multiplier: number)
+-- sure: положить обязательно, без броска и без общего потолка
+local function spawnAtAnomaly(a: Anomaly, multiplier: number, sure: boolean?)
 	if a.artifact and a.artifact.Parent then
 		return
 	end
-	if #folder:GetChildren() >= MAX_ACTIVE_ARTIFACTS then
+	if not sure and #folder:GetChildren() >= MAX_ACTIVE_ARTIFACTS then
 		return
 	end
 	if a.artifactChance <= 0 then
 		return
 	end
-	if rand() > math.clamp(a.artifactChance * ARTIFACT_CHANCE_MULT * multiplier, 0, 1) then
+	if not sure and rand() > math.clamp(a.artifactChance * ARTIFACT_CHANCE_MULT * multiplier, 0, 1) then
 		return
 	end
 	local itemId = Anomalies.rollArtifact(a.def, a.tier, rand)
@@ -411,6 +416,63 @@ function AnomalyService.outside(position: Vector3): Vector3
 	return out
 end
 
+-- Действующие аномалии на поверхности, где новичок может искать артефакт. Погашенных здесь нет.
+local function isEasy(a: Anomaly): boolean
+	local at = Markers.position(a.inst)
+	return a.tier <= EASY_TIER and a.artifactChance > 0 and a.quietAfter == nil and at ~= nil and at.Y > DEEP
+end
+
+function AnomalyService.easySpots(): { Vector3 }
+	local out: { Vector3 } = {}
+	for _, a in anomalies do
+		local at = Markers.position(a.inst)
+		if at and isEasy(a) then
+			table.insert(out, at)
+		end
+	end
+	return out
+end
+
+-- Пока игрок ищет артефакт по заданию, он лежит в ближайшей к нему простой аномалии, и NPC его не уносят.
+-- Иначе при пустой Зоне основная линия встаёт: артефакты появляются случайно и редко.
+local promised: { [Player]: { a: Anomaly, nextAt: number } } = setmetatable({}, { __mode = "k" }) :: any
+local function keepPromise(s: Session, now: number)
+	local wants = false
+	for id in s.profile.quests.active do
+		local def = Quests.get(id)
+		for _, obj in if def then def.objectives else {} do
+			wants = wants or (obj.kind == "Collect" and obj.source == "anomaly")
+		end
+	end
+	if not wants or s.root == nil or InventoryCore.countOfCategory(s.profile.inventory, "Artifact") > 0 then
+		return
+	end
+	local kept = promised[s.player]
+	if kept == nil then
+		local best: Anomaly?, bestDist = nil, math.huge
+		for _, a in anomalies do
+			local at = Markers.position(a.inst)
+			local dist = if at then (at - s.root.Position).Magnitude else math.huge
+			if dist < bestDist and isEasy(a) then
+				best, bestDist = a, dist
+			end
+		end
+		if best == nil then
+			return
+		end
+		kept = { a = best, nextAt = 0 }
+		promised[s.player] = kept
+	end
+	local a = kept.a
+	if (a.artifact == nil or a.artifact.Parent == nil) and now >= kept.nextAt then
+		kept.nextAt = now + PROMISE_PAUSE
+		spawnAtAnomaly(a, 1, true)
+	end
+	if a.artifact then
+		a.artifact:SetAttribute("Promised", true)
+	end
+end
+
 -- Аномалии, которые держит установка: игрок её отключил, и они погасли.
 local function updateQuiet()
 	local fell = false
@@ -523,6 +585,14 @@ local function tick(dt: number)
 	if now >= nextQuiet then
 		nextQuiet = now + 1
 		updateQuiet()
+	end
+	if now >= nextPromise then
+		nextPromise = now + PROMISE_CHECK
+		for _, s in PlayerService.all() do
+			if s.loaded and not s.dead then
+				keepPromise(s, now)
+			end
+		end
 	end
 	-- плановое появление артефактов
 	for _, p in points do

@@ -21,6 +21,7 @@ export type Context = {
 	artifacts: ArtifactAggregate,
 	safeHeal: number, -- HP/с в безопасной зоне
 	safeRadClear: number, -- доза/с вывода в безопасной зоне
+	harm: number?, -- множитель кровотечения (Shared/Difficulty). Доза радиации приходит уже умноженной
 }
 
 export type TickResult = {
@@ -111,7 +112,7 @@ function Survival.tick(stats: SurvivalStats, dt: number, ctx: Context): TickResu
 
 	-- кровотечение
 	if stats.bleeding > 0 then
-		addDamage(result, "Bleeding", stats.bleeding * S.BleedDamagePerPointPerSecond * dt)
+		addDamage(result, "Bleeding", stats.bleeding * S.BleedDamagePerPointPerSecond * (ctx.harm or 1) * dt)
 		local decay = S.BleedDecayPerSecond * (1 + art.bleedingResist * 4)
 		stats.bleeding = math.max(0, stats.bleeding - decay * dt)
 	end

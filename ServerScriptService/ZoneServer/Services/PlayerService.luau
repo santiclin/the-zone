@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Zone.Shared
 local Types = require(Shared.Types)
 local Config = require(Shared.Config)
+local Difficulty = require(Shared.Difficulty)
 local Prefs = require(Shared.Prefs)
 
 local Core = ServerStorage.ZoneServer.Core
@@ -374,6 +375,7 @@ function PlayerService.adopt(s: Session, profile: Types.ProfileData)
 	s.dead = false
 	s.player:SetAttribute("ZoneDead", false)
 	s.player:SetAttribute("ZoneNewGame", not profile.introSeen)
+	s.player:SetAttribute("ZoneDifficulty", profile.difficulty)
 	s.player:SetAttribute("ZoneEnding", profile.ending or "")
 	s.player:SetAttribute("ZonePlayTime", math.floor(profile.playTime))
 	s.joinedAt = os.clock()
@@ -392,8 +394,9 @@ function PlayerService.adopt(s: Session, profile: Types.ProfileData)
 	PlayerService.Reset:Fire(s)
 end
 
-function PlayerService.resetProfile(s: Session)
+function PlayerService.resetProfile(s: Session, difficulty: string?)
 	local profile = Profile.new(os.time())
+	profile.difficulty = Difficulty.get(difficulty or s.profile.difficulty).id
 	local kept = s.profile.saves
 	if kept then
 		-- записанное вручную переживает новую игру, автосохранение начинается заново
@@ -489,6 +492,7 @@ local function onPlayerAdded(player: Player)
 	s.joinedAt = os.clock()
 	player:SetAttribute("ZonePlayTime", math.floor(s.profile.playTime))
 	player:SetAttribute("ZoneNewGame", not s.profile.introSeen)
+	player:SetAttribute("ZoneDifficulty", s.profile.difficulty)
 	player:SetAttribute("ZoneLoaded", true)
 	player:SetAttribute("ZoneDead", false)
 	player.CharacterAdded:Connect(function(char)

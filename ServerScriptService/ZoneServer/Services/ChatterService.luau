@@ -25,6 +25,7 @@ local FactionService = require(script.Parent.FactionService)
 local ALifeService = require(script.Parent.ALifeService)
 local EventService = require(script.Parent.EventService)
 local WorldEventService = require(script.Parent.WorldEventService)
+local SmallTalkService = require(script.Parent.SmallTalkService)
 
 type Session = PlayerService.Session
 
@@ -43,6 +44,9 @@ local talking: { [Player]: boolean } = {}
 
 local function fits(s: Session, speaker: Speaker): boolean
 	local npc = speaker.npc
+	if SmallTalkService.talking(speaker.inst) then
+		return false -- ещё договаривает игроку
+	end
 	if npc then
 		return AIService.sociable(npc, s) and npc.listen == nil
 	end
@@ -119,6 +123,7 @@ local function perform(s: Session, group: { Speaker }, talk: Chatter.Talk, words
 				AIService.converse(one.npc, at, seconds + 1.5)
 			end
 		end
+		SmallTalkService.occupy(who.inst, text, seconds)
 		Net.send(s.player, "Overheard", who.inst, text, seconds)
 		task.wait(seconds + C.Pause)
 	end

@@ -38,7 +38,6 @@ local Clips = {
 	-- имена файлов из VoiceLines. Файла здесь нет — реплика идёт текстом (что отклонила модерация, записано в ASSETS.md)
 	FILES = {
 		voice_bandit_1 = "71755390045914",
-		voice_bandit_2 = "99582444298089",
 		voice_bandit_3 = "121438727718486",
 		voice_bar_guard = "119502330894236",
 		voice_choir_voice_1 = "109490901247934",

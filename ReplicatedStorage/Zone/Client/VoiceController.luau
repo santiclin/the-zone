@@ -12,7 +12,7 @@ local RANGE = 110 -- дальше голос не слышен
 local rng = Random.new()
 
 type Mouth = {
-	voice: string, -- "a" или "b", у зомбированных "z", у бандитов "s1".."s3"
+	voice: string, -- "a" или "b", у зомбированных "z", у бандитов один из GANG
 	pitch: number,
 	sound: Clips.Voice?,
 	head: Instance?,
@@ -21,6 +21,14 @@ type Mouth = {
 	painAt: number, -- раньше этого от боли снова не вскрикнет
 	watch: RBXScriptConnection,
 }
+
+-- Голоса бандитов, чьи записи есть в Clips.FILES
+local GANG: { string } = {}
+for i = 1, 3 do
+	if Clips.FILES["voice_bandit_" .. i] then
+		table.insert(GANG, "s" .. i)
+	end
+end
 
 -- Загруженные записи крика. Нет ни одной своей — общий голос "a".
 local function shouts(kind: string, voice: string): { Bandits.Clip }
@@ -108,7 +116,7 @@ local function new(options: { [string]: boolean })
 		mouths[model] = {
 			voice = if model:GetAttribute("Gait") == "Shamble"
 				then "z"
-				elseif model:GetAttribute("Faction") == "Scavengers" then "s" .. (seed % 3 + 1)
+				elseif model:GetAttribute("Faction") == "Scavengers" then GANG[seed % #GANG + 1] or "a"
 				elseif seed % 2 == 0 then "a"
 				else "b",
 			pitch = 0.92 + (seed % 17) / 100,

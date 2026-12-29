@@ -89,9 +89,7 @@ function RespawnService.spawnPoint(s: Session): CFrame
 		if p then
 			local d = (p - origin).Magnitude
 			-- в мирной зоне враги первыми не нападают: прохожий над бункером точку не занимает
-			local calm = EnvironmentService.isCombatDisabled(p)
-				or AIService.hostilesNear(s, p, D.RespawnClearRadius) == 0
-			if d < bestDist and calm then
+			if d < bestDist and (EnvironmentService.isCombatDisabled(p) or not AIService.besieged(s, p)) then
 				best = inst
 				bestDist = d
 			end
@@ -202,17 +200,46 @@ local function wake(player: Player)
 	end
 end
 
--- Рюкзак остался на месте смерти. С пустым пистолетом за ним не дойти, поэтому
--- в лагере дают немного патронов и бинт — только если своих нет.
-local function lendKit(s: Session)
-	local inv = s.profile.inventory
-	local given: { string } = {}
-	local function lend(id: string, count: number)
+-- Кладёт вещи в рюкзак и записывает в given, что поместилось.
+local function lender(inv: Types.Inventory, given: { string }): (string, number) -> ()
+	return function(id, count)
 		local def = Items.get(id)
 		local ok, _, _, added = InventoryCore.add(inv, id, count, { force = true, partial = true })
 		if ok and added > 0 and def then
 			table.insert(given, def.name .. " ×" .. added)
 		end
+	end
+end
+
+-- Посреди финала: запас до Config.Finale.Kit (Inventory.fieldKit).
+function RespawnService.supply(s: Session)
+	local inv = s.profile.inventory
+	local given: { string } = {}
+	local lend = lender(inv, given)
+	local lacks, patched = InventoryCore.fieldKit(inv, Config.Finale.Kit)
+	for _, lack in lacks do
+		lend(lack.id, lack.count)
+	end
+	if patched then
+		table.insert(given, "снаряжение подлатали")
+	end
+	if #given > 0 then
+		InventoryService.changed(s)
+		PlayerService.notify(s.player, "Info", "Бродяги поделились: " .. table.concat(given, ", "))
+	end
+end
+
+-- Рюкзак остался на месте смерти. С пустым пистолетом за ним не дойти, поэтому
+-- в лагере дают немного патронов и бинт — только если своих нет.
+local function lendKit(s: Session)
+	local inv = s.profile.inventory
+	local given: { string } = {}
+	local lend = lender(inv, given)
+	local patched = InventoryCore.patchGun(inv, D.EmergencyGun)
+	local gun = if patched then Items.get(patched) else nil
+	if gun then
+		InventoryService.changed(s)
+		PlayerService.notify(s.player, "Info", "Вам подлатали оружие: " .. gun.name)
 	end
 	local ammo, lack = InventoryCore.emergencyAmmo(inv)
 	if ammo then
@@ -245,7 +272,11 @@ function RespawnService.respawn(s: Session)
 	s.player:SetAttribute("ZoneDead", false)
 	PlayerService.spawnCharacter(s, RespawnService.spawnPoint(s))
 	Net.send(s.player, "Respawned")
-	lendKit(s)
+	if RespawnService.staged(s) then
+		RespawnService.supply(s)
+	else
+		lendKit(s)
+	end
 	PlayerService.markDirty(s, "State")
 	PlayerService.markDirty(s, "Inventory")
 end

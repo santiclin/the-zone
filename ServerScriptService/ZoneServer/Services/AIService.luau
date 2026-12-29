@@ -2888,6 +2888,39 @@ local function stepDone(target: string): boolean
 	return false
 end
 
+-- Очнуться в этой точке — снова попасть под огонь: рядом враг, её видит стрелок или до неё дойдёт облава.
+function AIService.besieged(s: Session, position: Vector3): boolean
+	local D = Config.Death
+	local head = position + Vector3.new(0, 4, 0)
+	for _, npc in npcs do
+		if not npc.alive or not isHostileTo(npc, s) then
+			continue
+		end
+		local dist = (npc.root.Position - position).Magnitude
+		if dist < D.RespawnClearRadius then
+			return true
+		end
+		if npc.archetype.attack.kind == "Ranged" and dist < D.RespawnGunRadius then
+			local eye = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.4, 0)
+			if Markers.raycast(eye, head - eye, { folder }) == nil then
+				return true
+			end
+		end
+	end
+	-- облава, пока игрок далеко, спит вместе со своей точкой и проснётся, как только он очнётся рядом
+	for _, sp in spawners do
+		local center = if sp.assault and sp.alive + sp.reserve > 0 then Markers.position(sp.marker) else nil
+		local called = center ~= nil
+			and (sp.after == nil or stepDone(sp.after))
+			and not beaten(sp)
+			and FactionService.isHostile(s, sp.faction)
+		if center and called and (center - position).Magnitude < D.RespawnGunRadius then
+			return true
+		end
+	end
+	return false
+end
+
 -- WakeAfter: эти люди приходят, только когда игрок сделал шаг задания. ForQuest: когда он взял задание.
 -- WakeDelay: не сразу. Отсчёт идёт с первой проверки, то есть пока игрок рядом.
 local function arrived(sp: Spawner): boolean

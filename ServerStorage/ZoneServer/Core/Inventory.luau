@@ -339,22 +339,90 @@ function Inventory.countOf(inv: Inventory, id: string): number
 	return n
 end
 
--- Чего не хватает, чтобы не остаться после смерти с пустым оружием: патроны к пистолету
--- (или к основному, если пистолета нет) до полного магазина и одного запасного.
-function Inventory.emergencyAmmo(inv: Inventory): (string?, number)
-	local item, def = Inventory.equippedItem(inv, "Secondary")
-	if def == nil or def.weapon == nil or def.weapon.kind ~= "Firearm" then
-		item, def = Inventory.equippedItem(inv, "Primary")
+-- Из чего стрелять после смерти: пистолет, а если его нет или он сломан — основное.
+-- Сломано всё — первое, что есть (whole = false).
+local function lastGun(inv: Inventory): (ItemInstance?, any, boolean)
+	local first: ItemInstance?, firstWeapon: any = nil, nil
+	for _, slot in { "Secondary", "Primary" } do
+		local item, def = Inventory.equippedItem(inv, slot)
+		local weapon = if def then def.weapon else nil
+		if item and weapon and weapon.kind == "Firearm" then
+			if (item.condition or 1) > 0 then
+				return item, weapon, true
+			end
+			if first == nil then
+				first, firstWeapon = item, weapon
+			end
+		end
 	end
-	local weapon = if def then def.weapon else nil
-	if item == nil or weapon == nil or weapon.kind ~= "Firearm" or weapon.ammoTypes == nil then
+	return first, firstWeapon, false
+end
+
+-- Всё надетое огнестрельное сломано: подлатать одно, иначе без денег не выбраться. Возвращает id оружия.
+function Inventory.patchGun(inv: Inventory, condition: number): string?
+	local item, _, whole = lastGun(inv)
+	if item == nil or whole then
+		return nil
+	end
+	item.condition = condition
+	return item.id
+end
+
+-- Чего не хватает, чтобы не остаться после смерти с пустым оружием: к пистолету патроны до полного магазина
+-- и одного запасного, к основному — один магазин: дорогие патроны не должны копиться от гибели к гибели.
+export type FieldKit = { gun: number, armor: number, magazines: number, items: { [string]: number } }
+
+-- Запас посреди боя, где негде купить и починить: подлатывает основное оружие и броню до kit и говорит,
+-- чего не хватает в рюкзаке. Лишнего не даёт. Второе значение: починено ли что-нибудь.
+function Inventory.fieldKit(inv: Inventory, kit: FieldKit): ({ { id: string, count: number } }, boolean)
+	local lacks: { { id: string, count: number } } = {}
+	local patched = false
+	local function patch(item: ItemInstance?, least: number)
+		if item and item.condition and item.condition < least then
+			item.condition = least
+			patched = true
+		end
+	end
+	patch((Inventory.equippedItem(inv, "Armor")), kit.armor)
+	for _, slot in { "Primary", "Secondary" } do
+		local item, def = Inventory.equippedItem(inv, slot)
+		local weapon = if def then def.weapon else nil
+		if item and weapon and weapon.kind == "Firearm" and weapon.ammoTypes then
+			patch(item, kit.gun)
+			local have = item.loaded or 0
+			for _, id in weapon.ammoTypes do
+				have += Inventory.countOf(inv, id)
+			end
+			local lack = (weapon.magazine or 0) * kit.magazines - have
+			if lack > 0 then
+				table.insert(lacks, { id = weapon.ammoTypes[1], count = lack })
+			end
+			break
+		end
+	end
+	for id, want in kit.items do
+		local lack = want - Inventory.countOf(inv, id)
+		if lack > 0 then
+			table.insert(lacks, { id = id, count = lack })
+		end
+	end
+	table.sort(lacks, function(a, b)
+		return a.id < b.id
+	end)
+	return lacks, patched
+end
+
+function Inventory.emergencyAmmo(inv: Inventory): (string?, number)
+	local item, weapon = lastGun(inv)
+	if item == nil or weapon == nil or weapon.ammoTypes == nil then
 		return nil, 0
 	end
 	local have = item.loaded or 0
 	for _, id in weapon.ammoTypes do
 		have += Inventory.countOf(inv, id)
 	end
-	local lack = (weapon.magazine or 0) * 2 - have
+	local spare = if Inventory.equippedSlotOf(inv, item.uid) == "Secondary" then 1 else 0
+	local lack = (weapon.magazine or 0) * (1 + spare) - have
 	if lack <= 0 then
 		return nil, 0
 	end

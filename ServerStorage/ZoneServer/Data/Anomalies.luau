@@ -150,13 +150,14 @@ local groups: { [string]: Group } = {
 	forest = { awake = 1, names = { "for_vortex_01", "for_spring_01" } },
 	radar = { awake = 1, names = { "radar_burner_01", "radar_electro_01", "radar_electro_02" } },
 	pripyat = { awake = 2, names = { "prip_burner_01", "prip_electro_02", "prip_psi_01", "prip_electro_01" } },
-	zaton = { awake = 1, names = { "zaton_vortex_01", "zaton_electro_01", "zaton_burner_01" } },
+	zaton = { awake = 1, names = { "zaton_electro_01", "zaton_burner_01" } },
 	npp_west = { awake = 1, names = { "cen_electro_02", "cen_vortex_02" } },
 }
 
 -- Не действуют никогда.
 local never = {
 	"works_vortex_01", -- стояла вплотную к щиту архива
+	"zaton_vortex_01", -- на единственной тропе от дома Доктора, где игрок приходит в себя
 	"vil_acid_01", -- обе лужи заходят в безопасную зону лагеря
 	"vil_acid_02",
 	"col_acid_01", -- подземелья проверены без них

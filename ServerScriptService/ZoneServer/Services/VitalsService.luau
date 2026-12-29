@@ -37,6 +37,25 @@ VitalsService.Died = Signal.new() :: Signal.Signal<Session, string, string?, Vec
 local S = Config.Survival
 local M = Config.Movement
 
+-- Игрок только вошёл и, скорее всего, ещё в меню: пока он не сдвинется, голод и раны ждут. true — тела ещё нет.
+local resting: { [Player]: Vector3 | boolean } = {}
+
+local function isResting(s: Session, root: BasePart): boolean
+	local from = resting[s.player]
+	if from == nil then
+		return false
+	end
+	if typeof(from) ~= "Vector3" then
+		resting[s.player] = root.Position
+		return true
+	end
+	if ((root.Position - from) * Vector3.new(1, 0, 1)).Magnitude < 3 then
+		return true
+	end
+	resting[s.player] = nil
+	return false
+end
+
 -- Арена: вместо смерти бойца уносят с ринга. true — игрок остался жив.
 VitalsService.knockout = nil :: ((Session) -> boolean)?
 
@@ -221,6 +240,10 @@ local function tick(dt: number)
 			continue
 		end
 		local root = s.root :: BasePart
+		if isResting(s, root) then
+			updateMovement(s)
+			continue
+		end
 		local v = root.AssemblyLinearVelocity
 		s.moving = Vector3.new(v.X, 0, v.Z).Magnitude > 2
 		local spending = s.sprinting and s.moving
@@ -301,6 +324,12 @@ local function hookCharacter(s: Session)
 end
 
 function VitalsService.init()
+	PlayerService.Loaded:Connect(function(s)
+		resting[s.player] = true
+	end)
+	PlayerService.Removing:Connect(function(s)
+		resting[s.player] = nil
+	end)
 	Net.onEvent("SetSprint", 10, 10, function(player: Player, sprinting: any)
 		if type(sprinting) ~= "boolean" then
 			return

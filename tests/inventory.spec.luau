@@ -48,6 +48,55 @@ return function(H)
 			expect(enough).toBe(nil)
 		end)
 
+		it("after death a broken gun is skipped, and patched only when nothing else shoots", function()
+			local inv = Inv.new(0)
+			expect(Inv.patchGun(inv, 0.3)).toBe(nil)
+			for _, id in { "pistol_vektor", "rifle_kvr" } do
+				local _, _, uids = Inv.add(inv, id, 1)
+				Inv.equip(inv, uids[1])
+			end
+			local pistol, rifle = Inv.equippedItem(inv, "Secondary"), Inv.equippedItem(inv, "Primary")
+			pistol.condition, pistol.loaded, rifle.loaded = 0, 0, 0
+			expect(Inv.patchGun(inv, 0.3)).toBe(nil)
+			expect(Inv.emergencyAmmo(inv)).toBe("ammo_545")
+			rifle.condition = 0
+			expect(Inv.patchGun(inv, 0.3)).toBe("pistol_vektor")
+			expect(pistol.condition).toBe(0.3)
+			expect(Inv.emergencyAmmo(inv)).toBe("ammo_9x18")
+			rifle.condition = 1
+			pistol.condition = 0
+			local _, magazine = Inv.emergencyAmmo(inv)
+			expect(magazine).toBe(30) -- к основному оружию только один магазин
+		end)
+
+		it("fieldKit tops up to the kit and never above it", function()
+			local kit = { gun = 0.6, armor = 0.5, magazines = 4, items = { med_kit = 2, med_bandage = 3 } }
+			local inv = Inv.new(0)
+			for _, id in { "pistol_vektor", "rifle_kvr", "armor_drifter" } do
+				local _, _, uids = Inv.add(inv, id, 1, { force = true })
+				Inv.equip(inv, uids[1])
+			end
+			local rifle, armor = Inv.equippedItem(inv, "Primary"), Inv.equippedItem(inv, "Armor")
+			rifle.condition, rifle.loaded, armor.condition = 0.2, 10, 0
+			Inv.add(inv, "med_kit", 1)
+			local lacks, patched = Inv.fieldKit(inv, kit)
+			expect(patched).toBe(true)
+			expect(rifle.condition).toBe(0.6)
+			expect(armor.condition).toBe(0.5)
+			local by = {}
+			for _, lack in lacks do
+				by[lack.id] = lack.count
+				Inv.add(inv, lack.id, lack.count, { force = true })
+			end
+			expect(by.ammo_545).toBe(110)
+			expect(by.med_kit).toBe(1)
+			expect(by.med_bandage).toBe(3)
+			expect(by.ammo_9x18).toBe(nil)
+			local again, twice = Inv.fieldKit(inv, kit)
+			expect(#again).toBe(0)
+			expect(twice).toBe(false)
+		end)
+
 		it("rejects unknown items and bad counts", function()
 			local inv = Inv.new(0)
 			expect((Inv.add(inv, "nope", 1))).toBeFalsy()

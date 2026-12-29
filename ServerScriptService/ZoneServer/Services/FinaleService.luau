@@ -359,6 +359,7 @@ local function battle(s: Session, fallen: number, total: number)
 	if entered ~= phase then
 		if entered ~= 0 then
 			nextFoe = math.max(nextFoe, now + C.Breather)
+			RespawnService.supply(s)
 		end
 		PlayerService.notify(s.player, "Quest", Lines.phases[phase], 11)
 		entered = phase

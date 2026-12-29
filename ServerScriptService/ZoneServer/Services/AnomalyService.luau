@@ -382,15 +382,42 @@ function AnomalyService.discharge(position: Vector3): boolean
 	return false
 end
 
--- Точка у края большого поля, если position внутри него: рюкзак погибшего не должен пропасть там, куда не войти.
+-- Ближайшее к position место на том же полу не ближе reach к центру аномалии. Некуда — сама position.
+local function beside(position: Vector3, center: Vector3, reach: number): Vector3
+	local away = (position - center) * Vector3.new(1, 0, 1)
+	if (position - center).Magnitude >= reach then
+		return position
+	end
+	local skip: { any } = { Workspace:FindFirstChild("ZoneNpcs") }
+	for _, s in PlayerService.all() do
+		table.insert(skip, s.character)
+	end
+	local dir = if away.Magnitude > 1 then away.Unit else Vector3.zAxis
+	local chest = position + Vector3.new(0, 2, 0)
+	for _, turn in { 0, 40, -40, 80, -80, 120, -120, 180 } do
+		local side = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(dir)
+		local at = Vector3.new(center.X, chest.Y, center.Z) + side * reach
+		if Markers.raycast(chest, at - chest, skip) == nil then -- не за стеной
+			local floor = Markers.below(at, skip)
+			if floor and math.abs(floor.Y - position.Y) < 10 then
+				return floor + Vector3.new(0, 2, 0)
+			end
+		end
+	end
+	return position
+end
+
+-- Точка у края аномалии, если position внутри неё: за рюкзаком погибшего не надо идти на верную смерть.
 function AnomalyService.outside(position: Vector3): Vector3
 	local out = position
 	for inst, a in anomalies do
 		local center = Markers.position(inst)
-		if center == nil or a.quietAfter == nil or a.quiet or a.radius < WIDE then
+		if center == nil or a.quiet then
 			continue
 		end
-		if (out - center).Magnitude < a.radius + EDGE then
+		if a.radius < WIDE then
+			out = beside(out, center, a.radius + EDGE)
+		elseif a.quietAfter and (out - center).Magnitude < a.radius + EDGE then
 			local away = (out - center) * Vector3.new(1, 0, 1)
 			local dir = if away.Magnitude > 1 then away.Unit else Vector3.zAxis
 			local at = center + dir * (a.radius + EDGE)

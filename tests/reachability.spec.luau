@@ -172,7 +172,7 @@ return function(H)
 					.. LATE
 					.. ",side_scrap_hot,side_valley_ledger,side_works_aid,side_works_boiler,side_x18_journal,side_yantar_probes,side_yantar_zombies,"
 					.. ZATON
-					.. ",story_02_depot,story_03_first_artifact,story_04_the_storm,"
+					.. ",story_02_depot,story_03_first_artifact,"
 					.. AFTER_SIGNAL
 			)
 		end)
@@ -200,18 +200,10 @@ return function(H)
 			expect(blocked(w):find("story_09_depth", 1, true) ~= nil).toBe(true)
 		end)
 
-		it("emission quest needs a shelter", function()
+		it("removing storm quest leaves progression unblocked without shelter", function()
 			local w = fullWorld()
 			w.shelter = false
-			expect(blocked(w)).toBe(
-				NEW
-					.. "side_control_room,side_kolos_pioneer,"
-					.. LATE
-					.. ",side_valley_ledger,side_x18_journal,"
-					.. ZATON
-					.. ",story_04_the_storm,"
-					.. AFTER_SIGNAL
-			)
+			expect(blocked(w)).toBe("")
 		end)
 
 		it("keys come from quests and from boxes that can be opened", function()

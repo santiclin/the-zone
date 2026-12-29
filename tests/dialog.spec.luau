@@ -149,14 +149,14 @@ return function(H)
 		end)
 		it("whoever sends the player on can repeat where until the new job is taken", function()
 			local Briefs = H.module("ServerStorage.ZoneServer.Data.Briefs")
-			local tree = Dialogs.get("trader_yakov")
-			local log = { active = {}, completed = { story_04_the_storm = 1 } }
+			local tree = Dialogs.get("giver_wolf")
+			local log = { active = {}, completed = { story_03_first_artifact = 1 } }
 			local function asks(): boolean
 				local _, choices = Dialog.view(tree, "root", log)
 				for _, c in choices do
 					if c.text == "Где найти Гену?" then
 						return Dialog.view(tree, Dialog.choose(tree, "root", c.index, log), log)
-							== Briefs.get("story_04_the_storm").next
+							== Briefs.get("story_03_first_artifact").next
 					end
 				end
 				return false

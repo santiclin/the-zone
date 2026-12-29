@@ -33,10 +33,32 @@ add({
 		},
 	},
 	rewards = {
-		money = 400,
+		money = 200,
 		items = { { id = "med_kit", count = 2 }, { id = "ammo_9x18", count = 30 } },
 		reputation = { Drifters = 50 },
 	},
+})
+
+add({
+	id = "story_01b_talk_wolf",
+	title = "Поговорить с Крейном",
+	description = "Пидорович велел подняться в лагерь и поговорить с Крейном — он тут за старшего и собирает людей в дело.",
+	giver = "trader_yakov",
+	receiver = "giver_wolf",
+	auto = true,
+	story = true,
+	requires = { "story_01_first_steps" },
+	since = { "wolf_motor_pool" },
+	objectives = {
+		{
+			kind = "Talk",
+			target = "giver_wolf",
+			count = 1,
+			text = "Поговорить с Крейном",
+			hint = "Поднимитесь из бункера наверх — Крейн стоит у костра в центре лагеря",
+		},
+	},
+	rewards = {},
 })
 
 add({
@@ -45,7 +67,7 @@ add({
 	description = "Бандиты засели в автопарке к востоку от лагеря и держат там Шустрого, курьера Пидоровича. Крейн послал туда Петруху с двумя бродягами. Им нужен ещё один ствол.",
 	giver = "giver_wolf",
 	story = true,
-	requires = { "story_01_first_steps" },
+	requires = { "story_01b_talk_wolf" },
 	objectives = {
 		{
 			kind = "Event",
@@ -70,7 +92,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 600,
+		money = 300,
 		items = { { id = "ammo_9x18", count = 40 }, { id = "med_kit", count = 1 } },
 		reputation = { Drifters = 80 },
 	},
@@ -93,14 +115,14 @@ add({
 			hint = "Пидорович у себя в бункере, спуск на юге лагеря",
 		},
 	},
-	rewards = { money = 500, items = { { id = "grenade_burr", count = 2 } }, reputation = { Drifters = 20 } },
+	rewards = { money = 250, items = { { id = "grenade_burr", count = 2 } }, reputation = { Drifters = 20 } },
 })
 
 add({
 	id = "story_02_depot",
 	title = "Разведка депо",
 	description = "У старого депо засели падальщики и грабят всех, кто идёт к лагерю. Доберитесь до депо и разберитесь с ними.",
-	giver = "trader_yakov",
+	giver = "giver_wolf",
 	story = true,
 	requires = { "wolf_motor_pool" },
 	objectives = {
@@ -120,7 +142,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 900,
+		money = 450,
 		items = { { id = "shotgun_hound", count = 1 }, { id = "ammo_12g", count = 24 } },
 		reputation = { Drifters = 80 },
 	},
@@ -129,8 +151,8 @@ add({
 add({
 	id = "story_03_first_artifact",
 	title = "Дар Зоны",
-	description = "Пидорович хочет проверить, умеете ли вы работать у аномалий. Найдите и принесите любой артефакт. Не лезьте в аномалию без нужды.",
-	giver = "trader_yakov",
+	description = "Крейн хочет проверить, умеете ли вы работать у аномалий. Найдите и принесите любой артефакт. Не лезьте в аномалию без нужды.",
+	giver = "giver_wolf",
 	story = true,
 	requires = { "story_02_depot" },
 	consumeCollected = true,
@@ -145,33 +167,13 @@ add({
 		},
 	},
 	rewards = {
-		money = 1500,
-		items = { { id = "armor_drifter", count = 1 } },
-		reputation = { Drifters = 100 },
-	},
-})
-
-add({
-	id = "story_04_the_storm",
-	title = "Пережить бурю",
-	description = "Скоро грянет выброс. Найдите укрытие, переждите его и возвращайтесь к Пидоровичу. Он хочет рассказать о сигнале.",
-	giver = "trader_yakov",
-	story = true,
-	requires = { "story_03_first_artifact" },
-	objectives = {
-		{
-			kind = "Event",
-			target = "EmissionSurvived",
-			count = 1,
-			text = "Пережить выброс",
-			hint = "Выброс бывает примерно раз в полчаса, о нём предупредят за полторы минуты. Укрытия: бункер Пидоровича, дома в лагере, депо",
+		money = 750,
+		items = {
+			{ id = "armor_drifter", count = 1 },
+			{ id = "helmet_gasmask", count = 1 },
+			{ id = "med_antirad", count = 2 },
 		},
-		{ kind = "Talk", target = "trader_yakov", count = 1, text = "Поговорить с Пидоровичем" },
-	},
-	rewards = {
-		money = 1200,
-		items = { { id = "helmet_gasmask", count = 1 }, { id = "med_antirad", count = 2 } },
-		reputation = { Drifters = 120 },
+		reputation = { Drifters = 100 },
 	},
 })
 
@@ -181,7 +183,7 @@ add({
 	description = "Связист Гена ловит странную передачу со стороны вышки. Почините ретранслятор, чтобы понять, откуда она идёт.",
 	giver = "giver_tower",
 	story = true,
-	requires = { "story_04_the_storm" },
+	requires = { "story_03_first_artifact" },
 	objectives = {
 		{
 			kind = "Interact",
@@ -192,7 +194,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 2000,
+		money = 1000,
 		items = { { id = "rifle_kvr", count = 1 }, { id = "ammo_545", count = 60 } },
 		reputation = { Drifters = 150 },
 	},
@@ -235,7 +237,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 2000,
+		money = 1000,
 		items = { { id = "ammo_545", count = 60 }, { id = "med_kit", count = 2 } },
 		reputation = { Drifters = 80 },
 	},
@@ -257,7 +259,7 @@ add({
 			hint = "Кирпичное депо на станции, к северу от лагеря. Журнал внутри",
 		},
 	},
-	rewards = { money = 1600, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 80 } },
+	rewards = { money = 800, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 80 } },
 })
 
 add({
@@ -283,7 +285,7 @@ add({
 			hint = "Маяк стоит у антенн в глубине леса. Рядом радиация и пси-поле: не задерживайтесь",
 		},
 	},
-	rewards = { money = 2200, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 100 } },
+	rewards = { money = 1100, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 100 } },
 })
 
 add({
@@ -321,7 +323,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 2400,
+		money = 1200,
 		items = { { id = "med_kit_army", count = 1 }, { id = "ammo_12g", count = 24 } },
 		reputation = { Bulwark = 150, Drifters = 40 },
 	},
@@ -354,7 +356,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 2500,
+		money = 1250,
 		items = { { id = "med_kit_army", count = 1 } },
 		reputation = { Researchers = 80, Drifters = 60 },
 	},
@@ -396,7 +398,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 2600,
+		money = 1300,
 		items = { { id = "med_kit_army", count = 1 }, { id = "med_antirad", count = 2 } },
 		reputation = { Researchers = 90, Drifters = 30 },
 	},
@@ -437,7 +439,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 2800,
+		money = 1400,
 		items = { { id = "ammo_545", count = 90 }, { id = "med_antirad", count = 1 } },
 		reputation = { Researchers = 120 },
 	},
@@ -476,7 +478,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 3000,
+		money = 1500,
 		items = { { id = "med_kit_army", count = 1 }, { id = "ammo_12g", count = 24 } },
 		reputation = { Freedom = 150, Drifters = 40 },
 	},
@@ -518,7 +520,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 3300,
+		money = 1650,
 		items = { { id = "med_kit_army", count = 2 }, { id = "med_antirad", count = 2 } },
 		reputation = { Drifters = 80 },
 	},
@@ -550,7 +552,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 4000,
+		money = 2000,
 		items = { { id = "med_kit_army", count = 2 } },
 		reputation = { Drifters = 120, Researchers = 60 },
 	},
@@ -587,7 +589,7 @@ add({
 			hint = "Последняя комната за залом с колбами. Документы на столе, рядом сейф. Там кровосос",
 		},
 	},
-	rewards = { money = 4200, reputation = { Researchers = 120, Drifters = 60 } },
+	rewards = { money = 2100, reputation = { Researchers = 120, Drifters = 60 } },
 })
 
 -- Развилка: документы можно отдать только одной стороне.
@@ -621,7 +623,7 @@ branch({
 			hint = "Болота к западу от лагеря. Маяк у разрушенного причала, на мостках",
 		},
 	},
-	rewards = { money = 3000, reputation = { Researchers = 200, Garrison = -80 } },
+	rewards = { money = 1500, reputation = { Researchers = 200, Garrison = -80 } },
 })
 
 branch({
@@ -640,14 +642,14 @@ branch({
 			hint = "Разбитый вертолёт лежит на военной базе, к северо-западу от лагеря",
 		},
 	},
-	rewards = { money = 5000, reputation = { Garrison = 250, Researchers = -120 } },
+	rewards = { money = 2500, reputation = { Garrison = 250, Researchers = -120 } },
 })
 
 branch({
 	id = "story_10_drifters",
 	title = "Всем, кто слышит",
-	description = "Пидорович считает, что о «Глубине» должны узнать все. Нужна мощная рация из бронемашины. Взяв это задание, вы оставляете документы бродягам.",
-	giver = "trader_yakov",
+	description = "Крейн считает, что о «Глубине» должны узнать все. Нужна мощная рация из бронемашины. Взяв это задание, вы оставляете документы бродягам.",
+	giver = "giver_wolf",
 	story = true,
 	requires = { "story_09_depth" },
 	objectives = {
@@ -659,7 +661,7 @@ branch({
 			hint = "Свалка к северо-востоку от лагеря. Ищите колонну бронемашин",
 		},
 	},
-	rewards = { money = 2500, reputation = { Drifters = 200, Garrison = -150 } },
+	rewards = { money = 1250, reputation = { Drifters = 200, Garrison = -150 } },
 })
 
 add({
@@ -695,7 +697,7 @@ add({
 			hint = "Затвор внизу открылся, Хор поднимается по коридору. Держитесь у створок ворот",
 		},
 	},
-	rewards = { money = 6000, items = { { id = "art_lodestar", count = 1 } }, reputation = { Researchers = 300 } },
+	rewards = { money = 3000, items = { { id = "art_lodestar", count = 1 } }, reputation = { Researchers = 300 } },
 })
 
 add({
@@ -731,14 +733,14 @@ add({
 			hint = "Затвор внизу открылся, Хор поднимается по коридору. Держитесь у створок ворот",
 		},
 	},
-	rewards = { money = 7500, items = { { id = "armor_garrison", count = 1 } }, reputation = { Garrison = 300 } },
+	rewards = { money = 3750, items = { { id = "armor_garrison", count = 1 } }, reputation = { Garrison = 300 } },
 })
 
 add({
 	id = "story_11_open_air",
 	title = "Открытый эфир",
 	description = "Дойдите до реактора и пустите записи «Глубины» через сам передатчик.",
-	giver = "trader_yakov",
+	giver = "giver_wolf",
 	story = true,
 	requires = { "story_10_drifters" },
 	signal = "open_air",
@@ -767,7 +769,7 @@ add({
 			hint = "Затвор внизу открылся, Хор поднимается по коридору. Держитесь у створок ворот",
 		},
 	},
-	rewards = { money = 6000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 300 } },
+	rewards = { money = 3000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 300 } },
 })
 
 -- Ветки сходятся: сигналом говорили те, кто внутри, и они назвали место.
@@ -808,7 +810,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 6500,
+		money = 3250,
 		items = { { id = "med_kit_army", count = 2 }, { id = "ammo_545", count = 120 } },
 		reputation = { Drifters = 80 },
 	},
@@ -837,7 +839,7 @@ add({
 			hint = "Он в середине большого зала за входным коридором. Зал держит Хор, обойти его можно боковыми коридорами",
 		},
 	},
-	rewards = { money = 7000, items = { { id = "med_antirad", count = 4 } }, reputation = { Drifters = 120 } },
+	rewards = { money = 3500, items = { { id = "med_antirad", count = 4 } }, reputation = { Drifters = 120 } },
 })
 
 add({
@@ -863,7 +865,7 @@ add({
 			hint = "Большой зал в конце бетонного коридора, пульт посередине",
 		},
 	},
-	rewards = { money = 8000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },
+	rewards = { money = 4000, items = { { id = "art_moonglass", count = 1 } }, reputation = { Drifters = 200 } },
 })
 
 -- Канонический финал. Начинается сам, когда игрок отказал О-Сознанию у пульта (FinaleService).
@@ -908,8 +910,8 @@ add({
 add({
 	id = "side_scout_pda",
 	title = "Не вернулся к ужину",
-	description = "Разведчик Пидоровича ушёл и пропал. Найдите его планшет: родным нужна хоть какая-то ясность.",
-	giver = "trader_yakov",
+	description = "Разведчик Крейна ушёл и пропал. Найдите его планшет: родным нужна хоть какая-то ясность.",
+	giver = "giver_wolf",
 	story = false,
 	requires = { "story_01_first_steps" },
 	objectives = {
@@ -921,7 +923,7 @@ add({
 			hint = "Разбитый «Урал» у дороги на север, между лагерем и станцией. Рядом с ним аномалия и радиация",
 		},
 	},
-	rewards = { money = 600, reputation = { Drifters = 40 } },
+	rewards = { money = 300, reputation = { Drifters = 40 } },
 })
 
 add({
@@ -940,7 +942,7 @@ add({
 			hint = "Хижина разведчика стоит в северо-восточном углу лагеря",
 		},
 	},
-	rewards = { money = 500, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 40 } },
+	rewards = { money = 250, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 40 } },
 })
 
 add({
@@ -958,7 +960,7 @@ add({
 			hint = "Приёмник стоит в бункере Пидоровича",
 		},
 	},
-	rewards = { money = 300, reputation = { Drifters = 20 } },
+	rewards = { money = 150, reputation = { Drifters = 20 } },
 })
 
 add({
@@ -985,7 +987,7 @@ add({
 			hint = "Обыщите тушу секача",
 		},
 	},
-	rewards = { money = 900, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 60 } },
+	rewards = { money = 450, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 60 } },
 })
 
 -- ============================================================ «Четыре рубильника»: привал, НИИ «Колос» и узлы сигнала
@@ -1013,7 +1015,7 @@ add({
 			hint = "Главный корпус, первый этаж. Архив — прямо напротив входа",
 		},
 	},
-	rewards = { money = 1400, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 50 } },
+	rewards = { money = 700, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 50 } },
 })
 
 add({
@@ -1032,7 +1034,7 @@ add({
 			hint = "Промзона за мостом, западный край. Держитесь не ближе двадцати шагов",
 		},
 	},
-	rewards = { money = 3500, items = { { id = "med_kit_army", count = 2 } }, reputation = { Drifters = 90 } },
+	rewards = { money = 1750, items = { { id = "med_kit_army", count = 2 } }, reputation = { Drifters = 90 } },
 })
 
 add({
@@ -1058,7 +1060,7 @@ add({
 			hint = "За шлюзом круглая шахта с пси-мозгом, за ней пультовая. Рубильник на дальней стене. В шахте кукловод",
 		},
 	},
-	rewards = { money = 2600, items = { { id = "ammo_545", count = 90 } }, reputation = { Researchers = 80 } },
+	rewards = { money = 1300, items = { { id = "ammo_545", count = 90 } }, reputation = { Researchers = 80 } },
 })
 
 add({
@@ -1084,7 +1086,7 @@ add({
 			hint = "Антенный зал в конце длинного коридора, рубильник у дальней стены. Там кровососы",
 		},
 	},
-	rewards = { money = 3200, items = { { id = "med_kit_army", count = 2 } }, reputation = { Researchers = 100 } },
+	rewards = { money = 1600, items = { { id = "med_kit_army", count = 2 } }, reputation = { Researchers = 100 } },
 })
 
 -- ============================================================ «Затон»: «Скадовск» и его берега
@@ -1092,8 +1094,8 @@ add({
 add({
 	id = "side_scrap_hot",
 	title = "Горячий груз",
-	description = "Пидорович вспомнил про свинцовый контейнер, который кто-то закопал на «Свалке» и не вернулся. Лежит он на самом большом холме, а холм звенит так, что счётчик захлёбывается.",
-	giver = "trader_yakov",
+	description = "Крейн вспомнил про свинцовый контейнер, который кто-то закопал на «Свалке» и не вернулся. Лежит он на самом большом холме, а холм звенит так, что счётчик захлёбывается.",
+	giver = "giver_wolf",
 	story = false,
 	requires = { "story_02_depot" },
 	objectives = {
@@ -1105,7 +1107,7 @@ add({
 			hint = "Самый высокий холм «Свалки», восточнее бронемашин. Возьмите антирад и не задерживайтесь",
 		},
 	},
-	rewards = { money = 1100, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 30 } },
+	rewards = { money = 550, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 30 } },
 })
 
 add({
@@ -1131,7 +1133,7 @@ add({
 			hint = "Кирпичная контора колхоза, стол главаря. Банда держит двор, заходить можно и в обход",
 		},
 	},
-	rewards = { money = 1900, items = { { id = "ammo_545", count = 60 } }, reputation = { Drifters = 60 } },
+	rewards = { money = 950, items = { { id = "ammo_545", count = 60 } }, reputation = { Drifters = 60 } },
 })
 
 add({
@@ -1166,7 +1168,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 1500,
+		money = 750,
 		items = { { id = "med_kit_army", count = 1 }, { id = "ammo_545", count = 60 } },
 		reputation = { Drifters = 70 },
 	},
@@ -1203,7 +1205,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 1300,
+		money = 650,
 		items = { { id = "med_kit", count = 2 }, { id = "ammo_12g", count = 24 } },
 		reputation = { Drifters = 50 },
 	},
@@ -1246,7 +1248,7 @@ add({
 			hint = "Южный берег, у насосной. За ней бродят зомбированные: они медленные, но вооружены",
 		},
 	},
-	rewards = { money = 900, items = { { id = "med_antirad", count = 2 } }, reputation = { Researchers = 60 } },
+	rewards = { money = 450, items = { { id = "med_antirad", count = 2 } }, reputation = { Researchers = 60 } },
 })
 
 add({
@@ -1273,7 +1275,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 1600,
+		money = 800,
 		items = { { id = "med_kit_army", count = 1 } },
 		reputation = { Researchers = 90, Drifters = 30 },
 	},
@@ -1302,7 +1304,7 @@ add({
 			hint = "Через зал с колбами и коридор за ним — кабинет заведующего. Журнал на столе. В зале ползуны, на складе кровосос",
 		},
 	},
-	rewards = { money = 3600, items = { { id = "med_kit_army", count = 2 } }, reputation = { Researchers = 100 } },
+	rewards = { money = 1800, items = { { id = "med_kit_army", count = 2 } }, reputation = { Researchers = 100 } },
 })
 
 add({
@@ -1312,7 +1314,7 @@ add({
 	description = "Матвей держит связь с Коханом, хозяином сухогруза на «Затоне». Связь кончилась вместе с последним курьером. Дойдите до «Скадовска» и передайте, что бар ещё стоит.",
 	giver = "giver_tavern",
 	story = false,
-	requires = { "story_04_the_storm" },
+	requires = { "story_03_first_artifact" },
 	objectives = {
 		{
 			kind = "Reach",
@@ -1329,7 +1331,7 @@ add({
 			hint = "Кохан в кубрике «Скадовска». На палубу ведёт трап с западного берега",
 		},
 	},
-	rewards = { money = 1200, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 40 } },
+	rewards = { money = 600, items = { { id = "med_antirad", count = 2 } }, reputation = { Drifters = 40 } },
 })
 
 add({
@@ -1348,7 +1350,7 @@ add({
 			hint = "Держатся на южном берегу «Затона», за баржей",
 		},
 	},
-	rewards = { money = 1400, items = { { id = "ammo_12g", count = 24 } }, reputation = { Drifters = 40 } },
+	rewards = { money = 700, items = { { id = "ammo_12g", count = 24 } }, reputation = { Drifters = 40 } },
 })
 
 add({
@@ -1367,7 +1369,7 @@ add({
 			hint = "Баржа у южного берега «Затона». Накладная на палубе, перед рубкой",
 		},
 	},
-	rewards = { money = 1800, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 50 } },
+	rewards = { money = 900, items = { { id = "med_kit_army", count = 1 } }, reputation = { Drifters = 50 } },
 })
 
 add({
@@ -1394,7 +1396,7 @@ add({
 		},
 	},
 	rewards = {
-		money = 2800,
+		money = 1400,
 		items = { { id = "med_kit_army", count = 1 }, { id = "ammo_545", count = 90 } },
 		reputation = { Drifters = 80 },
 	},
@@ -1425,7 +1427,7 @@ add({
 			hint = "Стоянка в Рыжем лесу, к югу от забора. Лес фонит: возьмите антирад",
 		},
 	},
-	rewards = { money = 2200, items = { { id = "med_antirad", count = 3 } }, reputation = { Drifters = 60 } },
+	rewards = { money = 1100, items = { { id = "med_antirad", count = 3 } }, reputation = { Drifters = 60 } },
 })
 
 add({
@@ -1444,7 +1446,7 @@ add({
 			hint = "Рыжий лес, к западу от двора «Радара». Бьёт на расстоянии: держите между вами дерево",
 		},
 	},
-	rewards = { money = 3800, items = { { id = "art_moonglass", count = 1 } }, reputation = { Researchers = 100 } },
+	rewards = { money = 1900, items = { { id = "art_moonglass", count = 1 } }, reputation = { Researchers = 100 } },
 })
 
 add({
@@ -1463,7 +1465,7 @@ add({
 			hint = "Казарма «Радара», стол в дальнем углу",
 		},
 	},
-	rewards = { money = 2600, items = { { id = "ammo_545", count = 90 } }, reputation = { Garrison = 80 } },
+	rewards = { money = 1300, items = { { id = "ammo_545", count = 90 } }, reputation = { Garrison = 80 } },
 })
 
 -- ============================================================ арена: бои описаны в Data/Arena
@@ -1484,7 +1486,7 @@ add({
 			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
 		},
 	},
-	rewards = { money = 500, reputation = { Drifters = 20 } },
+	rewards = { money = 250, reputation = { Drifters = 20 } },
 })
 
 add({
@@ -1503,7 +1505,7 @@ add({
 			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
 		},
 	},
-	rewards = { money = 900, reputation = { Drifters = 20 } },
+	rewards = { money = 450, reputation = { Drifters = 20 } },
 })
 
 add({
@@ -1522,7 +1524,7 @@ add({
 			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
 		},
 	},
-	rewards = { money = 1300, reputation = { Drifters = 30 } },
+	rewards = { money = 650, reputation = { Drifters = 30 } },
 })
 
 add({
@@ -1541,7 +1543,7 @@ add({
 			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
 		},
 	},
-	rewards = { money = 2000, reputation = { Drifters = 40 } },
+	rewards = { money = 1000, reputation = { Drifters = 40 } },
 })
 
 add({
@@ -1560,7 +1562,7 @@ add({
 			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
 		},
 	},
-	rewards = { money = 2500, reputation = { Drifters = 50 } },
+	rewards = { money = 1250, reputation = { Drifters = 50 } },
 })
 
 add({
@@ -1579,7 +1581,7 @@ add({
 			hint = "Ворота ринга — в ангаре арены на «Перекрёстке», за спиной у Арни. Свои вещи на бой не понадобятся",
 		},
 	},
-	rewards = { money = 4000, reputation = { Drifters = 80 } },
+	rewards = { money = 2000, reputation = { Drifters = 80 } },
 })
 
 local Quests = {}

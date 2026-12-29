@@ -326,7 +326,12 @@ return function(H)
 			expect(log.active[q1.id].progress[1]).toBe(3)
 			expect(QL.isComplete(q1, log.active[q1.id], none)).toBeTruthy()
 			QL.finish(log, q1)
-			expect((QL.isAvailable(log, q2, rep))).toBeFalsy() -- сначала автопарк
+			expect((QL.isAvailable(log, q2, rep))).toBeFalsy() -- сначала разговор с Крейном и автопарк
+			local talkWolf = Quests.get("story_01b_talk_wolf")
+			expect((QL.accept(log, talkWolf, rep, 0))).toBeTruthy()
+			QL.record(log, Quests.get, "Talk", { "giver_wolf" })
+			expect(QL.isComplete(talkWolf, log.active[talkWolf.id], none)).toBeTruthy()
+			QL.finish(log, talkWolf)
 			local pool = Quests.get("wolf_motor_pool")
 			expect((QL.accept(log, pool, rep, 0))).toBeTruthy()
 			expect(#QL.record(log, Quests.get, "Event", { "Clear:motor_pool" })).toBe(1)

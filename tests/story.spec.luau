@@ -26,10 +26,10 @@ return function(H)
 
 	local TRUNK = {
 		"story_01_first_steps",
+		"story_01b_talk_wolf",
 		"wolf_motor_pool",
 		"story_02_depot",
 		"story_03_first_artifact",
-		"story_04_the_storm",
 		"story_05_signal",
 		"main_convoy",
 		"story_06_dispatch_log",
@@ -337,16 +337,24 @@ return function(H)
 				end
 				return QL.sanitize(raw, Quests.get)
 			end
-			local early = { "story_01_first_steps", "wolf_motor_pool", "story_02_depot", "story_03_first_artifact" }
+			local early = {
+				"story_01_first_steps",
+				"story_01b_talk_wolf",
+				"wolf_motor_pool",
+				"story_02_depot",
+				"story_03_first_artifact",
+			}
 			-- до вставленных заданий ничего не засчитано, даже если бывшее поручение уже сделано
-			local log = load({ early[1], early[2], early[3], "side_kolos_pioneer" })
+			local log = load({ early[1], early[3], early[4], "side_kolos_pioneer" })
+			expect(log.completed.story_01b_talk_wolf).toBe(1) -- catchUp для старых сохранений
 			expect(log.completed.main_struck).toBe(nil)
 			expect(log.completed.main_convoy).toBe(nil)
-			-- взятое задание остаётся взятым, пропущенное перед ним засчитано
+			-- взятое задание остаётся взятым, пропущенное перед ним засчитано (включая старый story_04_the_storm)
 			log = load(
-				{ early[1], early[2], early[3], early[4], "story_04_the_storm", "story_05_signal" },
+				{ early[1], early[2], early[3], early[4], early[5], "story_04_the_storm", "story_05_signal" },
 				{ "story_06_dispatch_log" }
 			)
+			expect(log.completed.story_04_the_storm).toBe(nil) -- удалённый квест бури не мешает старому сохранению
 			expect(log.completed.main_convoy).toBe(1)
 			expect(log.completed.main_struck).toBe(nil)
 			expect(log.active.story_06_dispatch_log ~= nil).toBe(true)
@@ -374,10 +382,7 @@ return function(H)
 			expect(log.active.side_radar_burner ~= nil).toBe(true)
 			expect(log.completed.main_doctor).toBe(nil)
 			-- проходящий новую игру ничего не получает даром
-			log = load(
-				{ early[1], early[2], early[3], early[4], "story_04_the_storm", "story_05_signal" },
-				{ "main_convoy" }
-			)
+			log = load({ early[1], early[2], early[3], early[4], early[5], "story_05_signal" }, { "main_convoy" })
 			expect(log.completed.main_convoy).toBe(nil)
 		end)
 

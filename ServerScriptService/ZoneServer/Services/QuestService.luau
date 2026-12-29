@@ -268,6 +268,83 @@ function QuestService.view(s: Session, def: QuestDef): Types.QuestView
 	return view
 end
 
+-- Куда идти за следующим сюжетным заданием: краткая подсказка по заказчику.
+local GIVER_HINTS: { [string]: string } = {
+	trader_yakov = "Бункер на юге лагеря бродяг",
+	giver_wolf = "У костра в центре лагеря бродяг",
+	giver_tower = "У вышки возле северных ворот лагеря",
+	giver_medic = "Лазарет в лагере бродяг",
+	giver_voronin = "Привал «Перекрёсток», ангар «Заслона»",
+	giver_mole = "Завод «Агропром», контора на первом этаже",
+	trader_lab = "Болота, полевой лагерь учёных",
+	giver_lukash = "Лагерь «Свободы» у дороги в Тёмную долину",
+	trader_skadovsk = "«Затон», сухогруз «Скадовск»",
+	giver_doctor = "Дом Доктора на восточном берегу «Затона»",
+	trader_garrison = "Военная база к северо-западу от лагеря",
+	giver_tavern = "Привал «Перекрёсток», бар",
+	giver_arena = "Привал «Перекрёсток», ангар «Арена»",
+}
+
+-- Какие квестовые предметы должны пропадать с карты после того, как игрок их забрал или прочёл.
+local TAKEAWAY_OBJECTIVES: { [string]: boolean } = {
+	find_scout_pda = true,
+	read_scout_notes = true,
+	find_dispatch_log = true,
+	steal_institute_docs = true,
+	find_pioneer_flashdrive = true,
+	recover_depth_docs = true,
+	find_lab_access = true,
+	find_decoder_parts = true,
+	take_strelok_decoder = true,
+	take_strelok_file = true,
+	take_psi_helmet = true,
+	take_convoy_recorder = true,
+	find_hot_container = true,
+	find_valley_ledger = true,
+	find_works_ledger = true,
+	find_yantar_log = true,
+	recover_x18_journal = true,
+	find_barge_manifest = true,
+	find_watch_pda = true,
+	find_group_recorder = true,
+	find_radar_roster = true,
+	recover_mi8_box = true,
+	recover_btr_radio = true,
+}
+
+local function storyLeads(s: Session): { Types.QuestLead }
+	if s.profile.ending ~= nil then
+		return {}
+	end
+	local out: { Types.QuestLead } = {}
+	for _, id in Quests.order() do
+		local def = Quests.get(id)
+		if def == nil or not def.story or def.auto then
+			continue
+		end
+		if QuestLogic.isAvailable(s.profile.quests, def, s.profile.reputation) then
+			local at = personAt(def.giver)
+			local giverName = Traders.displayName(def.giver)
+			local where = GIVER_HINTS[def.giver]
+			if where == nil and at then
+				local reg = EnvironmentService.regionAt(at)
+				if reg then
+					where = reg.name
+				end
+			end
+			table.insert(out, {
+				id = def.id,
+				title = def.title,
+				giver = def.giver,
+				giverName = giverName,
+				at = at,
+				hint = if where then giverName .. " — " .. where else "Поговорите: " .. giverName,
+			})
+		end
+	end
+	return out
+end
+
 local function snapshot(s: Session): Types.QuestSnapshot
 	local active: { Types.QuestView } = {}
 	for _, id in Quests.order() do
@@ -289,9 +366,11 @@ local function snapshot(s: Session): Types.QuestSnapshot
 		end
 	end
 	local ending = if s.profile.ending then Endings.get(s.profile.ending) else nil
+	local leads = storyLeads(s)
 	return {
 		active = active,
 		completed = completed,
+		leads = if #leads > 0 then leads else nil,
 		ending = s.profile.ending,
 		endingText = if ending then ending.text else nil,
 		signal = signal,
@@ -404,6 +483,8 @@ function QuestService.did(s: Session, objectiveId: string): boolean
 	return QuestLogic.did(s.profile.quests, Quests.all(), "Interact", objectiveId)
 end
 
+local clearTaken: (PlayerService.Session) -> ()
+
 -- Игрок сделал что-то с предметом или человеком на карте. false: заданию это не нужно.
 -- Второе значение: игра уже рассказала, что он нашёл.
 function QuestService.interact(s: Session, objectiveId: string): (boolean, boolean)
@@ -411,6 +492,7 @@ function QuestService.interact(s: Session, objectiveId: string): (boolean, boole
 	notifyProgress(s, changed)
 	if #changed > 0 then
 		grantEarned(s)
+		clearTaken(s)
 	end
 	local told = false
 	for _, id in changed do
@@ -475,9 +557,34 @@ function QuestService.begin(s: Session, id: string)
 	end
 end
 
--- Разговор с NPC засчитывается в цели Talk.
+local report: (Session, string) -> ()
+
+-- Разговор с NPC засчитывается в цели Talk. Авто-задания при выполнении закрываются сразу.
 function QuestService.talked(s: Session, giverId: string)
-	QuestService.record(s, "Talk", { giverId })
+	local log = s.profile.quests
+	-- старое сохранение: крысы сданы, а авто-квест к Крейну ещё не выдан
+	if
+		giverId == "giver_wolf"
+		and log.completed.story_01_first_steps
+		and log.completed.story_01b_talk_wolf == nil
+		and log.active.story_01b_talk_wolf == nil
+	then
+		QuestService.begin(s, "story_01b_talk_wolf")
+	end
+	local changed = QuestLogic.record(log, Quests.get, "Talk", { giverId })
+	notifyProgress(s, changed)
+	local count = countFn(s)
+	for _, id in changed do
+		local def = Quests.get(id)
+		local progress = def and log.active[id]
+		if def and def.auto and progress and QuestLogic.isComplete(def, progress, count) then
+			QuestLogic.finish(log, def)
+			QuestService.Finished:Fire(s, def)
+			report(s, def.id)
+			PlayerService.markDirty(s, "Quests")
+			PlayerService.notify(s.player, "Quest", "Задание выполнено: " .. def.title, 4)
+		end
+	end
 end
 
 -- ============================================================ запросы клиента
@@ -537,7 +644,7 @@ end
 local FIRST_DONE = { "FirstQuestDone", "SecondQuestDone", "ThirdQuestDone" }
 
 -- Сюжетные задания идут в воронку по месту в основной линии, остальные простым счётчиком.
-local function report(s: Session, id: string)
+report = function(s: Session, id: string)
 	local chapter = Quests.step(id)
 	if chapter then
 		Metrics.story(s.player, tostring(s.profile.createdAt), chapter, "Step" .. chapter)
@@ -607,6 +714,10 @@ local function turnIn(player: Player, questId: any)
 	QuestLogic.finish(s.profile.quests, def)
 	QuestService.Finished:Fire(s, def)
 	report(s, def.id)
+	-- После первых крыс Пидорович сразу, без подтверждения, даёт задание поговорить с Крейном.
+	if def.id == "story_01_first_steps" then
+		QuestService.begin(s, "story_01b_talk_wolf")
+	end
 	FactionService.deed(s, Deeds[def.id] or 0)
 	if rewards.money and rewards.money > 0 then
 		inv.money += rewards.money
@@ -668,23 +779,59 @@ local function abandon(player: Player, questId: any)
 	return Net.ok(nil, "Задание отменено")
 end
 
--- Takeaway: взятую вещь на месте больше не видно, и после загрузки сохранения тоже.
-local function clearTaken(s: PlayerService.Session)
+-- Takeaway: взятые планшеты, документы и предметы исчезают с карты (и остаются скрыты при загрузке).
+local savedVisuals: { [Instance]: { [string]: any } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function setHidden(obj: Instance, hidden: boolean)
+	if obj:IsA("BasePart") then
+		local orig = savedVisuals[obj]
+		if orig == nil then
+			orig = { Transparency = obj.Transparency, CanCollide = obj.CanCollide, CanQuery = obj.CanQuery }
+			savedVisuals[obj] = orig
+		end
+		obj.Transparency = if hidden then 1 else orig.Transparency
+		obj.CanCollide = if hidden then false else orig.CanCollide
+		obj.CanQuery = if hidden then false else orig.CanQuery
+	elseif obj:IsA("Decal") or obj:IsA("Texture") then
+		local anyObj = obj :: any
+		local orig = savedVisuals[obj]
+		if orig == nil then
+			orig = { Transparency = anyObj.Transparency }
+			savedVisuals[obj] = orig
+		end
+		anyObj.Transparency = if hidden then 1 else orig.Transparency
+	elseif
+		obj:IsA("Light")
+		or obj:IsA("ParticleEmitter")
+		or obj:IsA("BillboardGui")
+		or obj:IsA("SurfaceGui")
+		or obj:IsA("Beam")
+		or obj:IsA("Trail")
+		or obj:IsA("ProximityPrompt")
+	then
+		local anyObj = obj :: any
+		local orig = savedVisuals[obj]
+		if orig == nil then
+			orig = { Enabled = anyObj.Enabled }
+			savedVisuals[obj] = orig
+		end
+		anyObj.Enabled = if hidden then false else orig.Enabled
+	end
+end
+
+clearTaken = function(s: PlayerService.Session)
 	for _, inst in Markers.all(Tags.QuestObject) do
-		local target = if inst:GetAttribute("Takeaway") then Markers.str(inst, "ObjectiveId") else nil
+		local target = Markers.str(inst, "ObjectiveId")
 		if target == nil then
 			continue
 		end
+		if not (inst:GetAttribute("Takeaway") == true or TAKEAWAY_OBJECTIVES[target] == true) then
+			continue
+		end
 		local taken = QuestLogic.did(s.profile.quests, Quests.all(), "Interact", target)
-		for _, item in inst:GetChildren() do
-			if not item:IsA("Model") then
-				continue
-			end
-			for _, d in item:GetDescendants() do
-				if d:IsA("BasePart") then
-					d.Transparency = if taken then 1 else 0
-				end
-			end
+		setHidden(inst, taken)
+		for _, d in inst:GetDescendants() do
+			setHidden(d, taken)
 		end
 	end
 end
@@ -697,6 +844,18 @@ function QuestService.init()
 	PlayerService.Loaded:Connect(function(s)
 		s.player:SetAttribute("ZoneEnding", s.profile.ending or "")
 		grantEarned(s) -- сохранения до появления ключей
+		-- старое сохранение, где первые крысы сданы, но Крейн ещё не начат
+		local log = s.profile.quests
+		if
+			log.completed.story_01_first_steps
+			and log.completed.story_01b_talk_wolf == nil
+			and log.active.story_01b_talk_wolf == nil
+			and log.completed.wolf_motor_pool == nil
+			and log.active.wolf_motor_pool == nil
+		then
+			QuestService.begin(s, "story_01b_talk_wolf")
+		end
+		clearTaken(s)
 	end)
 	Net.onInvoke("AcceptQuest", accept)
 	Net.onInvoke("TurnInQuest", turnIn)

@@ -45,9 +45,9 @@ Remotes.ServerEvents = {
 
 -- Клиент -> сервер (RemoteEvent, FireServer). Без ответа.
 Remotes.ClientEvents = {
-	FireWeapon = "FireWeapon", -- (shotId: number, origin: Vector3, direction: Vector3, aimed: BasePart?, sights: boolean?) aimed — часть врага под прицелом
-	MeleeAttack = "MeleeAttack", -- (direction: Vector3)
-	Reload = "Reload", -- ()
+	FireWeapon = "FireWeapon", -- (shotId: number, origin: Vector3, direction: Vector3, aimed: BasePart?, sights: boolean?, underbarrel: boolean?)
+	MeleeAttack = "MeleeAttack", -- (direction: Vector3, heavy: boolean?)
+	Reload = "Reload", -- (underbarrel: boolean?)
 	SwitchWeapon = "SwitchWeapon", -- (slot: WeaponSlot | nil)
 	SetSprint = "SetSprint", -- (sprinting: boolean)
 	SetCrouch = "SetCrouch", -- (crouching: boolean) стойку и скорость задаёт сервер

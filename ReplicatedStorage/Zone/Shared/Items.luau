@@ -535,7 +535,7 @@ add({
 add({
 	id = "ammo_vog",
 	name = "Выстрел ВОГ-25",
-	description = "Осколочная граната для подствольников и «Бульдога». Рвётся от удара.",
+	description = "Осколочная граната для подствольника ГП-25 «Костёр» и «Бульдога». Рвётся от удара.",
 	category = "Ammo",
 	rarity = "Rare",
 	weight = 0.25,
@@ -543,6 +543,19 @@ add({
 	maxStack = 12,
 	hasCondition = false,
 	ammo = { caliber = "40 мм", damageMultiplier = 1.0, penetration = 0.2 },
+})
+
+add({
+	id = "ammo_m209",
+	name = "Граната M209",
+	description = "Натовский 40-мм выстрел для подствольного гранатомёта M203. Рвётся от удара.",
+	category = "Ammo",
+	rarity = "Rare",
+	weight = 0.25,
+	basePrice = 105,
+	maxStack = 12,
+	hasCondition = false,
+	ammo = { caliber = "40 мм НАТО", damageMultiplier = 1.0, penetration = 0.2 },
 })
 
 add({
@@ -1157,7 +1170,185 @@ add({
 	basePrice = 1400,
 	maxStack = 1,
 	hasCondition = false,
-	mod = { slot = "Magazine", fits = { "smg_kestrel", "rifle_kvr" }, magazine = 15, reload = 1.3 },
+	mod = { slot = "Magazine", fits = { "smg_kestrel", "rifle_kvr", "rifle_aks74u" }, magazine = 15, reload = 1.3 },
+})
+
+-- Оптические прицелы
+add({
+	id = "mod_pso1",
+	name = "Прицел ПСО-1",
+	description = "Советская четырёхкратная оптика на «ласточкин хвост». Ставится на автоматы и винтовки советского образца.",
+	category = "Misc",
+	rarity = "Rare",
+	weight = 0.62,
+	basePrice = 2400,
+	maxStack = 1,
+	hasCondition = false,
+	mod = {
+		slot = "Sight",
+		fits = { "rifle_kvr", "rifle_aks74u", "rifle_val", "dmr_lance" },
+		spread = 0.72,
+		range = 1.15,
+		scoped = true,
+		zoom = 38,
+		reticle = "pso1",
+	},
+})
+
+add({
+	id = "mod_susat",
+	name = "Прицел SUSAT",
+	description = "Четырёхкратная оптика стандарта НАТО с подсветкой пенька. Подходит для западных винтовок.",
+	category = "Misc",
+	rarity = "Rare",
+	weight = 0.55,
+	basePrice = 2600,
+	maxStack = 1,
+	hasCondition = false,
+	mod = {
+		slot = "Sight",
+		fits = { "rifle_tr301" },
+		spread = 0.74,
+		range = 1.15,
+		scoped = true,
+		zoom = 36,
+		reticle = "susat",
+	},
+})
+
+-- Подствольные гранатомёты
+add({
+	id = "mod_gp25",
+	name = "ГП-25 «Костёр»",
+	description = "Советский 40-мм подствольный гранатомёт под выстрелы ВОГ-25. Переключение — клавиша V.",
+	category = "Misc",
+	rarity = "Epic",
+	weight = 1.5,
+	basePrice = 4200,
+	maxStack = 1,
+	hasCondition = false,
+	mod = {
+		slot = "Underbarrel",
+		fits = { "rifle_kvr", "rifle_aks74u" },
+		underbarrel = {
+			ammo = "ammo_vog",
+			damage = 210,
+			reloadTime = 2.1,
+			launch = { kind = "Shell", speed = 135, gravity = 0.45, radius = 24, penetration = 0.5 },
+		},
+	},
+})
+
+add({
+	id = "mod_m203",
+	name = "Гранатомёт M203",
+	description = "Натовский 40-мм подствольный гранатомёт под гранаты M209. Переключение — клавиша V.",
+	category = "Misc",
+	rarity = "Epic",
+	weight = 1.36,
+	basePrice = 4500,
+	maxStack = 1,
+	hasCondition = false,
+	mod = {
+		slot = "Underbarrel",
+		fits = { "rifle_tr301" },
+		underbarrel = {
+			ammo = "ammo_m209",
+			damage = 215,
+			reloadTime = 2.2,
+			launch = { kind = "Shell", speed = 140, gravity = 0.45, radius = 25, penetration = 0.5 },
+		},
+	},
+})
+
+-- Компенсаторы
+add({
+	id = "mod_comp_soviet",
+	name = "Компенсатор ДТК (советский)",
+	description = "Дульный тормоз-компенсатор для советских стволов. Гасит подброс при очередях и сужает разброс.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.18,
+	basePrice = 1100,
+	maxStack = 1,
+	hasCondition = false,
+	mod = {
+		slot = "Muzzle",
+		fits = { "rifle_kvr", "rifle_aks74u", "dmr_lance" },
+		spread = 0.85,
+		recoil = 0.72,
+	},
+})
+
+add({
+	id = "mod_comp_nato",
+	name = "Компенсатор НАТО",
+	description = "Щелевой дульный тормоз-компенсатор стандарта НАТО. Уменьшает отдачу и разброс без потери дальности.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.16,
+	basePrice = 1250,
+	maxStack = 1,
+	hasCondition = false,
+	mod = {
+		slot = "Muzzle",
+		fits = { "rifle_tr301", "smg_kestrel" },
+		spread = 0.84,
+		recoil = 0.72,
+	},
+})
+
+-- Удлинённые магазины (для всего оружия, кроме дробовиков, где ещё нет расширенного магазина)
+add({
+	id = "mod_mag_pistol",
+	name = "Удлинённый магазин (пистолетный)",
+	description = "Увеличенный магазин для пистолетов: плюс шесть патронов, перезарядка чуть дольше.",
+	category = "Misc",
+	rarity = "Common",
+	weight = 0.15,
+	basePrice = 650,
+	maxStack = 1,
+	hasCondition = false,
+	mod = { slot = "Magazine", fits = { "pistol_vektor", "pistol_hawk" }, magazine = 6, reload = 1.15 },
+})
+
+add({
+	id = "mod_mag_val",
+	name = "Удлинённый магазин 9x39",
+	description = "Усиленный магазин повышенной ёмкости для «Вала» и «Винтаря»: плюс десять патронов.",
+	category = "Misc",
+	rarity = "Rare",
+	weight = 0.35,
+	basePrice = 1900,
+	maxStack = 1,
+	hasCondition = false,
+	mod = { slot = "Magazine", fits = { "rifle_val", "rifle_vintar" }, magazine = 10, reload = 1.18 },
+})
+
+add({
+	id = "mod_mag_nato",
+	name = "Удлинённый магазин 5.56 НАТО",
+	description = "Спаренный магазин стандарта STANAG для натовских винтовок: плюс пятнадцать патронов.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.45,
+	basePrice = 1600,
+	maxStack = 1,
+	hasCondition = false,
+	mod = { slot = "Magazine", fits = { "rifle_tr301" }, magazine = 15, reload = 1.2 },
+})
+
+add({
+	id = "mod_mag_762",
+	name = "Удлинённый магазин 7.62",
+	description = "Увеличенный магазин для снайперской винтовки «Копьё»: плюс десять патронов.",
+	category = "Misc",
+	rarity = "Rare",
+	weight = 0.4,
+	basePrice = 1800,
+	maxStack = 1,
+	hasCondition = false,
+	mod = { slot = "Magazine", fits = { "dmr_lance" }, magazine = 10, reload = 1.2 },
 })
 
 -- ============================================================ Метательное и инструменты

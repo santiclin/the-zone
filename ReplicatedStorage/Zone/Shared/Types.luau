@@ -105,7 +105,15 @@ export type ThrowableStats = {
 	fuse: number?, -- секунд до взрыва
 }
 
-export type ModSlot = "Muzzle" | "Sight" | "Magazine"
+export type ModSlot = "Muzzle" | "Sight" | "Magazine" | "Underbarrel"
+
+-- Подствольный гранатомёт, установленный на оружие.
+export type UnderbarrelStats = {
+	ammo: string, -- id гранаты (ammo_vog / ammo_m209)
+	damage: number,
+	reloadTime: number,
+	launch: LaunchStats,
+}
 
 -- Модификация оружия. Множители по умолчанию 1, magazine — прибавка.
 export type ModStats = {
@@ -115,7 +123,12 @@ export type ModStats = {
 	range: number?,
 	noise: number?,
 	reload: number?,
+	recoil: number?, -- множитель отдачи (компенсатор)
 	magazine: number?,
+	scoped: boolean?, -- оптический прицел (ПСО-1, SUSAT)
+	zoom: number?, -- сужение поля зрения в оптике, градусы
+	reticle: string?, -- "pso1" | "susat"
+	underbarrel: UnderbarrelStats?,
 }
 
 export type ItemDef = {
@@ -148,6 +161,8 @@ export type ItemInstance = {
 	condition: number?, -- 0..1, только для hasCondition
 	loaded: number?, -- патронов в магазине
 	loadedAmmo: string?, -- id патронов в магазине
+	glLoaded: number?, -- 0 или 1: заряжен ли подствольный гранатомёт
+	glAmmo: string?, -- id гранаты в подствольнике
 	mods: { [string]: string }?, -- ModSlot -> id модификации
 	upgrades: { [string]: number }?, -- id улучшения (Shared/Upgrades) -> ступень
 }
@@ -342,9 +357,20 @@ export type QuestOutcome = {
 	after: string?, -- есть ли ещё работа (при сдаче)
 }
 
+-- Наводка на следующее доступное сюжетное задание (КПК и карта).
+export type QuestLead = {
+	id: string,
+	title: string,
+	giver: string,
+	giverName: string,
+	at: Vector3?,
+	hint: string,
+}
+
 export type QuestSnapshot = {
 	active: { QuestView },
 	completed: { string },
+	leads: { QuestLead }?,
 	ending: string?, -- id концовки, если сюжет завершён
 	endingText: string?,
 	signal: { id: string, title: string, text: string }?, -- что стало с сигналом после выбора стороны

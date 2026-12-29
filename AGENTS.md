@@ -17,6 +17,7 @@
 - `CONTRACTS.md` — теги, атрибуты и remotes: мир §1–4, код §5–6. Любое изменение контракта записывается в журнал.
 - `TASKS.md` — задачи, `BLOCKERS.md` — что мешает, `ROADMAP.md` — этапы, `CHANGELOG.md` — история, `ASSETS.md` — реестр ассетов.
 - `docs/status/gemini.md` — текущий статус, `docs/status/claude.md` — журнал Claude до 29.12.2026. `docs/status/neon.md`, `codex.md`, `antigravity.md` — архив прежних агентов, новые записи туда не вносятся.
+- `TZ_NEXT.md` — что делаем дальше: этапы, задачи `NEXT-*`, вопросы владельцу. `HANDOFF_OPUS.md` — передача следующему агенту Claude Opus.
 - `HANDOFF_GEMINI.md` — передача проекта Gemini. `handoff_*.txt` и `handoff_claude.md` от 23.12.2026 устарели.
 
 ## Правила работы

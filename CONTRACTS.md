@@ -168,6 +168,7 @@ Spawn anchor for human NPCs (friendly drifters, guards, bandits, military, scien
   - `PatrolRouteId: string` (`""` if stationary/camp)
   - `GuardPost: string?` (`"Post"`: пост, который зачищает только игрок; `"Gate"`: ещё и закрывает проход враждебным отрядам)
   - `DangerTier: number` (`0..5`)
+  - `WakeDelay: number?`, `QuietAfter: string?` (журнал §5.12, «Трудные места»)
 
 ### 2.9 `Zone_MutantSpawn`
 Spawn anchor for Zone mutants.
@@ -180,6 +181,7 @@ Spawn anchor for Zone mutants.
   - `RespawnSeconds: number`
   - `TerritoryRadius: number`
   - `DangerTier: number` (`1..5`)
+  - `WakeDelay: number?`, `QuietAfter: string?` (как у `Zone_NpcSpawn`)
 
 ### 2.10 `Zone_QuestObject`
 Quest-interactive world props (documents, dead drifter PDAs, radio beacons, power switches, stash coordinates).
@@ -465,7 +467,8 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `LoadWeapon` | `weaponUid, ammoId` | — (зарядить ствол из рюкзака, занимает `reloadTime`) |
 | `SaveGame` | `kind: "manual1" … "manual5"` | — (записать слепок в ячейку, не чаще раза в 10 с; мёртвому нельзя) |
 | `LoadGame` | `kind: "manual1" … "manual5" \| "auto"` | — (вернуть игру к слепку; можно и после смерти) |
-| `NewGame` | — | — (стирает прогресс, персонаж появляется в лагере) |
+| `NewGame` | `difficulty: string?` | — (стирает прогресс, персонаж появляется в лагере; без аргумента сложность прежняя) |
+| `SetDifficulty` | `difficulty: "rookie" \| "stalker" \| "veteran" \| "master"` | — (`BAD_REQUEST`) |
 | `DialogChoose` | `npcId, index` | `{text, choices: {DialogChoice}}`; `index` из `choices`, 0 — к началу разговора |
 | `Buy` | `traderId, itemId, count` | — |
 | `Sell` | `traderId, uid, count` | `{ money = earned }` |
@@ -558,6 +561,17 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Remotes: `FireWeapon(..., underbarrel: boolean?)`, `Reload(underbarrel: boolean?)`, `MeleeAttack(direction: Vector3, heavy: boolean?)` (усиленный удар ножом ПКМ: 2.5× урон, 2× перезарядка). Клавиша `Underbarrel` (`V`) добавлена в `Shared/Prefs`.
   - Аномалии и NPC: около 40 % фоновых аномалий (`QuietAfter == nil`) детерминированно погашены при старте (`Quiet = true`), шанс и лимит активных артефактов снижены (`MAX_ACTIVE_ARTIFACTS = 14`); бродячие NPC любых человеческих фракций (`AIService`) видят артефакты (`AnomalyService.findVisibleArtifact`), подбирают их (`AnomalyService.npcTake`) и оставляют в луте при гибели.
   - Перекрёсток: страж у входа `BarGuard` (`SmallTalkService`) произносит только `"Проходи, не задерживайся"` и повторяет её при каждом входе игрока в бар.
+
+- **Сложность (2026-12-29)**: `Shared/Difficulty`, необязательное поле профиля `difficulty` (нет поля — `stalker`), `ProfileVersion` не менялась. Функция `SetDifficulty`, аргумент у `NewGame`, атрибут игрока `ZoneDifficulty`. Меняется только урон по игроку: `hurt` (0.5 / 0.75 / 1 / 1.3) для оружия и когтей, `harm` (0.6 / 0.8 / 1 / 1.2) для аномалий, дозы радиации и кровотечения (`Survival.Context.harm`). Падения одинаковы. «Ветеран» — прежний баланс. Сложность хранится в слепках.
+- **Трудные места (2026-12-29)**: `ProfileVersion` и remotes не менялись, карта — `scripts/studio/hard_places.luau`.
+  - `Zone_NpcSpawn` и `Zone_MutantSpawn`: необязательный `WakeDelay: number` — через сколько секунд после условия точка просыпается (вторая волна); после гибели игрока её облава задерживается на столько же. Необязательный `QuietAfter: string` (`ObjectiveId` шага `Interact`) — когда шаг выполнен, точка больше не заселяется, а её жители не в бою и дальше `Config.AI.QuietRange` (24) от игрока исчезают.
+  - `QuestObjectiveDef.camp: boolean?`: выполнив такой шаг, игрок запоминает место возрождения рядом (`QuestService.camped`, ставит `RespawnService`).
+  - Цель `Collect` с `source = "anomaly"`: пока она не закрыта и артефакта у игрока нет, `AnomalyService` держит его в ближайшей простой аномалии (атрибут `Promised`, NPC такой не берут, повтор не раньше 600 с). Метки цели — `AnomalyService.easySpots()`, только действующие аномалии.
+  - Костёр запоминает место возрождения всегда, даже когда отдыхать ещё рано или сон запрещён. Перерыв 90 с касается только лечения.
+- **Очередь реплик, уход помощников, голоса бандитов (2026-12-29)**: `ProfileVersion` и remotes не менялись.
+  - `Core/Speech`: у каждого человека один «рот» на все разговоры. Начатую фразу он договаривает; обычная новая пропадает, важная (`SmallTalkService.speak(..., patient)`) ждёт. `ChatterService` занимает рот через `occupy`, пленный замолкает через `hush`.
+  - Необязательные атрибуты `Zone_NpcSpawn`: `LeaveAfter: string` (`ObjectiveId` шага с действием `Interact`) и `LeaveAt: Vector3`. Когда шаг выполнен, люди этой точки уходят к `LeaveAt` и живут там. Стоят на `NpcSpawn_pool_friend_*` (`free_captive`).
+  - `Client/BanditLines` (создаёт `scripts/audio/bandits.py`): крики фракции `Scavengers` тремя голосами и фраза `BarGuard`. Пока файла нет в `Clips.FILES`, бандит кричит прежним общим голосом, страж говорит текстом.
 
 - **Концовки (2026-12-29)**: `ProfileVersion` не менялась, в профиле необязательное поле `fallen: {[GiverId]: true}?` (погибшие командиры, `Data/Leaders`). Новые `EndingScene.id` и значения `ZoneEnding`: `joined`, `power`, `wealth`, `clean`, `mankind`, `immortality`. Какое желание исполнится, решает `Core/Wish.grant(alive, money, karma)`, сверху вниз: оба командира мертвы → `power`; денег от 50 000 → `wealth`; репутация «отлично» → `clean`; «очень плохо» и хуже (≤ `Karma.VeryBad`, −350) → `mankind`; иначе `immortality`. Разговор: собеседник `stone_voice` у `interact_reactor_core`, действия реплик `wish` и `join`. Пока идёт бой финала, камень молчит.
   - `CombatService.struck` теперь список функций, а не одна: `table.insert(CombatService.struck, fn)`.

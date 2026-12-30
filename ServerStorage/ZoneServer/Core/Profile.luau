@@ -20,6 +20,7 @@ local People = require(script.Parent.People)
 local AnomalyField = require(script.Parent.AnomalyField)
 local Endings = require(game:GetService("ServerStorage").ZoneServer.Data.Endings)
 local Leaders = require(game:GetService("ServerStorage").ZoneServer.Data.Leaders)
+local Ringleaders = require(game:GetService("ServerStorage").ZoneServer.Data.Ringleaders)
 local StashesCore = require(script.Parent.Stashes)
 local Chest = require(script.Parent.Chest)
 local Stashes = require(game:GetService("ServerStorage").ZoneServer.Data.Stashes)
@@ -254,6 +255,7 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		alife = ALife.sanitize(raw.alife),
 		points = War.sanitize(raw.points),
 		nests = numbers(raw.nests, 12, 400),
+		trophies = Ringleaders.sanitize(raw.trophies),
 		boxes = numbers(raw.boxes, 86400, 400),
 		chest = Chest.sanitize(raw.chest, Config.Chest.Size),
 		stashes = StashesCore.sanitize(raw.stashes, function(id)

@@ -12,8 +12,7 @@ export type Mods = { [string]: string } -- слот -> id модификации
 local WeaponMods = {}
 
 function WeaponMods.fits(weaponId: string, modId: string): boolean
-	local def = Items.get(modId)
-	return def ~= nil and def.mod ~= nil and table.find(def.mod.fits, weaponId) ~= nil
+	return Items.fits(weaponId, modId)
 end
 
 local function each(mods: Mods?, fn: (Types.ModStats) -> ())

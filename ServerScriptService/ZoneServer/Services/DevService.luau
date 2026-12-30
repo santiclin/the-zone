@@ -417,7 +417,7 @@ local function command(player: Player, text: string)
 		local n = tonumber(args[3]) or 1
 		if Items.exists(id) then
 			local InventoryService = require(Services.InventoryService)
-			local ok, err = InventoryService.give(s, id, n, { force = true })
+			local ok, err = InventoryService.give(s, id, n, { force = true, condition = tonumber(args[4]) })
 			PlayerService.notify(
 				player,
 				"Info",
@@ -514,6 +514,26 @@ local function command(player: Player, text: string)
 			)
 			PlayerService.markDirty(s, "Quests")
 		end
+	elseif cmd == "/done" then
+		-- /done id — все цели взятого задания выполнены, осталось сдать
+		local id = args[2] or ""
+		local def = require(ServerStorage.ZoneServer.Data.Quests).get(id)
+		local p = s.profile.quests.active[id]
+		if def and p then
+			for i, objective in def.objectives do
+				p.progress[i] = objective.count
+			end
+			PlayerService.markDirty(s, "Quests")
+		end
+	elseif cmd == "/stash" then
+		-- /stash id — тайник отмечен на карте, как после записки
+		local id = args[2] or ""
+		if require(ServerStorage.ZoneServer.Data.Stashes).get(id) then
+			local stashes = s.profile.stashes or {}
+			stashes[id] = "known"
+			s.profile.stashes = stashes
+			PlayerService.markDirty(s, "Stashes")
+		end
 	elseif cmd == "/finale" then
 		-- /finale n — сколько бойцов финала уже пало
 		local p = s.profile.quests.active.main_refusal
@@ -601,7 +621,7 @@ local function command(player: Player, text: string)
 		PlayerService.notify(
 			player,
 			"Info",
-			"/give id n, /money n, /heal, /rad n, /emission, /time h, /hunt, /event id, /war, /rating n, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /finale n, /ending id, /karma n, /take id, /crowd n, /npc id n, /cull id, /load",
+			"/give id n condition, /money n, /heal, /rad n, /emission, /time h, /hunt, /event id, /war, /rating n, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /finale n, /ending id, /karma n, /take id, /done id, /stash id, /crowd n, /npc id n, /cull id, /load",
 			10
 		)
 	end

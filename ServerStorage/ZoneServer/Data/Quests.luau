@@ -1449,7 +1449,11 @@ add({
 			hint = "Рыжий лес, к западу от двора «Радара». Бьёт на расстоянии: держите между вами дерево",
 		},
 	},
-	rewards = { money = 1900, items = { { id = "art_moonglass", count = 1 } }, reputation = { Researchers = 100 } },
+	rewards = {
+		money = 1900,
+		items = { { id = "armor_marathon", count = 1 }, { id = "art_moonglass", count = 1 } },
+		reputation = { Researchers = 100 },
+	},
 })
 
 add({
@@ -1468,7 +1472,11 @@ add({
 			hint = "Казарма «Радара», стол в дальнем углу",
 		},
 	},
-	rewards = { money = 1300, items = { { id = "ammo_545", count = 90 } }, reputation = { Garrison = 80 } },
+	rewards = {
+		money = 1300,
+		items = { { id = "rifle_elder", count = 1 }, { id = "ammo_545", count = 90 } },
+		reputation = { Garrison = 80 },
+	},
 })
 
 -- ============================================================ арена: бои описаны в Data/Arena

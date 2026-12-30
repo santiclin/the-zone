@@ -675,6 +675,12 @@ function Inventory.noSprint(inv: Inventory): boolean
 	return def ~= nil and def.armor ~= nil and def.armor.noSprint == true
 end
 
+-- Во сколько раз дальше или ближе слышен бег в этом костюме.
+function Inventory.hearing(inv: Inventory): number
+	local _, def = Inventory.equippedItem(inv, "Armor")
+	return def and def.armor and def.armor.hearing or 1
+end
+
 function Inventory.speedMultiplier(inv: Inventory): number
 	local _, def = Inventory.equippedItem(inv, "Armor")
 	if def and def.armor and def.armor.speedMultiplier then

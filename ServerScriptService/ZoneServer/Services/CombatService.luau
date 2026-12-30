@@ -157,7 +157,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 	if (item.loaded or 0) <= 0 then
 		return
 	end
-	if (item.condition or 1) <= 0 then
+	if (item.condition or 1) <= 0 and not weapon.tough then
 		notifyThrottled(s, "broken", "Danger", "Оружие сломано — нужен ремонт")
 		return
 	end
@@ -167,7 +167,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 		return
 	end
 	s.lastShot = now
-	if rng:NextNumber() < Combat.jamChance(item.condition) * Upgrades.jam(item.upgrades) then
+	if not weapon.tough and rng:NextNumber() < Combat.jamChance(item.condition) * Upgrades.jam(item.upgrades) then
 		s.jammed[item.uid] = true
 		notifyThrottled(s, "jam", "Warning", "Оружие заклинило — перезарядитесь (R)")
 		InventoryService.changed(s)
@@ -243,9 +243,12 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 		end
 	end
 
+	local pierce = math.max(if ammo then ammo.penetration else 0, weapon.pierce or 0)
+	local clean = false -- попал ли хоть кому-то в голову
 	for id, acc in perNpc do
+		clean = clean or acc.headshot
 		local applied, killed =
-			AIService.shoot(acc.npc, acc.damage, "Bullet", player, if ammo then ammo.penetration else 0, {
+			AIService.shoot(acc.npc, acc.damage, "Bullet", player, pierce, {
 				position = acc.position,
 				direction = dirVec,
 				headshot = acc.headshot,
@@ -257,6 +260,11 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 			headshot = acc.headshot,
 			killed = killed,
 		})
+	end
+
+	if weapon.refund and clean then
+		item.loaded = math.min((item.loaded or 0) + 1, weapon.magazine or 1)
+		InventoryService.changed(s)
 	end
 
 	s.lastNoise = now

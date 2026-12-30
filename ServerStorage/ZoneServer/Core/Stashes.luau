@@ -6,6 +6,7 @@ export type Def = {
 	title: string,
 	hint: string,
 	loot: string, -- таблица лута
+	named: string?, -- именная вещь поверх таблицы
 	after: string?, -- задание, после которого тайник может попасться; nil — с начала игры
 }
 

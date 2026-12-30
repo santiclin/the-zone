@@ -18,6 +18,7 @@ local Factions = require(Shared.Factions)
 local Ranks = require(Shared.Ranks)
 
 local Combat = require(ServerStorage.ZoneServer.Core.Combat)
+local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local QuestLogic = require(ServerStorage.ZoneServer.Core.QuestLogic)
 local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 local Route = require(ServerStorage.ZoneServer.Core.Route)
@@ -27,6 +28,7 @@ local People = require(ServerStorage.ZoneServer.Core.People)
 local Rating = require(ServerStorage.ZoneServer.Core.Rating)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 local NpcNames = require(ServerStorage.ZoneServer.Data.NpcNames)
+local Ringleaders = require(ServerStorage.ZoneServer.Data.Ringleaders)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -89,6 +91,7 @@ export type SpawnOptions = {
 	bout: Player?, -- бой на арене: противник один этот игрок
 	sworn: boolean?, -- пришёл игроку на помощь: пули игрока его не ранят и не злят
 	name: string?, -- имя вместо случайного
+	weapon: string?, -- ствол вместо случайного
 	score: number?, -- счёт в рейтинге; без него ранг даёт архетип
 }
 
@@ -512,7 +515,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	if asset then
 		prepareAsset(model, root)
 		if a.kind == "Human" then
-			Rig.giveWeapon(model, root, Npcs.pickWeapon(a.attack, rng:NextNumber()))
+			Rig.giveWeapon(model, root, o.weapon or Npcs.pickWeapon(a.attack, rng:NextNumber()))
 		end
 	end
 	nextId += 1
@@ -1115,10 +1118,9 @@ local function heard(npc: Npc, s: Session, dist: number, now: number): boolean
 			end
 		end
 	end
-	if s.sprinting and s.moving and dist <= range * A.HearingMultiplierSprint then
-		return true
-	end
-	return false
+	return s.sprinting
+		and s.moving
+		and dist <= range * A.HearingMultiplierSprint * InventoryCore.hearing(s.profile.inventory)
 end
 
 local function isIgnored(npc: Npc, target: any, now: number): boolean
@@ -2728,13 +2730,15 @@ local function spawnFrom(sp: Spawner)
 		r = math.max(0, wall.Distance - SPAWN_GAP)
 	end
 	local pos = center + dir * r
+	local chief = Ringleaders.get(sp.id)
 	local npc = AIService.spawn(sp.archetype, pos, {
 		faction = sp.faction,
 		spawner = sp,
 		radius = sp.radius,
 		assetHint = sp.assetHint,
 		anchor = center,
-		name = Markers.str(sp.marker, "NpcName"),
+		name = if chief then chief.name else Markers.str(sp.marker, "NpcName"),
+		weapon = chief and chief.weapon,
 	})
 	if npc then
 		sp.alive += 1
@@ -3063,8 +3067,33 @@ local function updateSleep()
 	end
 end
 
+-- Главарь убит, а ствол его никто не взял: вернётся. Ствол взят: место пусто навсегда.
+local chiefDue: { [string]: number } = {}
+
+local function updateChief(sp: Spawner, chief: Ringleaders.Ringleader, now: number)
+	local wanted = false
+	for _, s in PlayerService.all() do
+		wanted = wanted or s.loaded and Ringleaders.wanted(chief, s.profile.trophies)
+	end
+	if not wanted then
+		table.clear(sp.pending)
+		chiefDue[sp.id] = nil
+	elseif #sp.pending > 0 or (if sp.awake then sp.alive else sp.reserve) > 0 then
+		chiefDue[sp.id] = nil
+	elseif chiefDue[sp.id] == nil then
+		chiefDue[sp.id] = now + A.ChiefReturn
+	elseif now >= chiefDue[sp.id] then
+		chiefDue[sp.id] = nil
+		table.insert(sp.pending, now)
+	end
+end
+
 local function updateSpawners(now: number)
 	for _, sp in spawners do
+		local chief = Ringleaders.get(sp.id)
+		if chief then
+			updateChief(sp, chief, now)
+		end
 		if #sp.pending == 0 or sp.marker.Parent == nil then
 			continue
 		end
@@ -3231,12 +3260,13 @@ end
 
 export type Vacancy = { id: string, at: Vector3, archetype: string, faction: string, human: boolean }
 
--- Опустевшие места, которые могут занять пришлые. Посты с GuardPost зачищены навсегда, облава здесь и не жила.
+-- Опустевшие места, которые могут занять пришлые. Посты с GuardPost зачищены навсегда, облава здесь и не жила,
+-- а убитого главаря не заменит никто.
 function AIService.vacancies(): { Vacancy }
 	local out: { Vacancy } = {}
 	for _, sp in spawners do
 		local at = if sp.marker.Parent then Markers.position(sp.marker) else nil
-		if at and at.Y > DEEP and not sp.awake and sp.post == nil and not sp.assault and living(sp) < sp.count then
+		if at and at.Y > DEEP and not sp.awake and sp.post == nil and not sp.assault and living(sp) < sp.count and Ringleaders.get(sp.id) == nil then
 			table.insert(out, {
 				id = sp.id,
 				at = at,

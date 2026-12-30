@@ -16,6 +16,7 @@ local Anomalies = require(ServerStorage.ZoneServer.Data.Anomalies)
 local LootTables = require(ServerStorage.ZoneServer.Data.LootTables)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 local Quests = require(ServerStorage.ZoneServer.Data.Quests)
+local Ringleaders = require(ServerStorage.ZoneServer.Data.Ringleaders)
 local Stashes = require(ServerStorage.ZoneServer.Data.Stashes)
 local Traders = require(ServerStorage.ZoneServer.Data.Traders)
 
@@ -229,6 +230,16 @@ function ReachabilityService.report()
 		if not present[tip.id] then
 			count += 1
 			warn(("[Zone] нет ящика для тайника %s (%s)"):format(tip.id, tip.title))
+		end
+	end
+	local camps: { [string]: boolean } = {}
+	for _, inst in Markers.all(Tags.NpcSpawn) do
+		camps[Markers.str(inst, "SpawnId", "") or ""] = true
+	end
+	for _, chief in Ringleaders.all() do
+		if not camps[chief.spawn] then
+			count += 1
+			warn(("[Zone] главарю %s негде появиться: нет точки %s"):format(chief.name, chief.spawn))
 		end
 	end
 	for _, inst in Markers.all(Tags.LootContainer) do

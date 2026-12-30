@@ -26,6 +26,7 @@ local Markers = require(Lib.Markers)
 local StashLook = require(Lib.StashLook)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
+local Ringleaders = require(ServerStorage.ZoneServer.Data.Ringleaders)
 local StashService = require(script.Parent.StashService)
 
 type Session = PlayerService.Session
@@ -116,6 +117,11 @@ function LootService.transfer(s: Session, drops: { LootDrop }, money: number): (
 			partial = true,
 		})
 		if ok and added > 0 then
+			if Ringleaders.isTrophy(d.id) then
+				local trophies = s.profile.trophies or {}
+				trophies[d.id] = true
+				s.profile.trophies = trophies
+			end
 			table.insert(got, itemName(d.id) .. (if added > 1 then " ×" .. added else ""))
 		end
 		local left = d.count - (if ok then added else 0)
@@ -420,13 +426,16 @@ local function drain(c: Container, left: number)
 end
 
 -- Тайник из записи в КПК: полон, только если о нём прочитали, и отдаёт вещи один раз.
-local function searchStash(s: Session, id: string, tableName: string)
+local function searchStash(s: Session, id: string, tableName: string, named: string?)
 	if not StashService.known(s, id) then
 		PlayerService.notify(s.player, "Info", "Здесь ничего нет")
 		return
 	end
 	StashService.take(s, id)
 	local drops, money = LootService.roll(tableName)
+	if named then
+		table.insert(drops, 1, { id = named, count = 1, condition = 0.85 }) -- первой, чтобы хватило места
+	end
 	local left, text, blocked = LootService.transfer(s, drops, money)
 	describeResult(s, text, blocked)
 	if #left > 0 and s.root then
@@ -443,7 +452,7 @@ local function searchContainer(c: Container, player: Player)
 	local tip = Stashes.get(Markers.str(c.inst, "ContainerId"))
 	if tip then
 		if s.held == nil then
-			searchStash(s, tip.id, tip.loot)
+			searchStash(s, tip.id, tip.loot, tip.named)
 		end
 		return
 	end

@@ -9,8 +9,8 @@ export type Def = Core.Def
 
 local list: { Def } = {}
 
-local function add(id: string, after: string?, loot: string, title: string, hint: string)
-	table.insert(list, { id = id, after = after, loot = loot, title = title, hint = hint })
+local function add(id: string, after: string?, loot: string, title: string, hint: string, named: string?)
+	table.insert(list, { id = id, after = after, loot = loot, title = title, hint = hint, named = named })
 end
 
 -- Окраина: с начала игры
@@ -42,7 +42,8 @@ add(
 	"wolf_motor_pool",
 	"stash_near",
 	"Под мостом",
-	"Железнодорожный мост к северу от станции. Спуститься под него и глянуть у опоры."
+	"Железнодорожный мост к северу от станции. Спуститься под него и глянуть у опоры. Там тихий пистолет.",
+	"pistol_hush"
 )
 add(
 	"road_farm_01",
@@ -56,7 +57,8 @@ add(
 	"wolf_motor_pool",
 	"stash_near",
 	"Лодка на болоте",
-	"Старая лодка у протоки на болотах. Под лавкой сухо."
+	"Старая лодка у протоки на болотах. Под лавкой сухо, и куртка там не простая.",
+	"armor_hush"
 )
 
 add(
@@ -103,7 +105,8 @@ add(
 	"story_06_dispatch_log",
 	"stash_mid",
 	"Шкаф электрика",
-	"Заброшенный завод, трансформаторы во дворе. Электрик прятал своё между ними."
+	"Заброшенный завод, трансформаторы во дворе. Электрик прятал своё между ними. С пистолетом он не расставался.",
+	"pistol_return"
 )
 add(
 	"for_stash_ravine",
@@ -141,7 +144,8 @@ add(
 	"main_lake",
 	"stash_mid",
 	"Силосная башня",
-	"«Тёмная долина», башня у длинного коровника. Рюкзак внутри, на дне."
+	"«Тёмная долина», башня у длинного коровника. Рюкзак внутри, на дне, рядом дробовик.",
+	"shotgun_rush"
 )
 add(
 	"zaton_stash_far",
@@ -155,7 +159,8 @@ add(
 	"story_08_decoder",
 	"stash_mid",
 	"Водонапорная башня",
-	"Деревня кровососов, башня на краю. Лестница цела, схрон на площадке."
+	"Деревня кровососов, башня на краю. Лестница цела, на площадке комбинезон, тяжёлый, как гиря.",
+	"armor_lead"
 )
 
 -- Радар и Припять
@@ -171,7 +176,8 @@ add(
 	"side_radar_burner",
 	"stash_far",
 	"Под антенной",
-	"«Радар», самая большая антенна. Искать у бетонного основания."
+	"«Радар», самая большая антенна. У бетонного основания лежит винтовка, от которой броня не спасает.",
+	"dmr_awl"
 )
 add(
 	"prip_stash_bus",

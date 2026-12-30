@@ -2,6 +2,8 @@
 -- Работа с моделями персонажей: оружие в руке и тело убитого.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Items = require(ReplicatedStorage.Zone.Shared.Items)
+
 local Rig = {}
 
 -- Оружие персонажей, в осях самого оружия (-Z вперёд по стволу).
@@ -160,13 +162,15 @@ end
 -- Дать оружие. Оно крепится к корпусу у плеча, а кисти к нему подводит клиент (ActorAnimator).
 -- Модель должна стоять в исходной позе. Нет сеток оружия или рук R15: ничего не делать.
 function Rig.giveWeapon(model: Model, root: BasePart, weaponId: string?)
-	local spec = if weaponId then HOLDS[weaponId] else nil
+	local spec = if weaponId then HOLDS[Items.base(weaponId)] else nil
 	local torso = model:FindFirstChild("UpperTorso")
 	local shoulder = torso and torso:FindFirstChild("RightShoulderRigAttachment", true)
 	local zone = ReplicatedStorage:FindFirstChild("Zone")
 	local assets = zone and zone:FindFirstChild("WorldAssets")
 	local weapons = assets and assets:FindFirstChild("ViewWeapons")
-	local source = if weapons and weaponId then weapons:FindFirstChild(weaponId) else nil
+	local source = if weapons and weaponId
+		then weapons:FindFirstChild(weaponId) or weapons:FindFirstChild(Items.base(weaponId))
+		else nil
 	if not (spec and source and torso and torso:IsA("BasePart") and shoulder and shoulder:IsA("Attachment")) then
 		return
 	end

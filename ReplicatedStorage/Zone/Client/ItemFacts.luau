@@ -29,7 +29,10 @@ local function facts(def:T.ItemDef,levels:Upgrades.Levels?):{Fact}
 		local types:{string}=w.ammoTypes or {}
 		for _,id in types do
 			local ammo=Items.get(id)
-			if ammo then table.insert(feeds,(ammo.name:gsub("^Патроны ",""))) end
+			local round=if ammo then ammo.ammo else nil
+			if ammo and round then
+				table.insert(feeds,if round.slug then "пули" elseif round.hide then "бронебойные" else (ammo.name:gsub("^Патроны ","")))
+			end
 		end
 		if #feeds>0 then add("Патроны",table.concat(feeds,", ")) end
 		add("Урон",if w.pellets and w.pellets>1 then w.damage.." × "..w.pellets else tostring(w.damage))
@@ -77,6 +80,14 @@ local function facts(def:T.ItemDef,levels:Upgrades.Levels?):{Fact}
 	if m then
 		add("Калибр",m.caliber)
 		add("Пробитие",math.round(m.penetration*100).."%")
+		if m.hide then
+			add("Урон без брони",math.round((m.damageMultiplier-1)*100).."%",false)
+			add("Против мутантов","слабее",false)
+		end
+		if m.slug then
+			add("Дальность",m.slug.range.." м",true)
+			add("Разброс",string.format("%.3g°",m.slug.spread),true)
+		end
 	end
 	local k=def.mod
 	if k then

@@ -3,6 +3,7 @@
 export type ModAction = {label:string, from:number?, slot:string?}
 export type Upgrade={id:string,name:string,note:string,level:number,max:number,price:number?,locked:string?}
 export type Feed = {label:string,ammo:string}
+export type Round={id:string,name:string,tag:string,count:number} -- вид патронов и сколько его в рюкзаке
 export type Item = {key:number?,loaded:number?,feeds:{Feed}?,upgrades:{Upgrade}?,usable:boolean?,mods:{ModAction}?,name:string, count:number?,repair:number?,id:string?,uid:string?,slot:string?,worn:string?,sell:number?, price:number, kind:string, note:string,
 	title:string?,condition:number?,weight:number?,rarity:string?,facts:{Fact}?}
 local Shared=require(script.Parent.Parent.Shared.Types)
@@ -31,6 +32,7 @@ export type State = {
 	points:{{name:string,at:Vector3,owner:string,color:Color3,taker:string?}}, -- за что воюют группировки
 	quests:{Quest},leads:{Shared.QuestLead},finished:number,factions:{Faction},attitude:string,artifactSlots:number,
 	loaded:number?,magazine:number?,reserve:number,gunCondition:number?,
+	feed:Round?,other:Round?, -- чем заряжен ствол и на что его можно перезарядить; feed есть только у стволов с двумя видами
 	glMode:boolean,glLoaded:number,glReserve:number,glName:string,glAmmo:string?, -- подствольный гранатомёт
 	preview:boolean, bag:{[number]:Item}, shop:{Item}, loot:{Item}, lootNote:boolean, lootCells:number, stashes:{Shared.StashView}, lootName:string, lootEnds:number, -- вещи убитого, которого обыскивают
 	 equipped:number?,

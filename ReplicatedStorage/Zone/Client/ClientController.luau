@@ -410,6 +410,14 @@ local function start(screen:ScreenGui)
 	end
 	local meleeAt=0 -- второе быстрое нажатие на клавишу ножа убирает оружие
 	local throwing=0
+	-- Если в рюкзаке есть патроны другого вида, короткое нажатие перезаряжает прежними, а удержание меняет вид.
+	local HOLD=.35
+	local waiting:{}?=nil
+	local function load(kind:string?)
+		waiting=nil
+		if kind or (s.reserve>0 and (s.loaded or 0)<(s.magazine or 0)) then calmUntil=os.clock()+.35 end
+		s.send("Reload",false,kind)
+	end
 	local function press(name:string)
 		if UIS:GetFocusedTextBox() or Gui.MenuIsOpen or panels.capturing() then return end
 		if name=="Skip" then cinema.skip(); return end
@@ -462,9 +470,18 @@ local function start(screen:ScreenGui)
 			elseif s.glMode and s.glAmmo then
 				if s.glLoaded<1 and s.glReserve>0 then calmUntil=os.clock()+.35 end
 				s.send("Reload",true)
+			elseif s.other then
+				local mine={}
+				local gunId=s.weapon
+				waiting=mine
+				task.delay(HOLD,function()
+					local other=s.other
+					if waiting~=mine or not held.Reload or menu or s.weapon~=gunId or not other then return end
+					load(other.id)
+					say("Заряжаю: "..other.name)
+				end)
 			else
-				if s.reserve>0 and (s.loaded or 0)<(s.magazine or 0) then calmUntil=os.clock()+.35 end
-				s.send("Reload")
+				load()
 			end
 		elseif name=="Use" and workspace.CurrentCamera then
 			local obj=interaction.target(workspace.CurrentCamera)
@@ -582,6 +599,7 @@ local function start(screen:ScreenGui)
 		action.Released:Connect(function()
 			held[name]=false
 			if name=="Use" then interaction.release() end
+			if name=="Reload" and waiting then load() end
 		end)
 		action.Parent=context
 	end

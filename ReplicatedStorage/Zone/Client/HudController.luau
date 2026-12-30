@@ -612,7 +612,9 @@ local function new(root:Frame,s:Data.State)
 		else
 			rounds.Text=if held=="" or not s.magazine then "—" else (s.loaded or 0).."/"..s.magazine
 			rounds.TextColor3=if s.magazine and (s.loaded or 0)<=s.magazine*.25 then W.red else W.paper
-			reserve.Text=if held=="" then "" elseif s.magazine then (if s.glAmmo then "запас "..s.reserve.."  [ГП:"..s.glLoaded.."]" else "запас  "..s.reserve) else "ближний бой"
+			local feed=s.feed
+			local word,left=if feed then feed.tag else "запас",if feed then feed.count else s.reserve
+			reserve.Text=if held=="" then "" elseif s.magazine then (if s.glAmmo then word.." "..left.."  [ГП:"..s.glLoaded.."]" else word.."  "..left) else "ближний бой"
 		end
 		boltIcon.Visible,boltCount.Text=s.bolts>0,if s.bolts>0 then tostring(s.bolts) else ""
 		nadeIcon.Visible,nadeCount.Text=s.grenades>0,if s.grenades>0 then tostring(s.grenades) else ""

@@ -189,6 +189,8 @@ local function slot(parent:Instance,name:string,pos:UDim2,px:number,item:Cell?,p
 		l.TextStrokeTransparency=.2
 	end
 	if item.worn then glyph(b,"shield",U(0,4,0,4),13,sage) end
+	local mark=Art.mark(item.id)
+	if mark then label(b,mark,U(0,5,0,3),U(1,-8,0,14),13,brass,HEAD).TextStrokeTransparency=.2 end
 	return b
 end
 local function scroll(parent:Instance,name:string,pos:UDim2,size:UDim2):ScrollingFrame

@@ -37,6 +37,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.equipped=nil
 		s.ammo=""
 		s.loaded,s.magazine,s.reserve,s.gunCondition=nil,nil,0,nil
+		s.feed,s.other=nil,nil
 		s.glLoaded,s.glReserve,s.glName,s.glAmmo=0,0,"",nil
 		s.artifactSlots=v.artifactSlots
 		s.bolt,s.bolts,s.grenade,s.grenades=nil,0,nil,0
@@ -90,8 +91,23 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 						if mod and mod.mod and mod.mod.magazine then size+=mod.mod.magazine end
 					end
 					s.loaded,s.magazine=entry.loaded or 0,size
-					for _,other in v.items do
-						if table.find(def.weapon.ammoTypes or {},other.id) then s.reserve+=other.count end
+					local kinds:{Data.Round}={}
+					local takes:{string}=def.weapon.ammoTypes or {}
+					for _,id in takes do
+						local have,round=0,Items.get(id)
+						for _,other in v.items do if other.id==id then have+=other.count end end
+						s.reserve+=have
+						if round and round.ammo then table.insert(kinds,{id=id,name=round.name,tag=round.ammo.tag or "обычн.",count=have}) end
+					end
+					if #kinds>1 then
+						-- пустой магазин наберёт прежний вид, а если он кончился, первый, что есть
+						local feed=kinds[1]
+						for _,kind in kinds do if kind.id==entry.loadedAmmo then feed=kind end end
+						if s.loaded==0 and feed.count==0 then
+							for _,kind in kinds do if kind.count>0 then feed=kind; break end end
+						end
+						s.feed=feed
+						for _,kind in kinds do if kind~=feed and kind.count>0 then s.other=kind; break end end
 					end
 				end
 			end

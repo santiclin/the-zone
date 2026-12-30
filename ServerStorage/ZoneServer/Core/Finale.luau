@@ -40,6 +40,8 @@ function Finale.exit(index: number, count: number): number
 	return index % count + 1
 end
 
+local LEVEL = 14 -- на такой разнице высот ещё одна крыша
+
 export type Phase = { count: number, foes: number, exo: number, allies: number }
 
 -- На каком участке бой и сколько павших до его начала.
@@ -59,10 +61,15 @@ function Finale.foes(plan: Phase, falls: number, fewest: number): number
 	return math.max(math.min(fewest, plan.foes), plan.foes - falls)
 end
 
+-- Рядом ли союзник: на той же крыше, а не под ней.
+function Finale.beside(ally: Vector3, player: Vector3, reach: number): boolean
+	return math.abs(ally.Y - player.Y) < LEVEL and (ally - player).Magnitude < reach
+end
+
 -- Откуда выйдет следующий боец: не вплотную к игроку и не с другого конца станции. Возвращает номер портала.
 -- roll 0..1 выбирает среди четырёх ближайших подходящих. С reach три бойца из четырёх выходят на высоте игрока,
 -- если там есть портал не дальше reach: на крышу приходят на крышу, а не под неё.
-local LEVEL, SAME = 14, 0.75
+local SAME = 0.75
 
 local function pick(order: { { index: number, gap: number } }, roll: number): number?
 	if #order == 0 then

@@ -47,7 +47,7 @@ local HALL = "choir_capsules"
 local rng = Random.new()
 
 local foes: { [AIService.Npc]: number } = {} -- боец и с какого времени он далеко от игрока
-local allies: { [AIService.Npc]: boolean } = {} -- бродяги, пришедшие на помощь
+local allies: { [AIService.Npc]: number } = {} -- бродяга, пришедший на помощь, и когда он последний раз был рядом
 local sent: { [number]: boolean } = {} -- на каких участках помощь уже пришла
 local calledAt: { [AIService.Npc]: number } = setmetatable({}, { __mode = "k" }) :: any -- когда ему указали на игрока: сам он его ещё не видел
 local capsules: { Capsule } = {}
@@ -303,20 +303,21 @@ local function reinforce(s: Session, gates: { BasePart }, at: Vector3, count: nu
 		have += 1
 	end
 	local came = 0
-	-- после гибели игрока приходит столько, скольких не хватает
-	for i = 1, math.min(if falls > 0 then count - have else count, C.MaxAllies - have) do
+	-- на том же участке приходит столько, скольких не хватает
+	for i = 1, math.min(if greeted == phase then count - have else count, C.MaxAllies - have) do
 		local side = out.RightVector * (i - (count + 1) / 2) * 3
 		local npc = AIService.spawn(a, out.Position + side, {
 			faction = "Drifters",
 			radius = 14,
 			anchor = out.Position,
 			must = true,
+			sworn = true,
 			onRemoved = function(npc)
 				allies[npc] = nil
 			end,
 		})
 		if npc then
-			allies[npc] = true
+			allies[npc] = os.clock()
 			came += 1
 		end
 	end
@@ -365,6 +366,9 @@ local function battle(s: Session, fallen: number, total: number)
 		wasDead = false
 		falls += 1
 		sent[phase] = nil
+		for npc in allies do
+			allies[npc] = 0 -- кто остался не там, где очнулся игрок, уходит сразу
+		end
 		clearFoes()
 		nextFoe = now + C.Breather
 	end
@@ -378,6 +382,14 @@ local function battle(s: Session, fallen: number, total: number)
 		entered = phase
 	end
 	local away = aside(at, phase)
+	for npc, since in allies do
+		if Finale.beside(npc.root.Position, at, C.AllyLost) then
+			allies[npc] = now
+		elseif now - since > C.LoseTime then
+			AIService.despawn(npc)
+			sent[phase] = nil
+		end
+	end
 	if plan.allies > 0 and not sent[phase] and not away and (fallen - before >= 2 or falls > 0) and #gates > 0 then
 		sent[phase] = true
 		reinforce(s, gates, at, plan.allies, phase)
@@ -386,6 +398,13 @@ local function battle(s: Session, fallen: number, total: number)
 		if npc.foe == nil and (npc.root.Position - at).Magnitude > C.AllyReach then
 			npc.home = at
 			npc.slot = at + Vector3.new(rng:NextNumber(-9, 9), 0, rng:NextNumber(-9, 9))
+		end
+	end
+	-- охрана станции, вышедшая на шум, идёт в общий счёт тех, кто напал сразу
+	local guards = 0
+	for _, npc in AIService.all() do
+		if npc.alive and npc.faction == "Choir" and npc.target == s.player and foes[npc] == nil then
+			guards += 1
 		end
 	end
 	local count = 0
@@ -406,7 +425,7 @@ local function battle(s: Session, fallen: number, total: number)
 			AIService.despawn(npc) -- ушёл в портал: выйдет ближе к игроку
 		end
 	end
-	local most = Finale.foes(plan, falls, C.FewestFoes)
+	local most = math.max(1, Finale.foes(plan, falls, C.FewestFoes) - guards)
 	-- кто ушёл с участка, того почти не трогают: бой ждёт его там, куда указывает метка
 	local limit = if away then math.min(C.AsideFoes, most) else most
 	if count < math.min(limit, total - fallen) and now >= nextFoe and #gates > 0 then

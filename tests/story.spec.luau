@@ -153,6 +153,12 @@ return function(H)
 			expect(Finale.foes({ count = 3, foes = 1, exo = 1, allies = 0 }, 4, 2)).toBe(1)
 		end)
 
+		it("knows an ally on the roof from one under it", function()
+			expect(Finale.beside(V(20, 78, 0), V(0, 81, 0), 75)).toBe(true)
+			expect(Finale.beside(V(0, 31, 0), V(0, 81, 0), 75)).toBe(false)
+			expect(Finale.beside(V(90, 81, 0), V(0, 81, 0), 75)).toBe(false)
+		end)
+
 		it("keeps the share of an old battle", function()
 			for before, after in { [0] = 0, [5] = 20, [20] = 80 } do
 				local raw: any = Profile.new(0)

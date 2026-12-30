@@ -87,6 +87,7 @@ export type SpawnOptions = {
 	anchor: Vector3?, -- точка на карте: место появления должно быть видно от неё, а не за стеной
 	onRemoved: ((npc: any, died: boolean) -> ())?,
 	bout: Player?, -- бой на арене: противник один этот игрок
+	sworn: boolean?, -- пришёл игроку на помощь: пули игрока его не ранят и не злят
 	name: string?, -- имя вместо случайного
 	score: number?, -- счёт в рейтинге; без него ранг даёт архетип
 }
@@ -188,6 +189,7 @@ export type Npc = {
 	alive: boolean,
 	stealthParts: { BasePart },
 	bout: Player?, -- боец арены: ни с кем другим не дерётся, добычи с него нет
+	sworn: boolean?, -- SpawnOptions.sworn
 	slayer: Player?, -- игрок, которому засчитана его смерть
 	slayerName: string?, -- кто его добил, если это был не игрок
 	chat: { at: Vector3, till: number }?, -- разговаривает с соседом: стоит и смотрит на него
@@ -684,6 +686,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		alive = true,
 		stealthParts = stealthParts,
 		bout = o.bout,
+		sworn = o.sworn,
 	}
 	npcs[id] = npc
 	if a.stealth then
@@ -856,7 +859,7 @@ function AIService.damage(
 	penetration: number?,
 	attackerNpc: Npc?
 ): (number, boolean)
-	if not npc.alive then
+	if not npc.alive or (attacker and npc.sworn) then
 		return 0, false
 	end
 	local dmg = Combat.mitigate(amount, damageType, npc.archetype.protection, penetration)
@@ -904,7 +907,7 @@ function AIService.damage(
 		-- соседи той же фракции вступаются
 		for _, other in npcs do
 			if other ~= npc and other.faction == npc.faction and other.archetype.kind == npc.archetype.kind then
-				if (other.root.Position - npc.root.Position).Magnitude < 45 then
+				if not other.sworn and (other.root.Position - npc.root.Position).Magnitude < 45 then
 					other.aggro[attacker] = os.clock()
 				end
 			end
@@ -926,7 +929,7 @@ function AIService.shoot(
 	penetration: number,
 	wound: Wound
 ): (number, boolean)
-	if not npc.alive then
+	if not npc.alive or npc.sworn then
 		return 0, false
 	end
 	local a = npc.archetype
@@ -1013,7 +1016,7 @@ local function isHostileTo(npc: Npc, s: Session): boolean
 	if npc.bout then
 		return npc.bout == s.player
 	end
-	if npc.archetype.passive then
+	if npc.archetype.passive or npc.sworn then
 		return false
 	end
 	return wronged(npc, s.player) or FactionService.isHostile(s, npc.faction)

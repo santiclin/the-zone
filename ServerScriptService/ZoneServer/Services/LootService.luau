@@ -15,6 +15,7 @@ local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local LootCore = require(ServerStorage.ZoneServer.Core.Loot)
 local LootTables = require(ServerStorage.ZoneServer.Data.LootTables)
 local Keys = require(ServerStorage.ZoneServer.Data.Keys)
+local Stashes = require(ServerStorage.ZoneServer.Data.Stashes)
 
 local Lib = script.Parent.Parent.Lib
 local Net = require(Lib.Net)
@@ -23,6 +24,7 @@ local Markers = require(Lib.Markers)
 local StashLook = require(Lib.StashLook)
 local PlayerService = require(script.Parent.PlayerService)
 local InventoryService = require(script.Parent.InventoryService)
+local StashService = require(script.Parent.StashService)
 
 type Session = PlayerService.Session
 type LootDrop = LootCore.LootDrop
@@ -42,6 +44,7 @@ export type StashOptions = {
 	adornee: Instance?, -- повесить prompt на существующий объект (труп) вместо ящика
 	weapon: CarriedWeapon?, -- оружие убитого: достаётся при обыске тела или поднимается отдельно
 	menu: boolean?, -- обыск открывает окно с двумя рюкзаками вместо «забрать всё»
+	note: boolean?, -- в КПК убитого запись о тайнике (StashService); видна только в окне обыска
 }
 
 export type CarriedWeapon = {
@@ -58,6 +61,7 @@ type Stash = {
 	ownsHolder: boolean,
 	weapon: CarriedWeapon?,
 	weaponPrompt: ProximityPrompt?,
+	note: boolean, -- запись в КПК ещё не прочитана
 	label: string,
 	endsAt: number,
 	close: () -> (),
@@ -177,7 +181,11 @@ local function viewOf(stash: Stash): Types.LootView
 	for i, d in stash.drops do
 		table.insert(items, seen(i, d))
 	end
-	return { title = stash.label, endsAt = stash.endsAt, items = items }
+	return { title = stash.label, endsAt = stash.endsAt, items = items, note = stash.note }
+end
+
+local function bare(stash: Stash): boolean
+	return #stash.drops == 0 and stash.weapon == nil and not stash.note
 end
 
 local function openStash(s: Session, stash: Stash)
@@ -189,12 +197,17 @@ local function openStash(s: Session, stash: Stash)
 		stash.money = 0
 		PlayerService.notify(s.player, "Success", "Получено: " .. text)
 	end
+	stash.note = stash.note and StashService.any(s) -- все тайники уже известны: читать нечего
+	if bare(stash) then
+		stash.close()
+		return
+	end
 	viewing[s.player] = stash
 	Net.send(s.player, "LootOpen", viewOf(stash))
 end
 
 function LootService.createStash(position: Vector3?, drops: { LootDrop }, money: number, opts: StashOptions): Instance?
-	if #drops == 0 and money <= 0 and opts.weapon == nil then
+	if #drops == 0 and money <= 0 and opts.weapon == nil and not opts.note then
 		return nil
 	end
 	local holder: Instance
@@ -236,6 +249,7 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 		ownsHolder = ownsHolder,
 		weapon = opts.weapon,
 		weaponPrompt = nil,
+		note = opts.note == true,
 		label = opts.label or "",
 		endsAt = Workspace:GetServerTimeNow() + (opts.lifetime or math.huge),
 		close = function() end,
@@ -344,7 +358,7 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 				end
 				local text, blocked = takeWeapon(s)
 				describeResult(s, text, blocked)
-				if stash.weapon == nil and #stash.drops == 0 and stash.money <= 0 then
+				if bare(stash) and stash.money <= 0 then
 					close()
 				end
 			end)
@@ -396,9 +410,32 @@ local function drain(c: Container, left: number)
 	end
 end
 
+-- Тайник из записи в КПК: полон, только если о нём прочитали, и отдаёт вещи один раз.
+local function searchStash(s: Session, id: string, tableName: string)
+	if not StashService.known(s, id) then
+		PlayerService.notify(s.player, "Info", "Здесь ничего нет")
+		return
+	end
+	StashService.take(s, id)
+	local drops, money = LootService.roll(tableName)
+	local left, text, blocked = LootService.transfer(s, drops, money)
+	describeResult(s, text, blocked)
+	if #left > 0 and s.root then
+		LootService.createStash(s.root.Position, left, 0, { kind = "Drop", lifetime = 600, label = "Вещи из тайника" })
+		PlayerService.notify(s.player, "Info", "Остальное лежит у ваших ног, минут на десять")
+	end
+end
+
 local function searchContainer(c: Container, player: Player)
 	local s = PlayerService.alive(player)
 	if s == nil then
+		return
+	end
+	local tip = Stashes.get(Markers.str(c.inst, "ContainerId"))
+	if tip then
+		if s.held == nil then
+			searchStash(s, tip.id, tip.loot)
+		end
 		return
 	end
 	local now = os.clock()
@@ -518,9 +555,11 @@ end
 
 -- Итог действия: пустое тело закрывает окно, иначе клиент получает новый список.
 local function settle(player: Player, stash: Stash, text: string): Types.ActionResult
-	if #stash.drops == 0 and stash.weapon == nil then
+	if bare(stash) then
 		stash.close()
-		PlayerService.notify(player, "Success", text)
+		if text ~= "" then
+			PlayerService.notify(player, "Success", text)
+		end
 		return Net.ok(nil, text)
 	end
 	return Net.ok(viewOf(stash), text)
@@ -587,16 +626,38 @@ local function lootUnload(player: Player, key: any, id: any): Types.ActionResult
 	return settle(player, stash, "Взято: " .. text)
 end
 
+-- Прочитать запись о тайнике. Текст с подсказкой показывает StashService.
+local function lootRead(player: Player): Types.ActionResult
+	local s, stash = opened(player)
+	if s == nil or stash == nil then
+		return gone()
+	end
+	if not stash.note then
+		return Net.fail("NOT_FOUND", "Записей больше нет")
+	end
+	stash.note = false
+	local def = StashService.read(s)
+	return settle(player, stash, if def then "" else "Ничего нового")
+end
+
 local function lootTakeAll(player: Player): Types.ActionResult
 	local s, stash = opened(player)
 	if s == nil or stash == nil then
 		return gone()
+	end
+	local read = stash.note
+	if read then
+		stash.note = false
+		StashService.read(s)
 	end
 	local gun, noRoom = stash.takeWeapon(s)
 	local rest, text, blocked = LootService.transfer(s, stash.drops, 0)
 	stash.drops = rest
 	local got = if gun ~= "" and text ~= "" then gun .. ", " .. text else gun .. text
 	if got == "" then
+		if read and #rest == 0 and stash.weapon == nil then
+			return settle(player, stash, "")
+		end
 		return Net.fail("OVERWEIGHT", NO_ROOM)
 	end
 	return settle(
@@ -647,6 +708,7 @@ function LootService.init()
 	Net.onInvoke("LootUnload", lootUnload)
 	Net.onInvoke("LootTakeAll", lootTakeAll)
 	Net.onInvoke("LootPut", lootPut)
+	Net.onInvoke("LootRead", lootRead)
 	-- тот же канал слушает TraderService: у торговли и обыска одна кнопка «закрыть»
 	Net.listen("CloseInteraction", function(player)
 		viewing[player] = nil

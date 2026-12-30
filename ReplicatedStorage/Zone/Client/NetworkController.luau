@@ -206,6 +206,10 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.events,s.news=v.events,v.news
 		if current()=="PDA" then refresh() end
 	end
+	local function stashes(list:T.StashSnapshot)
+		s.stashes=list
+		if current()=="PDA" then refresh() end
+	end
 	local steps:{[string]:string}={}
 	local function offers(list:{T.QuestView},turns:{string},active:{T.QuestView})
 		s.offers={}
@@ -253,6 +257,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	local function loot(v:T.LootView)
 		s.lootName=v.title
 		s.lootEnds=v.endsAt
+		s.lootNote=v.note==true
 		s.loot={}
 		for _,it in v.items do
 			local def=Items.get(it.id)
@@ -313,10 +318,11 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			return invoke(F.DropItem,it.uid,1)
 		elseif action=="dropall" and it and it.uid then
 			return invoke(F.DropItem,it.uid) -- без числа сервер берёт всю стопку
-		elseif action=="take" or action=="takeall" or action=="put" or action=="rounds" then
+		elseif action=="take" or action=="takeall" or action=="put" or action=="rounds" or action=="note" then
 			local found=s.loot[i]
 			local response:T.ActionResult
 			if action=="takeall" then response=invoke(F.LootTakeAll)
+			elseif action=="note" then response=invoke(F.LootRead)
 			elseif action=="rounds" and found and found.id then response=invoke(F.LootUnload,found.key,found.id)
 			elseif action=="take" and found and found.id then response=invoke(F.LootTake,found.key,found.id,j)
 			elseif action=="put" and it and it.uid then response=invoke(F.LootPut,it.uid,j)
@@ -413,6 +419,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.WarSync).OnClientEvent:Connect(war)
 	Net.event(E.LadderSync).OnClientEvent:Connect(ladder)
 	Net.event(E.ZoneSync).OnClientEvent:Connect(zone)
+	Net.event(E.StashSync).OnClientEvent:Connect(stashes)
 	Net.event(E.Overheard).OnClientEvent:Connect(effects.overheard)
 	Net.event(E.TraderOpen).OnClientEvent:Connect(trader)
 	Net.event(E.DialogOpen).OnClientEvent:Connect(dialog)
@@ -470,6 +477,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			war(full.war)
 			ladder(full.ladder)
 			zone(full.zone)
+			stashes(full.stashes)
 			s.online=true
 			s.message=""
 			s.send=function(name:string,...:any)

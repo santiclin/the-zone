@@ -90,10 +90,11 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		b.Parent=pins
 		b.Activated:Connect(function() c.click(); look(p) end)
 	end
-	type Pin={text:string,glyph:string,color:Color3,at:Vector2,extra:boolean?,quest:Data.Quest?,lead:any?}
+	type Pin={text:string,glyph:string,color:Color3,at:Vector2,extra:boolean?,quest:Data.Quest?,lead:any?,note:any?}
 	local list:{Pin}={}
 	if at then table.insert(list,{text="Вы здесь",glyph="arrow",color=rgb(255,206,96),at=at}) end
 	if s.stash then table.insert(list,{text="Потерянный рюкзак",glyph="stash",color=W.paper,at=Art.project(s.stash.X,s.stash.Z)}) end
+	for _,n in s.stashes do table.insert(list,{text="Тайник: "..n.title,glyph="stash",color=W.sage,at=Art.project(n.x,n.z),note=n}) end
 	for _,e in s.events do
 		if e.x and e.z and e.endsAt>workspace:GetServerTimeNow() then
 			table.insert(list,{text=e.title,glyph=e.glyph,color=if e.danger then W.red else W.brass,at=Art.project(e.x,e.z)})
@@ -135,14 +136,15 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		back.Parent=pins
 		back.AnchorPoint=V(.5,.5)
 		back.BackgroundTransparency=.3
-		back.Active=pin.quest~=nil or pin.lead~=nil
-		back.Interactable=pin.quest~=nil or pin.lead~=nil
+		back.Active=pin.quest~=nil or pin.lead~=nil or pin.note~=nil
+		back.Interactable=back.Active
 		local owner=pin.quest
 		local lead=pin.lead
+		local card=if lead then "lead:"..lead.id elseif pin.note then "stash:"..pin.note.id else ""
 		if owner then
 			back.Activated:Connect(function() c.click(); shown=if shown==owner.id then "" else owner.id; if shown~="" then aim=pin.at end; c.draw() end)
-		elseif lead then
-			back.Activated:Connect(function() c.click(); local key="lead:"..lead.id; shown=if shown==key then "" else key; if shown~="" then aim=pin.at end; c.draw() end)
+		elseif card~="" then
+			back.Activated:Connect(function() c.click(); shown=if shown==card then "" else card; if shown~="" then aim=pin.at end; c.draw() end)
 		end
 		local corner=Instance.new("UICorner")
 		corner.Parent=back
@@ -198,22 +200,24 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 		end
 	end
 	-- Карточка наводки на следующее сюжетное задание.
-	for _,l in s.leads do
-		if shown~="lead:"..l.id then continue end
+	local function small(key:string,color:Color3,over:string,title:string,sub:string,hint:string)
+		if shown~=key then return end
 		local wide=math.min(290,viewW-16)
 		local card=W.frame(view,"QuestCard",O(8,8),O(wide,196),rgb(20,24,18))
 		card.BackgroundTransparency=.06
-		W.stroke(card,Card.MAIN,1.5)
-		W.label(card,"СЛЕДУЮЩЕЕ ПО СЮЖЕТУ",O(12,10),O(wide-24,16),12,Card.MAIN,W.mono)
-		W.label(card,l.title,O(12,28),O(wide-24,24),18,W.paper,W.head).TextTruncate=Enum.TextTruncate.AtEnd
-		W.label(card,"Поговорить: "..l.giverName,O(12,56),O(wide-24,20),15,W.sage,W.body)
-		local hintH=W.tall(l.hint,14,wide-24)
-		W.label(card,l.hint,O(12,80),O(wide-24,math.min(60,hintH)),14,W.dim).TextYAlignment=Enum.TextYAlignment.Top
+		W.stroke(card,color,1.5)
+		W.label(card,over,O(12,10),O(wide-24,16),12,color,W.mono)
+		W.label(card,title,O(12,28),O(wide-24,24),18,W.paper,W.head).TextTruncate=Enum.TextTruncate.AtEnd
+		W.label(card,sub,O(12,56),O(wide-24,20),15,W.sage,W.body)
+		local hintH=W.tall(hint,14,wide-24)
+		W.label(card,hint,O(12,80),O(wide-24,math.min(68,hintH)),14,W.dim).TextYAlignment=Enum.TextYAlignment.Top
 		W.button(card,"Закрыть",O(12,150),O(wide-24,34),function() c.click(); shown=""; c.draw() end,false,"arrow")
 		for _,d in view:GetDescendants() do
 			if d:IsA("GuiObject") and (d.Name=="QuestCard" or d:FindFirstAncestor("QuestCard")) then d.ZIndex+=60 end
 		end
 	end
+	for _,l in s.leads do small("lead:"..l.id,Card.MAIN,"СЛЕДУЮЩЕЕ ПО СЮЖЕТУ",l.title,"Поговорить: "..l.giverName,l.hint) end
+	for _,n in s.stashes do small("stash:"..n.id,W.sage,"ЗАПИСЬ В КПК",n.title,"Тайник",n.hint) end
 	-- Масштаб, список меток, координаты.
 	local lx=if c.tall then 0 else viewW+10
 	local ly=if c.tall then viewH+8 else 0
@@ -235,7 +239,7 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 			end
 			local b=W.button(rows,pin.text,O(0,down),O(lw-8,38),function()
 				c.click()
-				if pin.quest then shown=pin.quest.id; aim=pin.at; c.draw() elseif pin.lead then shown="lead:"..pin.lead.id; aim=pin.at; c.draw() else look(pin.at) end
+				if pin.quest then shown=pin.quest.id; aim=pin.at; c.draw() elseif pin.lead then shown="lead:"..pin.lead.id; aim=pin.at; c.draw() elseif pin.note then shown="stash:"..pin.note.id; aim=pin.at; c.draw() else look(pin.at) end
 			end,pin.quest~=nil and pin.quest==followed,pin.glyph)
 			mark(b,pin.color)
 			down+=42
@@ -245,7 +249,8 @@ local function drawMap(area:Frame,c:Types.Ctx,w:number,h:number)
 	group("СЛЕДУЮЩЕЕ ПО СЮЖЕТУ",Card.MAIN,function(pin) return pin.lead~=nil end)
 	group("ОСНОВНЫЕ",Card.MAIN,function(pin) return pin.quest~=nil and pin.quest.story end)
 	group("ПОБОЧНЫЕ",Card.SIDE,function(pin) return pin.quest~=nil and not pin.quest.story end)
-	group("МЕТКИ",W.dim,function(pin) return pin.quest==nil and pin.lead==nil end)
+	group("ТАЙНИКИ",W.sage,function(pin) return pin.note~=nil end)
+	group("МЕТКИ",W.dim,function(pin) return pin.quest==nil and pin.lead==nil and pin.note==nil end)
 	c.fit(rows,down)
 	if not at then W.label(rows,"Под землёй сигнала нет.",O(2,down),O(lw-10,40),14,W.dim) end
 	if not c.compact then

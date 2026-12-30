@@ -17,7 +17,7 @@ local function draw(body:Frame,c:Types.Ctx)
 	if c.pick then item=if mine then s.bag[c.pick] else s.loot[c.pick] end
 	local function move(side:string,k:number,count:number?) c.request(if side=="loot" then "take" else "put",k,count) end
 	local function grid(parent:ImageLabel,w:number,h:number,side:string)
-		local area=c.scroll(parent,"Grid"..side,O(9,8),O(w-14,h-16))
+		local area=c.scroll(parent,"Grid"..side,O(9,8),O(w-14,h-16-(if side=="loot" and s.lootNote then 44 else 0)))
 		local cols=math.max(4,math.floor((w-24)/(if c.compact then 56 else 62)))
 		local px=math.floor((w-24)/cols)
 		local n=0
@@ -47,6 +47,10 @@ local function draw(body:Frame,c:Types.Ctx)
 		local shown=math.max(math.ceil(n/cols),math.floor((h-18)/px))
 		for k=n,shown*cols-1 do W.slot(area,"Empty",O((k%cols)*px+2,math.floor(k/cols)*px+2),px-3,nil).Selectable=false end
 		c.fit(area,shown*px+3)
+		-- запись о тайнике в КПК убитого
+		if side=="loot" and s.lootNote then
+			W.button(parent,"Запись в КПК: прочитать",O(9,h-44),O(w-18,36),function() c.click(); c.request("note",0) end,true,"journal")
+		end
 		-- вещь с другой стороны, брошенная в любое место окна, переходит сюда
 		c.drop(parent,function(from) move(if side=="loot" then "bag" else "loot",from) end,if side=="loot" then "bag" else "loot")
 	end

@@ -779,7 +779,9 @@ local function die(npc: Npc, killer: Player?)
 		for _, artId in npc.finds do
 			table.insert(drops, { id = artId, count = 1 })
 		end
+		local human = npc.archetype.kind == "Human" and npc.sworn == nil
 		LootService.createStash(nil, drops, money, {
+			note = human and rng:NextNumber() < Config.Stashes.NoteChance,
 			weapon = weapon,
 			kind = "Corpse",
 			adornee = npc.root,

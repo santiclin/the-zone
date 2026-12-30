@@ -279,6 +279,7 @@ export type ProfileData = {
 	people: any, -- люди отрядов поимённо и последние погибшие (Core/People)
 	nests: { [string]: number }?, -- SpawnId -> сколько там осталось живых (полные точки не пишутся)
 	boxes: { [string]: number }?, -- ContainerId -> через сколько секунд ящик снова наполнится
+	stashes: { [string]: string }?, -- ContainerId -> "known" | "taken" (Core/Stashes)
 	anomalyTurn: number?, -- сколько раз выбросы сдвигали аномалии (Core/AnomalyField)
 	saves: { [string]: SaveSlot }?, -- "manual1".."manual5", "quick" (F5) и "auto": слепки, к которым игрок может вернуться
 	prefs: any, -- личные настройки (Shared/Prefs); от хода игры не зависят
@@ -476,7 +477,12 @@ export type LootView = {
 	title: string,
 	endsAt: number, -- workspace:GetServerTimeNow(), когда тело исчезнет
 	items: { LootItem },
+	note: boolean?, -- в КПК убитого есть непрочитанная запись (LootRead)
 }
+
+-- Тайник, о котором игрок узнал и который ещё не забрал.
+export type StashView = { id: string, title: string, hint: string, x: number, z: number }
+export type StashSnapshot = { StashView }
 
 export type WorldEventPhase = "Calm" | "Warning" | "Active" | "Aftermath"
 
@@ -529,6 +535,7 @@ export type FullSync = {
 	war: WarSnapshot,
 	ladder: LadderSnapshot,
 	zone: ZoneSnapshot,
+	stashes: StashSnapshot,
 	prefs: any, -- Shared/Prefs
 	serverTime: number,
 	contractVersion: number,

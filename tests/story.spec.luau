@@ -545,6 +545,7 @@ return function(H)
 			p.nests = { rail_dogs_01 = 2, junk = "x" }
 			p.boxes = { box = 90.7 }
 			p.anomalyTurn = 4
+			p.stashes = { rail_stash_bridge = "known", vil_stash_stove01 = "taken", nowhere = "known", swamp_stash_boat = 1 }
 			local frozen = Profile.sanitize(p, Quests.get, 1)
 			p.inventory.money = 3
 			p.saves = {
@@ -558,6 +559,10 @@ return function(H)
 			expect(again.nests.junk).toBe(nil)
 			expect(again.boxes.box).toBe(90)
 			expect(again.anomalyTurn).toBe(4)
+			expect(again.stashes.rail_stash_bridge).toBe("known")
+			expect(again.stashes.vil_stash_stove01).toBe("taken")
+			expect(again.stashes.nowhere).toBe(nil)
+			expect(again.stashes.swamp_stash_boat).toBe(nil)
 			expect(again.saves.auto).toBe(nil)
 			expect(again.saves.other).toBe(nil)
 			expect(again.saves.manual2.pos[3]).toBe(3)

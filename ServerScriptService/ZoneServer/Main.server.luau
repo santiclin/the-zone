@@ -15,6 +15,7 @@ local order: { ModuleScript } = {
 	Services.EnvironmentService,
 	Services.FactionService,
 	Services.RadioService,
+	Services.StashService,
 	Services.LootService,
 	Services.AIService,
 	Services.CombatService,

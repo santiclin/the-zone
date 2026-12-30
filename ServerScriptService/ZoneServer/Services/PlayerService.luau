@@ -526,6 +526,7 @@ function PlayerService.fullSync(s: Session): Types.FullSync
 		war = PlayerService.buildSnapshot(s, "War"),
 		ladder = PlayerService.buildSnapshot(s, "Ladder"),
 		zone = PlayerService.buildSnapshot(s, "Zone"),
+		stashes = PlayerService.buildSnapshot(s, "Stashes"),
 		prefs = Prefs.sanitize(s.profile.prefs),
 		serverTime = Workspace:GetServerTimeNow(),
 		contractVersion = Config.ContractVersion,

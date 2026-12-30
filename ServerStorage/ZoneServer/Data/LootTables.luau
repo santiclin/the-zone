@@ -326,6 +326,63 @@ tables.medical_box = {
 	},
 }
 
+-- Тайники, о которых узнают из записей в КПК (Data/Stashes). Пустыми не бывают.
+tables.stash_near = {
+	rolls = { 2, 3 },
+	guaranteed = { e("med_kit", 1, 2, 1), e("ammo_9x18", 30, 50, 1) },
+	entries = {
+		e("ammo_12g", 12, 20, 6),
+		e("ammo_545", 30, 45, 5),
+		e("med_antirad", 1, 2, 5),
+		e("grenade_burr", 1, 2, 4),
+		e("mod_mag_pistol", 1, 1, 3),
+		e("mod_choke", 1, 1, 3),
+		e("mod_damper", 1, 1, 2),
+		e("helmet_gasmask", 1, 1, 2, { 0.6, 0.9 }),
+		e("art_cinder", 1, 1, 2),
+	},
+}
+
+tables.stash_mid = {
+	rolls = { 2, 3 },
+	guaranteed = { e("med_kit_army", 1, 1, 1), e("ammo_545", 45, 75, 1) },
+	entries = {
+		e("ammo_939", 20, 40, 5),
+		e("ammo_556", 30, 60, 5),
+		e("ammo_762", 15, 30, 5),
+		e("ammo_vog", 2, 4, 3),
+		e("grenade_burr", 2, 3, 4),
+		e("mod_sight", 1, 1, 3),
+		e("mod_drum", 1, 1, 2),
+		e("mod_comp_soviet", 1, 1, 3),
+		e("mod_gp25", 1, 1, 1),
+		e("helmet_combat", 1, 1, 2, { 0.6, 0.9 }),
+		e("art_veinroot", 1, 1, 2),
+		e("art_shellstone", 1, 1, 2),
+	},
+}
+
+tables.stash_far = {
+	rolls = { 3, 4 },
+	guaranteed = { e("med_kit_army", 2, 2, 1), e("ammo_762", 30, 60, 1) },
+	entries = {
+		e("ammo_939", 40, 60, 5),
+		e("ammo_556", 60, 90, 5),
+		e("ammo_vog", 3, 6, 3),
+		e("ammo_gauss", 2, 5, 1),
+		e("mod_pso1", 1, 1, 2),
+		e("mod_susat", 1, 1, 2),
+		e("mod_comp_nato", 1, 1, 3),
+		e("mod_mag_val", 1, 1, 2),
+		e("mod_mag_762", 1, 1, 2),
+		e("mod_mag_nato", 1, 1, 2),
+		e("mod_m203", 1, 1, 1),
+		e("art_moonglass", 1, 1, 2),
+		e("art_stormheart", 1, 1, 2),
+		e("art_soul", 1, 1, 1),
+	},
+}
+
 -- ============================================================ лут на земле
 
 tables.ground_junk = {

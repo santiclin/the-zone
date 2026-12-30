@@ -411,6 +411,10 @@ Config.Death = {
 	EmergencyGun = 0.3, -- если всё оружие сломано, одно подлатают до этого состояния
 }
 
+Config.Stashes = {
+	NoteChance = 0.12, -- у скольких убитых людей в КПК есть запись о тайнике (Data/Stashes)
+}
+
 Config.Data = {
 	StoreName = "TheZone_Profiles_v1",
 	StudioSuffix = "_Studio", -- отдельное хранилище для запусков в Studio

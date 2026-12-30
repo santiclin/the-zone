@@ -16,6 +16,7 @@ local Anomalies = require(ServerStorage.ZoneServer.Data.Anomalies)
 local LootTables = require(ServerStorage.ZoneServer.Data.LootTables)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
 local Quests = require(ServerStorage.ZoneServer.Data.Quests)
+local Stashes = require(ServerStorage.ZoneServer.Data.Stashes)
 local Traders = require(ServerStorage.ZoneServer.Data.Traders)
 
 local Markers = require(script.Parent.Parent.Lib.Markers)
@@ -146,7 +147,9 @@ local function collect(): Reachability.WorldInfo
 	end
 	for _, inst in Markers.all(Tags.LootContainer) do
 		local key = if Markers.bool(inst, "Locked", false) then Markers.str(inst, "RequiredKeyId") else nil
-		if key == nil or world.items[key] then
+		-- вещи из тайников с записью не в счёт: запись может и не попасться
+		local tip = Stashes.get(Markers.str(inst, "ContainerId"))
+		if tip == nil and (key == nil or world.items[key]) then
 			loot(Markers.str(inst, "LootTable", "village_basic"))
 		end
 	end
@@ -220,6 +223,19 @@ function ReachabilityService.report()
 					box.needs
 				)
 			)
+		end
+	end
+	for _, tip in Stashes.all() do
+		if not present[tip.id] then
+			count += 1
+			warn(("[Zone] нет ящика для тайника %s (%s)"):format(tip.id, tip.title))
+		end
+	end
+	for _, inst in Markers.all(Tags.LootContainer) do
+		local id = Markers.str(inst, "ContainerId", "") or ""
+		if Markers.bool(inst, "IsHiddenStash", false) and not Stashes.get(id) and not Keys.containers[id] then
+			count += 1
+			warn(("[Zone] спрятанный ящик %s не описан в Data/Stashes"):format(id))
 		end
 	end
 	for id, key in Keys.containers do

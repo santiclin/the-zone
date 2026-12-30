@@ -8,6 +8,9 @@ return function(H)
 	local Traders = H.module("ServerStorage.ZoneServer.Data.Traders")
 	local Quests = H.module("ServerStorage.ZoneServer.Data.Quests")
 	local Anomalies = H.module("ServerStorage.ZoneServer.Data.Anomalies")
+	local Stashes = H.module("ServerStorage.ZoneServer.Data.Stashes")
+	local StashesCore = H.module("ServerStorage.ZoneServer.Core.Stashes")
+	local Keys = H.module("ServerStorage.ZoneServer.Data.Keys")
 	local Field = H.module("ServerStorage.ZoneServer.Core.AnomalyField")
 	local describe, it, expect = H.describe, H.it, H.expect
 
@@ -47,6 +50,54 @@ return function(H)
 					error("money in loot table " .. name)
 				end
 			end
+		end)
+
+		it("stashes from notes are described once, opened by real quests and never pay money", function()
+			local seen = {}
+			for _, def in Stashes.all() do
+				expect(seen[def.id]).toBe(nil)
+				seen[def.id] = true
+				expect(Stashes.get(def.id)).toBe(def)
+				if def.after and not Quests.get(def.after) then
+					error("unknown quest for stash " .. def.id)
+				end
+				if Keys.containers[def.id] then
+					error("a key lies in stash " .. def.id .. ": it would be locked behind a random note")
+				end
+				local tbl = LootTables.get(def.loot)
+				if tbl == nil or tbl.money or tbl.emptyChance or not tbl.guaranteed then
+					error("bad loot for stash " .. def.id)
+				end
+				expect(#def.hint > 0 and #def.title > 0).toBe(true)
+			end
+			expect(#Stashes.all() >= 25).toBe(true)
+		end)
+
+		it("a note names an unknown stash of the current part of the story", function()
+			local defs = {
+				{ id = "a", title = "", hint = "", loot = "" },
+				{ id = "b", title = "", hint = "", loot = "", after = "q1" },
+				{ id = "c", title = "", hint = "", loot = "", after = "q2" },
+			}
+			local function ids(state, completed, onMap)
+				local out = {}
+				for _, def in StashesCore.unknown(defs, state, completed, onMap) do
+					table.insert(out, def.id)
+				end
+				return table.concat(out)
+			end
+			expect(ids(nil, {})).toBe("a")
+			expect(ids(nil, { q1 = 1 })).toBe("ab")
+			expect(ids({ a = "known", b = "taken" }, { q1 = 1, q2 = 1 })).toBe("c")
+			expect(ids(nil, { q1 = 1 }, function(id)
+				return id ~= "a"
+			end)).toBe("b")
+			local open = StashesCore.unknown(defs, nil, { q1 = 1 })
+			-- поздний вдвое чаще раннего
+			expect(StashesCore.pick(open, 0.3).id).toBe("a")
+			expect(StashesCore.pick(open, 0.4).id).toBe("b")
+			expect(StashesCore.pick(open, 0.999).id).toBe("b")
+			expect(StashesCore.pick({}, 0.5)).toBe(nil)
 		end)
 
 		it("loot tables reference real items", function()

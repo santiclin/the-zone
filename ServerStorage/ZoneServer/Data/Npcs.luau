@@ -37,6 +37,7 @@ export type Archetype = {
 	mindless: boolean?, -- зомбированный: не прячется, не сидит у костра, не разговаривает, бредёт
 	regen: number?, -- доля здоровья в секунду, когда его давно не трогали
 	guarded: boolean?, -- ножом в спину с одного удара не убить
+	grenades: boolean?, -- бросает гранаты в засевшего игрока
 	npcDamage: number?, -- доля урона, которую он получает от других NPC: зверя из задания убивает игрок
 	model: string?, -- имя модели в ServerStorage.ZoneWorldAssets
 	looks: { string }?, -- варианты облика вместо model; model остаётся запасной
@@ -258,6 +259,7 @@ add({
 	lootTable = "corpse_drifter_rich",
 	model = "Drifter_Vest",
 	looks = VETERAN_LOOKS,
+	grenades = true,
 	body = humanBody(Color3.fromRGB(100, 110, 80)),
 })
 
@@ -286,6 +288,7 @@ add({
 	lootTable = "corpse_drifter_rich",
 	guarded = true,
 	model = "Drifter_Armor",
+	grenades = true,
 	body = humanBody(Color3.fromRGB(90, 84, 76)),
 })
 
@@ -394,6 +397,7 @@ add({
 	protection = { Bullet = 0.1 },
 	lootTable = "corpse_scavenger",
 	model = "Bandit_Scout",
+	grenades = true,
 	body = humanBody(Color3.fromRGB(40, 40, 45)),
 })
 
@@ -424,6 +428,7 @@ add({
 	},
 	protection = { Bullet = 0.25 },
 	lootTable = "corpse_military",
+	grenades = true,
 	model = "Military_Trooper",
 	body = humanBody(Color3.fromRGB(85, 100, 70)),
 })
@@ -452,6 +457,7 @@ add({
 	},
 	protection = { Bullet = 0.15 },
 	npcDamage = 0.4, -- облаву отбивает игрок, люди Крота только помогают
+	grenades = true,
 	lootTable = "corpse_military",
 	model = "Military_Trooper",
 	body = humanBody(Color3.fromRGB(85, 100, 70)),
@@ -482,6 +488,7 @@ add({
 	protection = { Bullet = 0.4 },
 	lootTable = "corpse_exo",
 	guarded = true,
+	grenades = true,
 	model = "Military_Exo",
 	body = humanBody(Color3.fromRGB(70, 74, 60)),
 })

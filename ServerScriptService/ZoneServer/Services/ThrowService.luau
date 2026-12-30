@@ -33,8 +33,9 @@ ThrowService.burst = Signal.new() :: Signal.Signal<Player?, Vector3, number, num
 local T = Config.Throwing
 local folder: Folder
 
+-- player: кто взорвал. nil: граната врага, она бьёт всех игроков.
 local function blast(
-	player: Player,
+	player: Player?,
 	position: Vector3,
 	damage: number,
 	radius: number,
@@ -57,7 +58,7 @@ local function blast(
 	end
 
 	-- бросивший мог выйти, пока горел запал
-	local attacker = if player.Parent then player else nil
+	local attacker = if player and player.Parent then player else nil
 	local hits: { Types.HitInfo } = {}
 	for _, npc in victims do
 		local at = npc.root.Position
@@ -74,7 +75,7 @@ local function blast(
 		end
 	end
 	for _, s in PlayerService.all() do
-		if s.loaded and not s.dead and s.root and (s.player == player or Config.Combat.AllowPvP) then
+		if s.loaded and not s.dead and s.root and (player == nil or s.player == player or Config.Combat.AllowPvP) then
 			local at = s.root.Position
 			local factor = Throwing.blastFactor((at - center).Magnitude, radius)
 			if factor > 0 and reaches(at) then
@@ -87,10 +88,12 @@ local function blast(
 		end
 	end
 	ThrowService.burst:Fire(attacker, center, radius, damage)
-	AIService.noise(center, T.BlastNoise, player)
+	if player then
+		AIService.noise(center, T.BlastNoise, player)
+	end
 	Net.sendAll("Explosion", center, radius)
-	if #hits > 0 and player.Parent then
-		Net.send(player, "HitConfirm", -1, hits)
+	if #hits > 0 and attacker then
+		Net.send(attacker, "HitConfirm", -1, hits)
 	end
 end
 
@@ -120,19 +123,26 @@ local function dress(part: BasePart, kind: string)
 	end
 end
 
-local function launch(player: Player, id: string, origin: Vector3, direction: Vector3, stats: Types.ThrowableStats)
+local function launch(
+	player: Player?,
+	id: string,
+	origin: Vector3,
+	velocity: Vector3,
+	stats: Types.ThrowableStats
+): BasePart
 	local part = Instance.new("Part")
 	part.Name = "Thrown_" .. id
 	part.Size = if stats.kind == "Bolt" then Vector3.new(0.36, 0.17, 0.17) else Vector3.new(0.42, 0.5, 0.42)
 	part.Color = if stats.kind == "Bolt" then Color3.fromRGB(150, 140, 125) else Color3.fromRGB(70, 80, 55)
 	part.Material = Enum.Material.Metal
 	part.CanQuery = false
-	part.CFrame = CFrame.lookAt(origin, origin + direction)
+	part.CFrame = CFrame.lookAt(origin, origin + velocity)
+	part:SetAttribute("Hostile", player == nil)
 	dress(part, stats.kind)
 	part.Parent = folder
 	part:SetNetworkOwner(nil)
 	part.AssemblyAngularVelocity = Vector3.new(math.random(-14, 14), math.random(-14, 14), math.random(-14, 14))
-	part.AssemblyLinearVelocity = direction * T.Speed + Vector3.new(0, T.Lift, 0)
+	part.AssemblyLinearVelocity = velocity
 
 	task.spawn(function()
 		local deadline = os.clock() + (if stats.kind == "Bolt" then T.BoltLifetime else stats.fuse or 3)
@@ -147,6 +157,19 @@ local function launch(player: Player, id: string, origin: Vector3, direction: Ve
 		part:Destroy()
 		if at and stats.kind == "Grenade" then
 			blast(player, at, stats.damage or 0, stats.radius or 0, T.BlastPenetration, "Граната")
+		end
+	end)
+	return part
+end
+
+-- Граната врага: летит time секунд до цели и там остаётся, а не укатывается.
+function ThrowService.toss(origin: Vector3, velocity: Vector3, time: number, stats: Types.ThrowableStats)
+	local part = launch(nil, "grenade_burr", origin, velocity, stats)
+	part.CustomPhysicalProperties = PhysicalProperties.new(7, 1, 0.05, 100, 100)
+	task.delay(time, function()
+		if part.Parent then
+			part.AssemblyLinearVelocity *= 0.15
+			part.AssemblyAngularVelocity *= 0.15
 		end
 	end)
 end
@@ -305,7 +328,7 @@ local function throw(player: Player, itemId: any, direction: any)
 	end
 	s.busyUntil = os.clock() + T.Cooldown
 	InventoryService.changed(s)
-	launch(player, itemId, origin, dir, stats)
+	launch(player, itemId, origin, dir * T.Speed + Vector3.new(0, T.Lift, 0), stats)
 end
 
 function ThrowService.init()

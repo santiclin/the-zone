@@ -217,6 +217,10 @@ AIService.merciless = (function()
 	return false
 end) :: (position: Vector3) -> boolean
 AIService.fallChance = Config.Wounded.Chance -- меняет только DevService
+-- Стрелок занят гранатой и должен стоять. Ставит GrenadeService.
+AIService.lob = (function()
+	return false
+end) :: (npc: Npc, s: Session, goal: Vector3, visible: boolean, now: number) -> boolean
 
 local A = Config.AI
 local A_TOLERANCE = Config.Combat.AimTolerance
@@ -2924,6 +2928,12 @@ local function think(npc: Npc, now: number)
 		local visible = canSee(npc, s, dist)
 		if visible then
 			npc.clearAt = now
+		end
+		if AIService.lob(npc, s, goal, visible, now) then
+			stop(npc)
+			face(npc, goal)
+			setState(npc, "Alert")
+			return
 		end
 		if
 			not Combat.holdsPosition(

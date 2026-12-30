@@ -62,6 +62,12 @@ export type WeaponStats = {
 	staminaCost: number?, -- для ближнего боя
 	noise: number?, -- множитель слышимости: встроенный глушитель
 	launch: LaunchStats?, -- стреляет снарядом, который летит и взрывается; damage тогда урон взрыва
+	-- особенности именных стволов
+	tough: boolean?, -- не клинит и стреляет даже разбитым
+	recoil: number?, -- множитель отдачи
+	pierce: number?, -- 0..1, какую часть пулевой защиты не замечает с любым патроном
+	refund: boolean?, -- попадание в голову возвращает патрон в магазин
+	sealed: { string }?, -- занятые слоты обвесов
 }
 
 export type AmmoStats = {
@@ -77,6 +83,7 @@ export type ArmorStats = {
 	speedMultiplier: number?,
 	carryBonus: number?,
 	noSprint: boolean?, -- в этом костюме не бегают
+	hearing: number?, -- множитель дальности, с которой слышен бег
 }
 
 export type ConsumableStats = {
@@ -133,6 +140,7 @@ export type ModStats = {
 
 export type ItemDef = {
 	id: string,
+	base: string?, -- именная вещь: id обычной, от которой взяты модель, звуки, хват и обвесы
 	name: string,
 	description: string,
 	category: ItemCategory,
@@ -278,6 +286,7 @@ export type ProfileData = {
 	rating: number, -- счёт игрока среди сталкеров (Core/Rating)
 	people: any, -- люди отрядов поимённо и последние погибшие (Core/People)
 	nests: { [string]: number }?, -- SpawnId -> сколько там осталось живых (полные точки не пишутся)
+	trophies: { [string]: boolean }?, -- стволы главарей, которые уже побывали в рюкзаке (Data/Ringleaders)
 	boxes: { [string]: number }?, -- ContainerId -> через сколько секунд ящик снова наполнится
 	chest: { any }?, -- личный ящик: вещи в виде LootDrop (Core/Chest)
 	stashes: { [string]: string }?, -- ContainerId -> "known" | "taken" (Core/Stashes)

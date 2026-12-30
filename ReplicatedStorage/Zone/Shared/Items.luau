@@ -4,6 +4,7 @@
 -- или через ReplicatedStorage.Zone.Assets.Items.<id> (см. CONTRACTS.md).
 
 local Types = require(script.Parent.Types)
+local Config = require(script.Parent.Config)
 
 type ItemDef = Types.ItemDef
 
@@ -1538,6 +1539,113 @@ add({
 	hasCondition = false,
 })
 
+-- ============================================================ Именные вещи
+-- Каждая сделана из обычной и отличается одной особенностью. Продавцы ими не торгуют: они лежат в тайниках
+-- (Data/Stashes), в руках главарей (Data/Ringleaders) и в наградах за задания.
+
+local function named(base: string, id: string, name: string, description: string, price: number, change: { [string]: any })
+	local from = defs[base]
+	assert(from, "unknown base item " .. base)
+	local def: ItemDef = table.clone(from)
+	def.id = id
+	def.base = base
+	def.name = name
+	def.description = description
+	def.rarity = "Legendary"
+	def.basePrice = price
+	local stats: any = table.clone((from.weapon or from.armor) :: any)
+	for key, value in change do
+		stats[key] = value
+	end
+	if from.weapon then
+		def.weapon = stats
+	else
+		def.armor = stats
+	end
+	add(def)
+end
+
+named(
+	"pistol_vektor",
+	"pistol_hush",
+	"Пистолет «Шорох»",
+	"«Вектор», в который кто-то терпеливо вточил глушитель. Выстрел слышно шагов на десять, дальше только щелчок затвора.",
+	900,
+	{ noise = 0.18, sealed = { "Muzzle" } }
+)
+named(
+	"smg_kestrel",
+	"smg_steady",
+	"ПП «Полоз»",
+	"«Гадюка» с самодельным противовесом. Ствол не ведёт: можно держать спуск, пока магазин не кончится.",
+	2600,
+	{ recoil = 0.15 }
+)
+named(
+	"shotgun_hound",
+	"shotgun_slug",
+	"Обрез «Жакан»",
+	"Стволы пересверлены под одну тяжёлую пулю вместо дроби. Бьёт далеко и точно, но промахнуться можно всего один раз.",
+	1700,
+	{ damage = 92, pellets = 1, spread = 1.1, range = 240, headshotMultiplier = 2 }
+)
+named(
+	"shotgun_chaser",
+	"shotgun_rush",
+	"Дробовик «Скороход»",
+	"Патроны сидят в планке на ствольной коробке, прямо под рукой. Полный магазин набивается за полторы секунды.",
+	4200,
+	{ reloadTime = 1.5 }
+)
+named(
+	"rifle_kvr",
+	"rifle_elder",
+	"Автомат «Старшина»",
+	"АК-74 старшины с «Радара»: журнал он вёл ровно, автомат чистил так же. Не клинит никогда и стреляет, даже когда разбит вдребезги.",
+	6000,
+	{ tough = true }
+)
+named(
+	"pistol_hawk",
+	"pistol_return",
+	"Пистолет «Бумеранг»",
+	"На рукояти зарубки, и все в один ряд. Пуля, попавшая в голову, магазин не тратит.",
+	4000,
+	{ refund = true }
+)
+named(
+	"dmr_lance",
+	"dmr_awl",
+	"Винтовка «Шило»",
+	"Ствол под сердечник от бронебойной авиапушки. Никакая броня для этой пули не помеха.",
+	11500,
+	{ pierce = 1 }
+)
+named(
+	"armor_jacket",
+	"armor_hush",
+	"Куртка «Тихий шаг»",
+	"Подошвы подбиты войлоком, пряжки обмотаны. На бегу вас почти не слышно, а от пули она спасает не лучше любой другой.",
+	900,
+	{ hearing = 0.25 }
+)
+named(
+	"armor_drifter",
+	"armor_lead",
+	"Комбинезон «Свинцовая душа»",
+	"Под подкладкой листы свинца от рентгеновского кабинета. Артефакты на поясе почти не светят на хозяина.",
+	4800,
+	{ beltShield = Config.Inventory.BeltShieldMax }
+)
+named(
+	"armor_exo",
+	"armor_marathon",
+	"Экзоскелет «Марафон»",
+	"Опытный каркас из мастерской Вельца, колени на облегчённом приводе. Груза берёт меньше, зато в нём можно бегать.",
+	38000,
+	{ noSprint = false, carryBonus = 20 }
+)
+
 -- ============================================================ API
 
 function Items.get(id: string): ItemDef?
@@ -1558,6 +1666,23 @@ end
 
 function Items.all(): { [string]: ItemDef }
 	return defs
+end
+
+-- Обычная вещь, от которой взяты модель, звуки и хват. У обычной вещи это она сама.
+function Items.base(id: string): string
+	local def = defs[id]
+	return def and def.base or id
+end
+
+-- Встаёт ли обвес на этот ствол.
+function Items.fits(weaponId: string, modId: string): boolean
+	local gun, def = defs[weaponId], defs[modId]
+	local mod = def and def.mod
+	if mod == nil or table.find(mod.fits, Items.base(weaponId)) == nil then
+		return false
+	end
+	local sealed = gun and gun.weapon and gun.weapon.sealed
+	return sealed == nil or table.find(sealed, mod.slot) == nil
 end
 
 -- Ключ от замка на карте: его нельзя выбросить, продать или потерять при смерти.

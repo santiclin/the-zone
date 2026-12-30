@@ -134,6 +134,12 @@ function Upgrades.fits(def: ItemDef, u: Upgrade): boolean
 	if u.kinds[def.category] ~= true or (def.weapon and def.weapon.kind ~= "Firearm") then
 		return false
 	end
+	if u.beltShield and def.armor and (def.armor.beltShield or 0) >= Config.Inventory.BeltShieldMax then
+		return false -- гасить уже нечего
+	end
+	if u.wear and def.weapon and def.weapon.tough then
+		return false -- такому стволу износ не мешает
+	end
 	return true
 end
 

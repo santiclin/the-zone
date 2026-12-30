@@ -96,6 +96,7 @@ Config.AI = {
 	PatrolIdleMin = 2,
 	PatrolIdleMax = 6,
 	CorpseLifetime = 180,
+	ChiefReturn = 420, -- убитый главарь возвращается через столько секунд, если его ствол не забрали
 	HearingMultiplierSprint = 0.35,
 	MaxActiveNpcs = 124, -- 100 для точек спавна карты + ALife.MaxOnlineNpcs для отрядов
 	NeighbourRange = 18, -- ближе этого жители соседних точек вступают в драку

@@ -684,6 +684,11 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - `AmmoStats`: `tag` (слово на HUD), `hide` (пробитие по зверю вместо `penetration`), `slug: { spread, range }` (одна пуля вместо картечи).
   - Урон считать только через `Combat.loadout(weapon, ammo)` и `Combat.bite(ammo, pierce, human, protection)`. Штраф `damageMultiplier` у бронебойных действует полностью по телу без брони и по зверю и сходит на нет к защите `Config.Combat.PierceArmor`.
   - Виды добавляет `second(...)` в `Shared/Items`: цена ×3, id дописывается в `ammoTypes` всем стволам этого калибра. Клиент: `State.feed` и `State.other` (`Round`).
+- **Тела (2026-12-30)**: `BodyService`, логика `Core/Bodies`, числа `Config.Bodies`, реплики `Data/BodyLines`.
+  - `AIService.Died` (сигнал, один раз на смерть), `AIService.wary(npc, now) → (куда идти?, куда смотреть?)`, поле `Npc.waryUntil`: пока не истекло, человек не садится отдыхать и осматривается.
+  - `DragBody(on: boolean)` (функция): `true` берёт тело, которое игрок сейчас обыскивает, `false` отпускает. За обобранное тело берутся подсказкой `ZonePrompt_Drag`. `LootView.drag`: показать кнопку.
+  - Атрибуты: `ZoneDragger` на модели тела (UserId), `ZoneDragging` на игроке. Сервер двигает настоящую модель, копия в `Client/Ragdoll` тянется за ней.
+  - `Session.burden`: скорость × `Config.Bodies.Drag`, без бега и прыжка. Оружие убирает `CombatService.holster`. Любое оружие в руках, гибель, загрузка, сцена или отрыв дальше `Lost` роняют тело.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

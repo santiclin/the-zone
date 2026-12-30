@@ -70,6 +70,7 @@ export type Session = {
 	lastDamageBy: string?,
 	-- на арене дерутся выданным снаряжением: свои вещи и самочувствие ждут здесь
 	held: { inventory: Types.Inventory, stats: Types.SurvivalStats }?,
+	burden: boolean, -- тащит тело: медленно, без бега и прыжков, оружие убрано
 	staged: boolean, -- идёт последняя сцена: для мира игрока сейчас нет
 	god: boolean, -- чит-код GOD: урон не проходит, силы не кончаются. Живёт до выхода из игры
 	leaseToken: string?, -- какой арендой профиля владеет эта сессия
@@ -443,6 +444,7 @@ local function newSession(player: Player): Session
 		held = nil,
 		staged = false,
 		god = false,
+		burden = false,
 		leaseToken = nil,
 		life = 0,
 	}

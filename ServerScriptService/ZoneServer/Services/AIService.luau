@@ -202,6 +202,7 @@ export type Npc = {
 	down: { till: number, safe: number }?, -- лежит раненый: когда умрёт и с какого момента его можно добить
 	spared: boolean?, -- спасённый: ни с кем не дерётся, уходит
 	goneAt: number, -- с этого момента спасённый пропадает и недалеко от игрока
+	waryUntil: number, -- рядом нашли тело: не отдыхает и глядит по сторонам
 }
 
 local AIService = {}
@@ -212,6 +213,8 @@ AIService.NpcKilled = Signal.new() :: Signal.Signal<Player?, string, string, Vec
 AIService.Fell = Signal.new() :: Signal.Signal<Npc>
 -- Раненый или спасённый умер. NpcKilled за него второй раз не приходит.
 AIService.Perished = Signal.new() :: Signal.Signal<Npc, Player?>
+-- Тело легло: приходит за каждого умершего ровно один раз.
+AIService.Died = Signal.new() :: Signal.Signal<Npc>
 -- Место, где раненых не бывает (финальный бой). Ставит FinaleService.
 AIService.merciless = (function()
 	return false
@@ -221,6 +224,11 @@ AIService.fallChance = Config.Wounded.Chance -- меняет только DevSer
 AIService.lob = (function()
 	return false
 end) :: (npc: Npc, s: Session, goal: Vector3, visible: boolean, now: number) -> boolean
+
+-- Нашёл тело или насторожен: куда идти или, стоя, куда смотреть. Ставит BodyService.
+AIService.wary = (function()
+	return nil, nil
+end) :: (npc: Npc, now: number) -> (Vector3?, Vector3?)
 
 local A = Config.AI
 local A_TOLERANCE = Config.Combat.AimTolerance
@@ -732,6 +740,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		down = nil,
 		spared = nil,
 		goneAt = 0,
+		waryUntil = 0,
 	}
 	npcs[id] = npc
 	if a.stealth then
@@ -892,6 +901,7 @@ local function die(npc: Npc, killer: Player?)
 			npc.model:Destroy()
 		end
 	end)
+	AIService.Died:Fire(npc)
 	if counted then
 		npc.slayer = killer or npc.slayer
 		AIService.Perished:Fire(npc, killer)
@@ -2463,6 +2473,10 @@ end
 
 -- true — NPC идёт к костру или сидит у него.
 local function rest(npc: Npc, now: number): boolean
+	if now < npc.waryUntil then
+		npc.seat = nil
+		return false
+	end
 	local seat = npc.seat
 	if seat == nil then
 		if not thinking(npc) or now < npc.nextRestAt then
@@ -2866,7 +2880,23 @@ local function think(npc: Npc, now: number)
 			npc.humanoid.Health = npc.health
 			npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
 		end
-		if attend(npc, now) or chatting(npc, now) or runErrand(npc, now) or scavengeArtifact(npc, now) then
+		if attend(npc, now) then
+			return
+		end
+		local go, look = AIService.wary(npc, now)
+		if go then
+			moveTo(npc, go, false)
+			npc.pace = A.JogSpeed
+			npc.needPath = npc.nearPlayer
+			setState(npc, "Alert")
+			return
+		elseif look then
+			stop(npc)
+			face(npc, look)
+			setState(npc, "Alert")
+			return
+		end
+		if chatting(npc, now) or runErrand(npc, now) or scavengeArtifact(npc, now) then
 			return
 		end
 		-- далеко от дома — вернуться. К костру отпускают и дальше: иначе на границе NPC разворачивался

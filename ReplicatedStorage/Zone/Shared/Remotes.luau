@@ -71,6 +71,7 @@ Remotes.Functions = {
 	UnequipItem = "UnequipItem", -- (slot: EquipSlot)
 	MoveItem = "MoveItem", -- (uid: string, slot: number) перемещение/обмен в сетке рюкзака
 	DropItem = "DropItem", -- (uid: string, count: number?)
+	DragBody = "DragBody", -- (on: boolean) взять тело, которое сейчас обыскивает, или отпустить
 	LootTake = "LootTake", -- (key: number, itemId: string, count: number?) взять вещь убитого -> LootView
 	LootUnload = "LootUnload", -- (key: number, itemId: string) вынуть патроны из оружия убитого, само оружие остаётся -> LootView
 	LootTakeAll = "LootTakeAll", -- () -> LootView

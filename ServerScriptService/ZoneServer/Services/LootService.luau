@@ -65,6 +65,7 @@ type Stash = {
 	weapon: CarriedWeapon?,
 	weaponPrompt: ProximityPrompt?,
 	note: boolean, -- запись в КПК ещё не прочитана
+	drag: boolean?, -- тело человека: его можно оттащить (BodyService)
 	chest: boolean?, -- личный ящик: drops — это profile.chest, пустым он не исчезает
 	label: string,
 	endsAt: number,
@@ -196,6 +197,7 @@ local function viewOf(stash: Stash): Types.LootView
 		items = items,
 		note = stash.note,
 		cells = if stash.chest then Config.Chest.Size else nil,
+		drag = stash.drag,
 	}
 end
 
@@ -265,6 +267,7 @@ function LootService.createStash(position: Vector3?, drops: { LootDrop }, money:
 		weapon = opts.weapon,
 		weaponPrompt = nil,
 		note = opts.note == true,
+		drag = opts.kind == "Corpse" and opts.menu == true,
 		label = opts.label or "",
 		endsAt = Workspace:GetServerTimeNow() + (opts.lifetime or math.huge),
 		close = function() end,
@@ -570,6 +573,12 @@ local function opened(player: Player): (Session?, Stash?)
 		stash.drops = s.profile.chest :: any
 	end
 	return s, stash
+end
+
+-- Тело, которое игрок сейчас обыскивает.
+function LootService.searched(player: Player): Instance?
+	local _, stash = opened(player)
+	return if stash and stash.drag then stash.holder else nil
 end
 
 local function gone(): Types.ActionResult

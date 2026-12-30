@@ -513,6 +513,17 @@ local function reload(player: Player, underbarrel: any, wanted: any)
 	end)
 end
 
+-- Убрать оружие из рук.
+function CombatService.holster(s: Session)
+	InventoryCore.setActiveWeapon(s.profile.inventory, nil)
+	if s.reloading then
+		s.reloadToken += 1
+		s.reloading = false
+		Net.send(s.player, "ReloadState", false, 0)
+	end
+	InventoryService.changed(s)
+end
+
 local function switchWeapon(player: Player, slot: any)
 	if slot ~= nil and not Net.isString(slot) then
 		return

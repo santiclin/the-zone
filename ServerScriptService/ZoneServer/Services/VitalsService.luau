@@ -172,7 +172,7 @@ local function updateMovement(s: Session)
 	then
 		canSprint = true
 	end
-	if InventoryCore.noSprint(inv) then
+	if s.burden or InventoryCore.noSprint(inv) then
 		canSprint = false
 	end
 	s.sprinting = canSprint
@@ -193,7 +193,7 @@ local function updateMovement(s: Session)
 	if busy then
 		speed = math.min(speed, M.WalkSpeed * 0.6)
 	end
-	speed *= InventoryCore.speedMultiplier(inv)
+	speed *= InventoryCore.speedMultiplier(inv) * (if s.burden then Config.Bodies.Drag else 1)
 	if humanoid.WalkSpeed ~= speed then
 		humanoid.WalkSpeed = speed
 	end
@@ -201,6 +201,7 @@ local function updateMovement(s: Session)
 	local jump = if s.profile.stats.stamina >= S.StaminaMinToJump
 			and weight <= hardW
 			and not s.crouching
+			and not s.burden
 		then M.JumpHeight
 		else 0
 	if humanoid.JumpHeight ~= jump then

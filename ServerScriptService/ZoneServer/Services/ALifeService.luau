@@ -293,7 +293,9 @@ local function spawnMember(
 				table.remove(list, i)
 				if died then
 					ALife.lose(sq, 1)
-					mourn(npc)
+					if npc.down == nil then
+						mourn(npc) -- раненый ещё жив: его помянут, если умрёт
+					end
 				end
 			end
 		end,
@@ -980,6 +982,7 @@ function ALifeService.init()
 	RatingService.people = function()
 		return if world then people else nil
 	end
+	AIService.Perished:Connect(mourn)
 	AIService.NpcKilled:Connect(function(killer, _, faction, position)
 		local plan = offensive
 		local def = if plan and killer then Points.get(plan.point) else nil

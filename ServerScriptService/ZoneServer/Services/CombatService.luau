@@ -232,7 +232,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 		if result then
 			table.insert(endpoints, result.Position)
 			local npc = AIService.fromPart(result.Instance)
-			if npc and npc.alive then
+			if npc and AIService.mortal(npc) then
 				wound(npc, result.Position, Combat.isHeadshotPart(result.Instance.Name))
 			elseif npc == nil then
 				local gap = (result.Position - originVec).Magnitude

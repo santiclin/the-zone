@@ -420,6 +420,31 @@ Config.Stashes = {
 	NoteChance = 0.12, -- у скольких убитых людей в КПК есть запись о тайнике (Data/Stashes)
 }
 
+-- Раненые (Core/Wounded, WoundedService): упал, просит помощи, дальше решает игрок.
+Config.Wounded = {
+	Chance = 0.15, -- столько добитых обычным попаданием падают, а не умирают
+	Life = 60, -- столько секунд живут без помощи
+	Grace = 1, -- пули той же очереди лежащего не добивают
+	Medicine = { "med_kit", "med_kit_army" }, -- чем лечат, по порядку
+	HoldTime = 1.5,
+	Reach = 7,
+	Health = 0.5, -- с такой долей здоровья встаёт
+	Hear = 26, -- ближе этого раненый просит игрока о помощи
+	FirstPlea = 1.5,
+	PleaMin = 13,
+	PleaMax = 21,
+	-- Своего подстрелить и вылечить невыгодно: за выстрел снимают KillPenalty и больше.
+	HelpFaction = 40,
+	HelpKarma = 20,
+	MercyKarma = 15, -- пощадил врага
+	NoteChance = 0.35, -- спасённый расскажет о тайнике
+	FinishFaction = 60,
+	FinishKarma = 40,
+	Unseen = 110, -- спасённый уходит и пропадает, когда рядом нет игрока
+	Close = 45,
+	LeaveTime = 150, -- после стольких секунд пропадает и ближе
+}
+
 Config.Data = {
 	StoreName = "TheZone_Profiles_v1",
 	StudioSuffix = "_Studio", -- отдельное хранилище для запусков в Studio

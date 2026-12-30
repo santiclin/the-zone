@@ -45,12 +45,7 @@ local function blast(
 	local center = position + Vector3.new(0, 1, 0)
 	local npcFolder = Workspace:FindFirstChild("ZoneNpcs")
 
-	local victims: { AIService.Npc } = {}
-	for _, npc in AIService.all() do
-		if npc.alive and (npc.root.Position - center).Magnitude < radius then
-			table.insert(victims, npc)
-		end
-	end
+	local victims = AIService.within(center, radius)
 	local characters: { any } = { folder, npcFolder }
 	for _, s in PlayerService.all() do
 		if s.character then

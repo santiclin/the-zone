@@ -607,6 +607,9 @@ local function command(player: Player, text: string)
 				AIService.spawn(a, at.Position, { radius = 6 })
 			end
 		end
+	elseif cmd == "/wound" then
+		-- /wound 1 — каждый добитый обычным попаданием падает раненым, /wound — как в игре
+		require(Services.AIService).fallChance = tonumber(args[2]) or Config.Wounded.Chance
 	elseif cmd == "/load" then
 		local l = require(Services.AIService).load()
 		print(
@@ -621,7 +624,7 @@ local function command(player: Player, text: string)
 		PlayerService.notify(
 			player,
 			"Info",
-			"/give id n condition, /money n, /heal, /rad n, /emission, /time h, /hunt, /event id, /war, /rating n, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /finale n, /ending id, /karma n, /take id, /done id, /stash id, /crowd n, /npc id n, /cull id, /load",
+			"/give id n condition, /money n, /heal, /rad n, /emission, /time h, /hunt, /event id, /war, /rating n, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /finale n, /ending id, /karma n, /take id, /done id, /stash id, /crowd n, /npc id n, /cull id, /wound chance, /load",
 			10
 		)
 	end

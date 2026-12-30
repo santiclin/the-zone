@@ -675,6 +675,17 @@ function FinaleService.init()
 			end
 		end
 	end)
+	AIService.merciless = function(position)
+		if not onYard(position) then
+			return false
+		end
+		for _, s in PlayerService.all() do
+			if s.loaded and s.profile.quests.active[Finale.Quest] then
+				return true
+			end
+		end
+		return false
+	end
 	EnvironmentService.hushed = function(s)
 		return s.profile.quests.active[Finale.Quest] ~= nil
 	end

@@ -24,6 +24,7 @@ local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 local Route = require(ServerStorage.ZoneServer.Core.Route)
 local Night = require(ServerStorage.ZoneServer.Core.Night)
 local Alarm = require(ServerStorage.ZoneServer.Core.Alarm)
+local Wounded = require(ServerStorage.ZoneServer.Core.Wounded)
 local People = require(ServerStorage.ZoneServer.Core.People)
 local Rating = require(ServerStorage.ZoneServer.Core.Rating)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
@@ -45,7 +46,7 @@ local AnomalyService = require(script.Parent.AnomalyService)
 type Session = PlayerService.Session
 type Archetype = Npcs.Archetype
 
-export type NpcState = "Idle" | "Patrol" | "Alert" | "Chase" | "Attack" | "Cover" | "Flee" | "Rest" | "Dead"
+export type NpcState = "Idle" | "Patrol" | "Alert" | "Chase" | "Attack" | "Cover" | "Flee" | "Rest" | "Down" | "Dead"
 
 -- Точка карты с обитателями. Убитые сюда не возвращаются: место занимают только те, кто пришёл
 -- из других мест (ALifeService), а число живых хранится в профиле.
@@ -196,16 +197,30 @@ export type Npc = {
 	slayer: Player?, -- игрок, которому засчитана его смерть
 	slayerName: string?, -- кто его добил, если это был не игрок
 	chat: { at: Vector3, till: number }?, -- разговаривает с соседом: стоит и смотрит на него
+	staunch: boolean, -- раненым не бывает: арена, финал, командиры
+	down: { till: number, safe: number }?, -- лежит раненый: когда умрёт и с какого момента его можно добить
+	spared: boolean?, -- спасённый: ни с кем не дерётся, уходит
+	goneAt: number, -- с этого момента спасённый пропадает и недалеко от игрока
 }
 
 local AIService = {}
 
 -- (killer: Player?, archetypeId, faction, position)
 AIService.NpcKilled = Signal.new() :: Signal.Signal<Player?, string, string, Vector3>
+-- Раненый упал: сразу после этого придёт NpcKilled, убитым он считается уже сейчас.
+AIService.Fell = Signal.new() :: Signal.Signal<Npc>
+-- Раненый или спасённый умер. NpcKilled за него второй раз не приходит.
+AIService.Perished = Signal.new() :: Signal.Signal<Npc, Player?>
+-- Место, где раненых не бывает (финальный бой). Ставит FinaleService.
+AIService.merciless = (function()
+	return false
+end) :: (position: Vector3) -> boolean
+AIService.fallChance = Config.Wounded.Chance -- меняет только DevService
 
 local A = Config.AI
 local A_TOLERANCE = Config.Combat.AimTolerance
 local npcs: { [string]: Npc } = {}
+local fallen: { [string]: Npc } = {} -- лежащие раненые: для ИИ их нет, их видят только пули и WoundedService
 local spawners: { Spawner } = {}
 local nextId = 0
 local folder: Folder
@@ -239,13 +254,31 @@ function AIService.all(): { [string]: Npc }
 	return npcs
 end
 
+-- В кого можно попасть: живой или лежащий раненый.
+function AIService.mortal(npc: Npc): boolean
+	return npc.alive or npc.down ~= nil
+end
+
+-- Живые и раненые не дальше radius от точки: кого достанет взрыв.
+function AIService.within(center: Vector3, radius: number): { Npc }
+	local out: { Npc } = {}
+	for _, list in { npcs, fallen } do
+		for _, npc in list do
+			if AIService.mortal(npc) and (npc.root.Position - center).Magnitude < radius then
+				table.insert(out, npc)
+			end
+		end
+	end
+	return out
+end
+
 -- NPC по любой части модели.
 function AIService.fromPart(part: Instance): Npc?
 	local model = part:FindFirstAncestorOfClass("Model")
 	while model do
 		local id = model:GetAttribute("NpcId")
 		if type(id) == "string" then
-			return npcs[id]
+			return npcs[id] or fallen[id]
 		end
 		model = model:FindFirstAncestorOfClass("Model")
 	end
@@ -428,10 +461,10 @@ end
 
 local function setState(npc: Npc, state: NpcState)
 	if npc.state ~= state then
-		if state == "Rest" then
+		if state == "Rest" or state == "Down" then
 			local half = npc.root.Size.Y / 2
 			settle(npc, (npc.standHip + half) * SEATED - half)
-		elseif npc.state == "Rest" then
+		elseif npc.state == "Rest" or npc.state == "Down" then
 			settle(npc, npc.standHip)
 		end
 		if state ~= "Rest" and state ~= "Patrol" and state ~= "Idle" then
@@ -690,6 +723,10 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		stealthParts = stealthParts,
 		bout = o.bout,
 		sworn = o.sworn,
+		staunch = o.must == true or o.bout ~= nil or o.sworn == true,
+		down = nil,
+		spared = nil,
+		goneAt = 0,
 	}
 	npcs[id] = npc
 	if a.stealth then
@@ -741,22 +778,74 @@ end
 
 -- ============================================================ урон и смерть
 
+local function unprompt(npc: Npc)
+	for _, name in { "ZonePrompt_Talk", "ZonePrompt_Help" } do
+		local prompt = npc.root:FindFirstChild(name)
+		if prompt then
+			prompt:Destroy()
+		end
+	end
+end
+
+-- Кому засчитать: бандита добили бродяги, но привёл его игрок.
+local function blame(npc: Npc, killer: Player?): Player?
+	local credit = killer or (if os.clock() < npc.huntUntil then npc.huntedBy else nil)
+	npc.slayer = credit
+	npc.slayerName = if credit == nil and npc.foe then npc.foe.name else nil
+	return credit
+end
+
+-- Упал раненым. Для заданий, отряда и точки карты он убит уже сейчас: иначе «убей N» можно сломать,
+-- вылечив последнего.
+local function collapse(npc: Npc, killer: Player?)
+	local now = os.clock()
+	local pos = npc.root.Position
+	npc.alive = false
+	npcs[npc.id] = nil
+	fallen[npc.id] = npc
+	npc.down = { till = now + Config.Wounded.Life, safe = now + Config.Wounded.Grace }
+	npc.health = 1
+	npc.humanoid.Health = 1
+	npc.model:SetAttribute("ZoneHealth", 1)
+	npc.humanoid.WalkSpeed = 0
+	npc.humanoid:MoveTo(pos)
+	npc.humanoid.AutoRotate = false
+	npc.turner.Enabled = false
+	npc.root.CanCollide = false -- бой идёт через него, а не спотыкается
+	npc.dest = nil
+	npc.sent = nil
+	npc.route = nil
+	npc.goal = nil
+	setState(npc, "Down")
+	unprompt(npc)
+	if npc.spawner then
+		npc.spawner.alive = math.max(0, npc.spawner.alive - 1)
+		npc.spawner = nil
+	end
+	local credit = blame(npc, killer)
+	npc.foe = nil
+	npc.target = nil
+	removed(npc, true)
+	AIService.Fell:Fire(npc)
+	AIService.NpcKilled:Fire(credit, npc.archetype.id, npc.faction, pos)
+end
+
 local function die(npc: Npc, killer: Player?)
-	if not npc.alive then
+	if not AIService.mortal(npc) then
 		return
 	end
+	local counted = npc.down ~= nil or npc.spared == true
 	npc.alive = false
+	npc.down = nil
 	npc.turner:Destroy() -- иначе тело не ляжет
 	npcs[npc.id] = nil
+	fallen[npc.id] = nil
 	setState(npc, "Dead")
 	npc.model:SetAttribute("ZoneHealth", 0)
 	npc.humanoid.Health = 0
 	npc.humanoid:MoveTo(npc.root.Position)
 	CollectionService:RemoveTag(npc.model, Tags.Npc)
-	local talk = npc.root:FindFirstChild("ZonePrompt_Talk")
-	if talk then
-		talk:Destroy()
-	end
+	unprompt(npc)
 	local pos = npc.root.Position
 	-- тело роняет клиент: ему нужны направление и место попадания
 	local wound = npc.wound
@@ -798,10 +887,12 @@ local function die(npc: Npc, killer: Player?)
 			npc.model:Destroy()
 		end
 	end)
-	-- бандита добили бродяги, но привёл его игрок: задание засчитывается
-	local credit = killer or (if os.clock() < npc.huntUntil then npc.huntedBy else nil)
-	npc.slayer = credit
-	npc.slayerName = if credit == nil and npc.foe then npc.foe.name else nil
+	if counted then
+		npc.slayer = killer or npc.slayer
+		AIService.Perished:Fire(npc, killer)
+		return
+	end
+	local credit = blame(npc, killer)
 	removed(npc, true)
 	if npc.bout then
 		return -- победа на арене заданиям, счёту убитых и репутации не засчитывается
@@ -864,6 +955,14 @@ function AIService.damage(
 	penetration: number?,
 	attackerNpc: Npc?
 ): (number, boolean)
+	local down = npc.down
+	if down then
+		if os.clock() < down.safe then
+			return 0, false
+		end
+		die(npc, attacker)
+		return amount, true
+	end
 	if not npc.alive or (attacker and npc.sworn) then
 		return 0, false
 	end
@@ -885,9 +984,22 @@ function AIService.damage(
 			direction = dir,
 			headshot = false,
 		}
-		if playerWithin(npc.root.Position, 200) then
-			showWound(npc, npc.wound :: Wound, npc.health <= 0)
-		end
+	end
+	local ordinary = damageType == "Direct" -- пуля и нож игрока (AIService.shoot)
+		or (attackerNpc ~= nil and attackerNpc.archetype.kind == "Human" and damageType == "Bullet")
+	local falls = npc.health <= 0
+		and Wounded.falls({
+			thinking = thinking(npc),
+			barred = npc.staunch
+				or npc.spared == true
+				or (npc.spawner ~= nil and Ringleaders.get(npc.spawner.id) ~= nil)
+				or AIService.merciless(npc.root.Position),
+		}, {
+			ordinary = ordinary,
+			headshot = npc.wound ~= nil and npc.wound.headshot,
+		}, AIService.fallChance, rng:NextNumber())
+	if attackerNpc and playerWithin(npc.root.Position, 200) then
+		showWound(npc, npc.wound :: Wound, npc.health <= 0 and not falls)
 	end
 	-- под огнём двоих не метаться между ними: новый враг, только если прежнего не видно
 	local free = npc.foe == nil or not (npc.foe :: Npc).alive or os.clock() - npc.foeLastSeen > A.HurtMemory
@@ -897,7 +1009,7 @@ function AIService.damage(
 	end
 	if attacker then
 		npc.aggro[attacker] = os.clock()
-		if not npc.archetype.passive then
+		if not npc.archetype.passive and not npc.spared then
 			if npc.target ~= attacker then
 				raiseAlarm(npc, attacker, os.clock())
 			end
@@ -918,7 +1030,10 @@ function AIService.damage(
 			end
 		end
 	end
-	if npc.health <= 0 then
+	if falls then
+		collapse(npc, attacker)
+		return dmg, true
+	elseif npc.health <= 0 then
 		die(npc, attacker)
 		return dmg, true
 	end
@@ -934,7 +1049,7 @@ function AIService.shoot(
 	penetration: number,
 	wound: Wound
 ): (number, boolean)
-	if not npc.alive or npc.sworn then
+	if not AIService.mortal(npc) or npc.sworn then
 		return 0, false
 	end
 	local a = npc.archetype
@@ -947,8 +1062,72 @@ function AIService.shoot(
 		npc.burst = 0
 	end
 	local applied, killed = AIService.damage(npc, dmg, "Direct", attacker)
-	showWound(npc, wound, killed)
+	showWound(npc, wound, killed and npc.down == nil)
 	return applied, killed
+end
+
+-- Раненый не дождался помощи.
+function AIService.expire(npc: Npc)
+	if npc.down then
+		npc.wound = nil
+		die(npc, nil)
+	end
+end
+
+-- Отобрать оружие. Возвращает его для добычи.
+function AIService.disarm(npc: Npc): LootService.LootDrop?
+	local weapon = LootService.carried(heldWeapon(npc.model, npc.archetype), nil)
+	npc.model:SetAttribute("ZoneWeapon", "")
+	local held = npc.model:FindFirstChild("Weapon")
+	if held then
+		held:Destroy()
+	end
+	return if weapon then weapon.drop else nil
+end
+
+-- Раненому помогли: встаёт, больше ни с кем не дерётся и уходит (depart).
+function AIService.rise(npc: Npc)
+	if npc.down == nil then
+		return
+	end
+	local now = os.clock()
+	npc.down = nil
+	npc.spared = true
+	npc.goneAt = now + Config.Wounded.LeaveTime
+	npc.expiresAt = nil
+	npc.den = nil
+	npc.errand = nil
+	npc.seat = nil
+	npc.fleeUntil = 0
+	npc.staggerUntil = now + 0.9 -- встаёт
+	npc.nextMoveAt = 0
+	npc.huntUntil = 0
+	table.clear(npc.aggro)
+	table.clear(npc.joinAt)
+	fallen[npc.id] = nil
+	npcs[npc.id] = npc
+	npc.alive = true
+	unprompt(npc)
+	npc.health = npc.maxHealth * Config.Wounded.Health
+	npc.humanoid.Health = npc.health
+	npc.model:SetAttribute("ZoneHealth", math.floor(npc.health))
+	npc.root.CanCollide = true
+	npc.pace = npc.archetype.walkSpeed
+	setState(npc, "Idle")
+end
+
+-- Убрать лежащих и спасённых без следа.
+function AIService.clearWounded()
+	for _, npc in table.clone(fallen) do
+		fallen[npc.id] = nil
+		npc.down = nil
+		npc.model:Destroy()
+	end
+	for _, npc in table.clone(npcs) do
+		if npc.spared then
+			despawn(npc)
+		end
+	end
 end
 
 -- Враг, который был под прицелом у клиента, и расстояние до него. nil, если клиент ошибся:
@@ -964,7 +1143,7 @@ function AIService.aimed(
 		return nil, 0
 	end
 	local npc = AIService.fromPart(part)
-	if npc == nil or not npc.alive then
+	if npc == nil or not AIService.mortal(npc) then
 		return nil, 0
 	end
 	local along = (npc.root.Position - origin):Dot(direction)
@@ -995,15 +1174,20 @@ function AIService.inCone(origin: Vector3, direction: Vector3, range: number, an
 	local out = {}
 	local cosLimit = math.cos(math.rad(angleDeg / 2))
 	local dir = direction.Unit
-	for _, npc in npcs do
-		local to = npc.root.Position - origin
-		local dist = to.Magnitude
-		local reach = range + math.max(npc.root.Size.X, npc.root.Size.Z) / 2
-		if dist <= reach and (dist < 1 or dir:Dot(to.Unit) >= cosLimit) then
-			table.insert(out, npc)
+	for _, list in { npcs, fallen } do
+		for _, npc in list do
+			local to = npc.root.Position - origin
+			local dist = to.Magnitude
+			local reach = range + math.max(npc.root.Size.X, npc.root.Size.Z) / 2
+			if dist <= reach and (dist < 1 or dir:Dot(to.Unit) >= cosLimit) then
+				table.insert(out, npc)
+			end
 		end
 	end
-	table.sort(out, function(a, b)
+	table.sort(out, function(a: Npc, b: Npc)
+		if a.alive ~= b.alive then
+			return a.alive -- сначала тот, кто на ногах
+		end
 		return (a.root.Position - origin).Magnitude < (b.root.Position - origin).Magnitude
 	end)
 	return out
@@ -1021,7 +1205,7 @@ local function isHostileTo(npc: Npc, s: Session): boolean
 	if npc.bout then
 		return npc.bout == s.player
 	end
-	if npc.archetype.passive or npc.sworn then
+	if npc.archetype.passive or npc.sworn or npc.spared then
 		return false
 	end
 	return wronged(npc, s.player) or FactionService.isHostile(s, npc.faction)
@@ -1820,7 +2004,7 @@ local function scanFoe(npc: Npc, now: number): Npc?
 	end
 	local candidates: { { npc: Npc, dist: number } } = {}
 	for _, other in npcs do
-		if other ~= npc and other.alive and Factions.relation(npc.faction, other.faction) < 0 then
+		if other ~= npc and other.alive and not other.spared and Factions.relation(npc.faction, other.faction) < 0 then
 			local d = (other.root.Position - npc.root.Position).Magnitude
 			if
 				d < math.min(npc.archetype.detectRange, nearer)
@@ -2318,6 +2502,7 @@ function AIService.sociable(npc: Npc, s: Session): boolean
 	return npc.alive
 		and thinking(npc)
 		and npc.bout == nil
+		and not npc.spared
 		and not AIService.inCombat(npc)
 		and (npc.state == "Idle" or npc.state == "Patrol" or npc.state == "Rest")
 		and not isHostileTo(npc, s)
@@ -2490,6 +2675,35 @@ local function hide(npc: Npc, now: number): boolean
 	return true
 end
 
+-- Спасённый уходит подальше от игрока и пропадает, когда его никто не видит.
+local function depart(npc: Npc, now: number)
+	local W = Config.Wounded
+	local at = npc.root.Position
+	if not playerWithin(at, W.Unseen) or (now > npc.goneAt and not playerWithin(at, W.Close)) then
+		despawn(npc)
+		return
+	end
+	if npc.goal == nil or (at - npc.goal).Magnitude < 6 or now >= npc.nextMoveAt then
+		local away = npc.root.CFrame.LookVector
+		for _, s in PlayerService.all() do
+			if s.root then
+				away = at - s.root.Position
+			end
+		end
+		away *= Vector3.new(1, 0, 1)
+		-- упёрся: пробовать любую сторону
+		local turn = if npc.goal and (at - npc.chasePos).Magnitude < 6 then math.pi else 0.7
+		local dir = CFrame.Angles(0, rng:NextNumber(-turn, turn), 0)
+			* (if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis)
+		npc.goal = at + dir * rng:NextNumber(40, 60)
+		npc.chasePos = at
+		npc.nextMoveAt = now + 10
+	end
+	moveTo(npc, npc.goal :: Vector3, false)
+	npc.pace = A.JogSpeed
+	setState(npc, "Patrol")
+end
+
 local function think(npc: Npc, now: number)
 	local a = npc.archetype
 	if npc.expiresAt and now > npc.expiresAt and npc.target == nil and npc.foe == nil then
@@ -2530,6 +2744,10 @@ local function think(npc: Npc, now: number)
 	end
 
 	if hide(npc, now) or panic(npc, now) then
+		return
+	end
+	if npc.spared then
+		depart(npc, now)
 		return
 	end
 
@@ -3129,7 +3347,7 @@ export type Match = (archetypeId: string, faction: string) -> boolean
 function AIService.population(match: Match): number
 	local n = 0
 	for _, npc in npcs do
-		if npc.alive and npc.bout == nil and match(npc.archetype.id, npc.faction) then
+		if npc.alive and npc.bout == nil and not npc.spared and match(npc.archetype.id, npc.faction) then
 			n += 1
 		end
 	end

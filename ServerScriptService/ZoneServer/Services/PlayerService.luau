@@ -63,6 +63,7 @@ export type Session = {
 	lastNoise: number,
 
 	busyUntil: number,
+	using: { id: string }?, -- лечится, ест или пьёт: вещь спишется в конце
 	interaction: Interaction?,
 	dirty: { [string]: boolean },
 	lastSent: { [string]: number },
@@ -384,6 +385,7 @@ function PlayerService.adopt(s: Session, profile: Types.ProfileData)
 	s.reloading = false
 	s.jammed = {}
 	s.busyUntil = 0
+	s.using = nil
 	s.interaction = nil
 	s.sprintRequested = false
 	s.sprinting = false

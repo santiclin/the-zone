@@ -536,6 +536,7 @@ local function switchWeapon(player: Player, slot: any)
 	if not ok then
 		return
 	end
+	InventoryService.stopUse(s)
 	if s.reloading then
 		s.reloadToken += 1
 		s.reloading = false

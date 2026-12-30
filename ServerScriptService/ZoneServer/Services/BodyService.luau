@@ -23,6 +23,7 @@ local Net = require(Lib.Net)
 local Markers = require(Lib.Markers)
 local AIService = require(script.Parent.AIService)
 local CombatService = require(script.Parent.CombatService)
+local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
 local PlayerService = require(script.Parent.PlayerService)
 local SmallTalkService = require(script.Parent.SmallTalkService)
@@ -233,6 +234,7 @@ local function take(player: Player, root: Instance?): Types.ActionResult
 	end
 	hauled[player] = model
 	s.burden = true
+	InventoryService.stopUse(s)
 	CombatService.holster(s)
 	prompts(model, false)
 	model:SetAttribute("ZoneDragger", player.UserId)

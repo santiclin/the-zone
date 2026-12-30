@@ -88,6 +88,16 @@ local function guard(player: Player): (Session?, any)
 	return s, nil
 end
 
+-- Прервать лечение или еду: вещь остаётся целой.
+function InventoryService.stopUse(s: Session)
+	local using = s.using
+	if using then
+		s.using = nil
+		s.busyUntil = os.clock() + 0.25
+		Net.send(s.player, "ItemUsed", using.id, 0)
+	end
+end
+
 local function useItem(player: Player, uid: any)
 	if not Net.isString(uid) then
 		return Net.fail("INVALID_ARGS")
@@ -121,17 +131,23 @@ local function useItem(player: Player, uid: any)
 		end
 		return Net.fail("NOT_EQUIPPABLE", "Нельзя использовать")
 	end
+	if s.burden or s.reloading then
+		return Net.fail("BUSY", "Руки заняты")
+	end
 	local consumable = def.consumable
 	local useTime = consumable.useTime or 1
+	local using = { id = def.id }
+	s.using = using
 	s.busyUntil = now + useTime
 	s.sprintRequested = false
 	Net.send(player, "ItemUsed", def.id, useTime)
 	local itemId = def.id
 	task.delay(useTime, function()
 		local cur = PlayerService.alive(player)
-		if cur == nil or cur ~= s then
+		if cur == nil or cur ~= s or s.using ~= using then
 			return
 		end
+		s.using = nil
 		local still = InventoryCore.get(inv, uid)
 		if still == nil or still.id ~= itemId then
 			return
@@ -287,6 +303,12 @@ local function changeRounds(player: Player, weaponUid: any, ammoId: string?)
 end
 
 function InventoryService.init()
+	Net.onEvent("StopUse", 5, 5, function(player)
+		local s = PlayerService.alive(player)
+		if s then
+			InventoryService.stopUse(s)
+		end
+	end)
 	Net.onInvoke("UnloadWeapon", function(player, weaponUid)
 		if not Net.isString(weaponUid) then
 			return Net.fail("INVALID_ARGS")

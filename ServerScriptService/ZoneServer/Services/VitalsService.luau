@@ -85,6 +85,7 @@ function VitalsService.kill(s: Session, cause: string, killer: string?)
 		return
 	end
 	s.dead = true
+	s.using = nil
 	s.sprinting = false
 	s.sprintRequested = false
 	s.crouching = false
@@ -127,6 +128,9 @@ function VitalsService.damage(player: Player, amount: number, damageType: string
 		s.humanoid.Health = shown(s)
 	end
 	s.lastDamageBy = o.source
+	if applied > 0 and (damageType == "Claw" or damageType == "Melee") then
+		InventoryService.stopUse(s) -- удар выбивает из рук, пуля нет
+	end
 	Net.send(player, "DamageTaken", applied, damageType, o.sourcePosition)
 	PlayerService.markDirty(s, "State")
 	if s.profile.stats.health <= 0 then

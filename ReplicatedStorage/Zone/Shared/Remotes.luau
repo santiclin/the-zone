@@ -42,7 +42,7 @@ Remotes.ServerEvents = {
 	EndingScene = "EndingScene", -- ({id, title, text}) капсулы разбиты: последняя сцена. Клиент ответит EndingDone
 	ReloadState = "ReloadState", -- (reloading: boolean, duration: number)
 	Sleep = "Sleep", -- (duration: number, hours: number) игрок уснул у костра: затемнение на duration секунд
-	ItemUsed = "ItemUsed", -- (itemId: string, duration: number) началось использование предмета (анимация)
+	ItemUsed = "ItemUsed", -- (itemId: string, duration: number) началось использование предмета (движение рук), 0: прервано
 }
 
 -- Клиент -> сервер (RemoteEvent, FireServer). Без ответа.
@@ -60,6 +60,7 @@ Remotes.ClientEvents = {
 	EndingDone = "EndingDone", -- () последняя сцена показана или пропущена
 	SavePrefs = "SavePrefs", -- (prefs: Prefs) личные настройки: звук, мышь, клавиши (Shared/Prefs)
 	Cheat = "Cheat", -- (code: string) "GOD" включает и выключает неуязвимость
+	StopUse = "StopUse", -- () игрок нажал огонь, пока лечится или ест: бросить, вещь цела
 	CloseInteraction = "CloseInteraction", -- () игрок закрыл окно торговли/диалога/обыска
 }
 

@@ -916,7 +916,7 @@ add({
 	basePrice = 380,
 	maxStack = 10,
 	hasCondition = false,
-	consumable = { health = 65, bleeding = -8, useTime = 3.0 },
+	consumable = { health = 65, bleeding = -8, useTime = 2.5 },
 })
 
 add({

@@ -48,6 +48,41 @@ function Combat.firearmDamage(
 	return dmg
 end
 
+-- Ствол с тем, чем он заряжен: пуля вместо картечи меняет разброс, дальность и число попаданий.
+function Combat.loadout(weapon: Types.WeaponStats, ammo: Types.AmmoStats?): Types.WeaponStats
+	local slug = if ammo then ammo.slug else nil
+	local pellets = weapon.pellets or 1
+	if slug == nil or pellets <= 1 then
+		return weapon
+	end
+	local out = table.clone(weapon)
+	out.damage = weapon.damage * pellets
+	out.pellets = 1
+	out.spread = math.min(weapon.spread, slug.spread)
+	out.range = math.max(weapon.range, slug.range)
+	return out
+end
+
+-- Чем пуля отличается для этой цели: множитель урона и пробитие. pierce: особенность ствола.
+-- Бронебойная теряет силу на голом теле и на звере, а по бронежилету бьёт в полную.
+function Combat.bite(
+	ammo: Types.AmmoStats?,
+	pierce: number?,
+	human: boolean,
+	protection: Types.Protection?
+): (number, number)
+	local least = pierce or 0
+	if ammo == nil or ammo.hide == nil then
+		return 1, math.max(if ammo then ammo.penetration else 0, least)
+	end
+	if not human then
+		return 1, math.max(ammo.hide, least)
+	end
+	local armor = protection and protection.Bullet or 0
+	local k = math.clamp(armor / C.PierceArmor, 0, 1)
+	return 1 + (1 / ammo.damageMultiplier - 1) * k, math.max(ammo.penetration, least)
+end
+
 -- Меткость NPC по игроку: held — сколько секунд он уже ведёт огонь, rank — сколько
 -- его товарищей начали стрелять раньше.
 function Combat.aimFactor(held: number, rank: number): number

@@ -180,6 +180,7 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 
 	local ammoDef = if item.loadedAmmo then Items.get(item.loadedAmmo) else nil
 	local ammo = if ammoDef then ammoDef.ammo else nil
+	weapon = Combat.loadout(weapon, ammo)
 	local spread = Combat.spread(weapon, item.condition, s.sprinting and s.moving, sights == true)
 	if s.crouching and not s.moving then
 		spread *= Config.Movement.CrouchSpreadMultiplier
@@ -243,12 +244,13 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 		end
 	end
 
-	local pierce = math.max(if ammo then ammo.penetration else 0, weapon.pierce or 0)
 	local clean = false -- попал ли хоть кому-то в голову
 	for id, acc in perNpc do
 		clean = clean or acc.headshot
+		local kind = acc.npc.archetype
+		local force, pierce = Combat.bite(ammo, weapon.pierce, kind.kind == "Human", kind.protection)
 		local applied, killed =
-			AIService.shoot(acc.npc, acc.damage, "Bullet", player, pierce, {
+			AIService.shoot(acc.npc, acc.damage * force, "Bullet", player, pierce, {
 				position = acc.position,
 				direction = dirVec,
 				headshot = acc.headshot,
@@ -372,20 +374,36 @@ end
 
 -- ============================================================ перезарядка
 
-local function pickAmmo(inv: Types.Inventory, item: Types.ItemInstance, weapon: Types.WeaponStats): string?
+-- Второе значение: прежний вид кончился, но магазин не пуст, а в рюкзаке есть другой. Сам он не меняется.
+local function pickAmmo(
+	inv: Types.Inventory,
+	item: Types.ItemInstance,
+	weapon: Types.WeaponStats
+): (string?, boolean)
 	local types: { string } = weapon.ammoTypes or {}
-	if item.loadedAmmo and table.find(types, item.loadedAmmo) and InventoryCore.countOf(inv, item.loadedAmmo) > 0 then
-		return item.loadedAmmo
+	local last = item.loadedAmmo
+	if last and table.find(types, last) then
+		if InventoryCore.countOf(inv, last) > 0 then
+			return last, false
+		end
+		if (item.loaded or 0) > 0 then
+			for _, id in types do
+				if InventoryCore.countOf(inv, id) > 0 then
+					return nil, true
+				end
+			end
+		end
 	end
 	for _, id in types do
 		if InventoryCore.countOf(inv, id) > 0 then
-			return id
+			return id, false
 		end
 	end
-	return nil
+	return nil, false
 end
 
-local function reload(player: Player, underbarrel: any)
+-- wanted: игрок удержал перезарядку и просит другой вид патронов.
+local function reload(player: Player, underbarrel: any, wanted: any)
 	local s = PlayerService.alive(player)
 	if s == nil or s.reloading or os.clock() < s.busyUntil then
 		return
@@ -433,12 +451,29 @@ local function reload(player: Player, underbarrel: any)
 	local weapon = WeaponMods.effective(def.weapon, item.mods, item.upgrades)
 	local magazine = weapon.magazine or 0
 	local jammed = s.jammed[item.uid] == true
-	if (item.loaded or 0) >= magazine and not jammed then
+	local other: string? = nil
+	if
+		Net.isString(wanted)
+		and wanted ~= item.loadedAmmo
+		and table.find(weapon.ammoTypes or {}, wanted)
+		and InventoryCore.countOf(inv, wanted) > 0
+	then
+		other = wanted
+	end
+	if (item.loaded or 0) >= magazine and not jammed and other == nil then
 		return
 	end
-	local ammoId = pickAmmo(inv, item, weapon)
+	local picked, spare = pickAmmo(inv, item, weapon)
+	local ammoId = other or picked
 	if ammoId == nil and not jammed then
-		notifyThrottled(s, "noammo", "Warning", "Нет подходящих патронов")
+		notifyThrottled(
+			s,
+			"noammo",
+			"Warning",
+			if spare
+				then "Таких патронов больше нет. Удержите перезарядку, чтобы сменить вид"
+				else "Нет подходящих патронов"
+		)
 		return
 	end
 	local duration = weapon.reloadTime or 2

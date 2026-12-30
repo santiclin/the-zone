@@ -465,7 +465,7 @@ add({
 	basePrice = 6,
 	maxStack = 60,
 	hasCondition = false,
-	ammo = { caliber = "12g", damageMultiplier = 1.0, penetration = 0.0 },
+	ammo = { caliber = "12g", damageMultiplier = 1.0, penetration = 0.0, tag = "картечь" },
 })
 
 add({
@@ -1538,6 +1538,77 @@ add({
 	maxStack = 1,
 	hasCondition = false,
 })
+
+-- ============================================================ Второй вид патронов
+-- Подходит ко всем стволам, которые берут обычный. Обычный стоит в ammoTypes первым: им заряжены найденные стволы,
+-- его же выдают после гибели.
+
+local function second(base: string, id: string, name: string, description: string, change: { [string]: any })
+	local from = defs[base]
+	assert(from and from.ammo, "unknown base ammo " .. base)
+	local def: ItemDef = table.clone(from)
+	def.id = id
+	def.name = name
+	def.description = description
+	def.basePrice = from.basePrice * 3
+	def.maxStack = math.floor(from.maxStack / 2)
+	def.rarity = "Rare"
+	local stats: any = table.clone(from.ammo :: any)
+	for key, value in change do
+		stats[key] = value
+	end
+	def.ammo = stats
+	add(def)
+	for _, gun in defs do
+		local types = gun.weapon and gun.weapon.ammoTypes
+		if types and table.find(types, base) then
+			table.insert(types, id)
+		end
+	end
+end
+
+second(
+	"ammo_9x18",
+	"ammo_9x18_ap",
+	"Бронебойные 9x18",
+	"Пуля со стальным сердечником. Берёт бронежилет, а голое тело прошивает насквозь и ранит слабее.",
+	{ damageMultiplier = 0.85, penetration = 0.6, hide = 0.05, tag = "бронеб." }
+)
+second(
+	"ammo_45",
+	"ammo_45_ap",
+	"Бронебойные .45 ACP",
+	"Тяжёлая пуля с твёрдым сердечником: единственный способ пробить солдата из большого пистолета. По зверю обычные лучше.",
+	{ damageMultiplier = 0.85, penetration = 0.6, hide = 0.12, tag = "бронеб." }
+)
+second(
+	"ammo_545",
+	"ammo_545_ap",
+	"Бронебойные 5.45x39",
+	"Сердечник из твёрдого сплава. Против солдат и экзоскелетов. Мутанта прошивает навылет и ранит слабее обычных.",
+	{ damageMultiplier = 0.85, penetration = 0.7, hide = 0.25, tag = "бронеб." }
+)
+second(
+	"ammo_556",
+	"ammo_556_ap",
+	"Бронебойные 5.56x45",
+	"Натовский патрон с вольфрамовым сердечником. Против солдат и экзоскелетов. На зверя жалко тратить.",
+	{ damageMultiplier = 0.85, penetration = 0.75, hide = 0.32, tag = "бронеб." }
+)
+second(
+	"ammo_939",
+	"ammo_939_ap",
+	"Бронебойные 9x39",
+	"Дозвуковая пуля, которая проходит через плиту экзоскелета. По голому телу слабее обычной.",
+	{ damageMultiplier = 0.85, penetration = 0.8, hide = 0.4, tag = "бронеб." }
+)
+second(
+	"ammo_12g",
+	"ammo_12g_slug",
+	"Пули 12 калибра",
+	"Одна тяжёлая пуля вместо картечи. Летит точно и вдвое дальше. По зверю вблизи картечь лучше.",
+	{ damageMultiplier = 0.9, penetration = 0.3, hide = 0, slug = { spread = 1.5, range = 200 }, tag = "пули" }
+)
 
 -- ============================================================ Именные вещи
 -- Каждая сделана из обычной и отличается одной особенностью. Продавцы ими не торгуют: они лежат в тайниках

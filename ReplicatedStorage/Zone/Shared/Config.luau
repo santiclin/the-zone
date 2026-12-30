@@ -81,6 +81,7 @@ Config.Combat = {
 	JamChanceAtZeroCondition = 0.25,
 	JamConditionThreshold = 0.6,
 	MinDamageFalloff = 0.45, -- урон на максимальной дистанции
+	PierceArmor = 0.25, -- с такой пулевой защиты бронебойная пуля бьёт в полную силу, без брони слабее
 	SpreadScale = 0.6, -- общий множитель разброса оружия
 	AimSpreadMultiplier = 0.45, -- при прицеливании
 	SprintSpreadMultiplier = 2.2,

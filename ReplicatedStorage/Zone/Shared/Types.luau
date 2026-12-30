@@ -74,6 +74,9 @@ export type AmmoStats = {
 	caliber: string,
 	damageMultiplier: number,
 	penetration: number, -- 0..1, игнорирует часть пулевой защиты
+	tag: string?, -- слово на HUD перед запасом, когда у ствола два вида патронов
+	hide: number?, -- пробитие по зверю у патрона против брони, как у обычного. См. Combat.bite
+	slug: { spread: number, range: number }?, -- вместо дроби одна пуля. См. Combat.loadout
 }
 
 export type ArmorStats = {

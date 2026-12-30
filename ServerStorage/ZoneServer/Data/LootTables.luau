@@ -102,6 +102,7 @@ tables.factory_industrial = {
 		e("smg_kestrel", 1, 1, 2, { 0.3, 0.8 }),
 		e("rifle_aks74u", 1, 1, 1, { 0.3, 0.7 }),
 		e("ammo_45", 8, 16, 2),
+		e("ammo_45_ap", 3, 6, 1),
 		e("helmet_gasmask", 1, 1, 3, { 0.5, 0.9 }),
 		e("med_kit", 1, 1, 4),
 	},
@@ -117,6 +118,8 @@ tables.military_armory = {
 		e("ammo_556", 20, 40, 4),
 		e("rifle_aks74u", 1, 1, 2, { 0.4, 0.9 }),
 		e("ammo_vog", 1, 3, 2),
+		e("ammo_545_ap", 7, 15, 3),
+		e("ammo_556_ap", 7, 13, 1),
 		e("helmet_combat", 1, 1, 3, { 0.5, 1 }),
 		e("armor_garrison", 1, 1, 1, { 0.4, 0.8 }),
 		e("med_kit_army", 1, 1, 5),
@@ -127,6 +130,7 @@ tables.forest_hunter = {
 	rolls = { 1, 3 },
 	entries = {
 		e("ammo_12g", 6, 14, 8),
+		e("ammo_12g_slug", 2, 5, 3),
 		e("shotgun_chaser", 1, 1, 1, { 0.4, 0.8 }),
 		e("loot_hide", 1, 2, 6),
 		e("loot_tusk", 1, 1, 3),
@@ -510,6 +514,7 @@ tables.corpse_scavenger = {
 		e("ammo_9x18", 6, 18, 8),
 		e("ammo_12g", 3, 8, 5),
 		e("ammo_45", 5, 10, 1),
+		e("ammo_12g_slug", 1, 3, 1),
 		e("drink_spirit", 1, 1, 4),
 		e("loot_scrap", 1, 2, 3),
 	},
@@ -520,6 +525,7 @@ tables.corpse_military = {
 	entries = {
 		e("ammo_545", 15, 30, 10),
 		e("ammo_556", 10, 20, 3),
+		e("ammo_545_ap", 5, 10, 2),
 		e("med_kit_army", 1, 1, 3),
 		e("helmet_combat", 1, 1, 1, { 0.3, 0.7 }),
 	},
@@ -529,6 +535,7 @@ tables.corpse_exo = {
 	rolls = { 2, 3 },
 	entries = {
 		e("ammo_939", 15, 30, 8),
+		e("ammo_939_ap", 5, 10, 2),
 		e("ammo_762", 15, 30, 3),
 		e("med_kit_army", 1, 2, 6),
 		e("med_antirad", 1, 1, 3),

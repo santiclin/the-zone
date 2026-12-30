@@ -67,6 +67,17 @@ local function new(root:Frame,s:Data.State)
 	local level=W.bar(detector,O(36,14),O(136,7),W.brass)
 	detector.Visible=false
 
+	-- Шум и заметность: числа считает сервер (StealthService). Красная полоса: вас уже заметили.
+	local sneak,sneakScale=group("Stealth",V(184,38),V(0,0))
+	W.strip(sneak,U(),U(1,0,1,0))
+	W.label(sneak,"ШУМ",O(10,3),O(66,16),13,W.paper,W.head)
+	W.label(sneak,"ВИДНО",O(10,19),O(66,16),13,W.paper,W.head)
+	local loudBar=W.bar(sneak,O(62,8),O(110,6),W.brass)
+	local seenBar=W.bar(sneak,O(62,24),O(110,6),W.sage)
+	local seenFill=(sneak:GetChildren()[#sneak:GetChildren()]:FindFirstChild("Level") :: Frame)
+	sneak.Visible=false
+	local loudNow,seenNow=0,0
+
 	-- Оружие, здоровье и силы ----------------------------------------------------
 	local gun,gunScale=group("Weapon",V(300,104),V(1,1))
 	W.image(gun,"Case",Art.weapon,U(),U(1,0,1,0))
@@ -507,7 +518,7 @@ local function new(root:Frame,s:Data.State)
 		local narrow=size.X<620
 		local k=math.clamp(math.min(size.Y/720,size.X/1100),.62,1.5)
 		if touch and not narrow then k=math.clamp(size.Y/700,.62,1.1) end
-		for _,scale in {radarScale,detectorScale,gunScale,pouchScale,columnScale,taskScale,feedScale,beltScale,alarmScale,hintScale,progressScale,gripScale} do scale.Scale=k end
+		for _,scale in {radarScale,detectorScale,sneakScale,gunScale,pouchScale,columnScale,taskScale,feedScale,beltScale,alarmScale,hintScale,progressScale,gripScale} do scale.Scale=k end
 		if touch then
 			-- На телефоне мелкие подписи нечитаемы: крупнее шрифт, меньше строк.
 			for _,scale in {hintScale,feedScale,alarmScale,progressScale,gripScale} do scale.Scale=math.max(k,.85) end
@@ -519,7 +530,8 @@ local function new(root:Frame,s:Data.State)
 		reserve.TextSize=if touch then 18 else 13
 		local edge=math.floor(12*k)
 		radar.Position=O(edge,edge)
-		detector.Position=O(edge,edge+226*k)
+		sneak.Position=O(edge,edge+226*k)
+		detector.Position=O(edge,edge+268*k)
 		if touch then
 			-- Низ экрана занят пальцами, поэтому табличка стоит рядом с картой.
 			gun.AnchorPoint=V(0,0)
@@ -532,7 +544,8 @@ local function new(root:Frame,s:Data.State)
 				gun.Position=O(edge,edge+232*k)
 				pouch.Position=O(edge,edge+232*k+58)
 				column.Position=O(edge,edge+232*k+80)
-				detector.Position=O(edge,edge+232*k+106)
+				sneak.Position=O(edge,edge+232*k+106)
+				detector.Position=O(edge,edge+274*k+106)
 			else
 				gun.Position=O(edge+190*k,edge)
 				pouch.Position=O(edge+194*k,edge+110*k)
@@ -568,6 +581,16 @@ local function new(root:Frame,s:Data.State)
 	local function signal(value:number)
 		detector.Visible=value>0
 		if value>0 then level(value) end
+	end
+	local function stealth(noise:number,sight:number,spotted:boolean,shown:boolean)
+		sneak.Visible=shown and not expanded
+		if not sneak.Visible then return end
+		-- шум вскакивает сразу и опадает плавно
+		loudNow=if noise>loudNow then noise else loudNow+(noise-loudNow)*.4
+		seenNow+=(sight-seenNow)*.5
+		loudBar(loudNow)
+		seenBar(seenNow)
+		seenFill.BackgroundColor3=if spotted then W.red else W.sage
 	end
 	local shownGun=""
 	local ticks=0
@@ -695,6 +718,6 @@ local function new(root:Frame,s:Data.State)
 		task.wait(duration*.25)
 		if mine==sleeping then night.Enabled=false end
 	end
-	return {root=hud,point=point,events=function(open:()->(),journal:(string)->()) onPoint,onJournal=open,journal end,sleep=sleep,update=update,signal=signal,hurt=hurt,track=track,hold=hold,spread=spread}
+	return {root=hud,point=point,events=function(open:()->(),journal:(string)->()) onPoint,onJournal=open,journal end,sleep=sleep,update=update,signal=signal,stealth=stealth,hurt=hurt,track=track,hold=hold,spread=spread}
 end
 return {new=new}

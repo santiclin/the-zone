@@ -379,7 +379,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 				W.frame(area,"Rule",O(0,y+high+3),O(room,1),W.key).BackgroundTransparency=.5
 				y+=high+8
 			end
-			for _,pair in {{"sound","Весь звук"},{"music","Музыка"},{"bob","Покачивание камеры"},{"fx","Эффекты состояний"}} do
+			for _,pair in {{"sound","Весь звук"},{"music","Музыка"},{"bob","Покачивание камеры"},{"fx","Эффекты состояний"},{"stealth","Полоски шума и заметности"}} do
 				local id=pair[1]
 				local on=s.options[id]
 				W.label(area,pair[2],O(4,y),O(room-120,high),17,W.paper)

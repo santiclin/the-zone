@@ -41,7 +41,7 @@ local function item(name:string, price:number, kind:string, note:string):Item
 end
 local function new(preview:boolean):State
 	local s:State={speaker="",choices={},weapon="",recoil=1,fitted={},bolts=0,grenades=0,bleeding=0,weight=0,maxWeight=0,hardWeight=0,dose=0,maxDose=1000,
-		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventPhase="",events={},news={},ladder=nil,sides={},send=function() end,online=false,offers={},tasks={},track="",trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true},fov=75,sens=1,musicVolume=1,soundVolume=1,store=function() end,message="",hold=0,npc="Проводник  /  Седой",
+		respawnAt=0,useEnds=0,useTime=0,emissionEnds=0,eventPhase="",events={},news={},ladder=nil,sides={},send=function() end,online=false,offers={},tasks={},track="",trader="",ammo="",rpm=400,melee=false,automatic=false,liveSprint=false,crouched=false,sideQuests={},capacity=12,options={bob=true,sound=true,music=true,fx=true,stealth=true},fov=75,sens=1,musicVolume=1,soundVolume=1,store=function() end,message="",hold=0,npc="Проводник  /  Седой",
 		greeting="У насыпи сегодня тихо. Слишком тихо. Что ищешь?",points={},quests={},leads={},finished=0,factions={},attitude="",artifactSlots=1,reserve=0,glMode=false,glLoaded=0,glReserve=0,glName="",glAmmo=nil,preview=game:GetService("RunService"):IsStudio() and preview, bag={},shop={},loot={},lootNote=false,lootCells=0,stashes={},lootName="",lootEnds=0,equipped=nil,
 		cash=0, stats={},accepted=false,known=false}
 	if not s.preview then s.npc=""; s.greeting="" end

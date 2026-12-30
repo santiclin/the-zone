@@ -71,7 +71,7 @@ local function start(screen:ScreenGui)
 		local mine=storing
 		task.delay(.7,function()
 			if mine~=storing or not s.online then return end
-			s.send("SavePrefs",{sound=s.options.sound,music=s.options.music,bob=s.options.bob,fx=s.options.fx,fov=s.fov,sens=s.sens,
+			s.send("SavePrefs",{sound=s.options.sound,music=s.options.music,bob=s.options.bob,fx=s.options.fx,stealth=s.options.stealth,fov=s.fov,sens=s.sens,
 				musicVolume=s.musicVolume,soundVolume=s.soundVolume,keys=Keys.map})
 		end)
 	end
@@ -216,6 +216,7 @@ local function start(screen:ScreenGui)
 		prefs=function(raw:any)
 			local p=Prefs.sanitize(raw)
 			s.options.sound,s.options.music,s.options.bob,s.options.fx=p.sound,p.music,p.bob,p.fx
+			s.options.stealth=p.stealth
 			s.fov,s.sens,s.musicVolume,s.soundVolume=p.fov,p.sens,p.musicVolume,p.soundVolume
 			Keys.apply(p.keys)
 			tune()
@@ -764,6 +765,8 @@ local function start(screen:ScreenGui)
 		if not active then return end
 		local found=tonumber(player:GetAttribute("ZoneArtifactSignal")) or 0
 		hud.signal(found)
+		hud.stealth(tonumber(player:GetAttribute("ZoneNoise")) or 0,tonumber(player:GetAttribute("ZoneSight")) or 0,
+			player:GetAttribute("ZoneSpotted")==true,s.options.stealth)
 		feedback.signal(found)
 		local alarm=""
 		local assets=zone:FindFirstChild("WorldAssets")

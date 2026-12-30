@@ -286,6 +286,9 @@ local function new(options: { [string]: boolean })
 			aloud(who, clip)
 		end,
 		hit = function(model: Instance, killed: boolean)
+			if killed and model:GetAttribute("ZoneSilent") then
+				return -- снят ножом со спины: крикнуть не успел
+			end
 			local mouth = mouths[model]
 			if mouth and not killed then
 				-- между вскриками пауза: очередь в упор не должна звучать как заевшая запись

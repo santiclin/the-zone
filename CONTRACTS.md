@@ -663,6 +663,12 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Профиль: `trophies: { [itemId]: true }?` — стволы главарей, которые игрок взял с земли или тела. Пока хоть у одного загруженного игрока трофея нет, главарь возвращается через `Config.AI.ChiefReturn` (420 с).
   - `ViewWeapons.<id>` — отличия именного ствола поверх обычной модели (`scripts/studio/named_weapons.luau`). Нет папки — показывается обычный.
   - `DevService`: `/give id n состояние`, `/done id`, `/stash id`.
+- **Раненые (2026-12-30)**: `ProfileVersion` и remotes не менялись, в сохранение раненые не попадают.
+  - `ZoneState` получил значение `Down`: лежит раненый, `HipHeight` ниже, как у `Rest`. Тег `Zone_Npc` на нём остаётся, после смерти сменяется на `Zone_Corpse`. Новый `ZonePrompt`: `Help` («Отдать аптечку»).
+  - Для ИИ раненого нет: его нет в `AIService.all()`. Кого достанет пуля или взрыв, спрашивать у `AIService.mortal(npc)` и `AIService.within(center, radius)`.
+  - `AIService.NpcKilled` приходит в момент падения и второй раз не приходит. Сигналы `AIService.Fell(npc)` и `AIService.Perished(npc, killer?)`. `onRemoved(npc, true)` тоже срабатывает при падении, у раненого `npc.down ~= nil`.
+  - Раненым не становится: `SpawnOptions.must`, `bout`, `sworn`, главари `Data/Ringleaders`, звери и зомбированные, место, где `AIService.merciless(position)` (финал).
+  - Числа: `Config.Wounded`. `DevService`: `/wound 1` (падает каждый), `/wound` (как в игре).
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

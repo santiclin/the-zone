@@ -11,7 +11,7 @@
 | NEXT-01 | Трудные места: костры, дом Доктора, Х-10, ворота ЧАЭС (`scripts/studio/hard_places.luau`, `WakeDelay`, `QuietAfter`) | 5 | ✅ бот без GOD на прежнем уроне: Доктор 1 гибель, Х-10 1, ЧАЭС 2 |
 | FIX-5 | Пять ошибок: пси-поля колодца и маяка, раскладка аномалий, «Дар Зоны», порог «Богатства», граната в подствольнике | 5 | ✅ проверено в Play |
 | ANOM-3 | Смена аномалий после выброса (`Core/AnomalyField`, `AnomalyService.shift`) | 5 | ✅ проверено двумя выбросами в Play |
-| NEXT-07 | Раненые (`Core/Wounded`, `WoundedService`, `Config.Wounded`) | 5 | ✅ три исхода для врага и своего проверены в Play; поза ждёт просмотра владельца |
+| NEXT-07 | Раненые (`Core/Wounded`, `WoundedService`, `Config.Wounded`) | 5 | ✅ три исхода для врага и своего проверены в Play; поза одобрена владельцем |
 | NEXT-06 | Именные вещи (`Items.base`, `Data/Ringleaders`, `scripts/studio/named_weapons.luau`, `ringleaders.luau`) | 5 | ✅ все десять получены в Play: шесть тайников, два главаря, два задания; особенности проверены, кроме отдачи «Полоза» на глаз |
 | NEXT-05 | Личный ящик (`Core/Chest`, `LootService.openChest`, `scripts/studio/chest.luau`) | 5 | ✅ удвоение через сохранение, полный ящик, гибель и перезапуск проверены в Play |
 | NEXT-04 | Тайники по записям в КПК (`Data/Stashes`, `Core/Stashes`, `StashService`, `scripts/studio/stashes.luau`) | 5 | ✅ путь от тела до вещей пройден в Play |

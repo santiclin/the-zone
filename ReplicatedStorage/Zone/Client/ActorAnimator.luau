@@ -10,6 +10,7 @@ local Body = require(script.Parent.Body)
 local BeastGait = require(script.Parent.BeastGait)
 local Ragdoll = require(script.Parent.Ragdoll)
 local SeatPose = require(script.Parent.SeatPose)
+local WoundPose = require(script.Parent.WoundPose)
 local DeskPose = require(script.Parent.DeskPose)
 local Steps = require(script.Parent.StepController)
 
@@ -69,6 +70,8 @@ type Actor = {
 	alertUntil: number,
 	resting: number,
 	restingRate: number,
+	down: number, -- 1: лежит раненый (WoundPose)
+	downRate: number,
 	seat: SeatPose.Seat?, -- куда сел: бревно или земля
 	style: number, -- соседи у костра сидят по-разному
 	stowed: boolean, -- пистолет убран под куртку
@@ -341,6 +344,14 @@ local function start()
 		local alert = math.clamp(actor.alert, 0, 1)
 		actor.resting, actor.restingRate = Motion.damp(actor.resting, actor.restingRate, if state == "Rest" then 1 else 0, 0.55, dt)
 		local resting = math.clamp(actor.resting, 0, 1)
+		actor.down, actor.downRate = Motion.damp(actor.down, actor.downRate, if state == "Down" then 1 else 0, if state == "Down" then 0.3 else 0.5, dt)
+		local down = math.clamp(actor.down, 0, 1)
+		local low = math.max(resting, down)
+		if actor.hold and not actor.hold.mount.Parent then -- оружие отобрали
+			actor.hold = nil
+			actor.set = SETS.Calm
+			set = actor.set
+		end
 
 		-- шаг
 		local leg = rig.leg
@@ -367,7 +378,7 @@ local function start()
 		stride *= short
 		-- поворот на месте: переступает, а не вертится как флюгер
 		local pivoting = math.clamp((math.abs(actor.yawRate) - 0.5) / 2, 0, 1) * (1 - math.clamp(speed / 3, 0, 1))
-		local go = math.max(Motion.smooth(speed, 0.35, 2.2), pivoting * 0.75) * (1 - resting)
+		local go = math.max(Motion.smooth(speed, 0.35, 2.2), pivoting * 0.75) * (1 - low)
 		actor.going, actor.goingRate = Motion.damp(actor.going, actor.goingRate, go, 0.18, dt)
 		local going = math.clamp(actor.going, 0, 1)
 		actor.phase = (actor.phase + dt * rate) % 1
@@ -446,8 +457,11 @@ local function start()
 		elseif actor.seat then
 			actor.seat = nil
 		end
+		if down > 0.001 then
+			WoundPose.apply(pose, rig, actor.clock, down)
+		end
 		-- дыхание и перенос веса: стоящие рядом не повторяют друг друга
-		local calm = (1 - going) * (1 - resting)
+		local calm = (1 - going) * (1 - low)
 		local breath = math.sin(actor.clock * 1.7)
 		pose.hip += Vector3.new(math.sin(actor.clock * 0.43) * 0.025, breath * 0.004 - 0.006, 0) * calm * (1 - alert * 0.7)
 		pose.rot[2] *= CFrame.Angles(breath * 0.012 + math.noise(actor.clock * 0.2, 5) * 0.03 * calm, math.noise(actor.clock * 0.16, 1) * 0.12 * calm * (1 - alert), 0)
@@ -476,7 +490,7 @@ local function start()
 		o.floor = actor.floor - root.Position.Y
 		-- корень на склоне не наклоняется, поэтому высоты пола достаточно
 
-		local near = distance < 75 and resting < 0.5
+		local near = distance < 75 and low < 0.5
 		if near then
 			feel(actor, now, floor)
 		end
@@ -568,6 +582,9 @@ local function start()
 					handle = handle:Lerp(SeatPose.lap(rig, chest), resting)
 				end
 			end
+			if down > 0 then
+				handle = handle:Lerp(WoundPose.gun(o.floor), down)
+			end
 			-- а пистолет убран, руки свободны
 			local stowed = held.single and resting > 0.4
 			if stowed ~= actor.stowed then
@@ -622,6 +639,16 @@ local function start()
 			local wide = if held and not held.single then 1.5 else 2.2
 			hands.pole[1] = hands.pole[1]:Lerp(chest * Vector3.new(-wide, -1.8, 0.4), resting)
 			hands.pole[2] = hands.pole[2]:Lerp(chest * Vector3.new(wide, -1.8, 0.4), resting)
+		end
+		if hands and down > 0.001 then
+			local left, right = WoundPose.hands(rig, chest, o.floor, actor.clock, 1 - Motion.smooth(distance, 16, 26))
+			for i, goal in { left, right } do
+				local from = hands.target[i]
+				hands.target[i] = if from then from:Lerp(goal, down) else goal
+				hands.weight[i] += (1 - hands.weight[i]) * down
+			end
+			hands.pole[1] = hands.pole[1]:Lerp(chest * Vector3.new(-2, -1, 1.6), down)
+			hands.pole[2] = hands.pole[2]:Lerp(chest * Vector3.new(2, -1.9, 0), down)
 		end
 		Body.arms(rig, pose, chest, hands)
 		return pelvis
@@ -750,6 +777,8 @@ local function start()
 				alertUntil = 0,
 				resting = if instance:GetAttribute("ZoneState") == "Rest" then 1 else 0,
 				restingRate = 0,
+				down = if instance:GetAttribute("ZoneState") == "Down" then 1 else 0,
+				downRate = 0,
 				seat = nil,
 				style = #instance.Name % 3,
 				stowed = false,

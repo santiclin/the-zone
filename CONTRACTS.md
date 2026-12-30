@@ -669,6 +669,12 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - `AIService.NpcKilled` приходит в момент падения и второй раз не приходит. Сигналы `AIService.Fell(npc)` и `AIService.Perished(npc, killer?)`. `onRemoved(npc, true)` тоже срабатывает при падении, у раненого `npc.down ~= nil`.
   - Раненым не становится: `SpawnOptions.must`, `bout`, `sworn`, главари `Data/Ringleaders`, звери и зомбированные, место, где `AIService.merciless(position)` (финал).
   - Числа: `Config.Wounded`. `DevService`: `/wound 1` (падает каждый), `/wound` (как в игре).
+- **Скрытность (2026-12-30)**: `ProfileVersion` и remotes не менялись.
+  - Правила в `Core/Stealth`: их читают и `AIService` (`canSee`, `heard`, `stab`), и полоски. Менять дальность зрения или слуха только там, иначе полоски начнут врать.
+  - Атрибуты игрока ставит `StealthService` раз в 0,2 с и только при изменении: `ZoneNoise` и `ZoneSight` (0..1, шаг 0,05), `ZoneSpotted` (кто-то его преследует).
+  - Человек замечает крадущегося за спиной с 3 studs (`Config.Stealth.NearCrouched`), стоящего с 8, как раньше. Звери без изменений.
+  - `AIService.stab(npc, session, wound)`: удар ножом в спину. `Archetype.guarded` и главари защищены. На теле остаётся `ZoneSilent`: клиент не играет крик.
+  - `Prefs.stealth` (по умолчанию `true`): показывать полоски. Числа: `Config.Stealth`.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

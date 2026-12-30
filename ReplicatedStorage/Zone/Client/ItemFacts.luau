@@ -32,13 +32,18 @@ local function facts(def:T.ItemDef,levels:Upgrades.Levels?):{Fact}
 			if ammo then table.insert(feeds,(ammo.name:gsub("^Патроны ",""))) end
 		end
 		if #feeds>0 then add("Патроны",table.concat(feeds,", ")) end
-		add("Урон",if w.pellets then w.damage.." × "..w.pellets else tostring(w.damage))
+		add("Урон",if w.pellets and w.pellets>1 then w.damage.." × "..w.pellets else tostring(w.damage))
 		add("Темп",w.rpm.." в/мин")
 		if w.magazine then add("Магазин",tostring(w.magazine)) end
 		if w.reloadTime then add("Перезарядка",string.format("%.2g с",w.reloadTime)) end
 		if w.kind=="Firearm" then
 			add("Дальность",w.range.." м")
 			add("Разброс",string.format("%.3g°",w.spread))
+			if w.noise then change("Шум",(w.noise-1)*100,"%",true) end
+			if w.recoil then change("Отдача",(w.recoil-1)*100,"%",true) end
+			if w.tough then add("Клинит","никогда",true) end
+			if w.pierce then add("Пробивает","любую броню",true) end
+			if w.refund then add("В голову","патрон цел",true) end
 		end
 	end
 	local a=if def.armor then Upgrades.armor(def.armor,levels) else nil
@@ -47,6 +52,7 @@ local function facts(def:T.ItemDef,levels:Upgrades.Levels?):{Fact}
 		if a.beltShield then change("Излучение артефактов",-a.beltShield*100,"%",true) end
 		change("Переноска",a.carryBonus," кг")
 		if a.noSprint then add("Бег","нет",false) end
+		if a.hearing then change("Слышно бег",(a.hearing-1)*100,"%",true) end
 		if a.speedMultiplier and a.speedMultiplier~=1 then change("Скорость",(a.speedMultiplier-1)*100,"%") end
 	end
 	local c=def.consumable

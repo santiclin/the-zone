@@ -1,6 +1,8 @@
 --!strict
 -- Отдача: каждый выстрел уводит взгляд вверх и вбок, потом прицел частично возвращается сам.
 -- Сервер бьёт туда, куда смотрит камера, поэтому отдача меняет и точку попадания. Чистый расчёт, без Instance.
+local Items = require(script.Parent.Parent.Shared.Items)
+
 local Recoil = {}
 
 -- up, side: градусы за выстрел. back: какая доля подъёма вернётся сама. roll: качание камеры, градусы.
@@ -48,7 +50,7 @@ function Recoil.new(random: (() -> number)?): Gun
 	local jolt, push = 0, 0
 	local bloom = 0
 	local function kick(id: string, aim: number, crouch: boolean, tuned: number?)
-		local s = Recoil.stats[id]
+		local s = Recoil.stats[Items.base(id)]
 		if not s then
 			return
 		end

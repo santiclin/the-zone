@@ -4,6 +4,7 @@
 -- Оси: -Z вперёд по стволу, +Y вверх. Начало координат — центр ствольной коробки.
 -- sight — высота прицельной линии: при прицеливании она проходит через центр экрана.
 local Hands = require(script.Parent.ViewHands)
+local Items = require(script.Parent.Parent.Shared.Items)
 export type Group = "body" | "stock" | "mag" | "bolt" | "barrel" | "cover" | "drum"
 export type Piece = { g: Group, m: string, s: Vector3, p: Vector3, tube: boolean?, tilt: number? }
 export type Grip = Hands.Grip
@@ -694,4 +695,21 @@ local fittings: { [string]: Fitting } = {
 	},
 }
 
-return { specs = specs, fittings = fittings }
+-- Именные стволы держат и показывают так же, как обычный. Здесь только отличия.
+local changes: { [string]: { [string]: any } } = {
+	pistol_hush = { quiet = true, muzzle = specs.pistol_vektor.muzzle - v(0, 0, 0.55) }, -- глушитель стоит всегда
+	smg_steady = { kick = 0.2 },
+}
+local own: { [string]: Spec } = {}
+for id, change in changes do
+	local spec: any = table.clone(specs[Items.base(id)])
+	for key, value in change do
+		spec[key] = value
+	end
+	own[id] = spec
+end
+local function find(id: string): Spec?
+	return own[id] or specs[Items.base(id)]
+end
+
+return { specs = specs, fittings = fittings, find = find }

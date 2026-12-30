@@ -7,6 +7,7 @@ local Art={
 	button=id("79087742940736"),tab=id("111553863852157"),weapon=id("114801239021191"),ring=id("121522729169488"),
 	glass=id("120119336235658"),grunge=id("99448988985436"),glyphs=id("117625580053646"),pda=id("103631109334280"),
 	icons=id("118834171309948"),fittings=id("81524659466669"),guns=id("86234837242216"),dolls=id("92395183443677"),faces=id("91951093996039"),crowd=id("106232917039389"),camp=id("82651516552477"),voices=id("76195966150144"),
+	named=id("126746541945537"), -- именные вещи одним листом: стволы, фигуры, значки
 	logo=id("75532940234588"),road=id("88102196232557"), -- название (scripts/ui/logo.py) и кадр дороги для экрана загрузки
 	-- Снимок местности: общий вид и шесть чётких листов 2×3 (Roblox ужимает картинки крупнее 1024 px).
 	map=id("72580284686275"),
@@ -27,6 +28,8 @@ icons.mod_mag_val=icons.mod_drum
 icons.mod_mag_nato=icons.mod_drum
 icons.mod_mag_762=icons.mod_drum
 local fittings=index("mod_pso1 mod_susat mod_gp25 mod_m203 mod_comp_soviet mod_comp_nato") -- лист fittings, 3 в ряд
+local named=index("pistol_hush smg_steady shotgun_slug shotgun_rush rifle_elder pistol_return dmr_awl armor_hush armor_lead armor_marathon") -- atlas.py named: семь стволов, потом костюмы
+local SUIT=7
 local glyphs=index("health blood radiation food water weight stamina crouch stand run arrow quest skull money stash shelter emission lock shield claw fire chemical electric bullet chat map journal info people grenade bolt wrench")
 local guns=index("knife_field pistol_vektor smg_kestrel shotgun_hound rifle_kvr dmr_lance rifle_val shotgun_chaser pistol_hawk rifle_aks74u rifle_tr301 rifle_vintar mg_pkm rifle_gauss launcher_rg6 launcher_rpg7")
 local dolls=index("armor_jacket armor_drifter armor_garrison armor_hazmat armor_raincoat armor_assault armor_exo")
@@ -45,10 +48,17 @@ local function set(target:ImageLabel|ImageButton,sheet:string,i:number,cols:numb
 	image.ImageRectOffset=cell(i,cols,size)
 	image.ImageRectSize=size
 end
-function Art.has(item:string):boolean return icons[item]~=nil or fittings[item]~=nil end
+local function own(target:ImageLabel|ImageButton,i:number,cols:number,size:Vector2,from:Vector2)
+	set(target,Art.named,i,cols,size)
+	local image=target :: any
+	image.ImageRectOffset+=from
+end
+function Art.has(item:string):boolean return icons[item]~=nil or fittings[item]~=nil or named[item]~=nil end
 function Art.icon(image:ImageLabel|ImageButton,item:string?)
-	local own=fittings[item or ""]
-	if own then set(image,Art.fittings,own,3,V(112,112)) return end
+	local special=named[item or ""]
+	if special then own(image,special,3,V(112,112),V(624,480)) return end
+	local part=fittings[item or ""]
+	if part then set(image,Art.fittings,part,3,V(112,112)) return end
 	local i=icons[item or ""]
 	if i then set(image,Art.icons,i,9,V(112,112)) else Art.glyph(image,"stash") end
 end
@@ -56,11 +66,15 @@ function Art.glyph(image:ImageLabel|ImageButton,name:string)
 	set(image,Art.glyphs,glyphs[name] or glyphs.info,8,V(128,128))
 end
 function Art.gun(image:ImageLabel,item:string):boolean
+	local special=named[item]
+	if special and special<SUIT then own(image,special,3,V(320,160),V(0,0)) return true end
 	local i=guns[item]
 	if i then set(image,Art.guns,i,3,V(320,160)) end
 	return i~=nil
 end
 function Art.doll(image:ImageLabel,armor:string?)
+	local special=named[armor or ""]
+	if special and special>=SUIT then own(image,special-SUIT,3,V(200,400),V(0,480)) return end
 	set(image,Art.dolls,dolls[armor or ""] or 0,4,V(200,400))
 end
 -- Седьмой портрет (капюшон): собеседник без своего лица.

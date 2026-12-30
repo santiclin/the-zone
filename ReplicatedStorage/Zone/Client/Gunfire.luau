@@ -4,6 +4,7 @@
 local Clips = require(script.Parent.Clips)
 local Battle = require(script.Parent.BattleSounds)
 local Arsenal = require(script.Parent.ArsenalSounds)
+local Items = require(script.Parent.Parent.Shared.Items)
 
 local Gunfire = {}
 Gunfire.RANGE = 600 -- дальше сервер о выстрелах не сообщает
@@ -29,7 +30,7 @@ local LOOKS: { [string]: string } = {
 	launcher_rpg7 = "shotgun",
 }
 Gunfire.looks = LOOKS
-local QUIET: { [string]: boolean } = { rifle_val = true, rifle_vintar = true } -- глушитель в стволе: издалека не слышно
+local QUIET: { [string]: boolean } = { rifle_val = true, rifle_vintar = true, pistol_hush = true } -- глушитель в стволе: издалека не слышно
 
 -- Громкость ближнего и дальнего звука и задержка на расстоянии distance.
 function Gunfire.levels(distance: number, quiet: boolean?): (number, number, number)
@@ -103,7 +104,8 @@ function Gunfire.new(parent: Instance)
 			return
 		end
 		lastShot = os.clock()
-		local id = if LOOKS[weapon] then weapon else "rifle_kvr"
+		local id = Items.base(weapon)
+		id = if LOOKS[id] then id else "rifle_kvr"
 		local spot = spots[nextSpot]
 		nextSpot = nextSpot % #spots + 1
 		task.delay(delay, function()

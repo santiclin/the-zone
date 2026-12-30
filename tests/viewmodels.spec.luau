@@ -99,8 +99,9 @@ return function(H)
 			local Gunfire = H.module("ReplicatedStorage.Zone.Client.Gunfire")
 			for id, def in Items.all() do
 				if def.weapon and def.weapon.kind ~= "Melee" then
-					expect(Gunfire.looks[id]).toBeTruthy()
-					expect(#Battle[Gunfire.looks[id]] > 0 and #Arsenal.shots[id] > 0).toBe(true)
+					local gun = Items.base(id)
+					expect(Gunfire.looks[gun]).toBeTruthy()
+					expect(#Battle[Gunfire.looks[gun]] > 0 and #Arsenal.shots[gun] > 0).toBe(true)
 				end
 			end
 			for _, gun in Items.get("mod_damper").mod.fits do
@@ -183,7 +184,9 @@ return function(H)
 		it("every weapon in the game has its own model", function()
 			local seen = {}
 			for id, def in Items.all() do
-				if def.weapon then
+				if def.weapon and def.base then
+					expect(Models.find(id)).toBeTruthy() -- именной ствол держат как обычный
+				elseif def.weapon then
 					local spec = Models.specs[id]
 					expect(spec).toBeTruthy()
 					expect(seen[spec]).toBeFalsy()
@@ -226,7 +229,8 @@ return function(H)
 		it("every gun has a full reload with the hand on the magazine", function()
 			for id, def in Items.all() do
 				if def.weapon and def.weapon.kind == "Firearm" then
-					local set = Clips.reload[id]
+					local set = Clips.reload[Items.base(id)]
+					local hands = Models.find(id).hands
 					expect(set).toBeTruthy()
 					for _, clip in set do
 						local gone = 0
@@ -234,11 +238,11 @@ return function(H)
 							gone = math.max(gone, math.abs(key[3]))
 						end
 						expect(gone).toBeGreaterThan(1)
-						expect(clip.left[#clip.left].at).toBe(if Models.specs[id].hands.grip then "grip" else "pouch")
+						expect(clip.left[#clip.left].at).toBe(if hands.grip then "grip" else "pouch")
 						local held = false
 						for i, stop in clip.left do
 							held = held or stop.at == "mag"
-							expect(stop.at == "pouch" or Models.specs[id].hands[stop.at] ~= nil).toBe(true)
+							expect(stop.at == "pouch" or hands[stop.at] ~= nil).toBe(true)
 							if i > 1 then
 								expect(stop.t).toBeGreaterThan(clip.left[i - 1].t)
 							end

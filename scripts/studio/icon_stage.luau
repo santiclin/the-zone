@@ -14,7 +14,7 @@ local rad = math.rad
 local A = CFrame.Angles
 local EFFECTS = { "ZoneDepthOfField", "ZoneBloom", "ZoneSunRays", "ZoneColorGrade" }
 
-type Cell = { src: { Instance }, turn: CFrame, fill: number?, head: boolean?, arms: boolean? }
+type Cell = { src: { Instance }, turn: CFrame, fill: number?, head: boolean?, arms: boolean?, tint: { [string]: Color3 }?, dress: ((Model) -> ())? }
 local V, Q, G = assets.ViewWeapons, assets.Equipment, assets.Weapons
 local side = A(0, rad(90), 0)
 local FIT = A(rad(14), 0, 0) * A(0, rad(62), 0)
@@ -32,6 +32,48 @@ local function npc(name: string, head: boolean): Cell
 	local yaw = (if head then 200 else 194) + (if name == "Trader_Yakov" or name == "Bandit_Scout" or name:match("^Drifter_") and name ~= "Drifter_Medic" and name ~= "Drifter_Armor" and name ~= "Drifter_Wolf" and name ~= "Drifter_Runner" then 180 else 0)
 	return { src = { store.NPCModels:FindFirstChild(name) }, turn = A(0, rad(yaw), 0), head = head, arms = true }
 end
+-- именной костюм: оттенок по началу имени детали, «» для остальных; лицо и кисти не красим
+local function suit(name: string, tint: { [string]: Color3 }, dress: ((Model) -> ())?): Cell
+	local cell = npc(name, false)
+	cell.tint, cell.dress = tint, dress
+	return cell
+end
+local function extra(holder: Model, shape: Enum.PartType, size: Vector3, at: CFrame, color: Color3, material: Enum.Material)
+	local p = Instance.new("Part")
+	p.Shape, p.Size, p.CFrame, p.Color, p.Material = shape, size, at, color, material
+	p.Parent = holder
+end
+-- «Тихий шаг»: ботинки обмотаны войлоком
+local function felt(holder: Model)
+	for _, n in { "LeftLowerLeg", "RightLowerLeg" } do
+		local leg = holder:FindFirstChild(n, true) :: BasePart
+		for i = 0, 4 do
+			local at = CFrame.new(leg.Position - Vector3.yAxis * (0.02 + i * 0.12)) * A(0, i, rad(90))
+			extra(holder, Enum.PartType.Cylinder, Vector3.new(0.13, 0.45 + i % 2 * 0.03, 0.45 + i % 2 * 0.03), at, if i % 2 == 0 then Color3.fromRGB(150, 140, 112) else Color3.fromRGB(118, 110, 88), Enum.Material.Fabric)
+		end
+	end
+end
+-- «Свинцовая душа»: листы свинца на груди (лицо этой модели смотрит в +Z)
+local function lead(holder: Model)
+	local chest = holder:FindFirstChild("UpperTorso", true) :: BasePart
+	for i = 0, 3 do
+		local x, y = if i % 2 == 0 then 0.12 else 0.48, if i < 2 then -0.2 else -0.64
+		extra(holder, Enum.PartType.Block, Vector3.new(0.34, 0.42, 0.05), CFrame.new(chest.Position + Vector3.new(x, y, 0.58)) * A(rad(-4), rad((x - 0.3) * 60), rad(({ 2, -3, -2, 3 })[i + 1])), Color3.fromRGB(132, 138, 146), Enum.Material.Metal)
+	end
+end
+local function paint(holder: Model, tint: { [string]: Color3 })
+	for _, d in holder:GetDescendants() do
+		local skin = d:IsA("BasePart") and d:FindFirstChildOfClass("SurfaceAppearance")
+		if skin and d.Name ~= "Head" and not d.Name:match("Hand$") then
+			local color = tint[""]
+			for start, own in tint do
+				if start ~= "" and d.Name:sub(1, #start) == start then color = own end
+			end
+			if color then skin.Color = color end
+		end
+	end
+end
+local RGB = Color3.fromRGB
 local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 	guns = { cols = 3, rows = 3, cells = {
 		{ src = { V.knife_field }, turn = side }, { src = { V.pistol_vektor }, turn = side }, { src = { V.smg_kestrel }, turn = side },
@@ -66,6 +108,17 @@ local sheets: { [string]: { cols: number, rows: number, cells: { Cell } } } = {
 	} },
 	dolls = { cols = 4, rows = 1, cells = { npc("Drifter_Leather", false), npc("Drifter_Glasses", false), npc("Military_Trooper", false), npc("Researcher_Scientist", false) } },
 	suits = { cols = 4, rows = 1, cells = { npc("Drifter_Raincoat", false), npc("Drifter_Armor", false), npc("Military_Exo", false) } },
+	-- именные вещи (named_weapons.luau): стволы и костюмы
+	named = { cols = 3, rows = 3, cells = {
+		{ src = { V.pistol_hush }, turn = side }, { src = { V.smg_steady }, turn = side }, { src = { V.shotgun_slug }, turn = side },
+		{ src = { V.shotgun_rush }, turn = side }, { src = { V.rifle_elder }, turn = side }, { src = { V.pistol_return }, turn = side },
+		{ src = { V.dmr_awl }, turn = side },
+	} },
+	named_suits = { cols = 4, rows = 1, cells = {
+		suit("Drifter_Leather", { [""] = RGB(120, 140, 170), UpperTorso = RGB(140, 200, 140), LowerTorso = RGB(140, 200, 140), LeftUpperArm = RGB(140, 200, 140), RightUpperArm = RGB(140, 200, 140), LeftLowerArm = RGB(140, 200, 140), RightLowerArm = RGB(140, 200, 140) }, felt),
+		suit("Drifter_Glasses", { [""] = RGB(150, 160, 170), UpperTorso = RGB(120, 128, 140) }, lead),
+		suit("Military_Exo", { Exo_ = RGB(255, 150, 60) }),
+	} },
 	faces = { cols = 4, rows = 2, cells = {
 		npc("Trader_Yakov", true), npc("Tavern_Keeper", true), npc("Drifter_Medic", true), npc("Researcher_Scientist", true),
 		npc("Military_Trooper", true), npc("Drifter_Vest", true), npc("Drifter_Green", true), npc("Bandit_Scout", true),
@@ -140,6 +193,8 @@ function M.build(name: string): string
 			if d:IsA("LuaSourceContainer") or d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("BillboardGui") or d:IsA("ProximityPrompt") or d:IsA("Highlight") then d:Destroy() end
 		end
 		if cell.arms then pose(holder) end
+		if cell.tint then paint(holder, cell.tint) end
+		if cell.dress then cell.dress(holder) end
 		local parts: { BasePart } = {}
 		for _, d in holder:GetDescendants() do
 			if d:IsA("BasePart") then

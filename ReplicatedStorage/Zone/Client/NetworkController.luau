@@ -61,7 +61,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 				s.equipped=entry.slot
 				s.weapon=entry.id
 				s.fitted=entry.mods or {}
-				s.recoil=Upgrades.recoil(entry.upgrades)
+				s.recoil=Upgrades.recoil(entry.upgrades)*(def.weapon.recoil or 1)
 				for _,id in s.fitted do
 					local mod=Items.get(id)
 					if mod and mod.mod then
@@ -82,6 +82,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 				s.automatic=def.weapon.automatic
 				s.ammo=def.name
 				s.gunCondition=entry.condition
+				if def.weapon.tough and entry.condition then s.gunCondition=math.max(entry.condition,.01) end -- стреляет и разбитым
 				local size=def.weapon.magazine
 				if size then
 					for _,id in s.fitted do
@@ -108,7 +109,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			end
 			for _,other in v.items do
 				local mod=Items.get(other.id)
-				if mod and mod.mod and not fitted[mod.mod.slot] and table.find(mod.mod.fits,entry.id) then
+				if mod and mod.mod and not fitted[mod.mod.slot] and Items.fits(entry.id,other.id) then
 					table.insert(mods,{label="Поставить: "..mod.name,from=other.slot})
 				end
 			end

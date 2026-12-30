@@ -7,6 +7,7 @@ local Battle=require(script.Parent.BattleSounds)
 local Gunfire=require(script.Parent.Gunfire)
 local Blast=require(script.Parent.Blast)
 local Fx=require(script.Parent.Fx)
+local Items=require(script.Parent.Parent.Shared.Items)
 local function new()
 	local output=Mixer.bus("sound")
 	local function voice(id:string,volume:number):AudioPlayer
@@ -41,14 +42,14 @@ local function new()
 	-- Щелчки магазина и затвора: имена событий в ViewClips. Чего нет у ствола, берётся из общих.
 	local clack=bank(4)
 	local function handle(name:string,weapon:string?)
-		local own=weapon and Arsenal.hands[weapon]
+		local own=weapon and Arsenal.hands[Items.base(weapon)]
 		local region=(own and own[name]) or Arsenal.hands.common[name]
 		if region then clack(region,.45) end
 	end
 	-- Свои выстрелы: отдельные голоса, чтобы чужая стрельба их не обрывала. Глушитель задаёт свой набор.
 	local bang=bank(4)
 	local function report(weapon:string,muffled:string?)
-		local set=if muffled then Arsenal.soft[muffled] else Arsenal.shots[weapon]
+		local set=if muffled then Arsenal.soft[muffled] else Arsenal.shots[Items.base(weapon)]
 		if set then bang(pick(set),if muffled then .45 else .6) end
 	end
 	-- Ранение: удар по телу, стон при заметном уроне. Урон, который капает, звучит с паузами.

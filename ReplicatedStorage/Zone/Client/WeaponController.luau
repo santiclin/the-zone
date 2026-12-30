@@ -2,6 +2,7 @@
 -- Оружие в руках от первого лица: сборка по ViewModels, руки, движения из ViewClips, отдача, вспышка.
 local RunService = game:GetService("RunService")
 local Models = require(script.Parent.ViewModels)
+local Items = require(script.Parent.Parent.Shared.Items)
 local Hands = require(script.Parent.ViewHands)
 local Clips = require(script.Parent.ViewClips)
 local Fx = require(script.Parent.Fx)
@@ -72,7 +73,7 @@ local function meshes(name: string): { BasePart }
 	local zone = script.Parent and script.Parent.Parent
 	local assets = zone and zone:FindFirstChild("WorldAssets")
 	local weapons = assets and assets:FindFirstChild("ViewWeapons")
-	local folder = weapons and weapons:FindFirstChild(name)
+	local folder = weapons and (weapons:FindFirstChild(name) or weapons:FindFirstChild(Items.base(name)))
 	local list: { BasePart } = {}
 	if folder then
 		for _, child in folder:GetChildren() do
@@ -114,7 +115,7 @@ local function reticle(parent: Instance, offset: CFrame): Lens
 end
 
 local function build(id: string, mods: Mods, parent: Instance): Rig?
-	local spec = Models.specs[id]
+	local spec = Models.find(id)
 	if not spec then
 		return nil
 	end
@@ -204,7 +205,7 @@ local function build(id: string, mods: Mods, parent: Instance): Rig?
 		if not origin then
 			continue
 		end
-		local own = fitting.on and fitting.on[id]
+		local own = fitting.on and fitting.on[Items.base(id)]
 		local shape = shapes[if own then own.mesh else fitting.mesh]
 		if shape then
 			local p = mesh(shape, CFrame.new(origin) * shape.CFrame, fitting.group)
@@ -711,7 +712,7 @@ local function new(cue: ((string, string?) -> ())?)
 		reload = function(seconds: number, empty: boolean?)
 			busyUntil = os.clock() + math.max(0, seconds)
 			if seconds > 0 then
-				local set = Clips.reload[key:match("^[^|]*") or ""]
+				local set = Clips.reload[Items.base(key:match("^[^|]*") or "")]
 				start(set and set[if empty then 2 else 1], seconds)
 			elseif clip and clip ~= Clips.draw and clip ~= Clips.holster and clip ~= Clips.toss then
 				clip = nil

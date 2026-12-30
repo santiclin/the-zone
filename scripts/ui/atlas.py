@@ -1,5 +1,5 @@
 """Собирает атласы интерфейса из кадров съёмочной площадки (чёрный и белый фон) и рендеров Blender.
-<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons, guns и dolls, с fittings только fittings.png)
+<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons, guns и dolls, с fittings только fittings.png, с named только named.png)
 Исходники: art/ui/shots/*.jpg (scripts/studio/icon_stage.luau), art/ui/items/*.png, art/ui/map/raw.png"""
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -80,6 +80,16 @@ if "fittings" in sys.argv:  # отдельный лист 3 × 2: art/ui/fitting
     F = [finish(fit(crop(cell(shot, 3, 2, i)), M, M), 1.5) for i in range(6)]
     sheet = np.concatenate([np.concatenate(F[:3], 1), np.concatenate(F[3:], 1)], 0)
     png(R + "fittings.png", bleed(sheet)); print("fittings", sheet.shape); sys.exit()
+
+if "named" in sys.argv:  # именные вещи одним листом 1024 × 1024: art/ui/named.png. Стволы 320 × 160 сверху, фигуры 200 × 400 слева, значки 112 × 112 справа
+    shot, suits = cutout("named"), cutout("named_suits")
+    guns = [crop(cell(shot, 3, 3, i)) for i in range(7)]; dolls = [crop(cell(suits, 4, 1, i)) for i in range(3)]
+    sheet = np.zeros((1024, 1024, 4))
+    def put(img, x, y): sheet[y : y + img.shape[0], x : x + img.shape[1]] = img
+    for i, g in enumerate(guns): put(finish(fit(g[:, ::-1], 320, 160, 0.92, 1.25)), i % 3 * 320, i // 3 * 160)
+    for i, d in enumerate(dolls): put(finish(fit(d, 200, 400, 0.96), 1.18), i * 200, 480)
+    for i, g in enumerate(guns + [d[: int(d.shape[0] * 0.56)] for d in dolls]): put(finish(fit(g, 112, 112)), 624 + i % 3 * 112, 480 + i // 3 * 112)
+    png(R + "named.png", bleed(sheet)); print("named", sheet.shape); sys.exit()
 
 goods = cutout("goods"); guns = cutout("guns"); dolls = cutout("dolls")
 G = {n: crop(cell(goods, 5, 4, i)) for i, n in enumerate("art_cinder art_shellstone art_moonglass art_veinroot art_stormheart art_lodestar med_kit_army med_bandage med_antirad food_canned tool_detector helmet_gasmask backpack grenade_burr tool_bolt".split())}

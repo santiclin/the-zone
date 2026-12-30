@@ -679,6 +679,11 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - `Archetype.grenades`: умеет бросать. Когда бросать, решает `Core/Grenades`, числа в `Config.EnemyGrenade`; один отсчёт и одна пауза на игрока, а не на бойца.
   - `AIService.lob(npc, session, goal, visible, now)`: крючок, его ставит `GrenadeService`. `true` значит, что боец занят гранатой и стоит на месте.
   - `ThrowService.toss(origin, velocity, time, stats)`: граната без хозяина. Взрыв задевает всех игроков и людей рядом, но никому не засчитывается. На теле в `Workspace.ZoneThrown` атрибут `Hostile = true`: по нему `Client/GrenadeAlert` рисует значок.
+- **Второй вид патронов (2026-12-30)**: `ProfileVersion` не менялась, `ItemInstance.loadedAmmo` уже был.
+  - `Reload` (клиент → сервер): второй аргумент `ammoId: string?`, другой вид из `ammoTypes`. Без него магазин набивается тем же видом. С ним можно сменить и полный магазин, вынутые патроны возвращаются в рюкзак своим видом. Сам сервер вид не меняет, пока магазин не пуст.
+  - `AmmoStats`: `tag` (слово на HUD), `hide` (пробитие по зверю вместо `penetration`), `slug: { spread, range }` (одна пуля вместо картечи).
+  - Урон считать только через `Combat.loadout(weapon, ammo)` и `Combat.bite(ammo, pierce, human, protection)`. Штраф `damageMultiplier` у бронебойных действует полностью по телу без брони и по зверю и сходит на нет к защите `Config.Combat.PierceArmor`.
+  - Виды добавляет `second(...)` в `Shared/Items`: цена ×3, id дописывается в `ammoTypes` всем стволам этого калибра. Клиент: `State.feed` и `State.other` (`Round`).
 
 ## 6. Client UI & Input Contracts (Claude Code)
 
@@ -688,6 +693,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 | Действие / присед / бег | F / C / Shift | D-Pad ↓ / B / L3 |
 | Наклоны | Q, E | L1, R1 |
 | Огонь / прицел / перезарядка | ЛКМ / ПКМ / R | R2 / L2 / X |
+| Сменить вид патронов | удержать R | удержать X |
 | Тяжёлый удар ножом / подствольник | ПКМ (с ножом) / V | L2 (с ножом) / нет |
 | Оружие | 1, 2, 3 | D-Pad ←, →, R3 |
 | Болт / граната | T / G | нет свободных кнопок |

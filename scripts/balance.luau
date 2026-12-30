@@ -47,9 +47,10 @@ local TARGETS = { "mut_gnawer", "bandit_raider", "military_patrol", "mut_tusker"
 
 -- Сколько выстрелов (все дробины попали) и сколько секунд от первого выстрела, с перезарядками.
 local function kill(gun, ammo, npc, headshot)
-	local w = gun.weapon
-	local dmg = Combat.firearmDamage(w, ammo.ammo, 1, DISTANCE, headshot) * (w.pellets or 1)
-	local real = Combat.mitigate(dmg, "Bullet", npc.protection, ammo.ammo.penetration)
+	local w = Combat.loadout(gun.weapon, ammo.ammo)
+	local force, depth = Combat.bite(ammo.ammo, w.pierce, npc.kind == "Human", npc.protection)
+	local dmg = Combat.firearmDamage(w, ammo.ammo, 1, DISTANCE, headshot) * (w.pellets or 1) * force
+	local real = Combat.mitigate(dmg, "Bullet", npc.protection, depth)
 	local shots = math.max(1, math.ceil((npc.health - 1) / real + 1e-6)) -- остаток меньше единицы — смерть
 	local reloads = math.floor((shots - 1) / w.magazine)
 	return shots, (shots - 1) * 60 / w.rpm + reloads * w.reloadTime
@@ -84,6 +85,35 @@ for _, id in GUNS do
 	end
 	table.insert(r, tostring(cost))
 	row(r)
+end
+line()
+
+line("## Второй вид патронов")
+line()
+line(
+	("Выстрелов в корпус с %d studs: обычными → бронебойными (у дробовиков картечью → пулей). В скобках: цена этих патронов, ₽."):format(
+		DISTANCE
+	)
+)
+line()
+local AGAINST = { "bandit_raider", "military_patrol", "choir_exo", "mut_tusker", "mut_behemoth" }
+cells = { "Оружие" }
+for _, id in AGAINST do
+	table.insert(cells, Npcs.get(id).name)
+end
+head(cells)
+for _, id in GUNS do
+	local gun = Items.get(id)
+	local types = gun.weapon.ammoTypes
+	if types[2] then
+		local plain, hard = Items.get(types[1]), Items.get(types[2])
+		local r = { gun.name }
+		for _, t in AGAINST do
+			local a, b = kill(gun, plain, Npcs.get(t), false), kill(gun, hard, Npcs.get(t), false)
+			table.insert(r, ("%d → %d (%d → %d)"):format(a, b, a * plain.basePrice, b * hard.basePrice))
+		end
+		row(r)
+	end
 end
 line()
 

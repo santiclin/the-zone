@@ -54,6 +54,11 @@ function Finale.phase(phases: { Phase }, fallen: number): (number, number)
 	return 1, 0
 end
 
+-- Сколько врагов идёт сразу, если игрок уже погибал на этом участке. Счёт участка от этого не меняется.
+function Finale.foes(plan: Phase, falls: number, fewest: number): number
+	return math.max(math.min(fewest, plan.foes), plan.foes - falls)
+end
+
 -- Откуда выйдет следующий боец: не вплотную к игроку и не с другого конца станции. Возвращает номер портала.
 -- roll 0..1 выбирает среди четырёх ближайших подходящих. С reach три бойца из четырёх выходят на высоте игрока,
 -- если там есть портал не дальше reach: на крышу приходят на крышу, а не под неё.

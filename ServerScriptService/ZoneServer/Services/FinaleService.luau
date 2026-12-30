@@ -287,6 +287,9 @@ local function release(s: Session, gates: { BasePart }, at: Vector3, fallen: num
 	end
 end
 
+local falls = 0 -- сколько раз игрок погиб на этом участке
+local greeted = 0 -- участок, где бродяги уже поздоровались
+
 -- Бродяги выходят из того же портала и держатся рядом с игроком.
 local function reinforce(s: Session, gates: { BasePart }, at: Vector3, count: number, phase: number)
 	local index = nearGate(gates, at)
@@ -300,7 +303,8 @@ local function reinforce(s: Session, gates: { BasePart }, at: Vector3, count: nu
 		have += 1
 	end
 	local came = 0
-	for i = 1, math.min(count, C.MaxAllies - have) do
+	-- после гибели игрока приходит столько, скольких не хватает
+	for i = 1, math.min(if falls > 0 then count - have else count, C.MaxAllies - have) do
 		local side = out.RightVector * (i - (count + 1) / 2) * 3
 		local npc = AIService.spawn(a, out.Position + side, {
 			faction = "Drifters",
@@ -319,7 +323,8 @@ local function reinforce(s: Session, gates: { BasePart }, at: Vector3, count: nu
 	if came > 0 then
 		pulse(gates[index])
 		local line = Lines.allies[phase]
-		if line then
+		if line and greeted ~= phase then
+			greeted = phase
 			PlayerService.notify(s.player, "Radio", line, 7)
 		end
 	end
@@ -356,7 +361,15 @@ local function battle(s: Session, fallen: number, total: number)
 	told = fallen
 	local phase, before = Finale.phase(C.Phases, fallen)
 	local plan = C.Phases[phase]
+	if wasDead then -- игрок очнулся: сначала пусть осмотрится. Помощь приходит снова
+		wasDead = false
+		falls += 1
+		sent[phase] = nil
+		clearFoes()
+		nextFoe = now + C.Breather
+	end
 	if entered ~= phase then
+		falls = 0
 		if entered ~= 0 then
 			nextFoe = math.max(nextFoe, now + C.Breather)
 			RespawnService.supply(s)
@@ -364,13 +377,8 @@ local function battle(s: Session, fallen: number, total: number)
 		PlayerService.notify(s.player, "Quest", Lines.phases[phase], 11)
 		entered = phase
 	end
-	if wasDead then -- игрок очнулся: сначала пусть осмотрится
-		wasDead = false
-		clearFoes()
-		nextFoe = now + C.Breather
-	end
 	local away = aside(at, phase)
-	if plan.allies > 0 and not sent[phase] and not away and fallen - before >= 2 and #gates > 0 then
+	if plan.allies > 0 and not sent[phase] and not away and (fallen - before >= 2 or falls > 0) and #gates > 0 then
 		sent[phase] = true
 		reinforce(s, gates, at, plan.allies, phase)
 	end
@@ -398,8 +406,9 @@ local function battle(s: Session, fallen: number, total: number)
 			AIService.despawn(npc) -- ушёл в портал: выйдет ближе к игроку
 		end
 	end
+	local most = Finale.foes(plan, falls, C.FewestFoes)
 	-- кто ушёл с участка, того почти не трогают: бой ждёт его там, куда указывает метка
-	local limit = if away then math.min(C.AsideFoes, plan.foes) else plan.foes
+	local limit = if away then math.min(C.AsideFoes, most) else most
 	if count < math.min(limit, total - fallen) and now >= nextFoe and #gates > 0 then
 		nextFoe = now + C.SpawnEvery * (if away then 2 else 1)
 		release(s, gates, at, fallen + count, plan.exo)
@@ -525,7 +534,7 @@ local function step(s: Session)
 		clearFoes()
 	end
 	if stage ~= "Battle" then
-		entered = 0
+		entered, falls, greeted = 0, 0, 0
 		if stage == nil and (next(allies) or next(sent)) then
 			clearAllies()
 		end
@@ -666,7 +675,7 @@ function FinaleService.init()
 		clearAllies()
 		shown = -1
 		told = -1
-		entered = 0
+		entered, falls, greeted = 0, 0, 0
 		wasDead = false
 	end)
 	PlayerService.Removing:Connect(function(s)

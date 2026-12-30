@@ -143,6 +143,16 @@ return function(H)
 			expect((Finale.phase(phases, total))).toBe(#phases)
 		end)
 
+		it("sends fewer at once after every fall in the sector", function()
+			local config = H.module("ReplicatedStorage.Zone.Shared.Config").Finale
+			for _, p in config.Phases do
+				expect(Finale.foes(p, 0, config.FewestFoes)).toBe(p.foes)
+				expect(Finale.foes(p, 1, config.FewestFoes)).toBe(p.foes - 1)
+				expect(Finale.foes(p, 99, config.FewestFoes)).toBe(config.FewestFoes)
+			end
+			expect(Finale.foes({ count = 3, foes = 1, exo = 1, allies = 0 }, 4, 2)).toBe(1)
+		end)
+
 		it("keeps the share of an old battle", function()
 			for before, after in { [0] = 0, [5] = 20, [20] = 80 } do
 				local raw: any = Profile.new(0)

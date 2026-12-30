@@ -20,6 +20,7 @@ type Fallen = {
 	still: boolean,
 	nudges: number, -- сколько раз подтолкнули сложившееся пополам тело
 	watch: { RBXScriptConnection },
+	grip: AlignPosition?, -- тело тащат: за что его тянет
 }
 
 local Ragdoll = {}
@@ -268,6 +269,79 @@ function Ragdoll.forget(model: Model)
 	end
 end
 
+-- Тело тащат (атрибут ZoneDragger ставит BodyService): копия снова мягкая и тянется за настоящей моделью.
+local LIFT = Vector3.new(0, 1.5, 0) -- держат за ворот, выше земли
+
+local function shift(body: Fallen, delta: Vector3)
+	body.copy:PivotTo(body.copy:GetPivot() + delta)
+end
+
+local function grab(body: Fallen)
+	if body.grip or body.skin then
+		return
+	end
+	local root = body.model:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+	local center = body.center
+	local gun = body.weapon
+	if gun and gun.Parent then
+		-- ствол едет вместе с хозяином
+		gun.CFrame = center.CFrame * CFrame.new(0, 0, -center.Size.Z / 2 - 0.25) * CFrame.Angles(0, math.rad(90), 0)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = center, gun
+		weld.Parent = gun
+	end
+	for _, d in body.copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide = table.find(body.parts, d) ~= nil
+		end
+	end
+	local at = Instance.new("Attachment")
+	at.Name = "Grip"
+	at.Position = Vector3.new(0, center.Size.Y * 0.45, 0)
+	at.Parent = center
+	local grip = Instance.new("AlignPosition")
+	grip.Mode = Enum.PositionAlignmentMode.OneAttachment
+	grip.Attachment0 = at
+	grip.ForceLimitMode = Enum.ForceLimitMode.Magnitude
+	grip.MaxForce = 1e5
+	grip.MaxVelocity = 24
+	grip.Responsiveness = 18
+	grip.Position = root.Position + LIFT
+	grip.Parent = center
+	body.grip = grip
+	body.still = false
+end
+
+local function letGo(body: Fallen)
+	local grip = body.grip
+	if grip == nil then
+		return
+	end
+	body.grip = nil
+	if grip.Attachment0 then
+		grip.Attachment0:Destroy()
+	end
+	grip:Destroy()
+	body.born = os.clock()
+	body.calmSince = nil
+	body.nudges = 0
+end
+
+local function carry(body: Fallen, grip: AlignPosition)
+	local root = body.model:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		grip.Position = root.Position + LIFT
+		local gap = grip.Position - body.center.Position
+		if gap.Magnitude > 9 then
+			shift(body, gap) -- застряло за углом
+		end
+	end
+end
+
 -- velocity — скорость тела в момент смерти. fresh: только что убит, а не найден уже лежащим.
 function Ragdoll.fall(model: Model, velocity: Vector3, fresh: boolean)
 	if fallen[model] then
@@ -389,8 +463,18 @@ function Ragdoll.fall(model: Model, velocity: Vector3, fresh: boolean)
 		still = false,
 		nudges = 0,
 		watch = {},
+		grip = nil,
 	}
 	fallen[model] = body
+	local function held()
+		if model:GetAttribute("ZoneDragger") ~= nil then
+			grab(body)
+		else
+			letGo(body)
+		end
+	end
+	table.insert(body.watch, model:GetAttributeChangedSignal("ZoneDragger"):Connect(held))
+	held()
 	-- оружие подобрали — у копии оно тоже пропадает
 	table.insert(body.watch, model.DescendantRemoving:Connect(function(d)
 		if d.Name == "Weapon" and d:IsA("Model") and weapon then
@@ -476,6 +560,10 @@ function Ragdoll.start()
 		local now = os.clock()
 		for _, body in fallen do
 			if body.still then
+				continue
+			end
+			if body.grip then
+				carry(body, body.grip)
 				continue
 			end
 			if body.skin then

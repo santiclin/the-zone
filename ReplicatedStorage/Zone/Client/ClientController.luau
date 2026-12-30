@@ -102,6 +102,11 @@ local function start(screen:ScreenGui)
 	local held:{[string]:boolean}={}
 	local sprint=false
 	local jumpUntil=0
+	-- Руки заняты телом: клавиша действия его отпускает, остальные подсказки молчат.
+	local function dragging():boolean return player:GetAttribute("ZoneDragging")==true end
+	player:GetAttributeChangedSignal("ZoneDragging"):Connect(function()
+		game:GetService("ProximityPromptService").Enabled=not menu and not dragging()
+	end)
 	local function reset()
 		jumpUntil=0
 		table.clear(held)
@@ -159,7 +164,7 @@ local function start(screen:ScreenGui)
 		player.CameraMode=if menu then Enum.CameraMode.Classic else Enum.CameraMode.LockFirstPerson
 		UIS.MouseIconEnabled=menu
 		if menu then UIS.MouseBehavior=Enum.MouseBehavior.Default end
-		game:GetService("ProximityPromptService").Enabled=not menu
+		game:GetService("ProximityPromptService").Enabled=not menu and not dragging()
 		-- Окно чата, даже погасшее, забирает клики левого верхнего угла: кнопки меню под ним не нажимаются.
 		Starter:SetCoreGuiEnabled(Enum.CoreGuiType.Chat,not menu)
 	end)
@@ -484,6 +489,11 @@ local function start(screen:ScreenGui)
 				load()
 			end
 		elseif name=="Use" and workspace.CurrentCamera then
+			if dragging() then
+				click()
+				task.spawn(Data.request,s,"letgo",0)
+				return
+			end
 			local obj=interaction.target(workspace.CurrentCamera)
 			if interaction.begin(obj) then return end
 			if obj and interaction.label(obj)~="" then
@@ -808,7 +818,7 @@ local function start(screen:ScreenGui)
 			alarm=(if s.eventPhase=="Warning" then "ВЫБРОС ЧЕРЕЗ " else "ВЫБРОС. ОСТАЛОСЬ ")..left.." С"
 		end
 		local pose=if crouch then "crouch" elseif pace and moving then "run" else "stand"
-		hud.update(s.stats,interaction.label(interaction.target(cam)),s.message,aim>.5,pose,alarm)
+		hud.update(s.stats,if dragging() then "[Use]  Отпустить тело" else interaction.label(interaction.target(cam)),s.message,aim>.5,pose,alarm)
 	end)
 end
 return {start=start}

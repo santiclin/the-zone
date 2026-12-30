@@ -275,6 +275,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.lootName=v.title
 		s.lootEnds=v.endsAt
 		s.lootNote=v.note==true
+		s.lootDrag=v.drag==true
 		s.lootCells=v.cells or 0
 		s.loot={}
 		for _,it in v.items do
@@ -347,6 +348,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			else return {ok=false,message="Обновите список"} end
 			if response.ok and response.data then loot(response.data :: T.LootView) end
 			return response
+		elseif action=="drag" or action=="letgo" then return invoke(F.DragBody,action=="drag")
 		elseif action=="unload" and it and it.uid then
 			return invoke(F.UnloadWeapon,it.uid)
 		elseif action=="load" and it and it.uid and it.feeds and j and it.feeds[j] then

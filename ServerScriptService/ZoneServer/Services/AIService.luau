@@ -24,6 +24,7 @@ local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 local Route = require(ServerStorage.ZoneServer.Core.Route)
 local Night = require(ServerStorage.ZoneServer.Core.Night)
 local Alarm = require(ServerStorage.ZoneServer.Core.Alarm)
+local Stealth = require(ServerStorage.ZoneServer.Core.Stealth)
 local Wounded = require(ServerStorage.ZoneServer.Core.Wounded)
 local People = require(ServerStorage.ZoneServer.Core.People)
 local Rating = require(ServerStorage.ZoneServer.Core.Rating)
@@ -1269,8 +1270,7 @@ local function canSee(npc: Npc, s: Session, dist: number): boolean
 	if head == nil then
 		return false
 	end
-	local range = if s.crouching then a.detectRange * Config.Movement.CrouchDetectMultiplier else a.detectRange
-	if dist > range * Night.sight(a.kind, darkFor(npc), lit[s.player] == true) then
+	if dist > a.detectRange * Stealth.sight(a.kind, s.crouching, darkFor(npc), lit[s.player] == true) then
 		return false
 	end
 	local eye = npc.root.Position + Vector3.new(0, npc.root.Size.Y * 0.4, 0)
@@ -1280,7 +1280,7 @@ local function canSee(npc: Npc, s: Session, dist: number): boolean
 		local flat = Vector3.new(to.X, 0, to.Z)
 		if flat.Magnitude > 0.1 then
 			local cos = look:Dot(flat.Unit)
-			if cos < math.cos(math.rad(a.fov / 2)) and dist > 8 then
+			if cos < math.cos(math.rad(a.fov / 2)) and dist > Stealth.near(a.kind, s.crouching) then
 				return false
 			end
 		end
@@ -1304,7 +1304,67 @@ local function heard(npc: Npc, s: Session, dist: number, now: number): boolean
 	end
 	return s.sprinting
 		and s.moving
-		and dist <= range * A.HearingMultiplierSprint * InventoryCore.hearing(s.profile.inventory)
+		and dist <= Stealth.sprint(range, InventoryCore.hearing(s.profile.inventory))
+end
+
+-- Насколько игрока сейчас слышно и видно людям, 0..1. Те же правила, что в heard и canSee.
+function AIService.exposure(s: Session): (number, number)
+	local now = os.clock()
+	local radius = 0
+	for _, n in noises do
+		if n.player == s.player and now - n.time < 1 then
+			radius = math.max(radius, n.radius)
+		end
+	end
+	if s.sprinting and s.moving then
+		radius = math.max(radius, Stealth.sprint(Config.Stealth.Ear, InventoryCore.hearing(s.profile.inventory)))
+	end
+	local root = s.root
+	local night = if root and root.Position.Y > DEEP then dark else 0
+	return Stealth.loudness(radius), Stealth.sight("Human", s.crouching, night, lit[s.player] == true)
+end
+
+-- Кто-то заметил этого игрока и дерётся с ним или ищет его.
+function AIService.tracked(player: Player): boolean
+	for _, npc in npcs do
+		if npc.alive and npc.target == player then
+			return true
+		end
+	end
+	return false
+end
+
+-- Удар ножом в спину тому, кто не заметил игрока. Тихая смерть: тревоги нет, раненым он не падает.
+-- false: удар обычный.
+function AIService.stab(npc: Npc, s: Session, wound: Wound): boolean
+	local root = s.root
+	if root == nil or not npc.alive or npc.sworn then
+		return false
+	end
+	local now = os.clock()
+	local victim: Stealth.Victim = {
+		kind = npc.archetype.kind,
+		guarded = npc.archetype.guarded == true
+			or (npc.spawner ~= nil and Ringleaders.get(npc.spawner.id) ~= nil),
+		aware = npc.target ~= nil or npc.foe ~= nil or now < (npc.joinAt[s.player] or 0),
+	}
+	if not Stealth.kills(victim, npc.root.CFrame.LookVector, npc.root.Position - root.Position) then
+		return false
+	end
+	for _, other in npcs do
+		if other ~= npc and other.faction == npc.faction and other.archetype.kind == "Human" and not other.sworn then
+			local gap = (other.root.Position - npc.root.Position).Magnitude
+			if gap < Config.Stealth.Witness and canSee(other, s, (other.root.Position - root.Position).Magnitude) then
+				other.aggro[s.player] = now
+			end
+		end
+	end
+	npc.wound = wound
+	npc.health = 0
+	npc.model:SetAttribute("ZoneSilent", true) -- клиент: без крика
+	showWound(npc, wound, true)
+	die(npc, s.player)
+	return true
 end
 
 local function isIgnored(npc: Npc, target: any, now: number): boolean

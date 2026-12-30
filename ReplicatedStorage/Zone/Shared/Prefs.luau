@@ -7,6 +7,7 @@ export type Prefs = {
 	music: boolean,
 	bob: boolean,
 	fx: boolean,
+	stealth: boolean, -- полоски шума и заметности
 	fov: number,
 	sens: number, -- множитель к чувствительности мыши Roblox
 	musicVolume: number, -- 0..1
@@ -86,6 +87,7 @@ function Prefs.default(): Prefs
 		music = true,
 		bob = true,
 		fx = true,
+		stealth = true,
 		fov = 75,
 		sens = 1,
 		musicVolume = 1,
@@ -128,6 +130,7 @@ function Prefs.sanitize(raw: any): Prefs
 	end
 	out.sound, out.music = flag("sound", true), flag("music", true)
 	out.bob, out.fx = flag("bob", true), flag("fx", true)
+	out.stealth = flag("stealth", true)
 	out.fov = num("fov", out.fov, Prefs.FOV_MIN, Prefs.FOV_MAX)
 	out.sens = num("sens", 1, Prefs.SENS_MIN, Prefs.SENS_MAX)
 	out.musicVolume = num("musicVolume", 1, 0, 1)

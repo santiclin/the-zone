@@ -36,6 +36,7 @@ export type Archetype = {
 	passive: boolean?, -- не нападает первым даже на врагов
 	mindless: boolean?, -- зомбированный: не прячется, не сидит у костра, не разговаривает, бредёт
 	regen: number?, -- доля здоровья в секунду, когда его давно не трогали
+	guarded: boolean?, -- ножом в спину с одного удара не убить
 	npcDamage: number?, -- доля урона, которую он получает от других NPC: зверя из задания убивает игрок
 	model: string?, -- имя модели в ServerStorage.ZoneWorldAssets
 	looks: { string }?, -- варианты облика вместо model; model остаётся запасной
@@ -283,6 +284,7 @@ add({
 	},
 	protection = { Bullet = 0.25 },
 	lootTable = "corpse_drifter_rich",
+	guarded = true,
 	model = "Drifter_Armor",
 	body = humanBody(Color3.fromRGB(90, 84, 76)),
 })
@@ -479,6 +481,7 @@ add({
 	},
 	protection = { Bullet = 0.4 },
 	lootTable = "corpse_exo",
+	guarded = true,
 	model = "Military_Exo",
 	body = humanBody(Color3.fromRGB(70, 74, 60)),
 })

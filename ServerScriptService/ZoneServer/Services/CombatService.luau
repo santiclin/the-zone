@@ -328,15 +328,25 @@ local function melee(player: Player, direction: any, heavy: any)
 	end
 	local targets = AIService.inCone(root.Position, flat, range, C.MeleeAngle)
 	local hits: { Types.HitInfo } = {}
+	local loud = C.NoiseRadiusMelee
 	local target = targets[1]
 	if target then
-		local headshot = rng:NextNumber() < 0.15
-		local dmg = damage * (if headshot then headMult else 1)
-		local applied, killed = AIService.shoot(target, dmg, "Melee", player, 0, {
-			position = target.root.Position + Vector3.new(0, target.root.Size.Y * 0.3, 0),
-			direction = flat.Unit,
-			headshot = headshot,
-		})
+		local at = target.root.Position + Vector3.new(0, target.root.Size.Y * 0.3, 0)
+		local left = target.health
+		local headshot = false
+		local applied, killed = left, true
+		if
+			def and AIService.stab(target, s, { position = at, direction = flat.Unit, headshot = false })
+		then
+			loud = Config.Stealth.StabNoise
+		else
+			headshot = rng:NextNumber() < 0.15
+			applied, killed = AIService.shoot(target, damage * (if headshot then headMult else 1), "Melee", player, 0, {
+				position = at,
+				direction = flat.Unit,
+				headshot = headshot,
+			})
+		end
 		table.insert(hits, {
 			position = target.root.Position,
 			targetId = target.id,
@@ -355,7 +365,7 @@ local function melee(player: Player, direction: any, heavy: any)
 			strike(s, result.Instance, damage)
 		end
 	end
-	AIService.noise(root.Position, C.NoiseRadiusMelee, player)
+	AIService.noise(root.Position, loud, player)
 	Net.send(player, "HitConfirm", -1, hits)
 	PlayerService.markDirty(s, "State")
 end

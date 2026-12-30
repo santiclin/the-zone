@@ -31,6 +31,7 @@ local order: { ModuleScript } = {
 	Services.EventService,
 	Services.SmallTalkService,
 	Services.ChatterService,
+	Services.StealthService,
 	Services.WoundedService,
 	Services.CaptiveService,
 	Services.RespawnService,

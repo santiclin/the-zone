@@ -25,6 +25,7 @@ local Rain=require(script.Parent.RainController)
 local Anomalies=require(script.Parent.AnomalyController)
 local Voice=require(script.Parent.VoiceController)
 local Phrases=require(script.Parent.PhraseController)
+local Nades=require(script.Parent.GrenadeAlert)
 local Beast=require(script.Parent.BeastController)
 local Lamp=require(script.Parent.LampController)
 local Steps=require(script.Parent.StepController)
@@ -77,6 +78,7 @@ local function start(screen:ScreenGui)
 	end
 	local hud=Hud.new(root,s)
 	local phrases=Phrases.new(root)
+	local nades=Nades.new(hud.root)
 	local cinema=Cinema.new(root,s.options)
 	local music=Music.new()
 	local feedback=Feedback.new()
@@ -225,6 +227,14 @@ local function start(screen:ScreenGui)
 		say=voice.radio,
 		boom=feedback.boom,
 		slam=feedback.slam,
+		grenade=function(model:Model?)
+			nades.shout(model)
+			local cam=workspace.CurrentCamera
+			if model and cam and s.options.sound and (model:GetPivot().Position-cam.CFrame.Position).Magnitude<90 then
+				feedback.handle("dry")
+				task.delay(.22,feedback.handle,"click")
+			end
+		end,
 		sleep=function(duration:number,hours:number) panels.show(""); hud.sleep(duration,hours) end,
 		finale=finale,
 		phrase=function(who:Instance?,text:string) -- тела на клиенте может уже не быть
@@ -736,6 +746,7 @@ local function start(screen:ScreenGui)
 			and (cam.CFrame.Position-head.Position).Magnitude<2))
 		if active and held.Fire and s.automatic and not (s.glMode and s.glAmmo) then fire(false) end
 		hud.track(cam,dt)
+		nades.update(cam,active)
 		hud.spread(kickback.bloom()+travel*5*(if crouch then .4 elseif pace then 1.6 else 1))
 		lamp.set(player.Character~=nil and player.Character:GetAttribute("ZoneLamp")==true and (active or menu and entered))
 		lamp.update(cam,dt)

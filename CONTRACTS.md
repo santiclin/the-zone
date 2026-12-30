@@ -456,7 +456,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | Функция | Аргументы | `data` при успехе |
 |---|---|---|
 | `RequestFullSync` | — | `FullSync` |
-| `UseItem` | `uid` | — (приходит `ItemUsed`; эффект через `useTime`) |
+| `UseItem` | `uid` | — (приходит `ItemUsed`; эффект через `useTime`, если не прервали) |
 | `EquipItem` | `uid, slot?` | — (`slot` нужен для артефактов, иначе определяется сам) |
 | `UnequipItem` | `slot` | — |
 | `MoveItem` | `uid, slot: number` | — (если слот занят, предметы меняются местами) |
@@ -689,6 +689,11 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - `DragBody(on: boolean)` (функция): `true` берёт тело, которое игрок сейчас обыскивает, `false` отпускает. За обобранное тело берутся подсказкой `ZonePrompt_Drag`. `LootView.drag`: показать кнопку.
   - Атрибуты: `ZoneDragger` на модели тела (UserId), `ZoneDragging` на игроке. Сервер двигает настоящую модель, копия в `Client/Ragdoll` тянется за ней.
   - `Session.burden`: скорость × `Config.Bodies.Drag`, без бега и прыжка. Оружие убирает `CombatService.holster`. Любое оружие в руках, гибель, загрузка, сцена или отрыв дальше `Lost` роняют тело.
+- **Лечение и еда в руках (2026-12-30)**: движения `Client/ItemClips`, показ `Client/ItemHands`, вещи `WorldAssets.ViewWeapons.Held` (ставит `scripts/studio/held_items.luau`).
+  - `ItemUsed(itemId, duration)`: `duration = 0` значит «прервано», вещь осталась в рюкзаке. Списание и эффект сервер делает в конце `useTime`.
+  - `StopUse()` (событие клиента): нажат огонь во время лечения. То же делают смена оружия, тело в руках, гибель и урон `Claw` или `Melee`. Пули не прерывают.
+  - `Session.using: { id }?`: чем заняты руки. `InventoryService.stopUse(s)` прерывает. `UseItem` отвечает `BUSY` «Руки заняты» при перезарядке и с телом в руках.
+  - `useTime` армейской аптечки 3,0 → 2,5 с.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

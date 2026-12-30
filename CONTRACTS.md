@@ -675,6 +675,10 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Человек замечает крадущегося за спиной с 3 studs (`Config.Stealth.NearCrouched`), стоящего с 8, как раньше. Звери без изменений.
   - `AIService.stab(npc, session, wound)`: удар ножом в спину. `Archetype.guarded` и главари защищены. На теле остаётся `ZoneSilent`: клиент не играет крик.
   - `Prefs.stealth` (по умолчанию `true`): показывать полоски. Числа: `Config.Stealth`.
+- **Гранаты врагов (2026-12-30)**: `ProfileVersion` не менялась. Новое событие `GrenadeOut` (сервер → все клиенты, модель бросающего): крик и звук чеки.
+  - `Archetype.grenades`: умеет бросать. Когда бросать, решает `Core/Grenades`, числа в `Config.EnemyGrenade`; один отсчёт и одна пауза на игрока, а не на бойца.
+  - `AIService.lob(npc, session, goal, visible, now)`: крючок, его ставит `GrenadeService`. `true` значит, что боец занят гранатой и стоит на месте.
+  - `ThrowService.toss(origin, velocity, time, stats)`: граната без хозяина. Взрыв задевает всех игроков и людей рядом, но никому не засчитывается. На теле в `Workspace.ZoneThrown` атрибут `Hostile = true`: по нему `Client/GrenadeAlert` рисует значок.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

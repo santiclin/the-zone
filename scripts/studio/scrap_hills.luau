@@ -173,7 +173,7 @@ local function spawnAt(tag: string, name: string, x: number, z: number, attrs: {
 	mark(H, tag, name, CF(x, ground(x, z) + 2, z), V3(2, 1, 2), attrs)
 end
 local fire = outside(6, 18, 0).Position
-spawnAt("Zone_NpcSpawn", "NpcSpawn_ScrapDiggers", fire.X, fire.Z, { SpawnId = "scrap_diggers_01", Faction = "Scavengers", NpcArchetype = "bandit_scout", Count = 3, RespawnSeconds = 600, PatrolRadius = 16, PatrolRouteId = "", DangerTier = 2 })
+spawnAt("Zone_NpcSpawn", "NpcSpawn_ScrapDiggers", fire.X, fire.Z, { SpawnId = "scrap_diggers_01", Faction = "Scavengers", NpcArchetype = "bandit_scout", Count = 2, RespawnSeconds = 600, PatrolRadius = 16, PatrolRouteId = "", DangerTier = 2 }) -- третий здесь главарь: ringleaders.luau
 do -- секачи жили у самой стоянки и выгрызали копателей: теперь держатся за дальним холмом, вне слуха от тайников
 	local boars = R.GameplayHooks.MutantSpawn_ScrapDogs
 	boars.CFrame = CF(645, ground(645, -195) + 2, -195)

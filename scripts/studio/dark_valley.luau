@@ -105,7 +105,7 @@ local function spawnAt(tag: string, name: string, x: number, z: number, attrs: {
 	attrs.RegionId = ID
 	mark(H, tag, name, CF(x, ground(x, z) + 2, z), V3(2, 1, 2), attrs)
 end
-spawnAt("Zone_NpcSpawn", "NpcSpawn_ValleyYard", 632, -632, { SpawnId = "valley_yard_01", Faction = "Scavengers", NpcArchetype = "bandit_raider", Count = 3, RespawnSeconds = 900, PatrolRadius = 22, PatrolRouteId = "", DangerTier = 3 })
+spawnAt("Zone_NpcSpawn", "NpcSpawn_ValleyYard", 632, -632, { SpawnId = "valley_yard_01", Faction = "Scavengers", NpcArchetype = "bandit_raider", Count = 2, RespawnSeconds = 900, PatrolRadius = 22, PatrolRouteId = "", DangerTier = 3 }) -- третий здесь главарь: ringleaders.luau
 spawnAt("Zone_NpcSpawn", "NpcSpawn_ValleyShed", 606, -690, { SpawnId = "valley_shed_01", Faction = "Scavengers", NpcArchetype = "bandit_scout", Count = 2, RespawnSeconds = 900, PatrolRadius = 12, PatrolRouteId = "", DangerTier = 2 })
 -- подальше от банды: рядом со двором секачи успевали перебить её до прихода игрока
 spawnAt("Zone_MutantSpawn", "MutantSpawn_ValleyTuskers", 692, -738, { SpawnId = "valley_tuskers", MutantType = "Tusker", Count = 2, RespawnSeconds = 700, TerritoryRadius = 12, DangerTier = 3 })

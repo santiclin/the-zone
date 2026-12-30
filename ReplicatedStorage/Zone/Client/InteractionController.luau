@@ -74,7 +74,7 @@ local function new()
 		local node:Instance?=if ray then ray.Instance else nil
 		while node and node~=workspace do
 			if node:HasTag("Zone_Trader") or node:HasTag("Zone_QuestGiver") or node:HasTag("Zone_QuestObject")
-				or node:HasTag("Zone_LootContainer") or node:HasTag("Zone_Stash") or node:HasTag("Zone_ArtifactPickup")
+				or node:HasTag("Zone_LootContainer") or node:HasTag("Zone_Chest") or node:HasTag("Zone_Stash") or node:HasTag("Zone_ArtifactPickup")
 				or node:HasTag("Zone_Campfire") or node:HasTag("Zone_Portal") then return node end
 			node=node.Parent
 		end

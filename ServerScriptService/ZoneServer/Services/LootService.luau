@@ -1,5 +1,5 @@
 --!strict
--- Лут: контейнеры карты, тайники (трупы, выброшенное, тайник после смерти, сброс припасов).
+-- Лут: контейнеры карты, тайники (трупы, выброшенное, тайник после смерти, сброс припасов), личный ящик.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -10,9 +10,11 @@ local Shared = ReplicatedStorage.Zone.Shared
 local Tags = require(Shared.Tags)
 local Types = require(Shared.Types)
 local Items = require(Shared.Items)
+local Config = require(Shared.Config)
 
 local InventoryCore = require(ServerStorage.ZoneServer.Core.Inventory)
 local LootCore = require(ServerStorage.ZoneServer.Core.Loot)
+local Chest = require(ServerStorage.ZoneServer.Core.Chest)
 local LootTables = require(ServerStorage.ZoneServer.Data.LootTables)
 local Keys = require(ServerStorage.ZoneServer.Data.Keys)
 local Stashes = require(ServerStorage.ZoneServer.Data.Stashes)
@@ -62,6 +64,7 @@ type Stash = {
 	weapon: CarriedWeapon?,
 	weaponPrompt: ProximityPrompt?,
 	note: boolean, -- запись в КПК ещё не прочитана
+	chest: boolean?, -- личный ящик: drops — это profile.chest, пустым он не исчезает
 	label: string,
 	endsAt: number,
 	close: () -> (),
@@ -181,11 +184,17 @@ local function viewOf(stash: Stash): Types.LootView
 	for i, d in stash.drops do
 		table.insert(items, seen(i, d))
 	end
-	return { title = stash.label, endsAt = stash.endsAt, items = items, note = stash.note }
+	return {
+		title = stash.label,
+		endsAt = stash.endsAt,
+		items = items,
+		note = stash.note,
+		cells = if stash.chest then Config.Chest.Size else nil,
+	}
 end
 
 local function bare(stash: Stash): boolean
-	return #stash.drops == 0 and stash.weapon == nil and not stash.note
+	return not stash.chest and #stash.drops == 0 and stash.weapon == nil and not stash.note
 end
 
 local function openStash(s: Session, stash: Stash)
@@ -546,11 +555,16 @@ local function opened(player: Player): (Session?, Stash?)
 	if (root.Position - holder:GetPivot().Position).Magnitude > REACH then
 		return nil, nil
 	end
+	if stash.chest then
+		-- всегда из текущего профиля: после загрузки сохранения прежний список уже чужой
+		s.profile.chest = s.profile.chest or {}
+		stash.drops = s.profile.chest :: any
+	end
 	return s, stash
 end
 
 local function gone(): Types.ActionResult
-	return Net.fail("TOO_FAR", "Тело уже не достать")
+	return Net.fail("TOO_FAR", "Отсюда уже не достать")
 end
 
 -- Итог действия: пустое тело закрывает окно, иначе клиент получает новый список.
@@ -645,6 +659,9 @@ local function lootTakeAll(player: Player): Types.ActionResult
 	if s == nil or stash == nil then
 		return gone()
 	end
+	if stash.chest then
+		return Net.fail("INVALID_ARGS")
+	end
 	local read = stash.note
 	if read then
 		stash.note = false
@@ -680,11 +697,25 @@ local function lootPut(player: Player, uid: any, count: any): Types.ActionResult
 	if item == nil then
 		return Net.fail("NOT_FOUND", "Предмет не найден")
 	end
-	if Items.isKey(item.id) then
+	if Items.isKey(item.id) or (stash.chest and Items.isStory(item.id)) then
 		return Net.fail("LOCKED", "Это ещё пригодится")
 	end
 	if InventoryCore.equippedSlotOf(inv, uid) then
 		return Net.fail("EQUIPPED", "Сначала снимите это с себя")
+	end
+	if stash.chest then
+		local want = math.min(count or item.count, item.count)
+		local stored = Chest.store(stash.drops, inv, uid, count, Config.Chest.Size)
+		if stored == 0 then
+			return Net.fail("NO_SPACE", "Ящик полон")
+		end
+		InventoryService.changed(s)
+		return Net.ok(
+			viewOf(stash),
+			if stored < want
+				then "Ящик полон. Убрано ×" .. stored
+				else "Убрано в ящик: " .. itemName(item.id)
+		)
 	end
 	if #stash.drops >= MOST then
 		return Net.fail("NO_SPACE", "Сюда больше не влезет")
@@ -695,6 +726,40 @@ local function lootPut(player: Player, uid: any, count: any): Types.ActionResult
 	end
 	InventoryService.changed(s)
 	return Net.ok(viewOf(stash), "Положено: " .. name)
+end
+
+-- Личный ящик: у каждого игрока своё содержимое, открывается тем же окном, что обыск.
+local function openChest(s: Session, inst: Instance)
+	if s.held then
+		PlayerService.notify(s.player, "Warning", "Сейчас на вас снаряжение арены")
+		return
+	end
+	viewing[s.player] = {
+		drops = {},
+		money = 0,
+		holder = inst,
+		ownsHolder = false,
+		note = false,
+		chest = true,
+		label = Markers.str(inst, "DisplayName", "Личный ящик") or "Личный ящик",
+		endsAt = math.huge,
+		close = function() end,
+		takeWeapon = function()
+			return "", false
+		end,
+	}
+	local _, stash = opened(s.player)
+	if stash then
+		Net.send(s.player, "LootOpen", viewOf(stash))
+	end
+end
+
+-- Загрузка или новая игра: открытый рюкзак остался в прежней жизни.
+local function stopViewing(s: Session)
+	if viewing[s.player] then
+		viewing[s.player] = nil
+		Net.send(s.player, "InteractionClosed")
+	end
 end
 
 function LootService.init()
@@ -718,8 +783,25 @@ function LootService.init()
 	end)
 	PlayerService.Loaded:Connect(restoreBoxes)
 	PlayerService.Reset:Connect(restoreBoxes)
+	PlayerService.Reset:Connect(stopViewing)
 	PlayerService.onBeforeSave(function(s)
 		s.profile.boxes = boxesLeft()
+	end)
+
+	Markers.each(Tags.Chest, function(inst)
+		local prompt = Markers.prompt(inst, {
+			kind = "Search",
+			action = "Открыть",
+			object = Markers.str(inst, "DisplayName", "") or "",
+		})
+		if prompt then
+			Markers.triggered(prompt, function(player)
+				local s = PlayerService.alive(player)
+				if s then
+					openChest(s, inst)
+				end
+			end)
+		end
 	end)
 
 	Markers.each(Tags.LootContainer, function(inst)

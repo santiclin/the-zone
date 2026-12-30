@@ -222,6 +222,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		forget()
 	end
 	local waking=false
+	local function title():string return if page=="Loot" and s.lootCells>0 then "Личный ящик" else titles[page] end
 	local opened=os.clock()
 	local shown=""
 	-- Этапы входа: показываем то, что действительно ещё не готово.
@@ -603,7 +604,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			case.SliceScale=.42
 			local bar=W.box(panel,"Header",O(12,7),O(w-24,34))
 			W.glyph(bar,signs[page] or "info",O(0,7),20,W.brass)
-			W.label(bar,titles[page],O(27,0),O(150,34),19,W.paper,W.head)
+			W.label(bar,title(),O(27,0),O(150,34),19,W.paper,W.head)
 			local note=W.label(bar,message,O(150,0),O(w-24-150-44,34),13,W.brass)
 			note.TextXAlignment=Enum.TextXAlignment.Right
 			note.TextTruncate=Enum.TextTruncate.AtEnd
@@ -659,7 +660,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 			W.plate(panel,U(),U(1,0,1,0))
 			local bar=W.strip(panel,O(24,18),O(want.X-48,42))
 			W.glyph(bar,signs[page] or "info",O(12,10),22,W.brass)
-			W.label(bar,titles[page],O(44,0),O(260,42),22,W.paper,W.head)
+			W.label(bar,title(),O(44,0),O(260,42),22,W.paper,W.head)
 			if page=="Bag" then
 				local heavy=s.maxWeight>0 and s.weight>s.maxWeight
 				W.glyph(bar,"weight",O(want.X-368,12),18,if heavy then W.red else W.dim)
@@ -762,8 +763,10 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		end
 		if page=="Loot" then
 			local left=panel:FindFirstChild("LootLeft",true)
-			local rest=math.max(0,math.ceil(s.lootEnds-workspace:GetServerTimeNow()))
-			if left and left:IsA("TextLabel") then left.Text=string.format("тело исчезнет через %d:%02d",rest//60,rest%60) end
+			if left and left:IsA("TextLabel") and s.lootCells==0 then
+				local rest=math.max(0,math.ceil(s.lootEnds-workspace:GetServerTimeNow()))
+				left.Text=string.format("тело исчезнет через %d:%02d",rest//60,rest%60)
+			end
 		end
 		if page=="Death" and s.respawnAt>0 and footer then
 			local left=math.max(0,math.ceil(s.respawnAt-workspace:GetServerTimeNow()))
@@ -782,6 +785,6 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		ctx.tab=if map then 1 else 2
 		show("PDA")
 	end
-	return {journal=journal,capturing=function():boolean return waiting~=nil or os.clock()<deafUntil end,takeAll=function() request("takeall",0) end,show=show,close=close,draw=function() draw() end,tick=tick,current=function() return page end}
+	return {journal=journal,capturing=function():boolean return waiting~=nil or os.clock()<deafUntil end,takeAll=function() if s.lootCells==0 then request("takeall",0) end end,show=show,close=close,draw=function() draw() end,tick=tick,current=function() return page end}
 end
 return {new=new}

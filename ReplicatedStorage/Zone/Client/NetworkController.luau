@@ -258,6 +258,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.lootName=v.title
 		s.lootEnds=v.endsAt
 		s.lootNote=v.note==true
+		s.lootCells=v.cells or 0
 		s.loot={}
 		for _,it in v.items do
 			local def=Items.get(it.id)

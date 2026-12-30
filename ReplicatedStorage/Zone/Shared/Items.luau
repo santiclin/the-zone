@@ -1565,6 +1565,12 @@ function Items.isKey(id: string): boolean
 	return string.sub(id, 1, 4) == "key_" and defs[id] ~= nil
 end
 
+-- Сюжетное и ключи: их не выбросить и не убрать в ящик.
+function Items.isStory(id: string): boolean
+	local def = defs[id]
+	return def ~= nil and def.category == "Quest"
+end
+
 -- Слот экипировки, в который предмет может быть надет (без номера для артефактов).
 function Items.equipSlotKind(def: ItemDef): string?
 	if def.category == "Weapon" and def.weapon then

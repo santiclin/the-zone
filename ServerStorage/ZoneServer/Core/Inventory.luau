@@ -882,6 +882,47 @@ end
 
 -- Приводит данные из DataStore к корректному виду: убирает неизвестные предметы,
 -- дубликаты слотов, битую экипировку. Возвращает новый Inventory.
+-- Одна вещь из сохранения. nil: такой больше нет или запись испорчена.
+function Inventory.clean(it: any, uid: string): ItemInstance?
+	if type(it) ~= "table" or type(it.id) ~= "string" then
+		return nil
+	end
+	local def = Items.get(it.id)
+	if def == nil then
+		return nil
+	end
+	local count = if type(it.count) == "number" then math.floor(it.count) else 1
+	if count < 1 then
+		return nil
+	end
+	local item: ItemInstance = {
+		uid = uid,
+		id = it.id,
+		count = math.min(count, def.maxStack),
+		slot = if type(it.slot) == "number" then math.floor(it.slot) else 0,
+	}
+	if def.hasCondition then
+		item.condition = if type(it.condition) == "number" then math.clamp(it.condition, 0, 1) else 1
+	end
+	item.upgrades = Upgrades.sanitize(it.upgrades, def)
+	if def.weapon and def.weapon.kind == "Firearm" then
+		local loaded = if type(it.loaded) == "number" then math.floor(it.loaded) else 0
+		item.mods = WeaponMods.sanitize(it.mods, it.id)
+		item.loaded = math.clamp(loaded, 0, WeaponMods.effective(def.weapon, item.mods).magazine or 0)
+		if type(it.loadedAmmo) == "string" and Items.exists(it.loadedAmmo) then
+			item.loadedAmmo = it.loadedAmmo
+		elseif item.loaded and item.loaded > 0 then
+			item.loaded = 0
+		end
+		local ub = WeaponMods.underbarrel(item.mods)
+		if ub and type(it.glLoaded) == "number" and it.glLoaded >= 1 then
+			item.glLoaded = 1
+			item.glAmmo = ub.ammo
+		end
+	end
+	return item
+end
+
 function Inventory.sanitize(raw: any): Inventory
 	local inv = Inventory.new(0)
 	if type(raw) ~= "table" then
@@ -895,44 +936,9 @@ function Inventory.sanitize(raw: any): Inventory
 	local pending: { ItemInstance } = {}
 	local items = if type(raw.items) == "table" then raw.items else {}
 	for key, it in items do
-		if type(it) ~= "table" or type(it.id) ~= "string" then
-			continue
-		end
-		local def = Items.get(it.id)
-		if def == nil then
-			continue
-		end
-		local count = if type(it.count) == "number" then math.floor(it.count) else 1
-		if count < 1 then
-			continue
-		end
-		local uid = if type(it.uid) == "string" then it.uid else tostring(key)
-		local item: ItemInstance = {
-			uid = uid,
-			id = it.id,
-			count = math.min(count, def.maxStack),
-			slot = if type(it.slot) == "number" then math.floor(it.slot) else 0,
-		}
-		if def.hasCondition then
-			item.condition = if type(it.condition) == "number" then math.clamp(it.condition, 0, 1) else 1
-		end
-		item.upgrades = Upgrades.sanitize(it.upgrades, def)
-		if def.weapon and def.weapon.kind == "Firearm" then
-			local loaded = if type(it.loaded) == "number" then math.floor(it.loaded) else 0
-			item.mods = WeaponMods.sanitize(it.mods, it.id)
-			item.loaded = math.clamp(loaded, 0, WeaponMods.effective(def.weapon, item.mods).magazine or 0)
-			if type(it.loadedAmmo) == "string" and Items.exists(it.loadedAmmo) then
-				item.loadedAmmo = it.loadedAmmo
-			elseif item.loaded and item.loaded > 0 then
-				item.loaded = 0
-			end
-			local ub = WeaponMods.underbarrel(item.mods)
-			if ub and type(it.glLoaded) == "number" and it.glLoaded >= 1 then
-				item.glLoaded = 1
-				item.glAmmo = ub.ammo
-			end
-		end
-		if inv.items[uid] ~= nil then
+		local uid = if type(it) == "table" and type(it.uid) == "string" then it.uid else tostring(key)
+		local item = Inventory.clean(it, uid)
+		if item == nil or inv.items[uid] ~= nil then
 			continue
 		end
 		local num = tonumber(string.match(uid, "^i(%d+)$"))

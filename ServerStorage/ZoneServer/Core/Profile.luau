@@ -21,6 +21,7 @@ local AnomalyField = require(script.Parent.AnomalyField)
 local Endings = require(game:GetService("ServerStorage").ZoneServer.Data.Endings)
 local Leaders = require(game:GetService("ServerStorage").ZoneServer.Data.Leaders)
 local StashesCore = require(script.Parent.Stashes)
+local Chest = require(script.Parent.Chest)
 local Stashes = require(game:GetService("ServerStorage").ZoneServer.Data.Stashes)
 
 type ProfileData = Types.ProfileData
@@ -117,6 +118,10 @@ local migrations: { [number]: (any) -> any } = {
 		if type(progress) == "table" and type(progress[1]) == "number" then
 			progress[1] *= 4
 		end
+		return raw
+	end,
+	-- 8 → 9: необязательный chest. Номер вырос, чтобы старая сборка не стёрла сложенное в ящик
+	[8] = function(raw)
 		return raw
 	end,
 }
@@ -250,6 +255,7 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		points = War.sanitize(raw.points),
 		nests = numbers(raw.nests, 12, 400),
 		boxes = numbers(raw.boxes, 86400, 400),
+		chest = Chest.sanitize(raw.chest, Config.Chest.Size),
 		stashes = StashesCore.sanitize(raw.stashes, function(id)
 			return Stashes.get(id) ~= nil
 		end),

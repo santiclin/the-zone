@@ -3,6 +3,8 @@ return function(H)
 	local Inv = H.module("ServerStorage.ZoneServer.Core.Inventory")
 	local Config = H.module("ReplicatedStorage.Zone.Shared.Config")
 	local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
+	local Chest = H.module("ServerStorage.ZoneServer.Core.Chest")
+	local Profile = H.module("ServerStorage.ZoneServer.Core.Profile")
 	local describe, it, expect = H.describe, H.it, H.expect
 
 	describe("Inventory", function()
@@ -297,6 +299,90 @@ return function(H)
 			for _, item in inv.items do
 				expect(item.count).toBe(1)
 			end
+		end)
+	end)
+
+	describe("Chest", function()
+		local function given(inv, id, count, opts)
+			local _, _, uids = Inv.add(inv, id, count, opts)
+			return uids[1]
+		end
+
+		it("fills a stack, then a new cell, and leaves the rest in the bag", function()
+			local inv = Inv.new(0)
+			local most = Items.get("med_bandage").maxStack
+			local cells = { { id = "med_bandage", count = most - 1 } }
+			local uid = given(inv, "med_bandage", 3)
+			expect(Chest.store(cells, inv, uid, nil, 1)).toBe(1)
+			expect(cells[1].count).toBe(most)
+			expect(Inv.countOf(inv, "med_bandage")).toBe(2)
+			expect(Chest.store(cells, inv, uid, 1, 2)).toBe(1)
+			expect(#cells).toBe(2)
+			expect(Inv.countOf(inv, "med_bandage")).toBe(1)
+		end)
+
+		it("a full chest takes nothing and loses nothing", function()
+			local inv, cells = Inv.new(0), {}
+			for _ = 1, 2 do
+				Chest.store(cells, inv, given(inv, "armor_jacket", 1), nil, 2)
+			end
+			local uid = given(inv, "armor_jacket", 1)
+			expect(Chest.store(cells, inv, uid, nil, 2)).toBe(0)
+			expect(#cells).toBe(2)
+			expect(Inv.get(inv, uid) ~= nil).toBeTruthy()
+		end)
+
+		it("keeps rounds, mods and wear through a save", function()
+			local inv, cells = Inv.new(0), {}
+			local uid = given(inv, "rifle_kvr", 1, {
+				condition = 0.4,
+				mods = { Sight = "mod_sight" },
+				loaded = 12,
+				loadedAmmo = "ammo_545",
+			})
+			Chest.store(cells, inv, uid, nil, 60)
+			expect(Inv.get(inv, uid)).toBe(nil)
+			local again = Chest.sanitize(cells, 60)
+			expect(again == cells).toBe(false)
+			expect(again[1].condition).toBe(0.4)
+			expect(again[1].mods.Sight).toBe("mod_sight")
+			expect(again[1].loaded).toBe(12)
+			expect(again[1].loadedAmmo).toBe("ammo_545")
+		end)
+
+		it("a loaded slot brings back both the bag and the chest of that moment", function()
+			local p = Profile.new(0)
+			local quest = function() end
+			local uid = given(p.inventory, "med_kit_army", 2)
+			local before = Inv.countOf(p.inventory, "med_kit_army")
+			local slot = { at = 0, data = Profile.sanitize(p, quest, 0) }
+			p.chest = {}
+			Chest.store(p.chest, p.inventory, uid, nil, 60)
+			local back = Profile.open(slot, quest, 0)
+			expect(back.chest).toBe(nil)
+			expect(Inv.countOf(back.inventory, "med_kit_army")).toBe(before)
+			-- и наоборот: сложенное до сохранения лежит в ящике, сколько бы раз его ни забрали
+			slot = { at = 0, data = Profile.sanitize(p, quest, 0) }
+			table.clear(p.chest)
+			for _ = 1, 2 do
+				back = Profile.open(slot, quest, 0)
+				expect(back.chest[1].count).toBe(2)
+				expect(Inv.countOf(back.inventory, "med_kit_army")).toBe(before - 2)
+				table.clear(back.chest)
+			end
+		end)
+
+		it("drops junk and story items from a save", function()
+			local cells = Chest.sanitize({
+				{ id = "nothing" },
+				{ id = "key_prip_store", count = 1 },
+				5,
+				{ id = "med_kit", count = -1 },
+				{ id = "med_kit", count = 1e9 },
+			}, 60)
+			expect(#cells).toBe(1)
+			expect(cells[1].count).toBe(Items.get("med_kit").maxStack)
+			expect(Chest.sanitize(nil, 60)).toBe(nil)
 		end)
 	end)
 end

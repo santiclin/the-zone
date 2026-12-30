@@ -11,6 +11,7 @@ local Tags = {
 	RadiationZone = "Zone_RadiationZone", -- ZoneId, RadPerSec, FalloffRadius, DangerTier
 	Anomaly = "Zone_Anomaly", -- AnomalyId, AnomalyType, Radius, Damage, TriggerCooldown, ArtifactSpawnChance, ArtifactTier, IsActive*, LastTriggeredAt*
 	LootContainer = "Zone_LootContainer", -- ContainerId, DisplayName, LootTable, Tier, RespawnSeconds, IsHiddenStash, Locked, RequiredKeyId
+	Chest = "Zone_Chest", -- DisplayName: личный ящик, у каждого игрока своё содержимое (профиль)
 	Trader = "Zone_Trader", -- TraderId, DisplayName, Faction, InventoryPool, BuyMultiplier, SellMultiplier, CanRepair
 	NpcSpawn = "Zone_NpcSpawn", -- SpawnId, Faction, NpcArchetype, Count, RespawnSeconds, PatrolRadius, DangerTier
 	MutantSpawn = "Zone_MutantSpawn", -- SpawnId, MutantType, Count, RespawnSeconds, TerritoryRadius, DangerTier

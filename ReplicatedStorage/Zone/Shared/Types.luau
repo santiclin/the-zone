@@ -279,6 +279,7 @@ export type ProfileData = {
 	people: any, -- люди отрядов поимённо и последние погибшие (Core/People)
 	nests: { [string]: number }?, -- SpawnId -> сколько там осталось живых (полные точки не пишутся)
 	boxes: { [string]: number }?, -- ContainerId -> через сколько секунд ящик снова наполнится
+	chest: { any }?, -- личный ящик: вещи в виде LootDrop (Core/Chest)
 	stashes: { [string]: string }?, -- ContainerId -> "known" | "taken" (Core/Stashes)
 	anomalyTurn: number?, -- сколько раз выбросы сдвигали аномалии (Core/AnomalyField)
 	saves: { [string]: SaveSlot }?, -- "manual1".."manual5", "quick" (F5) и "auto": слепки, к которым игрок может вернуться
@@ -478,6 +479,7 @@ export type LootView = {
 	endsAt: number, -- workspace:GetServerTimeNow(), когда тело исчезнет
 	items: { LootItem },
 	note: boolean?, -- в КПК убитого есть непрочитанная запись (LootRead)
+	cells: number?, -- это личный ящик: сколько в нём ячеек
 }
 
 -- Тайник, о котором игрок узнал и который ещё не забрал.

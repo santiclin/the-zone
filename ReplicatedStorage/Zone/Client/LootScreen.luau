@@ -1,5 +1,5 @@
 --!strict
--- Обыск убитого человека: слева свой рюкзак, справа его вещи, внизу карточка выбранного.
+-- Обыск убитого человека и личный ящик: слева свой рюкзак, справа вещи, внизу карточка выбранного.
 local W=require(script.Parent.Widgets)
 local Card=require(script.Parent.ItemCard)
 local Data=require(script.Parent.MockData)
@@ -8,9 +8,13 @@ local Types=require(script.Parent.ScreenTypes)
 local O=UDim2.fromOffset
 local lastTap=0
 local lastKey=""
-local function movable(item:Data.Item):boolean return not item.worn and not Items.isKey(item.id or "") end
 local function draw(body:Frame,c:Types.Ctx)
 	local s=c.s
+	local chest=s.lootCells>0
+	local function movable(it:Data.Item):boolean
+		local id=it.id or ""
+		return not it.worn and not (if chest then Items.isStory(id) else Items.isKey(id))
+	end
 	local width,height=c.size.X,c.size.Y
 	local mine=c.side~="loot"
 	local item:Data.Item?=nil
@@ -44,6 +48,9 @@ local function draw(body:Frame,c:Types.Ctx)
 				if it then put(k,it) end
 			end
 		end
+		if side=="loot" and chest then
+			while n<s.lootCells do W.slot(area,"Empty",O((n%cols)*px+2,math.floor(n/cols)*px+2),px-3,nil).Selectable=false; n+=1 end
+		end
 		local shown=math.max(math.ceil(n/cols),math.floor((h-18)/px))
 		for k=n,shown*cols-1 do W.slot(area,"Empty",O((k%cols)*px+2,math.floor(k/cols)*px+2),px-3,nil).Selectable=false end
 		c.fit(area,shown*px+3)
@@ -54,6 +61,7 @@ local function draw(body:Frame,c:Types.Ctx)
 		-- вещь с другой стороны, брошенная в любое место окна, переходит сюда
 		c.drop(parent,function(from) move(if side=="loot" then "bag" else "loot",from) end,if side=="loot" then "bag" else "loot")
 	end
+	local leave=if chest then "Убрать в ящик" else "Оставить здесь"
 	local list:{Types.Action}={}
 	local pick=c.pick
 	if item and pick then
@@ -70,27 +78,33 @@ local function draw(body:Frame,c:Types.Ctx)
 				table.insert(list,{text="Забрать одну штуку",fn=function() move("loot",pick,1) end})
 			end
 		elseif movable(item) then
-			table.insert(list,{text=if count>1 then "Оставить здесь ×"..count else "Оставить здесь",glyph="arrow",primary=true,fn=function() move("bag",pick) end})
+			table.insert(list,{text=leave..(if count>1 then " ×"..count else ""),glyph="arrow",primary=true,fn=function() move("bag",pick) end})
 			if count>1 then
-				table.insert(list,{text="Оставить половину ×"..half,fn=function() move("bag",pick,half) end})
-				table.insert(list,{text="Оставить одну штуку",fn=function() move("bag",pick,1) end})
+				table.insert(list,{text=(if chest then "Убрать" else "Оставить").." половину ×"..half,fn=function() move("bag",pick,half) end})
+				table.insert(list,{text=(if chest then "Убрать" else "Оставить").." одну штуку",fn=function() move("bag",pick,1) end})
 			end
 		end
 	end
-	local hint="Двойное нажатие перекладывает вещь, её можно и перетащить мышью. Ненужное просто оставьте."
+	local hint="Двойное нажатие перекладывает вещь, её можно и перетащить мышью. "..(if chest then "Сложенное не пропадёт, даже если вы погибнете." else "Ненужное просто оставьте.")
 	local head=if c.compact then 30 else 48
 	local function heads(leftW:number,x:number,rightW:number,y:number)
 		W.glyph(body,"stash",O(2,(head-22)/2),22,W.brass)
 		W.label(body,"Мой рюкзак",O(32,0),O(leftW-170,head),if c.compact then 16 else 19,W.paper,W.head)
 		local heavy=s.maxWeight>0 and s.weight>s.maxWeight
 		W.label(body,string.format("%.1f / %g кг",s.weight,s.maxWeight),O(leftW-134,0),O(130,head),if c.compact then 15 else 17,if heavy then W.red else W.dim).TextXAlignment=Enum.TextXAlignment.Right
-		W.glyph(body,"skull",O(x+2,y+(head-22)/2),22,W.brass)
+		W.glyph(body,if chest then "lock" else "skull",O(x+2,y+(head-22)/2),22,W.brass)
 		local high=if c.compact then 28 else 34
 		local name=W.label(body,s.lootName,O(x+32,y),O(rightW-32-160,if c.compact then head else 27),if c.compact then 16 else 19,W.paper,W.head)
 		name.TextTruncate=Enum.TextTruncate.AtEnd
 		if not c.compact then
 			local left=W.label(body,"",O(x+32,y+26),O(rightW-32-160,18),13,W.dim)
 			left.Name="LootLeft" -- отсчёт ведёт PanelController.tick
+			if chest then left.Text="веса нет, при гибели всё останется" end
+		end
+		if chest then
+			local full=#s.loot>=s.lootCells
+			W.label(body,#s.loot.." / "..s.lootCells,O(x+rightW-134,y),O(130,head),if c.compact then 15 else 17,if full then W.red else W.dim).TextXAlignment=Enum.TextXAlignment.Right
+			return
 		end
 		local key=if game:GetService("UserInputService").PreferredInput==Enum.PreferredInput.KeyboardAndMouse then " ["..require(script.Parent.Keys).text("Use").."]" else ""
 		W.button(body,"Забрать всё"..key,O(x+rightW-152,y+(head-high)/2),O(150,high),function() c.click(); c.request("takeall",0) end,true,"stash")

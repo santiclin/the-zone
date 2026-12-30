@@ -92,7 +92,9 @@ local function new(options: { [string]: boolean })
 		local before, state = mouth.state, tostring(model:GetAttribute("ZoneState"))
 		mouth.state = state
 		local fighting = before == "Chase" or before == "Attack" or before == "Cover"
-		if (state == "Chase" or state == "Attack") and not fighting then
+		if state == "Down" then
+			bark(model, "hurt", 1, true)
+		elseif (state == "Chase" or state == "Attack") and not fighting then
 			bark(model, "alert", 0.9, false)
 		elseif state == "Cover" or (state == "Attack" and before == "Chase") then
 			bark(model, "fight", 0.45, false)

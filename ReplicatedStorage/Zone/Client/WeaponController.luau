@@ -365,6 +365,7 @@ local function new(cue: ((string, string?) -> ())?)
 	local heard = 0 -- сколько звуков набора уже прозвучало
 	local after: (() -> ())? = nil -- что сделать по окончании
 	local busyUntil = 0
+	local stowed, hidden = false, false -- руки заняты вещью: ствол убирают, потом его не видно
 	local idle, inspectAt = 0, 18
 	local slash = 0
 	local sinceShot = 9
@@ -433,10 +434,10 @@ local function new(cue: ((string, string?) -> ())?)
 	end
 
 	local function update(camera: Camera, dt: number, view: View, id: string, mods: Mods)
-		if view.active then
+		if view.active and not stowed then
 			equip(id, mods)
 		end
-		local current = rig
+		local current = if hidden then nil else rig
 		if not view.active or not current then
 			model.Parent = nil
 			flare, lastLook = 0, nil
@@ -461,6 +462,10 @@ local function new(cue: ((string, string?) -> ())?)
 			clip, after, playing = nil, nil, nil
 			if done then
 				done()
+				if hidden then
+					model.Parent = nil
+					return
+				end
 				playing = clip
 				current = rig or current
 				spec = current.spec
@@ -706,7 +711,7 @@ local function new(cue: ((string, string?) -> ())?)
 	return {
 		update = update,
 		busy = function(): boolean
-			return os.clock() < busyUntil or clip == Clips.holster or (clip == Clips.draw and clock < duration * 0.7)
+			return stowed or os.clock() < busyUntil or clip == Clips.holster or (clip == Clips.draw and clock < duration * 0.7)
 		end,
 		-- seconds = 0 обрывает перезарядку. empty: патронов в магазине не осталось, нужен затвор
 		reload = function(seconds: number, empty: boolean?)
@@ -716,6 +721,24 @@ local function new(cue: ((string, string?) -> ())?)
 				start(set and set[if empty then 2 else 1], seconds)
 			elseif clip and clip ~= Clips.draw and clip ~= Clips.holster and clip ~= Clips.toss then
 				clip = nil
+			end
+		end,
+		-- Игрок лечится или ест (ItemHands): убрать оружие и потом достать его снова.
+		stow = function(on: boolean)
+			if on == stowed then
+				return
+			end
+			stowed = on
+			if on and rig and model.Parent then
+				start(Clips.holster, 0.2, function()
+					hidden = stowed
+				end)
+			else
+				hidden = on
+				clip, after = nil, nil
+				if not on and rig then
+					start(Clips.draw, 0.45)
+				end
 			end
 		end,
 		-- Бросок болта или гранаты. Возвращает паузу до момента, когда предмет покидает руку.

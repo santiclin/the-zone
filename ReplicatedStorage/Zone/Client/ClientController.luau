@@ -10,6 +10,7 @@ local Rounds=require(script.Parent.Rounds)
 local Recoil=require(script.Parent.Recoil)
 local Data=require(script.Parent.MockData)
 local Weapon=require(script.Parent.WeaponController)
+local ItemHands=require(script.Parent.ItemHands)
 local Feedback=require(script.Parent.FeedbackController)
 local Scope=require(script.Parent.ScopeController)
 local Shells=require(script.Parent.ShellController)
@@ -84,6 +85,8 @@ local function start(screen:ScreenGui)
 	local feedback=Feedback.new()
 	local scope=Scope.new()
 	Shells.start()
+	local meal=ItemHands.new(function(name:string) if s.options.sound then feedback.handle(name) end end)
+	local serving:{id:string,time:number}?=nil -- чем руки заняты сейчас
 	local gun=Weapon.new(function(name:string,id:string?) if s.options.sound then feedback.handle(name,id) end end)
 	Anomalies.start(s.options)
 	local voice=Voice.new(s.options)
@@ -453,6 +456,7 @@ local function start(screen:ScreenGui)
 		if name=="Point" then click(); point(not pointing); return end
 		if pointing and (name=="Fire" or name=="Aim") then return end -- щелчок достаётся карте
 		held[name]=true
+		if name=="Fire" and s.using then s.send("StopUse"); return end -- бросить лечение, вещь цела
 		if name=="Crouch" then
 			if s.preview then crouch=not crouch else s.send("SetCrouch",not s.crouched) end
 		elseif name=="Lamp" then
@@ -779,6 +783,13 @@ local function start(screen:ScreenGui)
 		lamp.set(player.Character~=nil and player.Character:GetAttribute("ZoneLamp")==true and (active or menu and entered))
 		lamp.update(cam,dt)
 		hud.hold(interaction.hold())
+		if s.using and os.clock()>=s.useEnds then s.using=nil end
+		if s.using~=serving then
+			serving=s.using
+			if serving then meal.start(serving.id,serving.time) else meal.stop() end
+			gun.stow(serving~=nil)
+		end
+		meal.update(cam,dt,active)
 		gun.update(cam,dt,{
 			active=active and s.equipped~=nil and not cinema.waking(),aim=aim,phase=phase,travel=travel,sprint=pace and moving,
 			crouch=crouch,reduced=reduced,ammo=if s.magazine then s.loaded or 0 else 1,

@@ -429,9 +429,10 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 	Net.event(E.ItemUsed).OnClientEvent:Connect(function(id:string,duration:number)
 		s.useTime=duration
 		s.useEnds=os.clock()+duration
+		s.using=if duration>0 then {id=id,time=duration} else nil
 		if current()=="Bag" then show("") end
 		local def=Items.get(id)
-		if def then notify(def.name,duration) end
+		if def then notify(if duration>0 then def.name else def.name..": прервано",math.max(duration,1.5)) end
 	end)
 	Net.event(E.StateSync).OnClientEvent:Connect(state)
 	Net.event(E.InventorySync).OnClientEvent:Connect(inventory)
@@ -462,6 +463,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		s.respawnAt=info.respawnAt
 		s.stash=info.stashPosition
 		s.useEnds=0
+		s.using=nil
 		effects.death() -- здесь, а не у экрана: его могут открыть раньше Humanoid.Died или StateSync
 		show("Death")
 	end)

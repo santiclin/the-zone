@@ -18,7 +18,7 @@ export type State = {
 	fitted:{[string]:string}, -- оружие в руках: id предмета и модификации по слотам
 	bolt:string?, bolts:number, grenade:string?, grenades:number,
 	ending:string?, endingText:string?, signal:{id:string,title:string,text:string}?, bleeding:number, weight:number, maxWeight:number, hardWeight:number, dose:number, maxDose:number,
-	respawnAt:number, stash:Vector3?, useEnds:number, useTime:number,
+	respawnAt:number, stash:Vector3?, useEnds:number, useTime:number, using:{id:string,time:number}?,
 	emissionEnds:number, eventPhase:string,
 	events:{Shared.EventView}, news:{{text:string,hour:number}}, ladder:Shared.LadderSnapshot?, sides:{{id:string,points:number,squads:number,people:number}}, -- события, эфир, рейтинг, силы группировок
 	send:(string,...any)->(), invoke:((string,number,number?)->string)?, online:boolean,

@@ -657,6 +657,12 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
 - **v1 (2026-12-23)**: первая публикация §5.
 
 ---
+- **Именные вещи и главари (2026-12-30)**: `ProfileVersion` и remotes не менялись, новые поля необязательные.
+  - `ItemDef.base: string?` — обычная вещь, от которой взяты модель, хват, звуки и перезарядка; `Items.base(id)`, `Items.fits(weaponId, modId)` (обвес проверять только ею). `WeaponStats`: `tough` (не клинит, стреляет разбитым), `recoil`, `pierce` (0..1), `refund` (патрон цел за голову), `sealed: { string }` (занятые слоты обвесов). `ArmorStats.hearing` — множитель слышимости бега.
+  - `Data/Stashes`: `named: string?` — именная вещь тайника, кладётся первой. `Data/Ringleaders`: `spawn` (`SpawnId`, `Count = 1`), `name`, `weapon`. Маркеры `scrap_chief`, `valley_chief` ставит `scripts/studio/ringleaders.luau`.
+  - Профиль: `trophies: { [itemId]: true }?` — стволы главарей, которые игрок взял с земли или тела. Пока хоть у одного загруженного игрока трофея нет, главарь возвращается через `Config.AI.ChiefReturn` (420 с).
+  - `ViewWeapons.<id>` — отличия именного ствола поверх обычной модели (`scripts/studio/named_weapons.luau`). Нет папки — показывается обычный.
+  - `DevService`: `/give id n состояние`, `/done id`, `/stash id`.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

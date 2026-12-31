@@ -710,6 +710,13 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - `scripts/studio/npp_roof.luau` запускать после `npp_grounds.luau` (`_G.NppStage = 4`): тот пересобирает крыши и порталы. Порядок для домов: `pripyat` → `palace_inside`, `decoder_house`; `homes_and_posts` → `velts_house`.
   - Невидимые стенки перил на крышах ЧАЭС стоят с `CanQuery = false`: человека держат, пулю пропускают.
 
+- **Сцены переходов (2026-12-31)**: `ProfileVersion` не менялась.
+  - Сервер → клиент `Passage(PassageView)`: игрок лезет в люк, плывёт на лодке, входит в ворота или в дверь. Клиент отвечает `PassageDone()`. Переносит игрока только сервер (`PassageService.go`), не раньше чем через `Config.Passage.Cover`, и ждёт ответа не дольше `Config.Passage.Limit` для этого вида.
+  - Вид перехода решает `Core/Passage.kind`: лодки и вход в реактор записаны поимённо, остальное по перепаду высоты (`Config.Passage.Deep`). Новый `Zone_Portal` настройки не требует.
+  - Пока идёт сцена, на `workspace` у игрока стоит локальный атрибут `ZoneScene`: искажения аномалий и пси в это время не рисуются.
+  - Тег `Zone_MonolithShard` (атрибуты `Orbit: Vector3` = угол, радиус, высота; `Pace` = градусов в секунду): осколки у Исполнителя желаний, водит `MonolithController`.
+  - Карта: `boat_floor.luau` (настил в обеих лодках), `monolith_hall.luau` после `under_sarcophagus.luau`. Светящиеся части лежат внутри `Monolith`: сцены желаний красят её целиком.
+
 ## 6. Client UI & Input Contracts (Claude Code)
 
 | Действие | Клавиатура | Геймпад |

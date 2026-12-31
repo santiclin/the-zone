@@ -322,6 +322,17 @@ Id всех записей — в `Client/Clips.luau`, границы репли
 | `rbxassetid://9113260699` | ProSoundEffects, *Bag Zipper From Nylon Bag Backpack Luggage* | начал обыск |
 | `rbxassetid://9120258592` | ProSoundEffects, *Trash Movement 1* | роется внутри; коротко, когда берёт или кладёт вещь |
 
+Из Roblox Creator Store, бесплатные, использование внутри Roblox. Сцены переходов (`PassageController`): люк, лодка, ворота ЧАЭС.
+
+| Asset ID | Автор и название | Где звучит |
+|---|---|---|
+| `rbxassetid://9116524904` | ProSoundEffects, *Metal Box Lid Movements 6* | крышка люка |
+| `rbxassetid://9114883040` | ProSoundEffects, *Iron Door Movements 4* | железная дверь |
+| `rbxassetid://9116829377` | ProSoundEffects, *Metal Screech Dumpser Lid 1* | скрежет затвора |
+| `rbxassetid://9116673915` | ProSoundEffects, *Metal Impact Heavy Clunking Hits Scraping 3* | затвор закрылся |
+| `rbxassetid://9118729626` | ProSoundEffects, *Rowboat Water Laps 1* | вода о борт |
+| `rbxassetid://9120572325` | ProSoundEffects, *Water Lap Sloshy 1* | гребок |
+
 *(Клиентские UI/оружейные звуки Codex зафиксированы отдельно в `docs/status/codex.md`: `9119717523`, `140069224599018`, `17541330396`.)*
 
 ---

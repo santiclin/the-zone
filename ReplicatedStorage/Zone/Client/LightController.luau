@@ -81,7 +81,8 @@ local HOURS:{{at:number,look:Look}}={
 
 local WEATHER:{[string]:Weather}={
 	Overcast=weather(1,0,0,0,.86,.72,0),
-	Fog=weather(.7,0,.2,1.8,.94,.85,-.06,rgb(238,240,234),rgb(244,248,240)),
+	-- молочный туман: воздух светлый, иначе на рассвете он выходил бурым и тёмным
+	Fog=painted(weather(.75,.06,.2,1.5,.96,.88,-.1,rgb(238,240,238),rgb(244,248,246)),.8,rgb(164,170,172),rgb(136,141,144),.12,.15),
 	LightRain=weather(.55,-.05,.08,.6,.95,.86,-.06,rgb(196,202,204),rgb(232,240,244)),
 	HeavyStorm=weather(.35,-.12,.14,1,1,.98,-.1,rgb(138,144,150),rgb(214,226,236)),
 	ClearDusk=weather(1.3,.05,-.06,-.6,.62,.6,.1,rgb(255,248,236)),
@@ -120,6 +121,16 @@ end
 
 -- 0 ночью, 1 днём: по силе солнца в ключе часа.
 local function daylight(base:Look):number return math.clamp((base.sun-1.3)/1,0,1) end
+
+-- Туман Зоны поверх любой погоды: даль всегда в дымке, на рассвете гуще. В сценах со своим светом его нет.
+local HAZE:{{number}}={{0,.07},{4,.08},{5.5,.13},{8,.12},{10,.075},{16,.07},{19,.1},{21,.07},{24,.07}}
+local function murk(hour:number):number
+	for i=1,#HAZE-1 do
+		local a,b=HAZE[i],HAZE[i+1]
+		if hour<b[1] then return a[2]+(b[2]-a[2])*(hour-a[1])/(b[1]-a[1]) end
+	end
+	return HAZE[1][2]
+end
 
 local Light={}
 
@@ -449,6 +460,9 @@ function Light.start(zone:Instance)
 			local t=if length>0 then math.clamp((now-since)/length,0,1) else 1
 			current=if t>=1 then to else mixWeather(from,to,t*t*(3-2*t))
 			look=Light.look(Lighting.ClockTime,current,roof,bunker,cave)
+			local thick=murk(Lighting.ClockTime)*(1-math.max(bunker,cave));
+			(look::Look).density+=thick;
+			(look::Look).haze+=thick*6
 			Light.apply(look::Look,current,math.max(bunker,cave))
 			day=daylight(hourly(Lighting.ClockTime))
 			tend(eye)

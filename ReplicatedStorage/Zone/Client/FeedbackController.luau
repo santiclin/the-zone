@@ -216,6 +216,33 @@ local function new()
 		drops:Emit(if headshot then 20 else 12)
 		mist:Emit(if headshot then 5 else 3)
 	end
+	-- Обыск тайника, ящика и убитого звучит одинаково: молния рюкзака, следом шорох вещей. Взятая вещь шуршит коротко.
+	local zip,rustle=voice(Clips.ZIPPER,.5),voice(Clips.RUSTLE,.5)
+	local function part(player:AudioPlayer,from:number,to:number,speed:number,volume:number)
+		player:Stop()
+		player.PlaybackRegion=NumberRange.new(from,to)
+		player.PlaybackSpeed=speed*(.95+math.random()*.1)
+		player.Volume=volume
+		player.TimePosition=from
+		player:Play()
+	end
+	local searching,zipped=0,0
+	local function loot(kind:string)
+		searching+=1
+		if kind=="open" then
+			zipped=os.clock()
+			part(zip,0,1.3,1,.6)
+		elseif kind=="dig" then
+			local mine=searching
+			task.delay(math.max(0,.55-(os.clock()-zipped)),function() if searching==mine then part(rustle,0,2.3,1,.6) end end)
+		elseif kind=="stop" then
+			zip:Stop()
+		else
+			local from=math.random()*1.5
+			part(rustle,from,from+.45,1.15,.7)
+			clack(Arsenal.hands.common.click,.25)
+		end
+	end
 	-- Радиоперехват: шипение и обрывок чужого разговора.
 	local set=voice(Clips.BATTLE,.22)
 	local function radio()
@@ -244,6 +271,6 @@ local function new()
 			if alarm then geiger:Play() else geiger:Stop() end
 		end
 	end
-	return {update=update,hit=hit,wound=wound,shot=shot,streak=streak,report=report,boom=boom,slam=slam,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,handle=handle,pain=pain,death=death}
+	return {update=update,hit=hit,wound=wound,shot=shot,streak=streak,report=report,boom=boom,slam=slam,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,loot=loot,handle=handle,pain=pain,death=death}
 end
 return {new=new}

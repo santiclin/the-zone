@@ -12,6 +12,8 @@ local Rain={}
 local held:string?=nil
 -- Сцена меню задаёт дождь сама; nil возвращает погоду сервера.
 function Rain.hold(kind:string?) held=kind end
+-- Идёт сцена со своей погодой: тумана в ней нет (MistController).
+function Rain.staged():boolean return held~=nil end
 
 function Rain.start(zone:Instance)
 	local assets=zone:WaitForChild("WorldAssets",30)

@@ -19,6 +19,9 @@ local Clips = {
 	ARSENAL = "96755607376832", -- оружие и ранения, границы в ArsenalSounds
 	BATTLE = "107451732332481",
 	STEPS = "120048169155860", -- границы в StepSounds
+	-- обыск: библиотека Roblox, ProSoundEffects (ASSETS.md)
+	ZIPPER = "9113260699",
+	RUSTLE = "9120258592",
 	-- меню и вступление (scripts/audio/intro.py)
 	INTRO_ROAD = "102053337827001",
 	INTRO_HAUL = "88298417059783",

@@ -10,7 +10,7 @@ local Factions=require(Shared.Factions)
 local Reward=require(Shared.Reward)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={say:(string)->number,overheard:(Instance?,string,number)->(),hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),grenade:(Model?)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->(),finale:(string)->()}
+export type Effects={say:(string)->number,overheard:(Instance?,string,number)->(),hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),grenade:(Model?)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->(),finale:(string)->(),loot:(string)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)
@@ -347,6 +347,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 			elseif action=="put" and it and it.uid then response=invoke(F.LootPut,it.uid,j)
 			else return {ok=false,message="Обновите список"} end
 			if response.ok and response.data then loot(response.data :: T.LootView) end
+			if response.ok and action~="note" then effects.loot("take") end
 			return response
 		elseif action=="drag" or action=="letgo" then return invoke(F.DragBody,action=="drag")
 		elseif action=="unload" and it and it.uid then

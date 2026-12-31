@@ -297,9 +297,28 @@ Id всех записей — в `Client/Clips.luau`, границы репли
 | `rbxassetid://1843958781` | APMOfficial, *Low Drone 39* | ночь |
 | `rbxassetid://9112795583` | ProSoundEffects, *Hollow Rumble 3* | подземелье |
 | `rbxassetid://1836968810` | APMOfficial, *Gone Underground* | подземелье |
-| `rbxassetid://1843867314` | APMOfficial, *Tension Repeat Drones 29* | бой |
-| `rbxassetid://1843866957` | APMOfficial, *Tension Repeat Drones 23* | бой |
+| `rbxassetid://9038128309` | APMOfficial, *Into The Void Drone Mix No Bass* | день |
+| `rbxassetid://72531263160443` | APMOfficial, *Team Building - Drone* | день |
+| `rbxassetid://9114625745` | ProSoundEffects, *Gods Wind Spooky* | ночь |
+| `rbxassetid://1843867314` | APMOfficial, *Tension Repeat Drones 29* | враг рядом, ещё не стреляют |
+| `rbxassetid://1843866957` | APMOfficial, *Tension Repeat Drones 23* | враг рядом, ещё не стреляют |
+| `rbxassetid://1843821319` | APMOfficial, *Tension Repeat Drones 20* | враг рядом, ещё не стреляют |
+| `rbxassetid://1843867172` | APMOfficial, *Tension Repeat Drones 26* | враг рядом, ещё не стреляют |
+| `rbxassetid://1837850904` | APMOfficial, *Hell's Canyon (Perc)* | перестрелка |
+| `rbxassetid://77719566372748` | APMOfficial, *Magmatic Pressure* | перестрелка |
+| `rbxassetid://9042642782` | APMOfficial, *Alien Nation Alternate 2* | перестрелка |
+| `rbxassetid://9040214335` | APMOfficial, *Growing Tension (a 60)* | перестрелка |
+| `rbxassetid://9048541013` | APMOfficial, *Battleground* | перестрелка |
 | `rbxassetid://102730546164558` | APMOfficial, *Cinematic Tension 16 J* | выброс |
+
+### Обыск (`Zone/Client/FeedbackController.loot`)
+
+Из Roblox Creator Store, бесплатные, использование внутри Roblox. Один набор для ящиков, тайников и тел.
+
+| Asset ID | Автор и название | Где звучит |
+|---|---|---|
+| `rbxassetid://9113260699` | ProSoundEffects, *Bag Zipper From Nylon Bag Backpack Luggage* | начал обыск |
+| `rbxassetid://9120258592` | ProSoundEffects, *Trash Movement 1* | роется внутри; коротко, когда берёт или кладёт вещь |
 
 *(Клиентские UI/оружейные звуки Codex зафиксированы отдельно в `docs/status/codex.md`: `9119717523`, `140069224599018`, `17541330396`.)*
 

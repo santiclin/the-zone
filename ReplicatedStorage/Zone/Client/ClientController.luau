@@ -23,6 +23,7 @@ local Actors=require(script.Parent.ActorAnimator)
 local Grass=require(script.Parent.GrassController)
 local Light=require(script.Parent.LightController)
 local Rain=require(script.Parent.RainController)
+local Mist=require(script.Parent.MistController)
 local Anomalies=require(script.Parent.AnomalyController)
 local Voice=require(script.Parent.VoiceController)
 local Phrases=require(script.Parent.PhraseController)
@@ -58,6 +59,7 @@ local function start(screen:ScreenGui)
 	end)
 	task.spawn(Light.start,zone)
 	task.spawn(Rain.start,zone)
+	task.spawn(Mist.start,zone)
 	-- Preview is opt-in. A slow server must never open the demo inventory.
 	local s=Data.new(Run:IsStudio() and script:GetAttribute("Preview")==true)
 	Mixer.start()
@@ -91,7 +93,7 @@ local function start(screen:ScreenGui)
 	Anomalies.start(s.options)
 	local voice=Voice.new(s.options)
 	local beasts=Beast.new(s.options)
-	local interaction=Interact.new()
+	local interaction=Interact.new(function(kind:string) if s.options.sound then feedback.loot(kind) end end)
 	local lamp=Lamp.new()
 	local steps=Steps.start()
 	Fans.start(s.options)
@@ -214,14 +216,21 @@ local function start(screen:ScreenGui)
 		gun.reload(duration,s.magazine~=nil and (s.loaded or 0)==0)
 	end
 	local dangerUntil=0
+	local firedAt,battleUntil=-60,0 -- последний выстрел рядом: по нему музыка отличает бой от погони
 	local effects={
 		hurt=function(amount:number,kind:string,source:Vector3?)
-			if amount>=3 then dangerUntil=math.max(dangerUntil,os.clock()+14) end
+			if amount>=3 then dangerUntil=math.max(dangerUntil,os.clock()+14); firedAt=os.clock() end
 			hud.hurt(source)
 			if s.options.fx and not menu then feedback.hit(amount) end
 			if s.options.sound then feedback.pain(amount,kind) end
 		end,
-		shot=function(origin:Vector3,endpoints:{Vector3},weapon:string) actors.shot(origin); feedback.shot(origin,endpoints,weapon) end,
+		shot=function(origin:Vector3,endpoints:{Vector3},weapon:string)
+			local cam=workspace.CurrentCamera
+			if cam and (origin-cam.CFrame.Position).Magnitude<130 then firedAt=os.clock() end
+			actors.shot(origin)
+			feedback.shot(origin,endpoints,weapon)
+		end,
+		loot=function(kind:string) if s.options.sound then feedback.loot(kind) end end,
 		death=function() if s.options.sound then feedback.death() end end,
 		prefs=function(raw:any)
 			local p=Prefs.sanitize(raw)
@@ -391,6 +400,7 @@ local function start(screen:ScreenGui)
 		shot+=1
 		local muffled=gun.fire(s.options.fx)
 		kickback.kick(s.weapon,aim,crouch,s.recoil)
+		firedAt=now
 		if s.options.sound then feedback.report(s.weapon,muffled) end
 		local muzzle=gun.streak()
 		if muzzle and s.options.fx then feedback.streak(muzzle,cam.CFrame,player.Character) end
@@ -674,12 +684,14 @@ local function start(screen:ScreenGui)
 			nextScan=now+1
 			for _,npc in Collection:GetTagged("Zone_Npc") do
 				local state=npc:GetAttribute("ZoneState")
-				if (state=="Attack" or state=="Chase") and npc:IsA("Model") and (npc:GetPivot().Position-cam.CFrame.Position).Magnitude<90 then
-					dangerUntil=math.max(dangerUntil,now+7)
-					break
+				if (state=="Attack" or state=="Chase") and npc:IsA("Model") then
+					local far=(npc:GetPivot().Position-cam.CFrame.Position).Magnitude
+					if far<90 then dangerUntil=math.max(dangerUntil,now+7) end
+					if far<120 and state=="Attack" and now-firedAt<7 then battleUntil=now+9 end
 				end
 			end
 		end
+		if now<battleUntil then return "battle" end
 		if now<dangerUntil then return "danger" end
 		if cam and cam.CFrame.Position.Y<-30 then return "under" end
 		if cam then
@@ -706,7 +718,7 @@ local function start(screen:ScreenGui)
 		local scene=cinema.update(dt,cam)
 		local shown=not menu and not cinema.waking() -- пока герой открывает глаза, приборов не видно
 		if hud.root.Visible~=shown then hud.root.Visible=shown end
-		music.update(dt,s.options.sound and s.options.music,s.musicVolume^1.5)
+		music.update(dt,s.options.sound and s.options.music,s.musicVolume^1.5*(if panels.current()=="Talk" then .5 else 1))
 		local active=not menu and h~=nil and h.Health>0
 		local reduced=Gui.ReducedMotionEnabled or not s.options.bob
 		local moving=active and h~=nil and h.MoveDirection.Magnitude>.05

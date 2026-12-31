@@ -3,7 +3,8 @@ local Players=game:GetService("Players")
 local Keys=require(script.Parent.Keys)
 local Sight=require(game:GetService("ReplicatedStorage").Zone.Shared.Sight)
 local LOOK=.12 -- как часто проверяется, нет ли между игроком и вещью стены
-local function new()
+-- search: обыск слышно. "open" — взялся за молнию, "dig" — роется внутри, "take" — поднял вещь с земли, "stop" — бросил на полпути.
+local function new(search:(string)->())
 	local params=RaycastParams.new()
 	local service=game:GetService("ProximityPromptService")
 	local visible:{[ProximityPrompt]:boolean}={}
@@ -57,6 +58,22 @@ local function new()
 	service.PromptButtonHoldBegan:Connect(function(prompt) holding,since=prompt,os.clock() end)
 	service.PromptButtonHoldEnded:Connect(function(prompt) if holding==prompt then holding=nil end end)
 	service.PromptTriggered:Connect(function(prompt) if prompt.HoldDuration>.05 then holding,doneAt=nil,os.clock() end end)
+	local searched:ProximityPrompt?=nil -- обыск доведён до конца: конец удержания его не обрывает
+	local function searchable(prompt:ProximityPrompt):boolean return prompt:GetAttribute("ZonePrompt")=="Search" end
+	service.PromptButtonHoldBegan:Connect(function(prompt)
+		searched=nil
+		if searchable(prompt) and prompt.HoldDuration>.05 then search("open") end
+	end)
+	service.PromptTriggered:Connect(function(prompt)
+		if not searchable(prompt) then return end
+		searched=prompt
+		if prompt.ActionText=="Подобрать" then search("take") return end
+		if prompt.HoldDuration<=.05 then search("open") end
+		search("dig")
+	end)
+	service.PromptButtonHoldEnded:Connect(function(prompt)
+		if searchable(prompt) and searched~=prompt then search("stop") end
+	end)
 	local function hold():(number?,number)
 		local prompt=holding
 		if prompt and prompt.Parent and prompt.Enabled and prompt.HoldDuration>.05 then

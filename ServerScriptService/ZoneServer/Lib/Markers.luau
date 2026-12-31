@@ -4,6 +4,8 @@
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
+local Sight = require(game:GetService("ReplicatedStorage").Zone.Shared.Sight)
+
 local Markers = {}
 
 -- Вызвать onAdded для всех текущих и будущих экземпляров с тегом (только внутри Workspace).
@@ -162,7 +164,8 @@ function Markers.triggered(prompt: ProximityPrompt, handler: (Player) -> ())
 		elseif holder:IsA("Model") then
 			reach += holder:GetExtentsSize().Magnitude / 2
 		end
-		if at and (at - root.Position).Magnitude <= reach then
+		-- и не сквозь стену: обыскать ящик или заговорить можно, только если путь свободен
+		if at and (at - root.Position).Magnitude <= reach and Sight.clear(Sight.eyes(character :: Model), holder) then
 			handler(player)
 		end
 	end)
@@ -185,7 +188,7 @@ function Markers.prompt(inst: Instance, opts: PromptOptions): ProximityPrompt?
 	prompt.ObjectText = opts.object or ""
 	prompt.HoldDuration = opts.holdDuration or 0
 	prompt.MaxActivationDistance = opts.distance or 10
-	prompt.RequiresLineOfSight = false
+	prompt.RequiresLineOfSight = false -- стены проверяет Shared/Sight: на экране InteractionController, здесь triggered
 	-- Те же клавиши, что у действия Use на клиенте. По умолчанию были бы E (наклон) и X (перезарядка).
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
 	prompt.GamepadKeyCode = Enum.KeyCode.DPadDown

@@ -1,13 +1,18 @@
 --!strict
+local Players=game:GetService("Players")
 local Keys=require(script.Parent.Keys)
+local Sight=require(game:GetService("ReplicatedStorage").Zone.Shared.Sight)
+local LOOK=.12 -- как часто проверяется, нет ли между игроком и вещью стены
 local function new()
 	local params=RaycastParams.new()
 	local service=game:GetService("ProximityPromptService")
 	local visible:{[ProximityPrompt]:boolean}={}
 	local pressed:ProximityPrompt?=nil
+	local reach:{[ProximityPrompt]:number}={} -- с какого расстояния подсказка работает, если стены нет
 	-- Табличку рисует HUD, стандартная подсказка Roblox не нужна.
 	local function own(child:Instance)
 		if not child:IsA("ProximityPrompt") then return end
+		if not reach[child] then reach[child]=child.MaxActivationDistance end
 		child.Style=Enum.ProximityPromptStyle.Custom
 		-- клавишу действия игрок может переназначить; кнопку мыши движок для табличек не принимает
 		local code=Keys.code("Use")
@@ -16,6 +21,25 @@ local function new()
 	table.insert(Keys.changed,function() for _,child in workspace:GetDescendants() do own(child) end end)
 	for _,child in workspace:GetDescendants() do own(child) end
 	workspace.DescendantAdded:Connect(own)
+	-- Подсказка за стеной молчит. Гасим её расстоянием, а не Enabled: его меняет сервер.
+	task.spawn(function()
+		while true do
+			task.wait(LOOK)
+			local character=Players.LocalPlayer.Character
+			local root=character and character:FindFirstChild("HumanoidRootPart")
+			if not (character and root and root:IsA("BasePart")) then continue end
+			local eyes=Sight.eyes(character)
+			for prompt,far in reach do
+				local holder=prompt.Parent
+				if not holder or not prompt:IsDescendantOf(workspace) then reach[prompt]=nil; continue end
+				local at=if holder:IsA("Attachment") then holder.WorldPosition elseif holder:IsA("PVInstance") then holder:GetPivot().Position else nil
+				if at and (at-root.Position).Magnitude<far+12 then
+					local want=if Sight.clear(eyes,holder) then far else 0
+					if prompt.MaxActivationDistance~=want then prompt.MaxActivationDistance=want end
+				end
+			end
+		end
+	end)
 	local function release()
 		local prompt=pressed
 		pressed=nil

@@ -9,6 +9,7 @@ local Passers = require(script.Parent.PasserLines)
 local Bandits = require(script.Parent.BanditLines)
 
 local RANGE = 110 -- дальше голос не слышен
+local BREATH = 1.2 -- столько молчит человек между своими фразами, даже если в него попали
 local rng = Random.new()
 
 type Mouth = {
@@ -19,6 +20,7 @@ type Mouth = {
 	state: string,
 	quietUntil: number,
 	painAt: number, -- раньше этого от боли снова не вскрикнет
+	breathAt: number, -- раньше этого рта не раскроет: только что договорил
 	watch: RBXScriptConnection,
 }
 
@@ -50,7 +52,20 @@ local function new(options: { [string]: boolean })
 	local crowdUntil = 0 -- чтобы отряд не кричал хором
 	local spokenTill: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any -- до этого времени человек занят словами
 
-	-- kind: ключ VoiceLines.barks; urgent перебивает прежнюю фразу и общую паузу
+	-- Голосов мало, на отряд их два-три. Двое с одним голосом разом звучат как один, перебивающий сам себя.
+	local function doubled(model: Instance, voice: string, near: Vector3): boolean
+		for other, mouth in mouths do
+			if other ~= model and mouth.voice == voice and mouth.sound and mouth.sound.busy() then
+				local head = mouth.head
+				if head and head:IsA("BasePart") and (head.Position - near).Magnitude < RANGE then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	-- kind: ключ VoiceLines.barks; urgent не ждёт общей паузы, но начатую фразу не перебивает
 	local function bark(model: Instance, kind: string, chance: number, urgent: boolean)
 		local mouth = mouths[model]
 		local camera = workspace.CurrentCamera
@@ -65,10 +80,17 @@ local function new(options: { [string]: boolean })
 		if not urgent and (now < mouth.quietUntil or now < crowdUntil) then
 			return
 		end
-		-- начатую фразу договаривает до конца, обрывает её только смерть
+		local talking = (mouth.sound ~= nil and mouth.sound.busy()) or now < (spokenTill[model] or 0)
 		if kind == "death" then
 			spokenTill[model] = nil
-		elseif (mouth.sound and mouth.sound.busy()) or now < (spokenTill[model] or 0) then
+			-- убит на полуслове: голос обрывается, второй фразы поверх нет
+			if talking then
+				if mouth.sound then
+					mouth.sound.stop()
+				end
+				return
+			end
+		elseif talking or now < mouth.breathAt or doubled(model, mouth.voice, head.Position) then
 			return
 		end
 		-- тело могло выгрузиться и вернуться с новой головой
@@ -81,6 +103,7 @@ local function new(options: { [string]: boolean })
 		local sound = mouth.sound :: Clips.Voice
 		sound.play(Clips.FILES[clip.file], NumberRange.new(clip.from, clip.to), 1.3, mouth.pitch)
 		mouth.quietUntil = now + rng:NextNumber(5, 10)
+		mouth.breathAt = now + (clip.to - clip.from) / mouth.pitch + BREATH
 		crowdUntil = now + (if kind == "calm" then 14 else 1.6)
 	end
 
@@ -125,6 +148,7 @@ local function new(options: { [string]: boolean })
 			state = tostring(model:GetAttribute("ZoneState")),
 			quietUntil = 0,
 			painAt = 0,
+			breathAt = 0,
 			watch = model:GetAttributeChangedSignal("ZoneState"):Connect(function()
 				changed(model)
 			end),
@@ -204,6 +228,7 @@ local function new(options: { [string]: boolean })
 		spokenTill[who] = till
 		if mouth then
 			mouth.quietUntil = till + 6
+			mouth.breathAt = till + BREATH
 		end
 		crowdUntil = till + 1
 		local function play()

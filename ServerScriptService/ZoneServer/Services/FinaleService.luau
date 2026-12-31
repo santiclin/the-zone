@@ -3,6 +3,7 @@
 -- Ещё шесть не требуют боя: согласиться у пульта (joined) или загадать желание Монолиту (Core/Wish).
 -- Шаг финала берётся из журнала (Core/Finale). Порталы ведут друг в друга, из них же выходят бойцы.
 -- Перед любой из них пишется слепок «finale»: после сцены игрок снова стоит там, где решал, и может выбрать иначе.
+-- Кроме отказа: О-Сознания больше нет, капсулы остаются разбитыми, игра идёт дальше из лагеря.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -205,6 +206,10 @@ end
 -- У пульта говорят с теми, кто дошёл до него по заданию, сколько бы раз игрок ни возвращался.
 local function console(s: Session, at: Vector3): boolean
 	local log = s.profile.quests
+	if Finale.over(log) then
+		PlayerService.notify(s.player, "Info", "Пульт обесточен. С той стороны больше никого нет")
+		return true
+	end
 	if not QuestService.did(s, Finale.Console) or log.active[Finale.Quest] then
 		return false
 	end
@@ -216,7 +221,7 @@ end
 -- Монолит отвечает любому, кто до него дошёл. Пока над станцией идёт бой, он молчит.
 local function stone(s: Session, at: Vector3): boolean
 	local log = s.profile.quests
-	if log.active[Finale.Quest] then
+	if log.active[Finale.Quest] or Finale.over(log) then
 		PlayerService.notify(s.player, "Info", "Камень молчит")
 		return true
 	end
@@ -494,7 +499,7 @@ local function lend(player: Player, id: string): { BasePart }
 	return out
 end
 
--- Игрок смотрит сцену, а игра уже вернулась к пульту с записанным итогом: выйти посреди сцены не страшно.
+-- Игрок смотрит сцену, а игра уже стоит там, где продолжится, с записанным итогом: выйти посреди сцены не страшно.
 local function finish(s: Session, id: string)
 	local player = s.player
 	if ending[player] then
@@ -510,7 +515,11 @@ local function finish(s: Session, id: string)
 		ending[player] = nil
 		return
 	end
-	SaveService.rewind(s, "finale", def.id)
+	if def.id == "refusal" then
+		SaveService.conclude(s, def.id)
+	else
+		SaveService.rewind(s, "finale", def.id)
+	end
 	local limit = os.clock() + C.SceneLimit
 	while ending[player] and player.Parent and os.clock() < limit do
 		task.wait(0.5)
@@ -548,7 +557,8 @@ local function step(s: Session)
 	local stage, done, total = Finale.stage(s.profile.quests, quest())
 	setOpen(points("Portal"), stage == "Battle")
 	setOpen(points("Final"), stage == "Portal" or stage == "Capsules")
-	setBroken(if stage == "Capsules" then done elseif stage == "Done" then #capsules else 0)
+	local over = stage == "Done" or Finale.over(s.profile.quests)
+	setBroken(if stage == "Capsules" then done elseif over then #capsules else 0)
 	if stage ~= "Battle" and next(foes) then
 		clearFoes()
 	end

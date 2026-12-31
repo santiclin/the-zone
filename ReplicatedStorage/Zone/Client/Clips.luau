@@ -137,8 +137,11 @@ local Clips = {
 	} :: { [string]: string },
 }
 
+local LATE = 8 -- дольше этого загрузки файла не ждём
+
 local function make(player: AudioPlayer): Voice
 	local untilAt = 0
+	local turn = 0 -- номер запуска: ожидание загрузки прежнего больше ничего не решает
 	local function load(asset: string)
 		local id = "rbxassetid://" .. asset
 		if player.Asset ~= id then
@@ -158,9 +161,25 @@ local function make(player: AudioPlayer): Voice
 			player.Volume = volume
 			player.TimePosition = region.Min
 			player:Play()
-			untilAt = if loop then math.huge else os.clock() + (region.Max - region.Min) / pace
+			turn += 1
+			local length = (region.Max - region.Min) / pace
+			untilAt = if loop then math.huge else os.clock() + length
+			-- незагруженный файл зазвучит позже: без поправки следующая фраза обрывала бы эту на середине
+			if not loop and not player.IsReady then
+				local mine, limit = turn, os.clock() + LATE
+				untilAt = limit + length
+				task.spawn(function()
+					while turn == mine and not player.IsReady and os.clock() < limit do
+						task.wait()
+					end
+					if turn == mine then
+						untilAt = os.clock() + (if player.IsReady then length else 0)
+					end
+				end)
+			end
 		end,
 		stop = function()
+			turn += 1
 			player:Stop()
 			untilAt = 0
 		end,

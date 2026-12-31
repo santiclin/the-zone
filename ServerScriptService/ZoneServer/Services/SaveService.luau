@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage.Zone.Shared
 local Config = require(Shared.Config)
 local Types = require(Shared.Types)
 
+local Finale = require(ServerStorage.ZoneServer.Core.Finale)
 local Profile = require(ServerStorage.ZoneServer.Core.Profile)
 local Quests = require(ServerStorage.ZoneServer.Data.Quests)
 
@@ -55,6 +56,9 @@ local function take(s: Session, kind: string)
 		place = if region then region.name else nil
 	end
 	local data = PlayerService.capture(s)
+	if kind == "finale" then
+		data.ending = nil
+	end
 	local kept: { [string]: Types.SaveSlot } = s.profile.saves or {}
 	local saves = table.clone(kept)
 	saves[kind] = { at = os.time(), place = place, pos = pos, hour = Lighting.ClockTime, data = data }
@@ -187,6 +191,25 @@ function SaveService.rewind(s: Session, kind: string, ending: string)
 		warn("[Zone] ending error: " .. tostring(err))
 	end
 	storeLater(s)
+end
+
+-- История закончена по-настоящему: возвращаться не к чему. Игра идёт дальше с того, что есть у игрока,
+-- сам он приходит в себя на своём ночлеге. Переиграть развязку можно только из слепка «Перед финалом».
+function SaveService.conclude(s: Session, ending: string)
+	take(s, "auto")
+	local slot = (s.profile.saves :: { [string]: Types.SaveSlot }).auto
+	slot.pos, slot.place = nil, nil
+	local ok, err = restore(s, slot, function(profile)
+		profile.ending = ending
+		Finale.close(profile.quests, ending)
+		local st = profile.stats
+		st.health, st.stamina = st.maxHealth, Config.Survival.MaxStamina
+		st.radiation, st.bleeding = 0, 0
+	end)
+	if not ok then
+		warn("[Zone] ending error: " .. tostring(err))
+	end
+	SaveService.keep(s, "auto")
 end
 
 local function loadGame(player: Player, kind: any)

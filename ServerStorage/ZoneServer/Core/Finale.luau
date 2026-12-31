@@ -35,6 +35,20 @@ function Finale.stage(log: Types.QuestLog, def: Types.QuestDef): (Stage?, number
 	return "Done", 0, 0
 end
 
+-- О-Сознание уничтожено: капсулы разбиты навсегда, пульт и Монолит молчат.
+function Finale.over(log: Types.QuestLog): boolean
+	return log.completed[Finale.Quest] ~= nil
+end
+
+-- Отказ доведён до конца. Прежде игра после этого возвращалась к пульту с одной лишь записью об итоге,
+-- поэтому такая запись в старом сохранении тоже значит, что О-Сознания нет.
+function Finale.close(log: Types.QuestLog, ending: string?)
+	if ending == "refusal" then
+		log.active[Finale.Quest] = nil
+		log.completed[Finale.Quest] = log.completed[Finale.Quest] or 1
+	end
+end
+
 -- Порталы ведут по кругу: из последнего выходят у первого.
 function Finale.exit(index: number, count: number): number
 	return index % count + 1

@@ -12,6 +12,7 @@ local InventoryCore = require(script.Parent.Inventory)
 local Survival = require(script.Parent.Survival)
 local ReputationCore = require(script.Parent.Reputation)
 local QuestLogic = require(script.Parent.QuestLogic)
+local Finale = require(script.Parent.Finale)
 local Karma = require(script.Parent.Karma)
 local ALife = require(script.Parent.ALife)
 local War = require(script.Parent.War)
@@ -189,6 +190,9 @@ local function slots(raw: any): { [string]: Types.SaveSlot }?
 					pos = { x, y, z }
 				end
 			end
+			if kind == "finale" then
+				r.data.ending = nil -- перед развязкой ничего ещё не решено, даже если история уже кончалась раньше
+			end
 			out[kind] = {
 				at = r.at,
 				place = if type(r.place) == "string" then r.place else nil,
@@ -235,6 +239,8 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		end
 	end
 	local quests = QuestLogic.sanitize(raw.quests, getQuest)
+	local ending: string? = if type(raw.ending) == "string" and Endings.get(raw.ending) then raw.ending else nil
+	Finale.close(quests, ending)
 	return {
 		version = Config.Data.ProfileVersion,
 		stats = Survival.sanitize(raw.stats),
@@ -250,7 +256,7 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		deaths = if type(raw.deaths) == "number" then math.max(0, math.floor(raw.deaths)) else 0,
 		kills = kills,
 		createdAt = if type(raw.createdAt) == "number" then raw.createdAt else now,
-		ending = if type(raw.ending) == "string" and Endings.get(raw.ending) then raw.ending else nil,
+		ending = ending,
 		fallen = Leaders.sanitize(raw.fallen),
 		alife = ALife.sanitize(raw.alife),
 		points = War.sanitize(raw.points),

@@ -206,6 +206,24 @@ return function(H)
 			p.ending = "refusal"
 			expect(Profile.sanitize(p, Quests.get, 1).ending).toBe("refusal")
 		end)
+
+		it("is over for good after the refusal, but not in the slot kept before it", function()
+			local p = Profile.new(0)
+			expect(Finale.over(p.quests)).toBe(false)
+			p.quests.active.main_refusal = { id = "main_refusal", progress = { 80, 1, 7 }, acceptedAt = 0 }
+			p.ending = "refusal"
+			p.saves = { finale = { at = 4, data = { version = p.version, ending = "refusal", quests = { completed = {}, active = {} } } } }
+			local after = Profile.sanitize(p, Quests.get, 1)
+			expect(Finale.over(after.quests)).toBe(true)
+			expect(after.quests.active.main_refusal).toBe(nil)
+			local again = Profile.open(after.saves.finale, Quests.get, 1)
+			expect(again.ending).toBe(nil)
+			expect(Finale.over(again.quests)).toBe(false)
+			-- остальные концовки оставляют О-Сознание на месте
+			local other = Profile.new(0)
+			other.ending = "joined"
+			expect(Finale.over(Profile.sanitize(other, Quests.get, 1).quests)).toBe(false)
+		end)
 	end)
 
 	describe("Wish", function()

@@ -18,6 +18,7 @@ local Interact=require(script.Parent.InteractionController)
 local Hud=require(script.Parent.HudController)
 local Panel=require(script.Parent.PanelController)
 local Cinema=require(script.Parent.CinemaController)
+local Passage=require(script.Parent.PassageController)
 local Music=require(script.Parent.MusicController)
 local Actors=require(script.Parent.ActorAnimator)
 local Grass=require(script.Parent.GrassController)
@@ -25,6 +26,7 @@ local Light=require(script.Parent.LightController)
 local Rain=require(script.Parent.RainController)
 local Mist=require(script.Parent.MistController)
 local Anomalies=require(script.Parent.AnomalyController)
+local Monolith=require(script.Parent.MonolithController)
 local Voice=require(script.Parent.VoiceController)
 local Phrases=require(script.Parent.PhraseController)
 local Nades=require(script.Parent.GrenadeAlert)
@@ -83,6 +85,7 @@ local function start(screen:ScreenGui)
 	local phrases=Phrases.new(root)
 	local nades=Nades.new(hud.root)
 	local cinema=Cinema.new(root,s.options)
+	local passage=Passage.new(root,s.options)
 	local music=Music.new()
 	local feedback=Feedback.new()
 	local scope=Scope.new()
@@ -91,6 +94,7 @@ local function start(screen:ScreenGui)
 	local serving:{id:string,time:number}?=nil -- чем руки заняты сейчас
 	local gun=Weapon.new(function(name:string,id:string?) if s.options.sound then feedback.handle(name,id) end end)
 	Anomalies.start(s.options)
+	Monolith.start()
 	local voice=Voice.new(s.options)
 	local beasts=Beast.new(s.options)
 	local interaction=Interact.new(function(kind:string) if s.options.sound then feedback.loot(kind) end end)
@@ -160,6 +164,7 @@ local function start(screen:ScreenGui)
 				open("Ending")
 			end)
 		elseif not nested[page] then cinema.stop() end
+		if page~="Passage" then passage.stop() end
 		menu=page~=""
 		if menu then point(false) end
 		unlock.Visible=menu
@@ -167,7 +172,7 @@ local function start(screen:ScreenGui)
 		reset()
 		hud.root.Visible=not menu
 		player.CameraMode=if menu then Enum.CameraMode.Classic else Enum.CameraMode.LockFirstPerson
-		UIS.MouseIconEnabled=menu
+		UIS.MouseIconEnabled=menu and (page~="Passage" or passage.cursor())
 		if menu then UIS.MouseBehavior=Enum.MouseBehavior.Default end
 		game:GetService("ProximityPromptService").Enabled=not menu and not dragging()
 		-- Окно чата, даже погасшее, забирает клики левого верхнего угла: кнопки меню под ним не нажимаются.
@@ -254,6 +259,15 @@ local function start(screen:ScreenGui)
 		end,
 		sleep=function(duration:number,hours:number) panels.show(""); hud.sleep(duration,hours) end,
 		finale=finale,
+		passage=function(view:any)
+			local page=panels.current()
+			if page=="Death" or page=="Main" or page=="Loading" or cinema.mode()~="" then s.send("PassageDone"); return end
+			passage.play(view,function()
+				s.send("PassageDone")
+				panels.show("")
+			end)
+			panels.show("Passage")
+		end,
 		phrase=function(who:Instance?,text:string) -- тела на клиенте может уже не быть
 			if who then phrases.show(Phrases.name(who),text,math.max(voice.phrase(who,text),Phrases.seconds(text))) end
 		end,
@@ -438,7 +452,7 @@ local function start(screen:ScreenGui)
 	end
 	local function press(name:string)
 		if UIS:GetFocusedTextBox() or Gui.MenuIsOpen or panels.capturing() then return end
-		if name=="Skip" then cinema.skip(); return end
+		if name=="Skip" then cinema.skip(); passage.skip(); return end
 		if name=="QuickSave" or name=="QuickLoad" then
 			local page=panels.current()
 			local saving=name=="QuickSave"
@@ -453,7 +467,7 @@ local function start(screen:ScreenGui)
 			return
 		end
 		if name=="Pause" or name=="Bag" or name=="PDA" then
-			if panels.current()=="Main" or panels.current()=="Intro" or panels.current()=="Epilogue" or panels.current()=="Death" or panels.current()=="Loading" then return end
+			if panels.current()=="Main" or panels.current()=="Intro" or panels.current()=="Epilogue" or panels.current()=="Passage" or panels.current()=="Death" or panels.current()=="Loading" then return end
 			if menu then panels.close() else panels.show(name) end
 			click()
 			return
@@ -715,7 +729,7 @@ local function start(screen:ScreenGui)
 		local cam=workspace.CurrentCamera
 		local h=humanoid
 		if not cam then return end
-		local scene=cinema.update(dt,cam)
+		local scene=cinema.update(dt,cam) or passage.update(dt,cam)
 		local shown=not menu and not cinema.waking() -- пока герой открывает глаза, приборов не видно
 		if hud.root.Visible~=shown then hud.root.Visible=shown end
 		music.update(dt,s.options.sound and s.options.music,s.musicVolume^1.5*(if panels.current()=="Talk" then .5 else 1))

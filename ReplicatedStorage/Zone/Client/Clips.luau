@@ -22,6 +22,13 @@ local Clips = {
 	-- обыск: библиотека Roblox, ProSoundEffects (ASSETS.md)
 	ZIPPER = "9113260699",
 	RUSTLE = "9120258592",
+	-- переходы (PassageController): библиотека Roblox, ProSoundEffects
+	HATCH = "9116524904", -- крышка люка
+	DOOR = "9114883040", -- железная дверь
+	GROAN = "9116829377", -- скрежет затвора
+	SLAM = "9116673915", -- затвор закрылся
+	HULL = "9118729626", -- вода о борт
+	SLOSH = "9120572325", -- гребок
 	-- меню и вступление (scripts/audio/intro.py)
 	INTRO_ROAD = "102053337827001",
 	INTRO_HAUL = "88298417059783",

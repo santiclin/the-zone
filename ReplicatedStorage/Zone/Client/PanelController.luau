@@ -552,7 +552,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		for _,d in box:GetDescendants() do if d:IsA("GuiObject") then d.ZIndex+=32 end end
 	end
 	draw=function()
-		if page=="" or page=="Intro" or page=="Epilogue" then return end
+		if page=="" or page=="Intro" or page=="Epilogue" or page=="Passage" then return end
 		cancel()
 		panel.Visible=page~="Main"
 		menu.view.Visible=page=="Main"
@@ -743,7 +743,7 @@ local function new(root:Frame,s:State,click:()->(),voice:Voice,onChange:(string)
 		waiting,sliding=nil,nil
 		page=nextPage
 		s.message=""
-		cover.Visible=page~="" and page~="Intro" and page~="Epilogue"
+		cover.Visible=page~="" and page~="Intro" and page~="Epilogue" and page~="Passage"
 		if not cover.Visible then W.gui.SelectedObject=nil end
 		onChange(page)
 		draw()

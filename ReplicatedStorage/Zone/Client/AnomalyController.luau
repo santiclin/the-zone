@@ -867,7 +867,7 @@ local function start(options: { [string]: boolean })
 			end
 		end
 		pressure += (squeeze - pressure) * (1 - math.exp(-3 * dt))
-		local on = pressure > 0.01
+		local on = pressure > 0.01 and not workspace:GetAttribute("ZoneScene")
 		tint.Enabled, blur.Enabled = on, on
 		if on then
 			local beat = 0.5 + 0.5 * math.sin(now * 2.6)

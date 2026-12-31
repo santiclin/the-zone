@@ -93,6 +93,20 @@ function HandPose.hold(model: Model, grips: { CFrame }, holding: Holding)
 	end
 end
 
+-- Кулак вокруг перекладины или весла: все четыре пальца, amount 0..1.
+local FIST = { 52, 74, 40 }
+function HandPose.fist(model: Model, amount: number)
+	for _, side in { "Right", "Left" } do
+		local hand = model:FindFirstChild(side .. "Hand")
+		local way = if side == "Left" then amount else -amount
+		if hand then
+			for _, finger in { "Index", "Middle", "Ring", "Pinky" } do
+				fold(hand, side, finger, { FIST[1] * way, FIST[2] * way, FIST[3] * way })
+			end
+		end
+	end
+end
+
 function HandPose.free(model: Model)
 	for _, side in { "Right", "Left" } do
 		local hand = model:FindFirstChild(side .. "Hand")

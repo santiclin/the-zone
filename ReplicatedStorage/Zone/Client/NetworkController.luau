@@ -456,6 +456,7 @@ local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()-
 		if current()=="Talk" or current()=="Trade" or current()=="Loot" then show("") end
 	end)
 	Net.event(E.FinaleStep).OnClientEvent:Connect(effects.finale)
+	Net.event(E.Passage).OnClientEvent:Connect(effects.passage)
 	Net.event(E.EndingScene).OnClientEvent:Connect(function(v:{id:string,title:string,text:string})
 		s.ending,s.endingText=v.id,v.text
 		show("Epilogue")

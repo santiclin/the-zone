@@ -10,6 +10,7 @@ local Rig = {}
 -- aim и ready: положение относительно правого плеча. left: опора левой кисти, palm: ладонь снизу или обхват.
 type Hold = {
 	right: Vector3,
+	trigger: Vector3?, -- где спуск. nil: там же, где у автоматов
 	left: Vector3,
 	palm: boolean,
 	single: boolean?, -- в покое держат одной рукой, вторая помогает только при стрельбе
@@ -26,9 +27,12 @@ local function shouldered(reach: number): CFrame
 end
 -- Наготове: приклад под мышкой, ствол опущен влево.
 local LOW = pose(-0.44, -0.54, -0.8, -20, 46, 8)
+local PISTOL_GRIP = Vector3.new(0.03, -0.36, 0.13) -- рукоять у всех автоматов на одном месте
+local TRIGGER = Vector3.new(-0.02, -0.31, -0.15)
 local HOLDS: { [string]: Hold } = {
 	pistol_vektor = {
-		right = Vector3.new(0, -0.27, 0.27),
+		right = Vector3.new(0.02, -0.24, 0.23),
+		trigger = Vector3.new(-0.02, -0.13, -0.03),
 		left = Vector3.new(-0.08, -0.36, 0.2),
 		palm = false,
 		single = true,
@@ -37,7 +41,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = pose(0.36, -1.55, -0.55, -68, 0),
 	},
 	smg_kestrel = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.18, -0.9),
 		palm = true,
 		muzzle = Vector3.new(0, 0, -1.55),
@@ -45,7 +49,8 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	shotgun_hound = {
-		right = Vector3.new(0, -0.1, 0.44),
+		right = Vector3.new(0.02, -0.1, 0.31),
+		trigger = Vector3.new(-0.02, -0.18, 0.02),
 		left = Vector3.new(0, -0.16, -0.62),
 		palm = true,
 		muzzle = Vector3.new(0, 0.05, -1.45),
@@ -53,7 +58,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = pose(-0.58, -0.56, -0.95, -20, 46, 8),
 	},
 	rifle_kvr = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.18, -0.95),
 		palm = true,
 		muzzle = Vector3.new(0, 0.01, -2.33),
@@ -61,7 +66,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	rifle_val = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.22, -0.92),
 		palm = true,
 		muzzle = Vector3.new(0, 0.03, -2.05),
@@ -69,7 +74,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	shotgun_chaser = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.23, -1.02),
 		palm = true,
 		muzzle = Vector3.new(0, 0.065, -2.16),
@@ -77,7 +82,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	rifle_vintar = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.22, -0.92),
 		palm = true,
 		muzzle = Vector3.new(0, 0.03, -2.05),
@@ -85,7 +90,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	rifle_tr301 = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.15, -0.9),
 		palm = true,
 		muzzle = Vector3.new(0, 0.02, -1.94),
@@ -93,7 +98,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	rifle_aks74u = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.21, -0.82),
 		palm = true,
 		muzzle = Vector3.new(0, 0.02, -1.7),
@@ -101,7 +106,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	rifle_gauss = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.26, -0.95),
 		palm = true,
 		muzzle = Vector3.new(0, 0, -2.32),
@@ -109,7 +114,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	mg_pkm = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.21, -1.02),
 		palm = true,
 		muzzle = Vector3.new(0, 0.045, -2.4),
@@ -117,7 +122,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	launcher_rg6 = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.36, -1.08),
 		palm = false,
 		muzzle = Vector3.new(0, 0.075, -1.54),
@@ -125,7 +130,7 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	launcher_rpg7 = {
-		right = Vector3.new(0, -0.42, 0.18),
+		right = PISTOL_GRIP,
 		left = Vector3.new(0, -0.1, -0.68),
 		palm = true,
 		muzzle = Vector3.new(0, 0.02, -1.18),
@@ -133,7 +138,8 @@ local HOLDS: { [string]: Hold } = {
 		ready = LOW,
 	},
 	pistol_hawk = {
-		right = Vector3.new(0, -0.29, 0.28),
+		right = Vector3.new(0.02, -0.24, 0.23),
+		trigger = Vector3.new(-0.02, -0.13, -0.03),
 		left = Vector3.new(-0.08, -0.33, 0.18),
 		palm = false,
 		single = true,
@@ -142,7 +148,8 @@ local HOLDS: { [string]: Hold } = {
 		ready = pose(0.36, -1.55, -0.55, -68, 0),
 	},
 	dmr_lance = {
-		right = Vector3.new(0, -0.42, 0.22),
+		right = Vector3.new(0.03, -0.34, 0.02),
+		trigger = Vector3.new(-0.02, -0.3, -0.31),
 		left = Vector3.new(0, -0.26, -0.93),
 		palm = true,
 		muzzle = Vector3.new(0, -0.06, -2.7),
@@ -194,6 +201,8 @@ function Rig.giveWeapon(model: Model, root: BasePart, weaponId: string?)
 	handle:SetAttribute("Single", spec.single == true)
 	point(handle, "Muzzle", CFrame.new(spec.muzzle * SCALE))
 	point(handle, "Right", CFrame.new(spec.right * SCALE) * CFrame.Angles(math.rad(18), 0, 0))
+	point(handle, "Trigger", CFrame.new((spec.trigger or TRIGGER) * SCALE))
+	handle:SetAttribute("Palm", spec.palm)
 	point(
 		handle,
 		"Left",

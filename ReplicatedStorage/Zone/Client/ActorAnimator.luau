@@ -7,6 +7,7 @@ local Collection = game:GetService("CollectionService")
 local Run = game:GetService("RunService")
 local Motion = require(script.Parent.Motion)
 local Body = require(script.Parent.Body)
+local HandPose = require(script.Parent.HandPose)
 local BeastGait = require(script.Parent.BeastGait)
 local Ragdoll = require(script.Parent.Ragdoll)
 local SeatPose = require(script.Parent.SeatPose)
@@ -30,6 +31,8 @@ type Hold = {
 	single: boolean, -- пистолет: в покое в одной руке
 	right: CFrame, -- места ладоней на оружии
 	left: CFrame,
+	trigger: Vector3?,
+	palm: boolean, -- левая ладонь под цевьём
 	fired: number,
 }
 type Actor = {
@@ -208,6 +211,7 @@ local function hold(model: Model): Hold?
 	if not (handle and mount and mount:IsA("Motor6D") and right and right:IsA("Attachment") and left and left:IsA("Attachment")) then
 		return nil
 	end
+	local trigger = handle:FindFirstChild("Trigger")
 	local ready, aim = handle:GetAttribute("Ready"), handle:GetAttribute("Aim")
 	local torso = mount.Part0
 	local shoulder = torso and torso:FindFirstChild("RightShoulderRigAttachment", true)
@@ -225,8 +229,19 @@ local function hold(model: Model): Hold?
 		single = handle:GetAttribute("Single") == true,
 		right = right.CFrame,
 		left = left.CFrame,
+		trigger = if trigger and trigger:IsA("Attachment") then trigger.Position else nil,
+		palm = handle:GetAttribute("Palm") == true,
 		fired = 0,
 	}
+end
+
+-- Пальцы на оружии, без него свободны.
+local function grasp(model: Model, rig: Body.Rig, held: Hold?)
+	if held and held.trigger then
+		HandPose.hold(model, rig.grips, { right = held.right, trigger = held.trigger, palm = held.palm })
+	else
+		HandPose.free(model)
+	end
 end
 
 -- Рывок от пули: резкий толчок и плавный возврат. 0..1
@@ -589,6 +604,7 @@ local function start()
 			local stowed = held.single and resting > 0.4
 			if stowed ~= actor.stowed then
 				actor.stowed = stowed
+				grasp(actor.model, rig, if stowed then nil else held)
 				local weapon = held.mount.Parent and held.mount.Parent.Parent
 				local parts: { Instance } = if weapon then weapon:GetDescendants() else {}
 				for _, part in parts do
@@ -722,6 +738,9 @@ local function start()
 			end
 			if rig then
 				loosen(instance, true)
+			end
+			if rig then
+				grasp(instance, rig, held)
 			end
 			local actor: Actor = {
 				model = instance,

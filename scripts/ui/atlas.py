@@ -1,5 +1,5 @@
 """Собирает атласы интерфейса из кадров съёмочной площадки (чёрный и белый фон) и рендеров Blender.
-<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons, guns и dolls, с fittings только fittings.png, с named только named.png)
+<python Blender> scripts/ui/atlas.py  ->  art/ui/icons.png guns.png dolls.png faces.png map.png   (с аргументом items только icons, guns и dolls, с fittings только fittings.png, с named только named.png, с extra только extra.png)
 Исходники: art/ui/shots/*.jpg (scripts/studio/icon_stage.luau), art/ui/items/*.png, art/ui/map/raw.png"""
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -90,6 +90,12 @@ if "named" in sys.argv:  # именные вещи одним листом 1024 
     for i, d in enumerate(dolls): put(finish(fit(d, 200, 400, 0.96), 1.18), i * 200, 480)
     for i, g in enumerate(guns + [d[: int(d.shape[0] * 0.56)] for d in dolls]): put(finish(fit(g, 112, 112)), 624 + i % 3 * 112, 480 + i // 3 * 112)
     png(R + "named.png", bleed(sheet)); print("named", sheet.shape); sys.exit()
+
+if "extra" in sys.argv:  # вещи, добавленные после общего листа: art/ui/extra.png, 4 в ряд, порядок как в Art.luau
+    M = 112; E = [finish(fit(crop(read(R + f"items/{n}.png")), M, M)) for n in ("helmet_psi",)]
+    sheet = np.zeros((M * -(-len(E) // 4), M * 4, 4))
+    for i, e in enumerate(E): sheet[i // 4 * M : (i // 4 + 1) * M, i % 4 * M : (i % 4 + 1) * M] = e
+    png(R + "extra.png", bleed(sheet)); print("extra", sheet.shape); sys.exit()
 
 goods = cutout("goods"); guns = cutout("guns"); dolls = cutout("dolls")
 G = {n: crop(cell(goods, 5, 4, i)) for i, n in enumerate("art_cinder art_shellstone art_moonglass art_veinroot art_stormheart art_lodestar med_kit_army med_bandage med_antirad food_canned tool_detector helmet_gasmask backpack grenade_burr tool_bolt".split())}

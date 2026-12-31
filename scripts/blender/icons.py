@@ -52,6 +52,7 @@ RUST = lambda: mat("CorrodedMetal", (1, 1, 1), .75, .4, 1.3, .2)
 CARD = lambda: mat("Leather", (1.05, .92, .72), .92, 0, 1.2, .3)
 OLIVE = lambda: mat(None, (.13, .15, .075), .6, 0, dirt=.5)
 BLACK = lambda: mat(None, (.035, .036, .036), .5, .1, dirt=.2)
+WORN_FLAT = lambda: mat(None, (.42, .42, .40), .4, .9, dirt=.5)
 PAPER = lambda: mat(None, (.62, .56, .43), .95, 0, dirt=.5)
 
 
@@ -239,6 +240,59 @@ def helmet_combat():
     tube([(-.86, -.1, -.3), (-.84, -.32, -.75), (-.4, -.55, -1.02), (.0, -.6, -1.08), (.4, -.55, -1.02), (.84, -.32, -.75), (.86, -.1, -.3)], .035, le)
     for x in (-.88, .88): lathe([(0, 0), (.05, 0), (.04, .03), (0, .04)], STEEL(), (x, -.12, -.06), (0, H if x > 0 else -H, 0), 16)
     box((.2, -.6, -1.06), (.18, .05, .13), WORN(), .01)
+
+
+def helmet_psi():
+    """Самодельный шлем: стальная каска, медная сетка, катушки на ушах и на гребне, усилитель на лбу."""
+    shell = mat(None, (.115, .125, .10), .5, .35, dirt=.75, bump=.5); cu = mat(None, (.62, .27, .12), .27, 1, dirt=.3, bump=.1)
+    st, bk = STEEL(), BLACK(); rb = mat(None, (.05, .045, .04), .8, 0, dirt=.3); red = mat(None, (.42, .03, .02), .45, 0, dirt=.2, bump=.05)
+    prof = [(math.sin(i / 14 * H), .98 * math.cos(i / 14 * H)) for i in range(15)]
+    o = lathe(prof + [(1.01, -.2), (1.03, -.3), (1.0, -.31), (.95, -.2), (.95, 0), (.7, .62), (0, .9)], shell)
+    S = Vector((.86, 1.02, .92)); o.scale = S
+    def on(yaw, up, k=1.0):  # точка на куполе: yaw от лба по часовой, up от края к макушке
+        return Vector((math.sin(yaw) * math.cos(up) * S.x, -math.cos(yaw) * math.cos(up) * S.y, math.sin(up) * .98 * S.z)) * k
+    # сетка: меридианы и пояса медной проволоки, чуть неровные
+    R = random.Random(4)
+    for i in range(18):
+        a = i / 18 * 2 * math.pi
+        tube([on(a + R.uniform(-.02, .02), u / 7 * 1.5 - .04, 1.028) for u in range(8)], .0135, cu, res=2)
+    for j in range(7):
+        u = .02 + j * .2
+        tube([on(k / 20 * 2 * math.pi, u + R.uniform(-.012, .012), 1.034) for k in range(20)], .0135, cu, True, 2)
+    # обруч с заклёпками
+    for z, r in ((-.13, .045), (-.24, .03)): tube([(math.sin(k / 24 * 2 * math.pi) * .885, -math.cos(k / 24 * 2 * math.pi) * 1.05, z) for k in range(24)], r, rb, True, 3)
+    for k in range(20):
+        a = k / 20 * 2 * math.pi; ball((math.sin(a) * .925, -math.cos(a) * 1.095, -.13), (.026,) * 3, st, seg=2)
+    # катушки на ушах
+    for sx in (-1, 1):
+        c = Vector((sx * .93, .02, -.2)); q = (0, sx * H, 0)
+        lathe([(0, -.08), (.44, -.08), (.45, 0), (.42, .05), (0, .05)], bk, c, q, 40)
+        for n in range(6):
+            bpy.ops.mesh.primitive_torus_add(location=c + Vector((sx * (.075 + n % 2 * .012), 0, 0)), rotation=q, major_radius=.15 + n * .045, minor_radius=.026, major_segments=48, minor_segments=8); put(bpy.context.object, cu, 3)
+        lathe([(0, 0), (.115, 0), (.10, .12), (.05, .13), (.05, .17), (0, .17)], st, c, q, 6)
+        for t in (.8, 2.4, 3.9, 5.5): box(c + Vector((sx * .07, math.cos(t) * .27, math.sin(t) * .27)), (.09, .05, .3), rb, .01, (-t + H, 0, 0))
+    # гребень: кольца с обмоткой
+    for n, u in enumerate((.95, 1.28, 1.62, 1.96)):
+        p = Vector((0, -math.cos(u) * S.y, math.sin(u) * .98 * S.z)); d = p.normalized()
+        rot = d.to_track_quat("Z", "Y").to_euler()
+        lathe([(0, -.05), (.15, -.05), (.15, .03), (.10, .03), (.10, .23), (.15, .23), (.15, .27), (0, .27)], bk, p, rot, 28)
+        for k in range(6):
+            bpy.ops.mesh.primitive_torus_add(location=p + d * (.05 + k * .032), rotation=rot, major_radius=.115, minor_radius=.02, major_segments=32, minor_segments=8); put(bpy.context.object, cu, 3)
+        lathe([(0, .27), (.05, .27), (.04, .31), (0, .31)], st, p, rot, 6)
+    # усилитель на лбу: лампа под решёткой, тумблер, огонёк
+    M = Matrix.Translation((0, -1.07, .02)) @ Matrix.Rotation(-.16, 4, "X")
+    for o in (box((0, 0, 0), (.62, .2, .3), mat(None, (.17, .175, .16), .45, .6, dirt=.7), .03), box((-.12, -.105, .0), (.27, .03, .17), bk, .01)): o.matrix_world = M @ Matrix.Translation(o.location)
+    for i in range(4): o = box((-.22 + i * .067, -.125, 0), (.016, .02, .17), st, 0); o.matrix_world = M @ Matrix.Translation(o.location)
+    o = ball((.12, -.11, .055), (.035,) * 3, mat(None, (.2, .9, .35), .3, 0, dirt=0, bump=0, emit=(.15, 1, .35)), seg=3); o.matrix_world = M @ Matrix.Translation(o.location)
+    o = lathe([(0, 0), (.035, 0), (.03, .04), (.014, .04), (.012, .1), (0, .1)], st, (.21, -.1, .03), (H + .4, 0, 0), 14); o.matrix_world = M @ o.matrix_basis
+    # провода: от усилителя к катушкам и вдоль гребня
+    for sx, m in ((1, red), (-1, bk)):
+        tube([(sx * .3, -1.06, .08), (sx * .5, -1.05, .2), (sx * .74, -.8, .12), (sx * .92, -.46, .06), (sx * 1.02, -.2, -.02), (sx * .99, -.04, -.1)], .03, m)
+        tube([(sx * .16, -1.1, .15), (sx * .2, -1.02, .42), (sx * .19, -.72, .72), (sx * .17, -.3, .96), (sx * .18, .1, .98), (sx * .14, .42, .88)], .024, m)
+    # подбородочный ремень
+    le = mat(None, (.14, .075, .035), .75, 0, dirt=.5)
+    tube([(-.84, .1, -.5), (-.8, -.18, -.86), (-.4, -.42, -1.1), (0, -.47, -1.16), (.4, -.42, -1.1), (.8, -.18, -.86), (.84, .1, -.5)], .04, le)
+    box((.22, -.47, -1.13), (.18, .06, .13), WORN_FLAT(), .01)
 
 
 def food_bread():
@@ -434,7 +488,7 @@ def key_decoder():
 
 
 # ---------------------------------------------------------------- свет и камера
-VIEW = {"key_mil_armory": (18, 10), "key_lab_safe": (20, 10), "key_prip_store": (14, 10), "key_prip_stadium": (14, 10), "key_zaton_chest": (16, 10), "key_lab_access": (16, 8), "loot_tusk": (12, 14), "ammo_762": (24, 12), "ammo_vog": (18, 14), "ammo_og7": (8, 24), "ammo_gauss": (30, 16), "mod_sight": (222, 22), "mod_drum": (150, 14), "helmet_combat": (28, 8), "food_bread": (-42, 24), "drink_water": (6, 10), "drink_spirit": (6, 10), "drink_energy": (10, 14), "quest_datapad": (22, 8), "mod_damper": (118, 18), "mod_choke": (130, 22)}
+VIEW = {"key_mil_armory": (18, 10), "key_lab_safe": (20, 10), "key_prip_store": (14, 10), "key_prip_stadium": (14, 10), "key_zaton_chest": (16, 10), "key_lab_access": (16, 8), "loot_tusk": (12, 14), "ammo_762": (24, 12), "ammo_vog": (18, 14), "ammo_og7": (8, 24), "ammo_gauss": (30, 16), "mod_sight": (222, 22), "mod_drum": (150, 14), "helmet_combat": (28, 8), "helmet_psi": (34, 14), "food_bread": (-42, 24), "drink_water": (6, 10), "drink_spirit": (6, 10), "drink_energy": (10, 14), "quest_datapad": (22, 8), "mod_damper": (118, 18), "mod_choke": (130, 22)}
 
 
 def shoot(name):
@@ -462,7 +516,7 @@ bg = next(n for n in sc.world.node_tree.nodes if n.type == "BACKGROUND"); bg.inp
 sc.render.engine = "CYCLES"; gpu(); sc.cycles.samples = 64; sc.cycles.use_denoising = True; sc.render.film_transparent = True
 sc.render.resolution_x = sc.render.resolution_y = 256; sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"
 sc.view_settings.view_transform = "Standard"
-ALL = [ammo_9x18, ammo_12g, ammo_545, ammo_939, ammo_762, ammo_556, ammo_45, ammo_vog, ammo_og7, ammo_gauss, helmet_combat, food_bread, drink_water, drink_energy, drink_spirit, med_kit, mod_damper, mod_choke, mod_sight, mod_drum, loot_hide, loot_tusk, loot_scrap, quest_datapad, quest_radio_part, key_mil_armory, key_lab_safe, key_prip_store, key_prip_stadium, key_zaton_chest, key_lab_access, key_decoder]
+ALL = [ammo_9x18, ammo_12g, ammo_545, ammo_939, ammo_762, ammo_556, ammo_45, ammo_vog, ammo_og7, ammo_gauss, helmet_combat, helmet_psi, food_bread, drink_water, drink_energy, drink_spirit, med_kit, mod_damper, mod_choke, mod_sight, mod_drum, loot_hide, loot_tusk, loot_scrap, quest_datapad, quest_radio_part, key_mil_armory, key_lab_safe, key_prip_store, key_prip_stadium, key_zaton_chest, key_lab_access, key_decoder]
 want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for f in ALL:
     if want and f.__name__ not in want: continue

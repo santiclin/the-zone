@@ -66,7 +66,7 @@ local function new(root:Frame,options:{[string]:boolean})
 		local char=Players.LocalPlayer.Character
 		local body=char and char:FindFirstChild("HumanoidRootPart")
 		if not v or not body or not body:IsA("BasePart") then return false end
-		if (body.Position-v.to.Position).Magnitude>14 then return false end
+		if (body.Position-v.to.Position).Magnitude>30 then return false end
 		solid.FilterDescendantsInstances={char::Model}
 		return workspace:Raycast(v.to.Position+V(0,1,0),V(0,-16,0),solid)~=nil
 	end
@@ -80,15 +80,15 @@ local function new(root:Frame,options:{[string]:boolean})
 		cam.CFrame=at
 		cam.Focus=at
 	end
-	-- Камеру назад игроку, лицом туда, куда смотрит его тело.
-	local function release()
+	-- Камеру назад игроку: way — куда смотреть, без него туда, куда смотрит его тело.
+	local function release(way:Vector3?)
 		local cam=workspace.CurrentCamera
 		local char=Players.LocalPlayer.Character
 		local body=char and char:FindFirstChild("HumanoidRootPart")
 		if not cam then return end
 		if body and body:IsA("BasePart") then
 			local eye=body.Position+V(0,1.5,0)
-			cam.CFrame=CFrame.lookAt(eye,eye+body.CFrame.LookVector)
+			cam.CFrame=CFrame.lookAt(eye,eye+(way or body.CFrame.LookVector))
 		end
 		cam.CameraType=Enum.CameraType.Custom
 	end
@@ -213,7 +213,7 @@ local function new(root:Frame,options:{[string]:boolean})
 		look(cam,CFrame.lookAt(v.to.Position+V(0,1.5,0),v.to.Position+V(0,1.5,0)+v.to.LookVector))
 		if (arrived() and clock>(if v.kind=="Door" then .7 else .15)) or clock>LOST then
 			top.Visible,bottom.Visible=false,false
-			release()
+			release(v.to.LookVector)
 			part="open"
 			clock=0
 			complete()

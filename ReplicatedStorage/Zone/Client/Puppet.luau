@@ -7,6 +7,8 @@ local V=Vector3.new
 local CF=CFrame.new
 local A=CFrame.Angles
 local rad=math.rad
+local Players=game:GetService("Players")
+local SEEN=110 -- кого прячем вокруг
 
 export type Puppet={
 	model:Model, root:BasePart, rig:Body.Rig, floor:number,
@@ -19,6 +21,33 @@ export type Puppet={
 }
 
 local Puppet={}
+-- Игрок и люди Зоны в кадр не попадают: их тела на время сцены не видны.
+function Puppet.hider(center:Vector3):{step:()->(),stop:()->()}
+	local hidden:{[BasePart]:boolean}={}
+	local nextAt=0
+	local function hide(model:Instance)
+		for _,d in model:GetDescendants() do
+			if d:IsA("BasePart") then d.LocalTransparencyModifier=1; hidden[d]=true end
+		end
+	end
+	return {
+		step=function()
+			for part in hidden do part.LocalTransparencyModifier=1 end
+			if os.clock()<nextAt then return end
+			nextAt=os.clock()+.25
+			local me=Players.LocalPlayer.Character
+			if me then hide(me) end
+			local folder=workspace:FindFirstChild("ZoneNpcs")
+			for _,m in if folder then folder:GetChildren() else {} do
+				if m:IsA("Model") and (m:GetPivot().Position-center).Magnitude<SEEN then hide(m) end
+			end
+		end,
+		stop=function()
+			for part in hidden do part.LocalTransparencyModifier=0 end
+		end,
+	}
+end
+
 function Puppet.new(from:Model,parent:Instance):Puppet?
 	local model=from:Clone()
 	local root=model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -29,6 +58,9 @@ function Puppet.new(from:Model,parent:Instance):Puppet?
 	human.EvaluateStateMachine=false
 	root.Anchored=true
 	root.Transparency=1
+	for _,d in model:GetDescendants() do -- сквозь настоящего игрока проходит, а не толкает его
+		if d:IsA("BasePart") then d.CanCollide,d.CanTouch,d.CanQuery=false,false,false end
+	end
 	local rig=Body.build(model,root,human)
 	if not rig then return nil end
 	model.Parent=parent

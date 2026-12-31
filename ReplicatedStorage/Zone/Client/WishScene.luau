@@ -9,7 +9,6 @@ local Motion=require(script.Parent.Motion)
 local Puppet=require(script.Parent.Puppet)
 local Meadow=require(script.Parent.MeadowScene)
 local Run=game:GetService("RunService")
-local Players=game:GetService("Players")
 local V=Vector3.new
 local CF=CFrame.new
 local A=CFrame.Angles
@@ -21,37 +20,10 @@ local M=Enum.Material
 
 local STAGE=CF(0,-94.2,-1444) -- где он стоит; Монолит впереди, на −18
 local FAR=CF(0,900,-6200) -- видения собираются вдали от карты
-local SEEN=110 -- кого прячем вокруг
 
 export type Scene={ready:()->boolean,view:(t:number)->(CFrame,number),veil:(t:number)->(number,Color3),destroy:()->()}
 
--- Игрок и люди Зоны в кадр не попадают: их тела на время сцены не видны.
-local function hider(center:Vector3):{step:()->(),stop:()->()}
-	local hidden:{[BasePart]:boolean}={}
-	local nextAt=0
-	local function hide(model:Instance)
-		for _,d in model:GetDescendants() do
-			if d:IsA("BasePart") then d.LocalTransparencyModifier=1; hidden[d]=true end
-		end
-	end
-	return {
-		step=function()
-			for part in hidden do part.LocalTransparencyModifier=1 end
-			if os.clock()<nextAt then return end
-			nextAt=os.clock()+.25
-			local me=Players.LocalPlayer.Character
-			if me then hide(me) end
-			local folder=workspace:FindFirstChild("ZoneNpcs")
-			for _,m in if folder then folder:GetChildren() else {} do
-				if m:IsA("Model") and (m:GetPivot().Position-center).Magnitude<SEEN then hide(m) end
-			end
-		end,
-		stop=function()
-			for part in hidden do part.LocalTransparencyModifier=0 end
-		end,
-	}
-end
-
+local hider=Puppet.hider
 local WishScene={hider=hider}
 
 function WishScene.new(assets:Instance,kind:string):Scene

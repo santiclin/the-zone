@@ -510,6 +510,17 @@ export type WorldEventSnapshot = {
 	message: string?,
 }
 
+-- Переход: как игрок попадает из одного места в другое. По виду клиент выбирает сцену.
+export type PassageKind = "Door" | "Ladder" | "Boat" | "Gate"
+export type PassageView = {
+	kind: PassageKind,
+	down: boolean, -- спускается
+	depth: number, -- перепад высоты, studs
+	name: string, -- куда идёт
+	from: Vector3,
+	to: CFrame, -- где окажется и куда будет смотреть
+}
+
 export type NotifyKind = "Info" | "Success" | "Warning" | "Danger" | "Quest" | "Trade" | "Radio"
 
 export type Notification = {

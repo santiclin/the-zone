@@ -24,6 +24,7 @@ local Metrics = require(Lib.Metrics)
 local Markers = require(Lib.Markers)
 local AnomalyService = require(script.Parent.AnomalyService)
 local PlayerService = require(script.Parent.PlayerService)
+local PassageService = require(script.Parent.PassageService)
 local InventoryService = require(script.Parent.InventoryService)
 local VitalsService = require(script.Parent.VitalsService)
 local LootService = require(script.Parent.LootService)
@@ -449,7 +450,14 @@ local function usePortal(player: Player, portal: Instance)
 				if emissionAhead(s, to.Position) then
 					return
 				end
-				PlayerService.teleport(s, to)
+				local from = if s.root then s.root.Position else to.Position
+				PassageService.go(
+					s,
+					Markers.str(portal, "PortalId"),
+					Markers.str(portal, "DisplayName", "") or "",
+					from,
+					to
+				)
 			end
 			return
 		end

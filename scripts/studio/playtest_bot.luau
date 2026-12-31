@@ -1096,7 +1096,7 @@ table.insert(Bot.story,{id="story_08_decoder",giver=G.velts,hop=true,work=functi
 	for _=1,4 do
 		if Bot.ready(id) then return end
 		Bot.hop(V(300,22,-1060))
-		fetch0(V(270,22,-1032))
+		fetch0(V(281.8,57.2,-1023.1)) -- дом № 7, квартира радиомастера, комната за ковром
 		fetch0(V(232,28,-1153))
 		Bot.hold(id,V(240,22,-1148),90)
 		Bot.recover()

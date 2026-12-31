@@ -266,7 +266,7 @@ Non-trading quest-giver NPCs (`giver_medic` "Фельдшер Док", `giver_to
 Места финала (`scripts/studio/finale.luau`). `Role: string`, `Order: number`.
 - `Portal`, `Start`, `Final`, `Hall` — `Part`, перёд смотрит туда, куда из портала выходят. `Portal` ведут по кругу в порядке `Order`.
 - `Rally` — место участка боя, `Order` равен номеру участка в `Config.Finale.Phases` (их семь). Сюда ведёт метка, здесь же игрок приходит в себя.
-- Порталы и участки ставит `npp_grounds.luau` (`_G.NppStage = 4`): 36 порталов на земле и на крышах. `Position.Y` портала — пол плюс 5.5.
+- Порталы и участки ставит `npp_grounds.luau` (`_G.NppStage = 4`): 43 портала на земле и на крышах (37–43 добавляет `npp_roof.luau`). `Position.Y` портала — пол плюс 5.5.
 - `Capsule` — `Model` с детьми `Whole` и `Broken`.
 - Сервер ставит `Open: boolean` и `Pulse` (время сервера) порталам, `Broken: boolean` и `Struck` (время сервера) капсулам. Вид и звук делает клиент.
 
@@ -705,6 +705,10 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Противника за укрытием враг «знает» только по последнему месту, где его видел он сам или товарищ ближе `Tactics.Share`. Настоящее положение игрока в `Contact.at` попадает, только пока его видно.
   - Числа в `Config.Tactics`. `Skill` ускоряет ещё и прицеливание (`AIService.takeAim`).
   - `ZoneDevHook`: `plans` (чем занят каждый), `tactics` (выключить для сравнения), команда `/mend`.
+- **Дома и крыши (2026-12-31)**: `ProfileVersion` не менялась.
+  - Атрибут `MarkerAt: Vector3?` у цели задания (`QuestService.spotsOf`): метка на карте и в КПК стоит в этой точке, а не на самой вещи. Нужен, когда вещь надо искать. Детали декодера метят вход в дом № 7.
+  - `scripts/studio/npp_roof.luau` запускать после `npp_grounds.luau` (`_G.NppStage = 4`): тот пересобирает крыши и порталы. Порядок для домов: `pripyat` → `palace_inside`, `decoder_house`; `homes_and_posts` → `velts_house`.
+  - Невидимые стенки перил на крышах ЧАЭС стоят с `CanQuery = false`: человека держат, пулю пропускают.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

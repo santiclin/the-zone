@@ -183,7 +183,12 @@ local function spotsOf(obj: Types.QuestObjectiveDef): { Vector3 }?
 	end
 	local out: { Vector3 } = {}
 	local function check(inst: Instance, matches: boolean)
-		local at = if matches then Markers.position(inst) else nil
+		if not matches then
+			return
+		end
+		-- MarkerAt: предмет спрятан, метка ведёт ко входу в дом, а не к нему самому
+		local door = inst:GetAttribute("MarkerAt")
+		local at = if typeof(door) == "Vector3" then door else Markers.position(inst)
 		if at == nil then
 			return
 		end

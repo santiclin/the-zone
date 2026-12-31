@@ -699,6 +699,12 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Атрибут модели `OpenSight = true` отключает проверку. Нужен вещам внутри сплошного корпуса машины (`scripts/studio/open_sight.luau`).
   - `SaveService.conclude(s, ending)`: история закончена, к слепку не возвращаемся. Им кончается только `refusal`, остальные концовки по-прежнему идут через `rewind`.
   - `Finale.over(log)`: О-Сознания нет, то есть `main_refusal` выполнено. Профиль с `ending = "refusal"` получает это при загрузке. В слепке `finale` поле `ending` всегда пустое.
+- **Тактика врагов (2026-12-31)**: `ProfileVersion` не менялась.
+  - `Core/Tactics` решает, что делать стрелку: `Cover`, `Strafe`, `Flank`, `Push`, `Suppress`, `Hold`, `Fallback`. `TacticsService` ищет на карте место. Двигает и стреляет только `AIService`.
+  - Крючки `AIService`: `tactics(npc, contact, now) -> Order?` (nil: действует прежняя логика), `lost`, `comb` (поиск пропавшего), `prowl` и `darting` (звери). Ставит их `TacticsService.init`.
+  - Противника за укрытием враг «знает» только по последнему месту, где его видел он сам или товарищ ближе `Tactics.Share`. Настоящее положение игрока в `Contact.at` попадает, только пока его видно.
+  - Числа в `Config.Tactics`. `Skill` ускоряет ещё и прицеливание (`AIService.takeAim`).
+  - `ZoneDevHook`: `plans` (чем занят каждый), `tactics` (выключить для сравнения), команда `/mend`.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

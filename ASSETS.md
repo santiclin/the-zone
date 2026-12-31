@@ -297,6 +297,8 @@ Id всех записей — в `Client/Clips.luau`, границы репли
 | `rbxassetid://1843958781` | APMOfficial, *Low Drone 39* | ночь |
 | `rbxassetid://9112795583` | ProSoundEffects, *Hollow Rumble 3* | подземелье |
 | `rbxassetid://1836968810` | APMOfficial, *Gone Underground* | подземелье |
+| `rbxassetid://9118069484` | ProSoundEffects, *Reactor Start Low Pitch Throbbing Drone 4* | подземелье |
+| `rbxassetid://9116553316` | ProSoundEffects, *Metal Creaks Interior Warehouse 3* | подземелье |
 | `rbxassetid://9038128309` | APMOfficial, *Into The Void Drone Mix No Bass* | день |
 | `rbxassetid://72531263160443` | APMOfficial, *Team Building - Drone* | день |
 | `rbxassetid://9114625745` | ProSoundEffects, *Gods Wind Spooky* | ночь |

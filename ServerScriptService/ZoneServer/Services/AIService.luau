@@ -156,6 +156,7 @@ export type Npc = {
 	aimTick: number,
 	burst: number, -- сколько выстрелов осталось в очереди
 	fleeUntil: number,
+	broke: boolean, -- уже бежал в этом бою: второй раз стрелок не бежит
 	waitGoal: Vector3?, -- дойти до цели нельзя: ждёт, глядя на эту точку
 	turner: AlignOrientation, -- поворачивает тело к watch
 	watch: Vector3?, -- куда смотреть, стоя или отступая боком; nil — по ходу движения
@@ -224,6 +225,36 @@ AIService.fallChance = Config.Wounded.Chance -- меняет только DevSer
 AIService.lob = (function()
 	return false
 end) :: (npc: Npc, s: Session, goal: Vector3, visible: boolean, now: number) -> boolean
+
+-- Тактика: куда стать, когда выглянуть, где искать. Ставит TacticsService.
+export type Contact = {
+	id: any, -- Player или Npc
+	at: Vector3, -- где противник; если его не видно, то где видели последний раз
+	visible: boolean,
+	dist: number,
+	busy: boolean, -- перезаряжается или лечится
+}
+export type Order = {
+	go: Vector3?,
+	pace: number,
+	look: Vector3?, -- nil: бежит, глядя по ходу
+	fire: boolean,
+	spray: Vector3?, -- бить очередями сюда, противника не видя
+	state: NpcState,
+}
+AIService.tactics = (function()
+	return nil
+end) :: (npc: Npc, contact: Contact, now: number) -> Order?
+AIService.lost = (function() end) :: (npc: Npc, at: Vector3, now: number) -> () -- противник пропал
+AIService.comb = (function()
+	return nil, nil
+end) :: (npc: Npc, now: number) -> (Vector3?, Vector3?)
+AIService.prowl = (function(_npc, _id, at)
+	return at
+end) :: (npc: Npc, id: any, at: Vector3, now: number) -> Vector3
+AIService.darting = (function()
+	return false
+end) :: (npc: Npc, now: number) -> boolean
 
 -- Нашёл тело или насторожен: куда идти или, стоя, куда смотреть. Ставит BodyService.
 AIService.wary = (function()
@@ -700,6 +731,7 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		aimTick = 0,
 		burst = 0,
 		fleeUntil = 0,
+		broke = false,
 		waitGoal = nil,
 		turner = turner,
 		watch = nil,
@@ -1899,12 +1931,15 @@ local function takeAim(npc: Npc, player: Player, now: number): number
 			and other.alive
 			and other.aimAt == player
 			and now - other.aimTick < A.AimForget
+			and now - other.lastAttack < A.FocusMemory -- спрятавшийся очереди не держит
 			and other.aimSince < npc.aimSince
 		then
 			rank += 1
 		end
 	end
-	return Combat.aimFactor(now - npc.aimSince, rank)
+	-- опытный наводит быстрее новичка
+	local skill = Config.Tactics.Skill[npc.archetype.id] or 0.4
+	return Combat.aimFactor((now - npc.aimSince) * (0.8 + skill), rank)
 end
 
 -- Пора ли бить. Автоматы стреляют очередями с паузами, остальные по готовности оружия.
@@ -1919,6 +1954,39 @@ local function trigger(npc: Npc, now: number): boolean
 	end
 	npc.lastAttack = now
 	return true
+end
+
+-- Выполнить приказ тактики. Возвращает, можно ли стрелять по видимой цели.
+local function obey(npc: Npc, order: Order, now: number): boolean
+	local go = order.go
+	if go and ((go - npc.root.Position) * Vector3.new(1, 0, 1)).Magnitude > 1 then
+		moveTo(npc, go, true)
+		npc.pace = order.pace
+	elseif now >= npc.dodgeUntil then
+		stop(npc)
+	end
+	if order.look then
+		face(npc, order.look)
+		-- держит угол на мушке: прицел не сбивается, но и не становится точнее
+		if npc.aimAt and now - npc.aimTick <= A.AimForget then
+			npc.aimTick = now
+			npc.aimSince = math.max(npc.aimSince, now - Config.Tactics.Steady)
+		end
+	end
+	setState(npc, order.state)
+	local spray = order.spray
+	if spray and facing(npc, spray) and trigger(npc, now) then
+		swing(npc)
+		local at = spray + Vector3.new(rng:NextNumber(-2, 2), rng:NextNumber(-1, 1.5), rng:NextNumber(-2, 2))
+		Net.sendAll(
+			"ShotFired",
+			npc.model,
+			Rig.muzzle(npc.model) or npc.root.Position,
+			{ at },
+			heldWeapon(npc.model, npc.archetype) or ""
+		)
+	end
+	return order.fire and spray == nil
 end
 
 local slam: (npc: Npc, radius: number) -> ()
@@ -2217,6 +2285,15 @@ local function fightFoe(npc: Npc, foe: Npc, now: number)
 	end
 	local held = npc.state == "Attack" and npc.onFoe
 	npc.onFoe = true
+	if not melee and npc.nearPlayer and thinking(npc) then
+		local order = AIService.tactics(npc, { id = foe, at = pos, visible = clear, dist = dist, busy = false }, now)
+		if order then
+			if obey(npc, order, now) and clear then
+				attackFoe(npc, foe, dist, now)
+			end
+			return
+		end
+	end
 	if
 		not Combat.holdsPosition(
 			held,
@@ -2810,12 +2887,19 @@ local function think(npc: Npc, now: number)
 		setState(npc, "Flee")
 		return
 	end
-	if a.fleeHealth and npc.health / npc.maxHealth <= a.fleeHealth and npc.target then
+	if npc.broke and npc.health / npc.maxHealth > 0.6 then
+		npc.broke = false
+	end
+	if a.fleeHealth and not npc.broke and npc.health / npc.maxHealth <= a.fleeHealth and npc.target then
 		local t = npc.target
 		local char = t and t.Character
 		local r = char and char:FindFirstChild("HumanoidRootPart")
 		if r and r:IsA("BasePart") then
 			npc.target = nil
+			if t and thinking(npc) and a.attack.kind ~= "Melee" and not npc.bout then
+				npc.broke = true
+				AIService.lost(npc, r.Position, now) -- отдышится и вернётся искать
+			end
 			runFrom(npc, r.Position, now)
 			return
 		end
@@ -2845,7 +2929,8 @@ local function think(npc: Npc, now: number)
 		local foeDist = (foe.root.Position - npc.root.Position).Magnitude
 		local playerDist = if s and s.root then (s.root.Position - npc.root.Position).Magnitude else math.huge
 		if foeDist < playerDist * (if npc.onFoe then 0.9 else 0.6) then
-			if not takeCover(npc, foe.root.Position, now) then
+			local minded = npc.nearPlayer and thinking(npc) and a.attack.kind ~= "Melee" -- укрытия ему ищет тактика
+			if minded or not takeCover(npc, foe.root.Position, now) then
 				fightFoe(npc, foe, now)
 			end
 			return
@@ -2859,6 +2944,12 @@ local function think(npc: Npc, now: number)
 			moveTo(npc, npc.lastKnown, true)
 			setState(npc, "Alert")
 			return
+		end
+		if t and npc.lastKnown and thinking(npc) and not npc.bout and not isIgnored(npc, t, now) then
+			local gone = PlayerService.alive(t) -- погибшего и ушедшего в лагерь не ищут
+			if gone and not EnvironmentService.isCombatDisabled(npc.lastKnown) then
+				AIService.lost(npc, npc.lastKnown, now)
+			end
 		end
 		npc.target = nil
 		local rouse = npc.rouse
@@ -2884,6 +2975,9 @@ local function think(npc: Npc, now: number)
 			return
 		end
 		local go, look = AIService.wary(npc, now)
+		if go == nil and look == nil then
+			go, look = AIService.comb(npc, now)
+		end
 		if go then
 			moveTo(npc, go, false)
 			npc.pace = A.JogSpeed
@@ -2936,6 +3030,33 @@ local function think(npc: Npc, now: number)
 	local goal = npc.lastKnown :: Vector3
 	local dist = (root.Position - npc.root.Position).Magnitude
 	local atk = a.attack
+	if atk.kind ~= "Melee" and thinking(npc) then
+		local visible = canSee(npc, s, dist)
+		if visible then
+			npc.clearAt = now
+		end
+		if AIService.lob(npc, s, goal, visible, now) then
+			stop(npc)
+			face(npc, goal)
+			setState(npc, "Alert")
+			return
+		end
+		local contact: Contact = {
+			id = s.player,
+			at = if visible then root.Position else goal,
+			visible = visible,
+			dist = if visible then dist else (goal - npc.root.Position).Magnitude,
+			-- щелчок магазина и возню с аптечкой слышно только вблизи
+			busy = (s.reloading or s.using ~= nil) and (visible or dist < Config.Tactics.HearBusy),
+		}
+		local order = AIService.tactics(npc, contact, now)
+		if order then
+			if obey(npc, order, now) and visible then
+				attack(npc, s, dist, now)
+			end
+			return
+		end
+	end
 	if takeCover(npc, root.Position, now) then
 		return
 	end
@@ -2943,8 +3064,10 @@ local function think(npc: Npc, now: number)
 	local held = npc.state == "Attack" and not wasOnFoe
 	if atk.kind == "Melee" then
 		local reach = atk.range + math.max(npc.root.Size.X, npc.root.Size.Z) / 2
-		if dist > (if held then reach + 1 else reach) or not clearToPlayer(npc, s) then
-			if not chase(npc, s.player, goal, now) then
+		local dash = a.kind == "Mutant" and AIService.darting(npc, now)
+		if dash or dist > (if held then reach + 1 else reach) or not clearToPlayer(npc, s) then
+			local way = if a.kind == "Mutant" then AIService.prowl(npc, s.player, goal, now) else goal
+			if not chase(npc, s.player, way, now) then
 				giveUp(npc, s.player, root.Position, now)
 			end
 		else
@@ -2953,6 +3076,7 @@ local function think(npc: Npc, now: number)
 			end
 			setState(npc, "Attack")
 			attack(npc, s, dist, now)
+			AIService.prowl(npc, s.player, goal, now) -- заметить удар: после него отскакивают
 		end
 	else
 		local visible = canSee(npc, s, dist)

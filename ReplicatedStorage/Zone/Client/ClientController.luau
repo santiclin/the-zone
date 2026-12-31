@@ -684,10 +684,10 @@ local function start(screen:ScreenGui)
 			nextScan=now+1
 			for _,npc in Collection:GetTagged("Zone_Npc") do
 				local state=npc:GetAttribute("ZoneState")
-				if (state=="Attack" or state=="Chase") and npc:IsA("Model") then
+				if (state=="Attack" or state=="Chase" or state=="Cover") and npc:IsA("Model") then
 					local far=(npc:GetPivot().Position-cam.CFrame.Position).Magnitude
 					if far<90 then dangerUntil=math.max(dangerUntil,now+7) end
-					if far<120 and state=="Attack" and now-firedAt<7 then battleUntil=now+9 end
+					if far<120 and (state=="Attack" or state=="Cover") and now-firedAt<7 then battleUntil=now+9 end
 				end
 			end
 		end

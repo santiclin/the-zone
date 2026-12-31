@@ -432,6 +432,14 @@ local function command(player: Player, text: string)
 		local st = s.profile.stats
 		st.health, st.food, st.water, st.stamina, st.radiation, st.bleeding = st.maxHealth, 100, 100, 100, 0, 0
 		PlayerService.markDirty(s, "State")
+	elseif cmd == "/mend" then -- всё оружие как новое: для замеров боя
+		for _, item in s.profile.inventory.items do
+			if item.condition then
+				item.condition = 1
+			end
+		end
+		table.clear(s.jammed)
+		require(Services.InventoryService).changed(s)
 	elseif cmd == "/rad" then
 		s.profile.stats.radiation = tonumber(args[2]) or 500
 	elseif cmd == "/emission" then
@@ -624,7 +632,7 @@ local function command(player: Player, text: string)
 		PlayerService.notify(
 			player,
 			"Info",
-			"/give id n condition, /money n, /heal, /rad n, /emission, /time h, /hunt, /event id, /war, /rating n, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /finale n, /ending id, /karma n, /take id, /done id, /stash id, /crowd n, /npc id n, /cull id, /wound chance, /load",
+			"/give id n condition, /money n, /heal, /mend, /rad n, /emission, /time h, /hunt, /event id, /war, /rating n, /kill, /rep faction n, /save, /alife, /squad id region finds supplies, /quest id|reset, /finale n, /ending id, /karma n, /take id, /done id, /stash id, /crowd n, /npc id n, /cull id, /wound chance, /load",
 			10
 		)
 	end
@@ -660,6 +668,18 @@ function DevService.init()
 		local player = Players:GetPlayers()[1]
 		if action == "chat" then
 			command(player, (...))
+			return "ok"
+		elseif action == "plans" then -- чем заняты бойцы: id -> план и фаза
+			local out: { [string]: string } = {}
+			for id, npc in require(Services.AIService).all() do
+				local plan, phase = require(Services.TacticsService).plan(npc)
+				if plan then
+					out[id] = plan .. "/" .. tostring(phase)
+				end
+			end
+			return out
+		elseif action == "tactics" then -- выключить или включить тактику: сравнить бой с ней и без неё
+			require(Services.TacticsService).enabled = (...) ~= false
 			return "ok"
 		elseif action == "open" then
 			return require(Services.TraderService).open(player, (...))

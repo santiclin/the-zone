@@ -457,8 +457,10 @@ local function keepPromise(s: Session, now: number)
 	local wants = false
 	for id in s.profile.quests.active do
 		local def = Quests.get(id)
-		for _, obj in if def then def.objectives else {} do
-			wants = wants or (obj.kind == "Collect" and obj.source == "anomaly")
+		if def then
+			for _, obj in def.objectives do
+				wants = wants or (obj.kind == "Collect" and obj.source == "anomaly")
+			end
 		end
 	end
 	if not wants then

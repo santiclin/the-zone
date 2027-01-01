@@ -98,9 +98,7 @@ return function(H)
 					local function same(text)
 						return text == id
 					end
-					for _, data in
-						{ LootTables.all(), Traders.allTraders(), Traders.allPools(), Npcs.all() }
-					do
+					for _, data in { LootTables.all(), Traders.allTraders(), Traders.allPools(), Npcs.all() } do
 						expect(mentions(data, same, {})).toBe(false)
 					end
 				end

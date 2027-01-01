@@ -222,9 +222,11 @@ AIService.merciless = (function()
 end) :: (position: Vector3) -> boolean
 AIService.fallChance = Config.Wounded.Chance -- меняет только DevService
 -- Стрелок занят гранатой и должен стоять. Ставит GrenadeService.
-AIService.lob = (function()
-	return false
-end) :: (npc: Npc, s: Session, goal: Vector3, visible: boolean, now: number) -> boolean
+AIService.lob = (
+	function()
+		return false
+	end
+) :: (npc: Npc, s: Session, goal: Vector3, visible: boolean, now: number) -> boolean
 
 -- Тактика: куда стать, когда выглянуть, где искать. Ставит TacticsService.
 export type Contact = {
@@ -1348,9 +1350,7 @@ local function heard(npc: Npc, s: Session, dist: number, now: number): boolean
 			end
 		end
 	end
-	return s.sprinting
-		and s.moving
-		and dist <= Stealth.sprint(range, InventoryCore.hearing(s.profile.inventory))
+	return s.sprinting and s.moving and dist <= Stealth.sprint(range, InventoryCore.hearing(s.profile.inventory))
 end
 
 -- Насколько игрока сейчас слышно и видно людям, 0..1. Те же правила, что в heard и canSee.
@@ -1390,8 +1390,7 @@ function AIService.stab(npc: Npc, s: Session, wound: Wound): boolean
 	local now = os.clock()
 	local victim: Stealth.Victim = {
 		kind = npc.archetype.kind,
-		guarded = npc.archetype.guarded == true
-			or (npc.spawner ~= nil and Ringleaders.get(npc.spawner.id) ~= nil),
+		guarded = npc.archetype.guarded == true or (npc.spawner ~= nil and Ringleaders.get(npc.spawner.id) ~= nil),
 		aware = npc.target ~= nil or npc.foe ~= nil or now < (npc.joinAt[s.player] or 0),
 	}
 	if not Stealth.kills(victim, npc.root.CFrame.LookVector, npc.root.Position - root.Position) then
@@ -3708,7 +3707,15 @@ function AIService.vacancies(): { Vacancy }
 	local out: { Vacancy } = {}
 	for _, sp in spawners do
 		local at = if sp.marker.Parent then Markers.position(sp.marker) else nil
-		if at and at.Y > DEEP and not sp.awake and sp.post == nil and not sp.assault and living(sp) < sp.count and Ringleaders.get(sp.id) == nil then
+		if
+			at
+			and at.Y > DEEP
+			and not sp.awake
+			and sp.post == nil
+			and not sp.assault
+			and living(sp) < sp.count
+			and Ringleaders.get(sp.id) == nil
+		then
 			table.insert(out, {
 				id = sp.id,
 				at = at,

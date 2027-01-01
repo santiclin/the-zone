@@ -10,8 +10,21 @@ return function(H)
 
 	local function view(change)
 		local v = {
-			visible = true, unseen = 0, dist = 45, best = 40, health = 1, hurt = false, busy = false, mates = 3,
-			flanking = 0, pushing = 0, pinning = 0, automatic = true, free = true, skill = 0.6, nerve = 0.6,
+			visible = true,
+			unseen = 0,
+			dist = 45,
+			best = 40,
+			health = 1,
+			hurt = false,
+			busy = false,
+			mates = 3,
+			flanking = 0,
+			pushing = 0,
+			pinning = 0,
+			automatic = true,
+			free = true,
+			skill = 0.6,
+			nerve = 0.6,
 		}
 		for k, x in change or {} do
 			v[k] = x
@@ -41,23 +54,30 @@ return function(H)
 			expect((hurt.Cover or 0) > (calm.Cover or 0)).toBe(true)
 			expect(hurt.Flank).toBe(nil)
 		end)
-		it("пока противник перезаряжается, смелый наступает чаще", function()
-			local a = share(view({ nerve = 0.9 }))
-			local b = share(view({ nerve = 0.9, busy = true }))
-			expect((b.Push or 0) > (a.Push or 0) * 1.5).toBe(true)
-		end)
-		it("не видно: один прижимает, другие обходят, не все разом", function()
-			local s = share(view({ visible = false, unseen = 1 }))
-			expect((s.Flank or 0) > 0).toBe(true)
-			expect((s.Suppress or 0) > 0).toBe(true)
-			expect(share(view({ visible = false, unseen = 1, pinning = 1 })).Suppress).toBe(nil)
-			expect(share(view({ visible = false, unseen = 1, flanking = 2 })).Flank).toBe(nil)
-			expect(Tactics.wing(0)).toBe(0)
-			expect(Tactics.wing(1)).toBe(1)
-			expect(Tactics.wing(6)).toBe(2)
-		end)
+		it(
+			"пока противник перезаряжается, смелый наступает чаще",
+			function()
+				local a = share(view({ nerve = 0.9 }))
+				local b = share(view({ nerve = 0.9, busy = true }))
+				expect((b.Push or 0) > (a.Push or 0) * 1.5).toBe(true)
+			end
+		)
+		it(
+			"не видно: один прижимает, другие обходят, не все разом",
+			function()
+				local s = share(view({ visible = false, unseen = 1 }))
+				expect((s.Flank or 0) > 0).toBe(true)
+				expect((s.Suppress or 0) > 0).toBe(true)
+				expect(share(view({ visible = false, unseen = 1, pinning = 1 })).Suppress).toBe(nil)
+				expect(share(view({ visible = false, unseen = 1, flanking = 2 })).Flank).toBe(nil)
+				expect(Tactics.wing(0)).toBe(0)
+				expect(Tactics.wing(1)).toBe(1)
+				expect(Tactics.wing(6)).toBe(2)
+			end
+		)
 		it("долго не видно: терпение кончается", function()
-			local soon, late = share(view({ visible = false, unseen = 0.5 })), share(view({ visible = false, unseen = 9 }))
+			local soon, late =
+				share(view({ visible = false, unseen = 0.5 })), share(view({ visible = false, unseen = 9 }))
 			expect((late.Push or 0) > (soon.Push or 0)).toBe(true)
 			expect((late.Hold or 0) < (soon.Hold or 0)).toBe(true)
 		end)

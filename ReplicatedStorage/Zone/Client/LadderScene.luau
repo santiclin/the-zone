@@ -76,10 +76,11 @@ function LadderScene.new(assets:Instance,info:{down:boolean},options:{[string]:b
 		for s=-1,1,2 do part(CF(s*.78,y,(LADDER-R)/2),V(.12,.16,R+LADDER+.2),M.CorrodedMetal,rust) end
 	end
 	-- трубы, кабель и хомуты
-	for _,pipe in {{70,.34,rgb(92,96,88)},{84,.2,rgb(120,72,46)},{-74,.12,rgb(30,30,32)},{-80,.12,rgb(44,40,34)},{168,.5,rgb(82,86,80)}} do
-		local turn=A(0,rad(pipe[1]::number),0)
-		local thick=pipe[2]::number
-		part(turn*CF(0,(top+low)/2,-R+thick/2+.06)*A(0,0,rad(90)),V(top-low,thick,thick),if thick<.15 then M.Plastic else M.CorrodedMetal,pipe[3]::Color3,Enum.PartType.Cylinder)
+	local pipes:{{turn:number,thick:number,color:Color3}}={{turn=70,thick=.34,color=rgb(92,96,88)},{turn=84,thick=.2,color=rgb(120,72,46)},{turn=-74,thick=.12,color=rgb(30,30,32)},{turn=-80,thick=.12,color=rgb(44,40,34)},{turn=168,thick=.5,color=rgb(82,86,80)}}
+	for _,pipe in pipes do
+		local turn=A(0,rad(pipe.turn),0)
+		local thick=pipe.thick
+		part(turn*CF(0,(top+low)/2,-R+thick/2+.06)*A(0,0,rad(90)),V(top-low,thick,thick),if thick<.15 then M.Plastic else M.CorrodedMetal,pipe.color,Enum.PartType.Cylinder)
 		for y=low+2,top-1,6 do part(turn*CF(0,y+thick*3,-R+thick/2+.02),V(thick+.22,.16,thick+.12),M.CorrodedMetal,rust) end
 	end
 	-- лампы в клетках: через одну не горят

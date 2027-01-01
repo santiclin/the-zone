@@ -30,7 +30,7 @@ local Ringleaders = require(ServerStorage.ZoneServer.Data.Ringleaders)
 local StashService = require(script.Parent.StashService)
 
 type Session = PlayerService.Session
-type LootDrop = LootCore.LootDrop
+export type LootDrop = LootCore.LootDrop
 
 local LootService = {}
 
@@ -442,8 +442,17 @@ local function searchStash(s: Session, id: string, tableName: string, named: str
 	local left, text, blocked = LootService.transfer(s, drops, money)
 	describeResult(s, text, blocked)
 	if #left > 0 and s.root then
-		LootService.createStash(s.root.Position, left, 0, { kind = "Drop", lifetime = 600, label = "Вещи из тайника" })
-		PlayerService.notify(s.player, "Info", "Остальное лежит у ваших ног, минут на десять")
+		LootService.createStash(
+			s.root.Position,
+			left,
+			0,
+			{ kind = "Drop", lifetime = 600, label = "Вещи из тайника" }
+		)
+		PlayerService.notify(
+			s.player,
+			"Info",
+			"Остальное лежит у ваших ног, минут на десять"
+		)
 	end
 end
 

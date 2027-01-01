@@ -154,6 +154,7 @@ return function(H)
 		end)
 
 		it("knows an ally on the roof from one under it", function()
+			local V = H.Vector3.new
 			expect(Finale.beside(V(20, 78, 0), V(0, 81, 0), 75)).toBe(true)
 			expect(Finale.beside(V(0, 31, 0), V(0, 81, 0), 75)).toBe(false)
 			expect(Finale.beside(V(90, 81, 0), V(0, 81, 0), 75)).toBe(false)
@@ -172,10 +173,14 @@ return function(H)
 
 		it("has every spoken line recorded under the exact text", function()
 			local radio = H.module("ReplicatedStorage.Zone.Client.VoiceLines").talk.radio
-			local spoken = 0
+			local spoken, waiting = 0, 0
 			local function heard(text)
 				if string.find(text, "«", 1, true) == nil then
 					return -- слова игры, их никто не говорит
+				end
+				if H.silent.radio[text] then
+					waiting += 1
+					return
 				end
 				local clip = radio[text]
 				if clip == nil or clip.to <= clip.from then
@@ -193,6 +198,7 @@ return function(H)
 				end
 			end
 			expect(spoken).toBe(25)
+			expect(waiting).toBe(3)
 		end)
 
 		it("has a line for every capsule but the last and an ending", function()
@@ -212,7 +218,12 @@ return function(H)
 			expect(Finale.over(p.quests)).toBe(false)
 			p.quests.active.main_refusal = { id = "main_refusal", progress = { 80, 1, 7 }, acceptedAt = 0 }
 			p.ending = "refusal"
-			p.saves = { finale = { at = 4, data = { version = p.version, ending = "refusal", quests = { completed = {}, active = {} } } } }
+			p.saves = {
+				finale = {
+					at = 4,
+					data = { version = p.version, ending = "refusal", quests = { completed = {}, active = {} } },
+				},
+			}
 			local after = Profile.sanitize(p, Quests.get, 1)
 			expect(Finale.over(after.quests)).toBe(true)
 			expect(after.quests.active.main_refusal).toBe(nil)
@@ -563,7 +574,8 @@ return function(H)
 			p.nests = { rail_dogs_01 = 2, junk = "x" }
 			p.boxes = { box = 90.7 }
 			p.anomalyTurn = 4
-			p.stashes = { rail_stash_bridge = "known", vil_stash_stove01 = "taken", nowhere = "known", swamp_stash_boat = 1 }
+			p.stashes =
+				{ rail_stash_bridge = "known", vil_stash_stove01 = "taken", nowhere = "known", swamp_stash_boat = 1 }
 			local frozen = Profile.sanitize(p, Quests.get, 1)
 			p.inventory.money = 3
 			p.saves = {

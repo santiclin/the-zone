@@ -1,6 +1,6 @@
 -- ART:meadow_set
 -- Луг последней сцены: заготовки (Edit, можно повторно). Кладёт в ReplicatedStorage.Zone.WorldAssets.Meadow:
--- Ground (земля, scripts/blender/meadow.py), Trees и Grass (летние варианты своих деревьев и трав, scripts/fx/meadow.py), Sky, Hero (Меченый без оружия).
+-- Ground (земля, scripts/blender/meadow.py), Trees и Grass (летние варианты своих деревьев и трав, scripts/fx/meadow.py), Sky, Hero (Меченый без оружия), Rock (камень сада).
 -- Сцену собирает клиент (Client/MeadowScene.luau) и сразу убирает.
 local GROUND = 109351746746845
 local MID = Vector3.new(0, 28.5176, -350.5445) -- середина сетки земли, печатает meadow.py
@@ -100,6 +100,13 @@ local now = game:GetService("Lighting"):FindFirstChildOfClass("Sky") :: Sky
 sky.SunTextureId, sky.MoonTextureId = now.SunTextureId, now.MoonTextureId
 sky.SunAngularSize, sky.StarCount = 12, 0
 sky.Parent = folder
+
+-- камень сада (Client/GardenScene.luau): тот же валун, что у лагеря бродяг
+local boulder = (workspace :: any).ZoneWorld.Regions.DriftersCamp.Foliage.Boulder_20.Rock:Clone()
+boulder:ClearAllChildren()
+boulder.Name = "Rock"
+still(boulder)
+boulder.Parent = folder
 
 local hero = assets.NPCModels.Drifter_Green:Clone()
 hero.Name = "Hero"

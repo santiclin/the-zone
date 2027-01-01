@@ -28,7 +28,7 @@
 | Код | ветка `main` на GitHub. **Репозиторий открытый: каждый push сразу виден всем** |
 | Место | «The Zone \| Stalker», placeId `80109675824262`, universeId `10793279534`. Сохранено, версия 635, не опубликовано |
 | Studio и папка | код совпадает, 191 файл из 191. `StudioSuffix` равен `_Studio` |
-| `scripts/check.ps1` | последний раз прошёл 29.12 в 17:26, до всех правок `NEXT-01` … `NEXT-12` |
+| `scripts/check.ps1` | проходит целиком (02.01.2027) |
 | Rojo | 7.7.1. На 30.12 вечером подключён на Mac владельца |
 
 Не в git, и так и должно быть: `art/`, `weapons/`, `mixamo/`, `technical_task.txt`, `.codex/`. Файлы Gemini, без него не коммитить: `reviews/gemini/`, `scripts/blender/gemini/`, правка в `docs/status/antigravity.md`.

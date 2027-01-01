@@ -46,7 +46,16 @@ type Mind = {
 	tick: number,
 	bad: { { at: Vector3, till: number } },
 }
-type Hunt = { center: Vector3, till: number, index: number, step: number, goal: Vector3?, lookAt: Vector3, lookTill: number, setAt: number }
+type Hunt = {
+	center: Vector3,
+	till: number,
+	index: number,
+	step: number,
+	goal: Vector3?,
+	lookAt: Vector3,
+	lookTill: number,
+	setAt: number,
+}
 type Dart = { till: number, to: Vector3, strikes: number }
 
 local TacticsService = { enabled = true } -- выключает только DevService, для сравнения
@@ -116,8 +125,13 @@ local function behind(part: BasePart, threat: Vector3): { Vector3 }
 	local cf, size = part.CFrame, part.Size
 	-- оси детали, которые лежат в плане: стена бывает повёрнута и набок
 	local axes: { { dir: Vector3, half: number } } = {}
-	for _, one in { { cf.RightVector, size.X }, { cf.UpVector, size.Y }, { cf.LookVector, size.Z } } do
-		local dir, length = one[1] :: Vector3, one[2] :: number
+	local all: { { dir: Vector3, length: number } } = {
+		{ dir = cf.RightVector, length = size.X },
+		{ dir = cf.UpVector, length = size.Y },
+		{ dir = cf.LookVector, length = size.Z },
+	}
+	for _, one in all do
+		local dir, length = one.dir, one.length
 		if math.abs(dir.Y) < 0.5 then
 			table.insert(axes, { dir = (dir * FLAT).Unit, half = length / 2 })
 		end
@@ -285,7 +299,8 @@ local function flankRoute(npc: Npc, mind: Mind, threat: Vector3, now: number): (
 			local angle = rng:NextNumber(60, 120)
 			local radius = math.clamp(dist * rng:NextNumber(0.55, 0.85), 14, mind.best)
 			local goal = footing(npc, mind, Tactics.around(from, threat, angle, side, radius), now)
-			local leg = footing(npc, mind, Tactics.around(from, threat, angle * 0.45, side, math.max(dist, radius) * 1.05), now)
+			local leg =
+				footing(npc, mind, Tactics.around(from, threat, angle * 0.45, side, math.max(dist, radius) * 1.05), now)
 			if goal then
 				mind.side = side
 				return goal, leg
@@ -319,7 +334,13 @@ end
 local function count(npc: Npc, mind: Mind): (number, number, number, number)
 	local mates, flanking, pushing, pinning = 0, 0, 0, 0
 	for other, m in minds do
-		if other ~= npc and other.alive and m.id == mind.id and other.faction == npc.faction and AIService.inCombat(other) then
+		if
+			other ~= npc
+			and other.alive
+			and m.id == mind.id
+			and other.faction == npc.faction
+			and AIService.inCombat(other)
+		then
 			mates += 1
 			if m.plan == "Flank" then
 				flanking += 1
@@ -419,7 +440,7 @@ local function decide(npc: Npc, mind: Mind, c: Contact, unseen: number, now: num
 		skill = mind.skill,
 		nerve = mind.nerve,
 	}, rng:NextNumber())
-	begin(npc, mind, plan, c, now)
+	begin(npc, mind, plan :: any, c, now)
 end
 
 local function spoil(mind: Mind, now: number)
@@ -474,7 +495,13 @@ local function direct(npc: Npc, c: Contact, now: number): Order?
 	elseif board and now - board.seenAt < 20 and board.seenAt > npc.lastSeen + C.ShareDelay then
 		-- видит товарищ: показал, куда смотреть
 		for other, m in minds do
-			if other ~= npc and other.alive and m.id == c.id and other.faction == npc.faction and other.lastSeen >= board.seenAt - 0.5 then
+			if
+				other ~= npc
+				and other.alive
+				and m.id == c.id
+				and other.faction == npc.faction
+				and other.lastSeen >= board.seenAt - 0.5
+			then
 				if gap(other.root.Position, npc.root.Position) < C.Share then
 					c.at = board.at
 					if npc.target == c.id then
@@ -529,9 +556,20 @@ local function direct(npc: Npc, c: Contact, now: number): Order?
 		elseif now > mind.till or now - mind.movedAt > C.Stall then
 			spoil(mind, now)
 			decide(npc, mind, c, unseen, now)
-		elseif (plan == "Flank" or plan == "Push") and shot and c.visible and rng:NextNumber() < 0.35 + mind.skill * 0.4 then
+		elseif
+			(plan == "Flank" or plan == "Push")
+			and shot
+			and c.visible
+			and rng:NextNumber() < 0.35 + mind.skill * 0.4
+		then
 			begin(npc, mind, "Cover", c, now) -- заметили на подходе
-		elseif plan == "Flank" and c.visible and mind.leg == nil and mind.seenFor > 0.4 and c.dist < mind.best * 0.7 then
+		elseif
+			plan == "Flank"
+			and c.visible
+			and mind.leg == nil
+			and mind.seenFor > 0.4
+			and c.dist < mind.best * 0.7
+		then
 			begin(npc, mind, "Strafe", c, now) -- уже сбоку и видит: пора стрелять
 		elseif plan == "Push" and c.visible and c.dist < math.max(9, mind.best * 0.4) then
 			begin(npc, mind, "Strafe", c, now)
@@ -663,7 +701,9 @@ local function comb(npc: Npc, now: number): (Vector3?, Vector3?)
 	hunt.step += 1
 	hunt.setAt = now
 	local mind = new(npc, nil, now)
-	local first = if hunt.step == 1 and hunt.index == 0 then hunt.center else Tactics.search(hunt.center, hunt.index, hunt.step)
+	local first = if hunt.step == 1 and hunt.index == 0
+		then hunt.center
+		else Tactics.search(hunt.center, hunt.index, hunt.step)
 	hunt.goal = footing(npc, mind, first, now) or pos
 	return hunt.goal, nil
 end

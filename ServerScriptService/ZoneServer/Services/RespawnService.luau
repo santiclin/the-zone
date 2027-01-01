@@ -318,7 +318,11 @@ local function sleep(s: Session, pos: Vector3, hours: number)
 	local here = campSpawn(s, pos) -- уснуть не вышло, а место всё равно запомнено
 	local why = awakeBecause(s, pos)
 	if why then
-		PlayerService.notify(player, "Warning", why .. (if here then ". Точка возрождения сохранена" else ""))
+		PlayerService.notify(
+			player,
+			"Warning",
+			why .. (if here then ". Точка возрождения сохранена" else "")
+		)
 		return
 	end
 	local dark = Config.Night.SleepBlackout

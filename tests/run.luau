@@ -3,6 +3,7 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
 
 local H = require("./harness")
 
@@ -16,7 +17,10 @@ table.sort(specs)
 
 for _, name in specs do
 	local path = "tests/" .. name
-	local chunk = luau.load(fs.readFile(path), { debugName = path })
+	local chunk = luau.load(fs.readFile(path), {
+		debugName = path,
+		environment = { Vector3 = roblox.Vector3, CFrame = roblox.CFrame },
+	})
 	local ok, err = pcall(function()
 		chunk()(H)
 	end)

@@ -23,7 +23,7 @@ local going: { [Player]: { answered: boolean } } = {}
 
 -- Сцена на лодке и у ворот снимается в настоящем мире: он не должен выгрузиться, когда игрок уже на другой стороне.
 local function lend(player: Player, spots: { Vector3 }): { BasePart }
-	local out = {}
+	local out: { BasePart } = {}
 	for _, at in spots do
 		local part = Instance.new("Part")
 		part.Name = "ZoneSceneFocus"
@@ -63,7 +63,7 @@ function PassageService.go(s: Session, portalId: string?, name: string, from: Ve
 		far = lend(player, { from, from:Lerp(to.Position, 0.5) })
 	end
 	local view: Types.PassageView = {
-		kind = kind,
+		kind = kind :: any,
 		down = Passage.down(from.Y, to.Position.Y),
 		depth = math.abs(to.Position.Y - from.Y),
 		name = name,
@@ -93,6 +93,8 @@ end
 function PassageService.busy(player: Player): boolean
 	return going[player] ~= nil
 end
+
+function PassageService.start() end
 
 function PassageService.init()
 	Net.onEvent("PassageDone", 2, 3, function(player)

@@ -1614,7 +1614,14 @@ second(
 -- Каждая сделана из обычной и отличается одной особенностью. Продавцы ими не торгуют: они лежат в тайниках
 -- (Data/Stashes), в руках главарей (Data/Ringleaders) и в наградах за задания.
 
-local function named(base: string, id: string, name: string, description: string, price: number, change: { [string]: any })
+local function named(
+	base: string,
+	id: string,
+	name: string,
+	description: string,
+	price: number,
+	change: { [string]: any }
+)
 	local from = defs[base]
 	assert(from, "unknown base item " .. base)
 	local def: ItemDef = table.clone(from)

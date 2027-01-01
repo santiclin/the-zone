@@ -220,18 +220,13 @@ local function start(screen:ScreenGui)
 	local function reload(duration:number)
 		gun.reload(duration,s.magazine~=nil and (s.loaded or 0)==0)
 	end
-	local dangerUntil=0
-	local firedAt,battleUntil=-60,0 -- последний выстрел рядом: по нему музыка отличает бой от погони
 	local effects={
 		hurt=function(amount:number,kind:string,source:Vector3?)
-			if amount>=3 then dangerUntil=math.max(dangerUntil,os.clock()+14); firedAt=os.clock() end
 			hud.hurt(source)
 			if s.options.fx and not menu then feedback.hit(amount) end
 			if s.options.sound then feedback.pain(amount,kind) end
 		end,
 		shot=function(origin:Vector3,endpoints:{Vector3},weapon:string)
-			local cam=workspace.CurrentCamera
-			if cam and (origin-cam.CFrame.Position).Magnitude<130 then firedAt=os.clock() end
 			actors.shot(origin)
 			feedback.shot(origin,endpoints,weapon)
 		end,
@@ -414,7 +409,6 @@ local function start(screen:ScreenGui)
 		shot+=1
 		local muffled=gun.fire(s.options.fx)
 		kickback.kick(s.weapon,aim,crouch,s.recoil)
-		firedAt=now
 		if s.options.sound then feedback.report(s.weapon,muffled) end
 		local muzzle=gun.streak()
 		if muzzle and s.options.fx then feedback.streak(muzzle,cam.CFrame,player.Character) end
@@ -684,7 +678,6 @@ local function start(screen:ScreenGui)
 			if humanoid and Keys.map.Jump~="Space" then humanoid.Jump=held.Jump==true end
 		end
 	end)
-	local nextScan=0
 	local function mood():Music.Mood
 		local scene=cinema.mode()
 		local page=panels.current()
@@ -693,20 +686,6 @@ local function start(screen:ScreenGui)
 		if page=="Death" or page=="Ending" or page=="Epilogue" then return "none" end
 		if s.eventPhase=="Warning" or s.eventPhase=="Active" then return "storm" end
 		local cam=workspace.CurrentCamera
-		local now=os.clock()
-		if cam and now>=nextScan then
-			nextScan=now+1
-			for _,npc in Collection:GetTagged("Zone_Npc") do
-				local state=npc:GetAttribute("ZoneState")
-				if (state=="Attack" or state=="Chase" or state=="Cover") and npc:IsA("Model") then
-					local far=(npc:GetPivot().Position-cam.CFrame.Position).Magnitude
-					if far<90 then dangerUntil=math.max(dangerUntil,now+7) end
-					if far<120 and (state=="Attack" or state=="Cover") and now-firedAt<7 then battleUntil=now+9 end
-				end
-			end
-		end
-		if now<battleUntil then return "battle" end
-		if now<dangerUntil then return "danger" end
 		if cam and cam.CFrame.Position.Y<-30 then return "under" end
 		if cam then
 			for _,area in Collection:GetTagged("Zone_MusicArea") do

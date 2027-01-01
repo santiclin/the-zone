@@ -49,7 +49,8 @@ local function new(sound: (string) -> ())
 	local function take(prop: Moves.Prop, looks: Instance?): Held
 		local pieces: { Piece } = {}
 		local look = looks and looks:FindFirstChild(prop.look)
-		for _, source in if look then look:GetChildren() else {} do
+		local sources: { Instance } = if look then look:GetChildren() else {}
+		for _, source in sources do
 			if source:IsA("BasePart") then
 				local part = source:Clone()
 				part.Parent = model

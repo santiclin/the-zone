@@ -7,7 +7,7 @@ local Types = require(ReplicatedStorage.Zone.Shared.Types)
 local Passage = {}
 
 -- Переходы, вид которых по высоте не угадать. Остальное — двери и лестницы.
-local SPECIAL: { [string]: Types.PassageKind } = {
+local SPECIAL: { [string]: Types.PassageKind? } = {
 	portal_boat_pier = "Boat",
 	portal_boat_doctor = "Boat",
 	portal_central_reactor_entry = "Gate",
@@ -19,7 +19,7 @@ local SPECIAL: { [string]: Types.PassageKind } = {
 function Passage.kind(portalId: string?, fromY: number, toY: number, deep: number): Types.PassageKind
 	local special = if portalId then SPECIAL[portalId] else nil
 	if special then
-		return special
+		return special :: any
 	end
 	return if math.abs(toY - fromY) >= deep then "Ladder" else "Door"
 end

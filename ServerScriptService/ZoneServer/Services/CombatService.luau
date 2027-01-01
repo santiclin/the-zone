@@ -249,12 +249,11 @@ local function fire(player: Player, shotId: any, origin: any, direction: any, ai
 		clean = clean or acc.headshot
 		local kind = acc.npc.archetype
 		local force, pierce = Combat.bite(ammo, weapon.pierce, kind.kind == "Human", kind.protection)
-		local applied, killed =
-			AIService.shoot(acc.npc, acc.damage * force, "Bullet", player, pierce, {
-				position = acc.position,
-				direction = dirVec,
-				headshot = acc.headshot,
-			})
+		local applied, killed = AIService.shoot(acc.npc, acc.damage * force, "Bullet", player, pierce, {
+			position = acc.position,
+			direction = dirVec,
+			headshot = acc.headshot,
+		})
 		table.insert(hits, {
 			position = acc.position,
 			targetId = id,
@@ -337,9 +336,7 @@ local function melee(player: Player, direction: any, heavy: any)
 		local left = target.health
 		local headshot = false
 		local applied, killed = left, true
-		if
-			def and AIService.stab(target, s, { position = at, direction = flat.Unit, headshot = false })
-		then
+		if def and AIService.stab(target, s, { position = at, direction = flat.Unit, headshot = false }) then
 			loud = Config.Stealth.StabNoise
 		else
 			headshot = rng:NextNumber() < 0.15
@@ -375,11 +372,7 @@ end
 -- ============================================================ перезарядка
 
 -- Второе значение: прежний вид кончился, но магазин не пуст, а в рюкзаке есть другой. Сам он не меняется.
-local function pickAmmo(
-	inv: Types.Inventory,
-	item: Types.ItemInstance,
-	weapon: Types.WeaponStats
-): (string?, boolean)
+local function pickAmmo(inv: Types.Inventory, item: Types.ItemInstance, weapon: Types.WeaponStats): (string?, boolean)
 	local types: { string } = weapon.ammoTypes or {}
 	local last = item.loadedAmmo
 	if last and table.find(types, last) then

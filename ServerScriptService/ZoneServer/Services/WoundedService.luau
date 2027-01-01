@@ -120,11 +120,7 @@ local function plead(npc: AIService.Npc, case: Case, now: number)
 	for _, s in PlayerService.all() do
 		if s.root and not s.dead and s.held == nil and (s.root.Position - npc.root.Position).Magnitude < W.Hear then
 			case.nextPlea = now + rng:NextNumber(W.PleaMin, W.PleaMax)
-			SmallTalkService.speak(
-				s.player,
-				npc.model,
-				if case.hostile[s.player] then Lines.foePlea else Lines.plea
-			)
+			SmallTalkService.speak(s.player, npc.model, if case.hostile[s.player] then Lines.foePlea else Lines.plea)
 			return
 		end
 	end

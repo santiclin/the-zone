@@ -318,4 +318,28 @@ breath("Mist", V3(26, 0.6, 26), 0.6, function(e)
 	e.Lifetime, e.Rate, e.Speed = NumberRange.new(6, 10), 5, NumberRange.new(0.3, 0.9)
 	e.SpreadAngle, e.Rotation, e.RotSpeed = Vector2.new(80, 80), NumberRange.new(0, 360), NumberRange.new(-8, 8)
 end)
+-- ================================================= грани внутри камня: яркая ось, вокруг пучок тёмных кристаллов
+-- Стекло не показывает за собой другое стекло, поэтому внутренние грани непрозрачные: тусклый Neon и чёрный камень.
+local own = Random.new(26)
+core.Size = V3(COREBOX.X * 0.3, COREBOX.Y * 0.93, COREBOX.Z * 0.3)
+core.Color = C(104, 156, 184)
+for i = 1, 15 do
+	local a = i / 15 * 360 + own:NextNumber(-10, 10)
+	local outer = i % 2 == 0
+	local r = if outer then own:NextNumber(2.2, 2.9) else own:NextNumber(1.1, 1.7)
+	local h = if outer then own:NextNumber(11, 23) else own:NextNumber(20, 29)
+	local w = own:NextNumber(1.5, 2.5)
+	local c = core:Clone()
+	c:ClearAllChildren()
+	c.Size = V3(w, h, w * own:NextNumber(0.55, 0.9))
+	c.CFrame = CF(spot(a, r, 1 + h / 2)) * CFrame.Angles(0, rad(a), 0) * CFrame.Angles(rad(own:NextNumber(-4, 1.5)), rad(own:NextNumber(0, 60)), rad(own:NextNumber(-3, 3)))
+	c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow = false, false, false, false
+	if i % 5 == 0 then
+		c.Name, c.Material, c.Color, c.Reflectance = "Inclusion", M.Slate, C(12, 15, 20), 0.12
+	else
+		c.Name, c.Color = "Facet", C(10, 26, 40):Lerp(C(46, 92, 120), own:NextNumber() ^ 1.4)
+	end
+	c.Parent = growth
+end
+shell.Color, shell.Transparency, shell.Reflectance = C(112, 164, 196), 0.5, 0.14
 return ("кристаллов %d, вокруг %d"):format(#growth:GetDescendants(), #altar:GetDescendants())

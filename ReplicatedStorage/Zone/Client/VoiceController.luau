@@ -34,7 +34,7 @@ end
 
 -- Загруженные записи крика. Нет ни одной своей — общий голос "a".
 local function shouts(kind: string, voice: string): { Bandits.Clip }
-	local own = (Bandits.barks[kind] and Bandits.barks[kind][voice]) or Lines.barks[kind][voice] or {}
+	local own: { Bandits.Clip } = (Bandits.barks[kind] and Bandits.barks[kind][voice]) or Lines.barks[kind][voice] or {}
 	local ready = {}
 	for _, clip in own do
 		if Clips.FILES[clip.file] then

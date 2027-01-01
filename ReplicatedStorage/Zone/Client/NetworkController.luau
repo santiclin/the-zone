@@ -10,7 +10,7 @@ local Factions=require(Shared.Factions)
 local Reward=require(Shared.Reward)
 local Data=require(script.Parent.MockData)
 local Facts=require(script.Parent.ItemFacts)
-export type Effects={say:(string)->number,overheard:(Instance?,string,number)->(),hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),grenade:(Model?)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->(),finale:(string)->(),loot:(string)->()}
+export type Effects={say:(string)->number,overheard:(Instance?,string,number)->(),hurt:(number,string,Vector3?)->(),death:()->(),shot:(Vector3,{Vector3},string)->(),radio:()->(),push:(Vector3)->(),boom:(Vector3,number)->(),slam:(Vector3,number)->(),grenade:(Model?)->(),sleep:(number,number)->(),wound:(Model?,Vector3,Vector3,boolean,boolean)->(),phrase:(Instance?,string)->(),prefs:(any)->(),finale:(string)->(),passage:(T.PassageView)->(),loot:(string)->()}
 local function connect(s:Data.State,refresh:()->(),show:(string)->(),current:()->string,reload:(number)->(),effects:Effects)
 	local busy=false
 	local function state(v:T.StateSnapshot)

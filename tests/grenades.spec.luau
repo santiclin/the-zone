@@ -60,10 +60,13 @@ return function(H)
 			expect((Grenades.point(from, v, 1, 196.2) - to).Magnitude).toBeNear(0, 0.01)
 			expect(Grenades.point(from, v, 0.5, 196.2).Y).toBeGreaterThan(15)
 		end)
-		it("на «Сталкере» здорового не убивает, даже если стоять на месте", function()
-			local hurt = H.module("ReplicatedStorage.Zone.Shared.Difficulty").damage("stalker", "Bullet")
-			expect(C.Damage * hurt).toBeLessThan(100)
-		end)
+		it(
+			"на «Сталкере» здорового не убивает, даже если стоять на месте",
+			function()
+				local hurt = H.module("ReplicatedStorage.Zone.Shared.Difficulty").damage("stalker", "Bullet")
+				expect(C.Damage * hurt).toBeLessThan(100)
+			end
+		)
 		it("из зоны взрыва успевают выбежать", function()
 			local landing = 1.2 -- самый долгий полёт
 			expect((C.Fuse - landing) * Config.Movement.SprintSpeed).toBeGreaterThan(C.Radius * 1.5)
@@ -75,7 +78,9 @@ return function(H)
 			for _, id in { "bandit_raider", "deserter", "military_patrol", "veteran_drifter", "choir_exo", "leader" } do
 				expect(Npcs.get(id).grenades).toBe(true)
 			end
-			for _, id in { "bandit_scout", "rookie_drifter", "zombie", "scientist", "campfire_drifter", "village_guard" } do
+			for _, id in
+				{ "bandit_scout", "rookie_drifter", "zombie", "scientist", "campfire_drifter", "village_guard" }
+			do
 				expect(Npcs.get(id).grenades == true).toBe(false)
 			end
 		end)

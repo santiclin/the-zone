@@ -20,7 +20,7 @@ type Session = PlayerService.Session
 local StashService = {}
 
 local rng = Random.new()
-local places: { [string]: Vector3 } = {}
+local places: { [string]: Vector3? } = {}
 
 local function onMap(id: string): boolean
 	return places[id] ~= nil
@@ -47,7 +47,12 @@ function StashService.read(s: Session): Core.Def?
 	local def = Core.pick(unknown(s), rng:NextNumber())
 	if def then
 		set(s, def.id, "known")
-		PlayerService.notify(s.player, "Quest", ("Тайник «%s» отмечен на карте. %s"):format(def.title, def.hint), 9)
+		PlayerService.notify(
+			s.player,
+			"Quest",
+			("Тайник «%s» отмечен на карте. %s"):format(def.title, def.hint),
+			9
+		)
 	end
 	return def
 end

@@ -127,9 +127,9 @@ local function new(root:Frame,options:{[string]:boolean})
 		local kit=zone and zone:FindFirstChild("WorldAssets")
 		if kit then
 			local ok,made=pcall(function():Scene?
-				if v.kind=="Ladder" then return Ladder.new(kit,v,options)
-				elseif v.kind=="Boat" then return Boat.new(kit,v,options)
-				elseif v.kind=="Gate" then return Gate.new(kit,v,options) end
+				if v.kind=="Ladder" then return Ladder.new(kit,v,options)::any
+				elseif v.kind=="Boat" then return Boat.new(kit,v,options)::any
+				elseif v.kind=="Gate" then return Gate.new(kit,v,options)::any end
 				return nil
 			end)
 			if made and ok then workspace:SetAttribute("ZoneScene",true) end -- картинку сцены пси-поле не красит
@@ -193,7 +193,8 @@ local function new(root:Frame,options:{[string]:boolean})
 			if film.loop and clock>last-FADE and not arrived() and clock<film.loop then last=clock+FADE*1.05 end -- место ещё грузится: сцена идёт дальше
 			if hurry then last=math.min(last,clock) end
 			local dark=math.max(1-clock/FADE,(clock-last+FADE)/FADE)
-			for _,cut in film.cuts or {} do dark=math.max(dark,1-math.abs(clock-cut)/.22) end
+			local cuts:{number}=film.cuts or {}
+			for _,cut in cuts do dark=math.max(dark,1-math.abs(clock-cut)/.22) end
 			if hurry then dark=1 end
 			shade(dark)
 			text(v,math.clamp((clock-.5)/.6,0,1))

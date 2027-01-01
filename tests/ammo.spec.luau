@@ -28,19 +28,34 @@ return function(H)
 		it("против мутантов и легко одетых хуже обычных", function()
 			for _, c in AP do
 				local plain, hard = "ammo_" .. c, "ammo_" .. c .. "_ap"
-				for _, target in { "mut_gnawer", "mut_tusker", "mut_behemoth", "zombie", "bandit_scout", "bandit_raider" } do
+				for _, target in
+					{ "mut_gnawer", "mut_tusker", "mut_behemoth", "zombie", "bandit_scout", "bandit_raider" }
+				do
 					expect(share(hard, target)).toBeLessThan(share(plain, target))
 				end
 			end
 		end)
-		it("стоят втрое дороже и подходят к тем же стволам, обычные идут первыми", function()
-			for _, id in { "rifle_kvr", "rifle_elder", "rifle_tr301", "rifle_val", "pistol_hawk", "smg_kestrel", "shotgun_rush" } do
-				local types = Items.get(id).weapon.ammoTypes
-				expect(#types).toBe(2)
-				expect(Items.get(types[2]).basePrice).toBe(Items.get(types[1]).basePrice * 3)
-				expect(Items.get(types[1]).ammo.hide == nil and Items.get(types[1]).ammo.slug == nil).toBe(true)
+		it(
+			"стоят втрое дороже и подходят к тем же стволам, обычные идут первыми",
+			function()
+				for _, id in
+					{
+						"rifle_kvr",
+						"rifle_elder",
+						"rifle_tr301",
+						"rifle_val",
+						"pistol_hawk",
+						"smg_kestrel",
+						"shotgun_rush",
+					}
+				do
+					local types = Items.get(id).weapon.ammoTypes
+					expect(#types).toBe(2)
+					expect(Items.get(types[2]).basePrice).toBe(Items.get(types[1]).basePrice * 3)
+					expect(Items.get(types[1]).ammo.hide == nil and Items.get(types[1]).ammo.slug == nil).toBe(true)
+				end
 			end
-		end)
+		)
 		it("особенность ствола не слабее патрона", function()
 			local ammo = Items.get("ammo_545_ap").ammo
 			local _, depth = Combat.bite(ammo, 1, false, { Bullet = 0.3 })

@@ -99,7 +99,7 @@ function BoatScene.new(assets:Instance,info:{from:Vector3,to:CFrame},options:{[s
 		local grip=plank(V(.62,.2,.2),rgb(84,64,46),Enum.PartType.Cylinder)
 		local lock=plank(V(.16,.42,.16),rgb(70,66,60))
 		lock.Material=M.CorrodedMetal
-		table.insert(bits,{part=lock,at=CF(LOCK*V(if i==1 then -1 else 1,1,1)-V(0,.12,0))})
+		table.insert(bits,{part=lock::BasePart,at=CF(LOCK*V(if i==1 then -1 else 1,1,1)-V(0,.12,0))})
 		local wet=Instance.new("Attachment")
 		wet.Position=V(.5,0,0)
 		wet.Parent=blade

@@ -10,6 +10,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Zone.Shared
+local Config = require(Shared.Config)
 local Tags = require(Shared.Tags)
 local Items = require(Shared.Items)
 

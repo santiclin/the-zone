@@ -40,8 +40,8 @@ type Gaze = { first: Vector3, step: number, turnAt: number }
 local bodies: { Body } = {}
 local searches: { [AIService.Npc]: Search } = {}
 local gazes: { [AIService.Npc]: Gaze } = {}
-local corpses: { [Instance]: Model } = {} -- корень тела человека -> модель
-local hauled: { [Player]: Model } = {} -- кто какое тело тащит
+local corpses: { [Instance]: Model? } = {} -- корень тела человека -> модель
+local hauled: { [Player]: Model? } = {} -- кто какое тело тащит
 
 -- Людей и сами тела взгляд обходит.
 local function blockers(): { any }
@@ -130,7 +130,7 @@ end
 
 -- Зовёт AIService для того, кому не с кем драться. Возвращает, куда идти или куда смотреть стоя.
 local function wary(npc: AIService.Npc, now: number): (Vector3?, Vector3?)
-	local search = searches[npc]
+	local search: Search? = searches[npc]
 	if search and now > search.till then
 		searches[npc] = nil
 		gazes[npc] = nil

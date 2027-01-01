@@ -24,15 +24,18 @@ return function(H)
 			expect(Stealth.near("Mutant", true)).toBe(C.Near)
 			expect(Stealth.near("Human", true)).toBeLessThan(Config.Combat.MeleeRange - 2) -- есть откуда ударить
 		end)
-		it("полоска шума: выстрел полная, глушитель, бег и нож меньше", function()
-			local shot = Config.Combat.NoiseRadiusShot
-			expect(Stealth.loudness(shot)).toBe(1)
-			expect(Stealth.loudness(shot * 3)).toBe(1)
-			expect(Stealth.loudness(0)).toBe(0)
-			expect(Stealth.loudness(shot * 0.3)).toBeNear(0.3, 1e-6)
-			expect(Stealth.sprint(C.Ear, 0.5)).toBeLessThan(Stealth.sprint(C.Ear, 1))
-			expect(C.StabNoise).toBeLessThan(Config.Combat.NoiseRadiusMelee)
-		end)
+		it(
+			"полоска шума: выстрел полная, глушитель, бег и нож меньше",
+			function()
+				local shot = Config.Combat.NoiseRadiusShot
+				expect(Stealth.loudness(shot)).toBe(1)
+				expect(Stealth.loudness(shot * 3)).toBe(1)
+				expect(Stealth.loudness(0)).toBe(0)
+				expect(Stealth.loudness(shot * 0.3)).toBeNear(0.3, 1e-6)
+				expect(Stealth.sprint(C.Ear, 0.5)).toBeLessThan(Stealth.sprint(C.Ear, 1))
+				expect(C.StabNoise).toBeLessThan(Config.Combat.NoiseRadiusMelee)
+			end
+		)
 	end)
 
 	describe("Скрытность: нож в спину", function()
@@ -65,10 +68,13 @@ return function(H)
 	end)
 
 	describe("Скрытность: настройка", function()
-		it("включена у новых и у старых игроков, выключение помнится", function()
-			expect(Prefs.default().stealth).toBe(true)
-			expect(Prefs.sanitize({ sound = false }).stealth).toBe(true)
-			expect(Prefs.sanitize({ stealth = false }).stealth).toBe(false)
-		end)
+		it(
+			"включена у новых и у старых игроков, выключение помнится",
+			function()
+				expect(Prefs.default().stealth).toBe(true)
+				expect(Prefs.sanitize({ sound = false }).stealth).toBe(true)
+				expect(Prefs.sanitize({ stealth = false }).stealth).toBe(false)
+			end
+		)
 	end)
 end

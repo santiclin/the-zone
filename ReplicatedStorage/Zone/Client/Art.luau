@@ -7,7 +7,7 @@ local Art={
 	button=id("79087742940736"),tab=id("111553863852157"),weapon=id("114801239021191"),ring=id("121522729169488"),
 	glass=id("120119336235658"),grunge=id("99448988985436"),glyphs=id("117625580053646"),pda=id("103631109334280"),
 	icons=id("118834171309948"),fittings=id("81524659466669"),guns=id("86234837242216"),dolls=id("92395183443677"),faces=id("91951093996039"),crowd=id("106232917039389"),camp=id("82651516552477"),voices=id("76195966150144"),
-	named=id("126746541945537"), -- именные вещи одним листом: стволы, фигуры, значки
+	extra=id("115358206588240"),named=id("126746541945537"), -- именные вещи одним листом: стволы, фигуры, значки
 	logo=id("75532940234588"),road=id("88102196232557"), -- название (scripts/ui/logo.py) и кадр дороги для экрана загрузки
 	-- Снимок местности: общий вид и шесть чётких листов 2×3 (Roblox ужимает картинки крупнее 1024 px).
 	map=id("72580284686275"),
@@ -21,7 +21,7 @@ local function index(list:string):{[string]:number}
 end
 -- Порядок совпадает с печатью scripts/ui/atlas.py и scripts/ui/glyphs.py.
 local icons=index("ammo_12g ammo_45 ammo_545 ammo_556 ammo_762 ammo_939 ammo_9x18 ammo_gauss ammo_og7 ammo_vog armor_assault armor_drifter armor_exo armor_garrison armor_hazmat armor_jacket armor_raincoat art_battery art_bubble art_cinder art_droplet art_goldfish art_lodestar art_moonglass art_nightstar art_shellstone art_soul art_stormheart art_twist art_veinroot backpack dmr_lance drink_energy drink_spirit drink_water food_bread food_canned grenade_burr helmet_combat helmet_gasmask key_decoder key_lab_access key_lab_safe key_mil_armory key_prip_stadium key_prip_store key_zaton_chest knife_field launcher_rg6 launcher_rpg7 loot_hide loot_scrap loot_tusk med_antirad med_bandage med_kit med_kit_army mg_pkm mod_choke mod_damper mod_drum mod_sight pistol_hawk pistol_vektor quest_datapad quest_radio_part rifle_aks74u rifle_gauss rifle_kvr rifle_tr301 rifle_val rifle_vintar shotgun_chaser shotgun_hound smg_kestrel tool_bolt tool_detector")
-icons.helmet_psi=icons.helmet_combat -- своего рисунка пока нет
+local extra=index("helmet_psi") -- atlas.py extra: вещи, добавленные после общего листа, 4 в ряд
 icons.ammo_m209=icons.ammo_vog
 -- Второй вид патронов: рисунок тот же, в углу ячейки буквы из Art.mark.
 for _,kind in {"9x18","45","545","556","939"} do icons["ammo_"..kind.."_ap"]=icons["ammo_"..kind] end
@@ -56,7 +56,7 @@ local function own(target:ImageLabel|ImageButton,i:number,cols:number,size:Vecto
 	local image=target :: any
 	image.ImageRectOffset+=from
 end
-function Art.has(item:string):boolean return icons[item]~=nil or fittings[item]~=nil or named[item]~=nil end
+function Art.has(item:string):boolean return icons[item]~=nil or extra[item]~=nil or fittings[item]~=nil or named[item]~=nil end
 function Art.mark(item:string?):string?
 	local id=item or ""
 	return if id:match("^ammo_.*_ap$") then "БП" elseif id=="ammo_12g_slug" then "П" else nil
@@ -66,6 +66,8 @@ function Art.icon(image:ImageLabel|ImageButton,item:string?)
 	if special then own(image,special,3,V(112,112),V(624,480)) return end
 	local part=fittings[item or ""]
 	if part then set(image,Art.fittings,part,3,V(112,112)) return end
+	local late=extra[item or ""]
+	if late then set(image,Art.extra,late,4,V(112,112)) return end
 	local i=icons[item or ""]
 	if i then set(image,Art.icons,i,9,V(112,112)) else Art.glyph(image,"stash") end
 end

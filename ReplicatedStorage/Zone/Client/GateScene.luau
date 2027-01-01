@@ -64,7 +64,7 @@ function GateScene.new(assets:Instance,_info:any,options:{[string]:boolean})
 		local w=WIDE/2
 		local function add(x:number,y:number,z:number,sx:number,sy:number,sz:number,material:Enum.Material,color:Color3,turn:CFrame?,shape:Enum.PartType?)
 			local p=part(CF(),V(sx,sy,sz),material,color,shape)
-			table.insert(leaves[i],{part=p,at=CF(s*x,y,z)*(turn or CFrame.identity)})
+			table.insert(leaves[i],{part=p::BasePart,at=CF(s*x,y,z)*(turn or CFrame.identity)})
 		end
 		-- полотно с рваной дырой у середины
 		add(w/2-.55,HIGH/2,0,w-1.1,HIGH-.1,.34,M.CorrodedMetal,PAINT)
@@ -301,8 +301,8 @@ function GateScene.new(assets:Instance,_info:any,options:{[string]:boolean})
 		local me=Players.LocalPlayer.Character
 		if me then for _,d in me:GetDescendants() do if d:IsA("BasePart") then d.LocalTransparencyModifier=1 end end end
 		local open=smooth(t,CREAK+.3,CREAK+SWUNG)
-		glow.Brightness=9*open
-		halo.Brightness=2.2*open
+		glow.Brightness=(if t<CUTS[1] then 9 else 1.9)*open -- в кадре из туннеля свет бьёт из-за спины камеры: ярче он выбеливает Меченого
+		halo.Brightness=(if t<CUTS[1] then 2.2 else .7)*open
 		-- свет мигает и гаснет от удара, потом разгорается
 		local q=t-SLAM
 		if q>0 then

@@ -74,6 +74,7 @@
 |---|---|
 | `140155626014760`, `76073166183583`, `88506468078395`, `76149278283570`, `79087742940736`, `111553863852157`, `114801239021191` | панель, углубление, полоса, ячейка, кнопка, вкладка, рамка оружия |
 | `121522729169488`, `119120336235658`, `99448988985436`, `103631109334280` | кольцо и стекло мини-карты, грязь, корпус КПК |
+| `115358206588240` | лист вещей, добавленных позже: пси-шлем (`art/ui/extra.png`, свой рисунок) |
 | `117625580053646`, `118834171309948`, `86234837242216` | значки, предметы, оружие (прежние `135833840846111`, `77721303283153`, `121363434856158`, `110976986502857`, `96898645661390`, `138048247743995`, `71558036057215` не используются) |
 | `92395183443677`, `91951093996039` | фигуры в костюмах, портреты; портрет Пидоровича заменён 27.12 через `scripts/ui/face_cell.py` (прежние листы `116951384906273`, `85502468744369` не используются) |
 | `106232917039389` | портреты прохожих, 14 обликов: `scripts/studio/icon_stage.luau` (листы `crowd1`, `crowd2`) и `scripts/ui/crowd_faces.py` (прежний `85551065044595` не используется) |
@@ -302,15 +303,6 @@ Id всех записей — в `Client/Clips.luau`, границы репли
 | `rbxassetid://9038128309` | APMOfficial, *Into The Void Drone Mix No Bass* | день |
 | `rbxassetid://72531263160443` | APMOfficial, *Team Building - Drone* | день |
 | `rbxassetid://9114625745` | ProSoundEffects, *Gods Wind Spooky* | ночь |
-| `rbxassetid://1843867314` | APMOfficial, *Tension Repeat Drones 29* | враг рядом, ещё не стреляют |
-| `rbxassetid://1843866957` | APMOfficial, *Tension Repeat Drones 23* | враг рядом, ещё не стреляют |
-| `rbxassetid://1843821319` | APMOfficial, *Tension Repeat Drones 20* | враг рядом, ещё не стреляют |
-| `rbxassetid://1843867172` | APMOfficial, *Tension Repeat Drones 26* | враг рядом, ещё не стреляют |
-| `rbxassetid://1837850904` | APMOfficial, *Hell's Canyon (Perc)* | перестрелка |
-| `rbxassetid://77719566372748` | APMOfficial, *Magmatic Pressure* | перестрелка |
-| `rbxassetid://9042642782` | APMOfficial, *Alien Nation Alternate 2* | перестрелка |
-| `rbxassetid://9040214335` | APMOfficial, *Growing Tension (a 60)* | перестрелка |
-| `rbxassetid://9048541013` | APMOfficial, *Battleground* | перестрелка |
 | `rbxassetid://102730546164558` | APMOfficial, *Cinematic Tension 16 J* | выброс |
 
 ### Обыск (`Zone/Client/FeedbackController.loot`)

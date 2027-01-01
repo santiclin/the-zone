@@ -239,7 +239,12 @@ function ReachabilityService.report()
 	for _, chief in Ringleaders.all() do
 		if not camps[chief.spawn] then
 			count += 1
-			warn(("[Zone] главарю %s негде появиться: нет точки %s"):format(chief.name, chief.spawn))
+			warn(
+				("[Zone] главарю %s негде появиться: нет точки %s"):format(
+					chief.name,
+					chief.spawn
+				)
+			)
 		end
 	end
 	for _, inst in Markers.all(Tags.LootContainer) do

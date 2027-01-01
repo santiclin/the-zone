@@ -17,43 +17,52 @@ return function(H)
 			expect(Wounded.falls(man, shot, W.Chance, W.Chance)).toBe(false)
 			expect(W.Chance).toBeNear(0.15, 1e-6)
 		end)
-		it("голова, взрыв, звери, зомбированные и главари: никогда", function()
-			expect(Wounded.falls(man, { ordinary = true, headshot = true }, 1, 0)).toBe(false)
-			expect(Wounded.falls(man, { ordinary = false, headshot = false }, 1, 0)).toBe(false)
-			expect(Wounded.falls({ thinking = false, barred = false }, shot, 1, 0)).toBe(false)
-			expect(Wounded.falls({ thinking = true, barred = true }, shot, 1, 0)).toBe(false)
-		end)
+		it(
+			"голова, взрыв, звери, зомбированные и главари: никогда",
+			function()
+				expect(Wounded.falls(man, { ordinary = true, headshot = true }, 1, 0)).toBe(false)
+				expect(Wounded.falls(man, { ordinary = false, headshot = false }, 1, 0)).toBe(false)
+				expect(Wounded.falls({ thinking = false, barred = false }, shot, 1, 0)).toBe(false)
+				expect(Wounded.falls({ thinking = true, barred = true }, shot, 1, 0)).toBe(false)
+			end
+		)
 	end)
 
 	describe("Раненые: последствия", function()
-		it("сначала тратится обычная аптечка, без аптечек помочь нечем", function()
-			for _, id in W.Medicine do
-				expect(Items.get(id) ~= nil).toBe(true)
+		it(
+			"сначала тратится обычная аптечка, без аптечек помочь нечем",
+			function()
+				for _, id in W.Medicine do
+					expect(Items.get(id) ~= nil).toBe(true)
+				end
+				expect(Wounded.medicine(function()
+					return 1
+				end)).toBe("med_kit")
+				expect(Wounded.medicine(function(id)
+					return if id == "med_kit_army" then 2 else 0
+				end)).toBe("med_kit_army")
+				expect(Wounded.medicine(function()
+					return 0
+				end)).toBe(nil)
 			end
-			expect(Wounded.medicine(function()
-				return 1
-			end)).toBe("med_kit")
-			expect(Wounded.medicine(function(id)
-				return if id == "med_kit_army" then 2 else 0
-			end)).toBe("med_kit_army")
-			expect(Wounded.medicine(function()
-				return 0
-			end)).toBe(nil)
-		end)
-		it("помощь поднимает репутацию, добивание врага ничего не стоит", function()
-			local foe, friend = Wounded.helped(true, 0), Wounded.helped(false, 0)
-			expect(foe.karma).toBeGreaterThan(0)
-			expect(foe.faction).toBe(0)
-			expect(foe.note).toBe(false)
-			expect(friend.karma).toBeGreaterThan(0)
-			expect(friend.faction).toBeGreaterThan(0)
-			expect(friend.note).toBe(true)
-			expect(Wounded.helped(false, W.NoteChance).note).toBe(false)
-			expect(Wounded.finished(true).karma).toBe(0)
-			expect(Wounded.finished(true).faction).toBe(0)
-			expect(Wounded.finished(false).karma).toBeLessThan(0)
-			expect(Wounded.finished(false).faction).toBeLessThan(0)
-		end)
+		)
+		it(
+			"помощь поднимает репутацию, добивание врага ничего не стоит",
+			function()
+				local foe, friend = Wounded.helped(true, 0), Wounded.helped(false, 0)
+				expect(foe.karma).toBeGreaterThan(0)
+				expect(foe.faction).toBe(0)
+				expect(foe.note).toBe(false)
+				expect(friend.karma).toBeGreaterThan(0)
+				expect(friend.faction).toBeGreaterThan(0)
+				expect(friend.note).toBe(true)
+				expect(Wounded.helped(false, W.NoteChance).note).toBe(false)
+				expect(Wounded.finished(true).karma).toBe(0)
+				expect(Wounded.finished(true).faction).toBe(0)
+				expect(Wounded.finished(false).karma).toBeLessThan(0)
+				expect(Wounded.finished(false).faction).toBeLessThan(0)
+			end
+		)
 		it("подстрелить своего и вылечить невыгодно", function()
 			expect(W.HelpFaction).toBeLessThan(Config.Reputation.KillPenalty)
 		end)

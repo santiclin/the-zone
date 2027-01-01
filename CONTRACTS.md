@@ -715,6 +715,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Вид перехода решает `Core/Passage.kind`: лодки и вход в реактор записаны поимённо, остальное по перепаду высоты (`Config.Passage.Deep`). Новый `Zone_Portal` настройки не требует.
   - Пока идёт сцена, на `workspace` у игрока стоит локальный атрибут `ZoneScene`: искажения аномалий и пси в это время не рисуются.
   - Тег `Zone_MonolithShard` (атрибуты `Orbit: Vector3` = угол, радиус, высота; `Pace` = градусов в секунду): осколки у Исполнителя желаний, водит `MonolithController`.
+  - `Monolith.Scene: boolean` (локально у игрока): камнем управляет сцена желания, `MonolithController` ждёт. `Rest: Color3` на светящихся частях — их цвет в покое.
   - Карта: `boat_floor.luau` (настил в обеих лодках), `monolith_hall.luau` после `under_sarcophagus.luau`. Светящиеся части лежат внутри `Monolith`: сцены желаний красят её целиком.
 
 ## 6. Client UI & Input Contracts (Claude Code)

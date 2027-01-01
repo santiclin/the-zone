@@ -74,8 +74,9 @@ function WishScene.new(assets:Instance,kind:string):Scene
 		local mono=art and art:FindFirstChild("Monolith")
 		if not mono or not mono:FindFirstChild("Neon_m") then return end
 		found=true
+		mono:SetAttribute("Scene",true) -- камнем сейчас управляет сцена, MonolithController ждёт
 		for _,d in mono:GetDescendants() do
-			if d:IsA("BasePart") and (d.Material==M.Neon or d.Material==M.Glass) then table.insert(stone,{part=d,color=d.Color}) end
+			if d:IsA("BasePart") and (d.Material==M.Neon or d.Material==M.Glass) then table.insert(stone,{part=d,color=(d:GetAttribute("Rest") or d.Color)::Color3}) end
 		end
 		local middle=at(0,14,-13)
 		for _,d in art:GetDescendants() do
@@ -99,7 +100,12 @@ function WishScene.new(assets:Instance,kind:string):Scene
 		for _,l in lamps do l.light.Brightness=l.power*rest end
 		for _,b in bulbs do b.part.Color=b.color:Lerp(Color3.new(),1-math.min(1,rest)) end
 	end
-	table.insert(ends,function() shine(1,1) end)
+	table.insert(ends,function()
+		shine(1,1)
+		local region=(workspace::any).ZoneWorld.Regions:FindFirstChild("SilentReactorInterior")
+		local mono=region and region.Architecture:FindFirstChild("Monolith")
+		if mono then mono:SetAttribute("Scene",nil) end
+	end)
 
 	-- ============================================================ Меченый: подходит, поднимает лицо, кладёт ладонь
 	local hero=actor(heroKit,STAGE)

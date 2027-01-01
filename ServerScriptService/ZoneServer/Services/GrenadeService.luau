@@ -95,12 +95,23 @@ local function release(npc: AIService.Npc, goal: Vector3)
 	end
 	local from, velocity, time = aim(npc, goal)
 	if from and velocity then
-		ThrowService.toss(from, velocity, time, { kind = "Grenade", damage = C.Damage, radius = C.Radius, fuse = C.Fuse })
+		ThrowService.toss(
+			from,
+			velocity,
+			time,
+			{ kind = "Grenade", damage = C.Damage, radius = C.Radius, fuse = C.Fuse }
+		)
 	end
 end
 
 -- Зовёт AIService для стрелка, у которого есть цель. true: он занят гранатой и должен стоять.
-local function consider(npc: AIService.Npc, s: PlayerService.Session, goal: Vector3, visible: boolean, now: number): boolean
+local function consider(
+	npc: AIService.Npc,
+	s: PlayerService.Session,
+	goal: Vector3,
+	visible: boolean,
+	now: number
+): boolean
 	local till = winding[npc]
 	if till then
 		return now < till

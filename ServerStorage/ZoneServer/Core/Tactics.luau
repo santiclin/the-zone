@@ -46,8 +46,8 @@ function Tactics.wing(mates: number): number
 end
 
 -- Насколько хочется каждого: ноль — не вариант.
-function Tactics.weigh(v: View): { [Plan]: number }
-	local w: { [Plan]: number } = {}
+function Tactics.weigh(v: View): { [string]: number }
+	local w: { [string]: number } = {}
 	local wing = Tactics.wing(v.mates)
 	local weak = 1 - v.health
 	if v.visible then
@@ -94,11 +94,14 @@ function Tactics.choose(v: View, roll: number): Plan
 		if k > 0 then
 			at -= k
 			if at <= 0 then
-				return plan
+				return plan :: any
 			end
 		end
 	end
-	return if v.visible then "Strafe" else "Hold"
+	if v.visible then
+		return "Strafe"
+	end
+	return "Hold"
 end
 
 -- Насколько место годится: близко, на удобном расстоянии от противника, прячет целиком.

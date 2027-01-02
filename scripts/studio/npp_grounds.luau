@@ -264,8 +264,7 @@ if STAGE == 2 then
 	end
 
 	-- вертолёт на верхней площадке саркофага: ни лестниц, ни галерей туда нет
-	local h = A:FindFirstChild("RoofHelicopter", true) :: BasePart
-	h.CFrame = CF(-41, B + 122 + h.Size.Y / 2 - 0.4, -1438) * yaw(8) * CFrame.Angles(0, 0, -0.05)
+	-- вертолёт ставит crashed_mi24.luau: запустить его после этого скрипта
 	return ("здания: деталей %d"):format(#S:GetDescendants())
 end
 

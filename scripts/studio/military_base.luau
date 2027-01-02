@@ -181,11 +181,9 @@ furn(Y, "Pallets", CF(-386, PAD, -510) * yaw(20))
 for _, q in { { "Barrel", -416, -495 }, { "Barrel", -414.4, -493.4 }, { "WoodCrate", -386, -494 }, { "ArmyCrate", -390, -493.6 }, { "Barrel", -521, -548 + 26 }, { "Transformer", -556, -578.6 }, { "ArmyCrate", -486, -500 }, { "Barrel", -478, -496 }, { "WoodCrateIron", -430, -499 } } do
 	prop(Y, q[1], CF(q[2], if q[3] > -517 and q[2] < -421 and q[2] > -515 then PAD + 0.5 else PAD, q[3]) * yaw(rng:NextNumber(0, 360)))
 end
--- вертолёт переезжает вместе с площадкой, ящиком, самописцем и точкой события
+-- площадка переезжает с ящиком, самописцем и точкой события; вертолёт на ней ставит crashed_mi24.luau, запустить его следом
 do
-	local heli = BASE.Architecture.WreckedMi8_Helicopter
 	local z = -574
-	heli:PivotTo(CF(-438.86, 38.44, z + 0.47) * heli:GetPivot().Rotation)
 	for name, at in { Quest_mil_flight_recorder = V3(-442, 26.2, z + 5), Loot_mil_stash_heli = V3(-433, 25.2, z - 4) } do H[name]:PivotTo(CF(at) * H[name]:GetPivot().Rotation) end
 	WORLD.WorldMarkers.EventPoint_ep_military_pad.Position = V3(-438, 25.5, z)
 	H.Anomaly_mil_spring_01:PivotTo(CF(-410, PAD + 2.2, -566))

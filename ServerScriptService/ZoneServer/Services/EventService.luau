@@ -155,27 +155,32 @@ local function pick<T>(list: { T }?): T?
 	return if list and #list > 0 then list[rng:NextInteger(1, #list)] else nil
 end
 
--- Обломки вертолёта: корпус того же Ми-8, что стоит на военной базе, завалившийся на бок.
--- Возвращает место по обе стороны корпуса, где лежит груз.
+-- Обломки вертолёта: копия того, что стоит на военной базе (scripts/studio/crashed_mi24.luau).
+-- Нос модели смотрит в -Z, точка отсчёта на земле под винтом. Возвращает место по обе стороны корпуса, где лежит груз.
 local function wreck(e: Live, at: Vector3): { Vector3 }
 	local world = Workspace:FindFirstChild("ZoneWorld")
 	local source = if world then world:FindFirstChild("WreckedMi8_Helicopter", true) else nil
 	local skin = if source then source:FindFirstChild("Skin") else nil
-	if skin == nil or not skin:IsA("BasePart") then
+	if skin == nil or not skin:IsA("Model") then
 		return { at }
 	end
-	local turn = CFrame.new(Markers.ground(at)) * CFrame.Angles(0, roll() * math.pi * 2, 0)
-	local body = skin:Clone()
-	body.Anchored = true
-	body.CFrame = turn
-		* CFrame.new(0, body.Size.Y / 2 - C.WreckSink, 0)
-		* CFrame.Angles(math.rad(-7), 0, math.rad(if roll() < 0.5 then 17 else -17))
-	local model = Instance.new("Model")
+	local ground = Markers.ground(at)
+	local turn = CFrame.new(ground) * CFrame.Angles(0, roll() * math.pi * 2, 0)
+	-- корпус ложится по уклону земли: от носа до ниш колёс и от борта до борта
+	local function height(x: number, z: number): number
+		return math.clamp(Markers.ground((turn * CFrame.new(x, 0, z)).Position).Y - ground.Y, -5, 5)
+	end
+	local nose, back = height(0, -17), height(0, 9)
+	local tilt = math.clamp(math.atan2(height(7, -4) - height(-7, -4), 14), -0.2, 0.2)
+	local model = skin:Clone()
 	model.Name = "EventWreck"
-	body.Parent = model
-	model.PrimaryPart = body
+	model:PivotTo(
+		turn
+			* CFrame.new(0, nose + (back - nose) * 17 / 26 - C.WreckSink, 0)
+			* CFrame.Angles(math.atan2(nose - back, 26), 0, tilt)
+	)
 	-- место огня: издалека корпус у клиента ещё не подгружен, а дым уже должен быть виден
-	model:SetAttribute("Fire", (turn * CFrame.new(0, 3, -4)).Position)
+	model:SetAttribute("Fire", (model:GetPivot() * CFrame.new(0, 7, 1)).Position)
 	model:AddTag(Tags.EventWreck) -- дым и огонь рисует клиент
 	table.insert(e.props, model)
 	-- груз ложится раньше корпуса, иначе ящики окажутся на винте

@@ -23,7 +23,7 @@ local function burn(model: Instance): Instance?
 	if typeof(at) ~= "Vector3" or not model:IsDescendantOf(workspace) then
 		return nil
 	end
-	-- источник — невидимая деталь у земли посередине обломков
+	-- источник — невидимая деталь на месте огня (атрибут Fire)
 	local source = Instance.new("Part")
 	source.Name = "WreckFire"
 	source.Anchored, source.CanCollide, source.CanQuery, source.CanTouch = true, false, false, false

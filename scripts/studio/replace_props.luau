@@ -18,7 +18,7 @@ local CF=Enum.CollisionFidelity
 template("Car","G_Car",13.2,CF.PreciseConvexDecomposition)
 template("Truck","G_Truck",24,CF.PreciseConvexDecomposition)
 template("APC","G_BTR",24.5,CF.PreciseConvexDecomposition,Color3.fromRGB(116,102,90))
-template("Helicopter","G_Heli",46,CF.PreciseConvexDecomposition)
+-- вертолёты (шаблон Helicopter и все места на карте) ставит crashed_mi24.luau
 template("Barrel","G_Barrel",2.15,CF.Hull,Color3.fromRGB(140,120,104))
 template("ArmyCrate","G_Crate",3.7,CF.Box,Color3.fromRGB(140,130,112))
 template("Backpack","G_Backpack",1.7,CF.Hull,Color3.fromRGB(165,146,124))
@@ -48,11 +48,6 @@ for _,m in list do if m.Parent and not m:FindFirstChild("Skin") then
 		elseif m:FindFirstChild("Pack") then
 			strip(m,{_GroundPivot=true}) put("Backpack",m,Vector3.new(cf.X,low+lib.Backpack.Size.Y/2-.08,cf.Z),yaw,CFrame.Angles(math.rad(-9),0,math.rad(5))) n+=1
 		end
-	elseif name=="Wild_CrashedMi24" then
-		local smoke=m:FindFirstChild("SmokeCore") strip(m,{SmokeCore=true}) if smoke then smoke.Transparency=1 smoke.CanCollide=false end
-		put("Helicopter",m,Vector3.new(cf.X,low+lib.Helicopter.Size.Y/2-3.2,cf.Z),yaw,CFrame.Angles(math.rad(-7),0,math.rad(15))) n+=1
-	elseif name=="WreckedMi8_Helicopter" then
-		local pad=m.Helipad strip(m,{Helipad=true}) put("Helicopter",m,Vector3.new(pad.Position.X,pad.Position.Y+pad.Size.Y/2+lib.Helicopter.Size.Y/2-.5,pad.Position.Z),yaw+.5,CFrame.Angles(0,0,math.rad(4))) n+=1
 	end
 end end
 return n.."\n"..table.concat(out,"\n")

@@ -140,8 +140,7 @@ do
 	end
 	local t = A0.Truck
 	t.CFrame = at(-666, 295, 96) * CF(0, t.Size.Y / 2 - 0.6, 0)
-	local h = A0.CrashedHeli
-	h.CFrame = CF(-667, 11.4, 229) * CFrame.Angles(math.rad(9), math.rad(52), math.rad(-17))
+	-- вертолёт ставит crashed_mi24.luau: запустить его после этого скрипта
 	local rad = H.RadZone_YantarLake
 	rad.CFrame, rad.Size = CF(LX, 8, LZ), V3(RX * 1.5, 14, RZ * 1.4)
 end

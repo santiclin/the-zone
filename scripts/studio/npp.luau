@@ -308,8 +308,7 @@ for _, q in { { 6, -1284, 25 }, { 32, -1278, -14 }, { 33, -1310, 5 } } do
 end
 
 -- 10. Техника и мелочи
-prop(G, "Helicopter", CF(-97, Y - 3, -1351) * yaw(84) * CFrame.Angles(0.06, 0, 0.16), C(84, 88, 74))
-prop(G, "Helicopter", CF(-95, B + 28.6, -1414) * yaw(96) * CFrame.Angles(0, 0, -0.1), C(78, 82, 70), false).Name = "RoofHelicopter" -- на верх саркофага его переносит npp_grounds
+-- вертолёты во дворе и на крыше ставит crashed_mi24.luau: запустить его после этого скрипта
 prop(G, "APC", CF(52, Y, -1306) * yaw(200), C(80, 86, 68))
 prop(G, "Truck", CF(118, Y, -1346) * yaw(80), C(90, 90, 76))
 prop(G, "Truck", CF(-122, Y, -1272) * yaw(-20), C(80, 86, 70))

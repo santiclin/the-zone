@@ -191,13 +191,7 @@ place(A, "PlantPipe", CF(-526, PAD, 262) * yaw(6), { tint = { Concrete = C(154, 
 for i = 0, 2 do prop(A, "Transformer", CF(-398, PAD, 226 + i * 10) * yaw(90)) end
 furn(A, "Sandbags", at(-486, 190, 170)); furn(A, "Sandbags", at(-466, 192, 190)); furn(A, "Sandbags", at(-474, 240, 180)); furn(A, "Spool", at(-506, 244, 30)); furn(A, "Pallets", at(-432, 238, 10)); furn(A, "Rubble", at(-504, 190, 20), { scale = 0.9 }); furn(A, "Rubble", at(-428, 184, 120), { scale = 0.8 })
 for _, q in { { -484, 200, 90 }, { -462, 240, 180 }, { -402, 214, -90 } } do place(A, "Lamp", CF(q[1], PAD - 0.3, q[2]) * yaw(q[3]), {}) end
--- вертолёт группы Круглова: упал на мелководье у западного берега
-do
-	local old = R.Architecture:FindFirstChild("CrashedHeli")
-	if old then old:Destroy() end
-	local m = prop(R.Architecture, "Helicopter", CF(-664, 0.6, 226) * CFrame.Angles(math.rad(7), math.rad(38), math.rad(-15)), C(92, 100, 78))
-	m.Name = "CrashedHeli"
-end
+-- вертолёт группы Круглова на мелководье у западного берега ставит crashed_mi24.luau: запустить его после этого скрипта
 task.wait()
 
 -- ============================================================ 5. Поле, люди, находки

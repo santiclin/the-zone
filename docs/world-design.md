@@ -70,7 +70,7 @@ Progression generally flows **South → North**, escalating from Tier 0 safe hav
    - `Workspace.StreamingTargetRadius = 512`
    - `Workspace.StreamOutBehavior = Enum.StreamOutBehavior.Opportunistic`
 2. **LOD & Distant Landmarks**:
-   - Static architectural & prop `Model`s set `Model.LevelOfDetail = Enum.ModelLevelOfDetail.SLIM` (with fallback gracefully handled if SLIM beta is disabled) and `ModelStreamingMode = Enum.ModelStreamingMode.Default`.
+   - Static architectural & prop `Model`s set `Model.LevelOfDetail = Enum.ModelLevelOfDetail.SLIM` (with fallback gracefully handled if SLIM beta is disabled) and `ModelStreamingMode = Enum.ModelStreamingMode.Default`. Single trees are not SLIM: `scripts/studio/single_trees_lod.luau`.
    - Iconic horizon silhouettes (Factory smokestacks, Silent Reactor tower, Railway bridge arches) use `ModelStreamingMode = Enum.ModelStreamingMode.Persistent` on low-part-count silhouette hulls so the Zone horizon always feels vast and cohesive!
 3. **Reusable Prefabs & Part Budgets**:
    - All shared assets (trees, wrecks, crates, anomaly FX, weapons, artifacts, equipment, NPC/mutant rigs) live in `ReplicatedStorage/Zone/WorldAssets` and `ServerStorage/ZoneWorldAssets` and are cloned cleanly.

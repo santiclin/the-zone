@@ -148,8 +148,8 @@ furn(A, "Turbine", inside(6, -2, 90)); furn(A, "Turbine", inside(32, -2, 90))
 for _, x in { 0, 11 } do place(A, "Lathe", inside(x, 16, 180), { tint = STEEL }) end
 furn(A, "Relay", inside(42.6, 2, -90)); furn(A, "Relay", inside(42.6, 9, -90)); furn(A, "Cabinet", inside(36, 19.4, 180)); furn(A, "Locker", inside(3, -19.6)); furn(A, "Locker", inside(5.4, -19.6))
 furn(A, "Desk", inside(-4, -18)); furn(A, "Papers", inside(-4, -18, 10, 3.1), { solid = false }); furn(A, "Rack", inside(-41, -18.4)); furn(A, "Pallets", inside(18, -16, 10)); furn(A, "Spool", inside(-41, 14))
-furn(A, "Rubble", inside(24, 9), { solid = false, scale = 0.9 }); furn(A, "Rubble", inside(-8, 14, 50), { solid = false, scale = 0.7 })
-prop(A, "ArmyCrate", inside(16, 8, 20), C(92, 98, 76)); prop(A, "WoodCrateIron", inside(40, -14, 30)); prop(A, "Barrel", inside(-10.4, 8), C(112, 84, 58)); prop(A, "Barrel", inside(-10, 10.6), C(96, 90, 72))
+furn(A, "Rubble", inside(-8, 14, 50), { solid = false, scale = 0.7 })
+prop(A, "WoodCrateIron", inside(40, -14, 30)); prop(A, "Barrel", inside(-10.4, 8), C(112, 84, 58)); prop(A, "Barrel", inside(-10, 10.6), C(96, 90, 72))
 for _, q in { { 2, 6, 20 }, { -6, -14, 70 }, { 28, -12, 130 } } do put(A, "PaperSpill", inside(q[1], q[2], q[3])) end
 for _, q in { { -30, -20.6, 0 }, { 14, -20.6, 0 } } do local p = inside(q[1], q[2], 0, 10.5); cage(A, p.X, p.Y, p.Z, 180, WARM, 1.3, 30) end
 do local p = inside(-26, 12 - 0.3, 0, -3.4); cage(A, p.X, p.Y, p.Z, 0, RED, 2, 24) end
@@ -180,15 +180,11 @@ CS:AddTag(H.Portal_YantarToX16, "Zone_Portal")
 task.wait()
 
 -- ============================================================ 4. Заводоуправление, склад, двор
+-- мебель контор, склада и часть вещей цеха ставит yantar_rooms.luau
 local function off(x: number, z: number, deg: number?, fl: number?): CFrame return office * CF(x, 0.85 + (fl or 0) * 11, z) * yaw(deg or 0) end
-furn(A, "Desk", off(4, -4)); furn(A, "Locker", off(-26, -6, 90)); furn(A, "Locker", off(-26, -3.4, 90)); furn(A, "Mattress", off(-18, -5, 30), { solid = false }); furn(A, "Rubble", off(-10, 4, 40), { solid = false, scale = 0.6 })
-put(A, "Office", off(-18, -4, 0, 1)); put(A, "Chair", off(-18, -7, 20, 1)); put(A, "Safe", off(-25, -7.6, 45, 1), { scale = 0.85 }); put(A, "Files", off(-12, -8.4, 0, 1)); put(A, "Bookcase", off(-22, -8.6, 0, 1)); put(A, "PaperSpill", off(-14, 2, 40, 1))
-put(A, "Office", off(2, -3, 0, 2)); put(A, "Chair", off(2, -6, -10, 2)); put(A, "Blackboard", off(8, -9, 0, 2) * CF(0, 3.6, 0)); put(A, "Files", off(-4, -8.4, 0, 2)); put(A, "PaperSpill", off(6, 2, 100, 2)); furn(A, "Locker", off(-25.8, 0, 90, 2))
 local function dep(x: number, z: number, deg: number?): CFrame return depot * CF(x, 0.55, z) * yaw(deg or 0) end
-for i = 0, 2 do put(A, "Shelving", dep(-18 + i * 7, -5)) end
-furn(A, "Pallets", dep(8, -2, 8)); prop(A, "WoodCrate", dep(13, -4, 20)); prop(A, "WoodCrate", dep(16, -2, 50)); prop(A, "Barrel", dep(20, -4), C(112, 84, 58))
 
-prop(A, "Truck", at(-500, 214, 24), C(94, 98, 78)); prop(A, "Truck", CF(-498, ground(-498, 156) - 0.6, 156) * yaw(64) * CFrame.Angles(0.02, 0, 0.1), C(88, 92, 74)); prop(A, "APC", at(-436, 212, 150)); prop(A, "Car", at(-462, 206, 78))
+prop(A, "Truck", at(-497, 228, 24), C(94, 98, 78)); prop(A, "Truck", CF(-498, ground(-498, 156) - 0.6, 156) * yaw(64) * CFrame.Angles(0.02, 0, 0.1), C(88, 92, 74)); prop(A, "APC", at(-436, 212, 150)); prop(A, "Car", at(-462, 206, 78))
 place(A, "Bus", at(-416, 288, 86), { tint = { Metal = C(168, 130, 60) } })
 place(A, "PlantStack", CF(-404, PAD, 284) * yaw(80), { tint = { CorrodedMetal = C(112, 82, 60), WoodPlanks = C(92, 76, 60), Metal = C(120, 112, 96) } })
 place(A, "PlantPipe", CF(-526, PAD, 262) * yaw(6), { tint = { Concrete = C(154, 150, 138) } }); place(A, "ScrapHeapB", at(-526, 284, 40), { scale = 0.6 }); place(A, "TyrePile", at(-512, 180, 0), {})

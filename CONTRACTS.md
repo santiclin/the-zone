@@ -723,6 +723,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Поля `yantar_field` и `x16_brain`, отряды `yantar_factory_01…03`: `QuietAfter = shutdown_beta_emitter`.
   - Ящики `beta_store_01`, `beta_barracks_01`, `beta_director_01`, `beta_specimens_01`, `yantar_office_01`, `yantar_hall_01`, `yantar_depot_01`; `beta_chief_01` прежний.
   - `QuestLogic.tooEarly`: цель с `inOrder`, нажатая раньше времени, отвечает текстом предыдущей цели.
+- **2027-01-02, старый «Янтарь»** (`yantar_camp.luau`, `yantar_rooms.luau`): id прежние, места новые у `Quest_yantar_pump`, `Quest_yantar_log`, `Portal_YantarToWell`, трёх проб `Quest_*` на берегу, `EventPoint_ep_yantar`, ящиков `yantar_pump` и `yantar_lab`, `NpcSpawn_YantarLab`.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

@@ -2,6 +2,7 @@
 -- «Янтарь»: озеро в котловине за болотами, полевая лаборатория учёных на северном берегу, насосная на южном.
 -- Модели: scripts/blender/town.py -- lake. Запуск: Edit, world_kit.luau и lab_kit.luau впереди.
 -- Повторный запуск начинает со снимка рельефа (ServerStorage.ZoneWorldAssets.YantarBefore).
+-- После него: lake, yantar_factory, yantar_camp (новое озеро, новая насосная вместо PumpHouse, лаборатория, двор), yantar_rooms.
 library(94231404060388, { "FieldLab", "PumpHouse" })
 local ID = "yantar"
 local T = workspace.Terrain

@@ -13,6 +13,24 @@ export type Hand = {
 }
 
 local BEND = math.rad(32) -- дальше запястье гнётся неохотно: предплечье само доворачивает за кистью
+-- Вязаная манжета закрывает край рукава и голое запястье. Кольца: расстояние от запястья, поперечник, светлое ли.
+local CUFF: { { at: number, width: number, light: boolean } } = {
+	{ at = 0.050, width = 0.258, light = false },
+	{ at = 0.064, width = 0.269, light = true },
+	{ at = 0.077, width = 0.267, light = false },
+	{ at = 0.090, width = 0.278, light = true },
+	{ at = 0.104, width = 0.276, light = false },
+	{ at = 0.118, width = 0.287, light = true },
+	{ at = 0.131, width = 0.286, light = false },
+	{ at = 0.145, width = 0.296, light = true },
+	{ at = 0.158, width = 0.295, light = false },
+	{ at = 0.171, width = 0.305, light = true },
+	{ at = 0.185, width = 0.304, light = false },
+	{ at = 0.199, width = 0.315, light = true },
+	{ at = 0.212, width = 0.313, light = false },
+}
+local KNIT, RIB = Color3.fromRGB(58, 52, 38), Color3.fromRGB(78, 70, 51)
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- цилиндр Roblox лежит вдоль X
 local FINGERS = { "Index", "Middle", "Ring", "Pinky", "Thumb" }
 local ViewHands = {}
 
@@ -64,6 +82,18 @@ function ViewHands.new(side: string, parent: Instance): Hand?
 	local forearm = arm.CFrame
 	local shown: { number } = table.create(17, -999)
 	mesh.Parent = parent
+	local cuff: { Part } = {}
+	for i, ring in CUFF do
+		local part = Instance.new("Part")
+		part.Name = "Cuff"
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = Vector3.new(0.018, ring.width, ring.width)
+		part.Color = if ring.light then RIB else KNIT
+		part.Material = Enum.Material.Fabric
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Parent = parent
+		cuff[i] = part
+	end
 	return {
 		pose = function(palm, elbow, curl)
 			mesh.CFrame = palm * offset
@@ -78,6 +108,10 @@ function ViewHands.new(side: string, parent: Instance): Hand?
 			end
 			local turn = if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, angle) else CFrame.identity
 			arm.CFrame = base.Rotation:ToObjectSpace(turn * straight.Rotation) + forearm.Position
+			local sleeve = base * arm.CFrame
+			for i, ring in CUFF do
+				cuff[i].CFrame = sleeve * CFrame.new(0, ring.at, 0) * UPRIGHT
+			end
 			for i, bone in bones do
 				local thumb = i == 13
 				local a = curl[i] or 0
@@ -98,9 +132,15 @@ function ViewHands.new(side: string, parent: Instance): Hand?
 		end,
 		show = function(visible)
 			mesh.LocalTransparencyModifier = if visible then 0 else 1
+			for _, part in cuff do
+				part.LocalTransparencyModifier = mesh.LocalTransparencyModifier
+			end
 		end,
 		destroy = function()
 			mesh:Destroy()
+			for _, part in cuff do
+				part:Destroy()
+			end
 		end,
 	}
 end

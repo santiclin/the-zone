@@ -5,8 +5,16 @@
 local Clips = require(script.Parent.ViewClips)
 
 -- Предмет: look лежит в WorldAssets.ViewWeapons.Held, at задаёт его место в кисти. Видно его от from до to.
--- cap: когда снимают крышку (деталь Cap).
-export type Prop = { look: string, hand: "L" | "R", at: CFrame, from: number?, to: number?, cap: number? }
+-- cap: когда снимают крышку (деталь Cap). lid: когда и на сколько градусов отгибают деталь с атрибутом Hinge.
+export type Prop = {
+	look: string,
+	hand: "L" | "R",
+	at: CFrame,
+	from: number?,
+	to: number?,
+	cap: number?,
+	lid: { from: number, to: number, angle: number }?,
+}
 export type Move = {
 	right: Clips.Keys,
 	left: Clips.Keys,
@@ -35,7 +43,7 @@ local function away(keys: { number }, t: number): { number }
 end
 
 -- Бутылка или банка: правая держит, левая открывает, глоток. low: насколько вещь ниже полной бутылки.
-local function drink(look: string, width: number, low: number): Move
+local function drink(look: string, width: number, low: number, opening: string): Move
 	return {
 		right = {
 			R0,
@@ -57,7 +65,13 @@ local function drink(look: string, width: number, low: number): Move
 		holdR = GRIP,
 		holdL = PINCH,
 		props = { { look = look, hand = "R", at = CFrame.new(-width, 0, -0.03), cap = 0.35 } },
-		sounds = { { t = 0.03, at = "draw" }, { t = 0.33, at = "click" }, { t = 0.88, at = "holster" } },
+		sounds = {
+			{ t = 0.03, at = "draw" },
+			{ t = 0.33, at = opening },
+			{ t = 0.6, at = "gulp" },
+			{ t = 0.76, at = "swallow" },
+			{ t = 0.9, at = "holster" },
+		},
 	}
 end
 
@@ -96,18 +110,19 @@ local function kit(look: string): Move
 		},
 		sounds = {
 			{ t = 0.02, at = "draw" },
-			{ t = 0.28, at = "click" },
-			{ t = 0.65, at = "click" },
+			{ t = 0.24, at = "latch" },
+			{ t = 0.64, at = "inject" },
 			{ t = 0.88, at = "holster" },
 		},
 	}
 end
 
+local KNIFE = CFrame.new(-0.07, 0, -0.03) * CFrame.Angles(math.rad(-90), 0, 0) -- клинком вниз из кулака
 local across = { 0.16, 0.38, -0.42, -1.25, 4, -84, -10 }
 local ItemClips: { [string]: Move } = {
-	drink_water = drink("Water", 0.15, 0),
-	drink_spirit = drink("Spirit", 0.16, 0),
-	drink_energy = drink("Energy", 0.13, 0.12),
+	drink_water = drink("Water", 0.15, 0, "uncap"),
+	drink_spirit = drink("Spirit", 0.16, 0, "cork"),
+	drink_energy = drink("Energy", 0.13, 0.12, "tab"),
 	-- хлеб держат двумя руками, отламывают кусок и отправляют в рот
 	food_bread = {
 		left = {
@@ -135,48 +150,59 @@ local ItemClips: { [string]: Move } = {
 			{ look = "Loaf", hand = "L", at = CFrame.new(0.17, 0, -0.04) },
 			{ look = "Crust", hand = "R", at = CFrame.new(-0.12, 0, -0.06), to = 0.72 },
 		},
-		sounds = { { t = 0.03, at = "draw" }, { t = 0.88, at = "holster" } },
+		sounds = {
+			{ t = 0.03, at = "draw" },
+			{ t = 0.28, at = "crust" },
+			{ t = 0.56, at = "chew" },
+			{ t = 0.74, at = "chew" },
+			{ t = 0.9, at = "holster" },
+		},
 	},
-	-- банку вскрывают ножом, потом едят прямо из неё
+	-- банку вскрывают ножом по кругу, отгибают крышку и едят с ножа
 	food_canned = {
 		left = {
 			L0,
 			{ 0.14, -0.2, -0.56, -1.16, 16, -20, 0 },
-			{ 0.52, -0.2, -0.55, -1.14, 16, -20, 0 },
-			{ 0.7, -0.18, -0.46, -0.88, 76, -8, 0 },
-			{ 0.84, -0.18, -0.42, -0.86, 96, -6, 0 },
+			{ 0.44, -0.2, -0.55, -1.14, 16, -20, 0 },
+			{ 0.56, -0.2, -0.54, -1.1, 26, -18, 0 },
+			{ 0.86, -0.22, -0.58, -1.08, 24, -18, 0 },
 			away(L0, 1),
 		},
 		right = {
 			R0,
-			{ 0.14, 0.72, -0.14, -1.1, 10, 24, -50 },
-			{ 0.2, 0.66, -0.2, -1.18, 6, 20, -64 },
-			{ 0.25, 0.62, -0.26, -1.2, 6, 20, -66 },
-			{ 0.3, 0.66, -0.2, -1.18, 10, 16, -58 },
-			{ 0.35, 0.6, -0.26, -1.22, 4, 24, -68 },
-			{ 0.4, 0.65, -0.2, -1.18, 10, 16, -58 },
-			{ 0.45, 0.59, -0.26, -1.23, 4, 26, -68 },
-			{ 0.55, 0.7, -0.6, -0.95, 14, 20, -30 },
-			away(R0, 0.68),
+			{ 0.13, 0.72, -0.14, -1.1, 10, 24, -50 },
+			{ 0.18, 0.7, -0.22, -1.2, 6, 20, -66 },
+			{ 0.23, 0.73, -0.16, -1.18, 10, 16, -58 },
+			{ 0.28, 0.69, -0.22, -1.22, 4, 24, -68 },
+			{ 0.33, 0.72, -0.16, -1.18, 10, 16, -58 },
+			{ 0.38, 0.68, -0.22, -1.23, 4, 26, -68 },
+			-- подцепил край и отогнул
+			{ 0.42, 0.68, -0.24, -1.12, 4, 20, -66 },
+			{ 0.5, 0.6, -0.1, -1.2, 10, 22, -58 },
+			-- зачерпнул и понёс ко рту
+			{ 0.58, 0.6, -0.2, -1.14, 8, 20, -62 },
+			{ 0.63, 0.62, -0.1, -1.1, 8, 20, -66 },
+			{ 0.74, 0.66, -0.34, -0.72, 4, 6, -88 },
+			{ 0.8, 0.66, -0.35, -0.7, 4, 4, -90 },
+			{ 0.86, 0.72, -0.5, -0.85, 10, 16, -70 },
 			away(R0, 1),
 		},
 		holdR = FIST,
 		holdL = GRIP,
 		props = {
-			{ look = "Can", hand = "L", at = CFrame.new(0.18, 0, -0.03) },
-			{
-				look = "Knife",
-				hand = "R",
-				at = CFrame.new(-0.07, 0, -0.03) * CFrame.Angles(math.rad(-90), 0, 0),
-				to = 0.68,
-			},
+			{ look = "Can", hand = "L", at = CFrame.new(0.18, 0, -0.03), lid = { from = 0.43, to = 0.52, angle = 78 } },
+			{ look = "Knife", hand = "R", at = KNIFE },
+			{ look = "Bite", hand = "R", at = KNIFE * CFrame.new(0, 0.02, -0.72), from = 0.58, to = 0.79 },
 		},
 		sounds = {
 			{ t = 0.02, at = "draw" },
-			{ t = 0.24, at = "click" },
-			{ t = 0.34, at = "click" },
-			{ t = 0.44, at = "click" },
-			{ t = 0.88, at = "holster" },
+			{ t = 0.17, at = "stab" },
+			{ t = 0.25, at = "saw" },
+			{ t = 0.35, at = "saw" },
+			{ t = 0.43, at = "pry" },
+			{ t = 0.57, at = "stab" },
+			{ t = 0.78, at = "chew" },
+			{ t = 0.92, at = "holster" },
 		},
 	},
 	-- бинт обходит левое предплечье три раза
@@ -197,44 +223,50 @@ local ItemClips: { [string]: Move } = {
 		props = { { look = "Bandage", hand = "R", at = CFrame.new(-0.12, 0, -0.16) } },
 		sounds = {
 			{ t = 0.02, at = "draw" },
-			{ t = 0.3, at = "swing" },
-			{ t = 0.5, at = "swing" },
-			{ t = 0.7, at = "swing" },
+			{ t = 0.24, at = "unroll" },
+			{ t = 0.44, at = "unroll" },
+			{ t = 0.62, at = "unroll" },
+			{ t = 0.79, at = "tear" },
 			{ t = 0.88, at = "holster" },
 		},
 	},
-	-- таблетки высыпают на ладонь и глотают
+	-- пузырёк держат за донце, чтобы его было видно; таблетки высыпают на ладонь и глотают
 	med_antirad = {
 		left = {
 			L0,
-			{ 0.18, -0.16, -0.52, -1.1, 18, -30, 76 },
-			{ 0.48, -0.16, -0.51, -1.1, 18, -30, 76 },
-			{ 0.66, -0.12, -0.4, -0.62, 62, -30, 50 },
-			{ 0.76, -0.12, -0.36, -0.58, 70, -30, 50 },
+			{ 0.2, -0.2, -0.56, -1.12, 18, -30, 76 },
+			{ 0.52, -0.2, -0.55, -1.12, 18, -30, 76 },
+			{ 0.68, -0.12, -0.4, -0.62, 62, -30, 50 },
+			{ 0.78, -0.12, -0.36, -0.58, 70, -30, 50 },
 			away(L0, 1),
 		},
 		right = {
 			R0,
-			{ 0.18, 0.3, -0.34, -1.12, 20, 24, 0 },
-			{ 0.3, 0.24, -0.22, -1.16, 18, 28, 84 },
-			{ 0.35, 0.24, -0.18, -1.16, 18, 28, 76 },
-			{ 0.4, 0.24, -0.22, -1.16, 18, 28, 90 },
-			{ 0.46, 0.24, -0.19, -1.16, 18, 28, 78 },
-			{ 0.62, 0.5, -1, -0.9, 16, 20, 30 },
+			{ 0.16, 0.3, -0.5, -1.14, 12, 20, 0 },
+			{ 0.28, 0.28, -0.46, -1.14, 12, 20, 4 },
+			{ 0.36, 0.26, -0.2, -1.16, 14, 24, 96 },
+			{ 0.4, 0.25, -0.16, -1.16, 14, 24, 88 },
+			{ 0.44, 0.26, -0.2, -1.16, 14, 24, 100 },
+			{ 0.48, 0.25, -0.17, -1.16, 14, 24, 90 },
+			{ 0.52, 0.26, -0.2, -1.16, 14, 24, 98 },
+			{ 0.66, 0.5, -1, -0.9, 16, 20, 30 },
 			away(R0, 1),
 		},
-		holdR = GRIP,
+		holdR = PINCH,
 		holdL = FLAT,
 		props = {
-			{ look = "Pills", hand = "R", at = CFrame.new(-0.08, 0.08, -0.1), cap = 0.24 },
-			{ look = "Pill", hand = "L", at = CFrame.new(0.05, 0, -0.06), from = 0.42, to = 0.72 },
+			{ look = "Pills", hand = "R", at = CFrame.new(-0.1, 0.16, -0.14), cap = 0.25 },
+			{ look = "Pill", hand = "L", at = CFrame.new(0.05, 0, -0.06), from = 0.4, to = 0.76 },
+			{ look = "Pill", hand = "L", at = CFrame.new(0.05, 0.06, -0.01), from = 0.47, to = 0.76 },
 		},
 		sounds = {
 			{ t = 0.03, at = "draw" },
-			{ t = 0.24, at = "click" },
-			{ t = 0.36, at = "click" },
-			{ t = 0.42, at = "click" },
-			{ t = 0.88, at = "holster" },
+			{ t = 0.12, at = "pills" },
+			{ t = 0.24, at = "uncap" },
+			{ t = 0.38, at = "pills" },
+			{ t = 0.5, at = "pour" },
+			{ t = 0.76, at = "swallow" },
+			{ t = 0.9, at = "holster" },
 		},
 	},
 	med_kit = kit("Medkit"),

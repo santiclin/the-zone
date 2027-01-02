@@ -8,6 +8,7 @@ local Gunfire=require(script.Parent.Gunfire)
 local Blast=require(script.Parent.Blast)
 local Fx=require(script.Parent.Fx)
 local Brass=require(script.Parent.Brass)
+local Meals=require(script.Parent.ItemSounds)
 local Items=require(script.Parent.Parent.Shared.Items)
 local function new()
 	local output=Mixer.bus("sound")
@@ -42,7 +43,21 @@ local function new()
 	local function pick(set:{NumberRange}):NumberRange return set[math.random(#set)] end
 	-- Щелчки магазина и затвора: имена событий в ViewClips. Чего нет у ствола, берётся из общих.
 	local clack=bank(4)
+	local served:{[string]:AudioPlayer}={}
+	for _,meal in Meals do if not served[meal.asset] then served[meal.asset]=voice(meal.asset,meal.volume) end end
 	local function handle(name:string,weapon:string?)
+		local meal=Meals[name]
+		if meal then
+			local player=served[meal.asset]
+			local region=pick(meal.cuts)
+			player:Stop()
+			player.PlaybackRegion=region
+			player.PlaybackSpeed=meal.speed*(.96+math.random()*.08)
+			player.Volume=meal.volume
+			player.TimePosition=region.Min
+			player:Play()
+			return
+		end
 		local own=weapon and Arsenal.hands[Items.base(weapon)]
 		local region=(own and own[name]) or Arsenal.hands.common[name]
 		if region then clack(region,.45) end

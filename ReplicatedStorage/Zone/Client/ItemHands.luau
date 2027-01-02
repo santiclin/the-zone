@@ -1,13 +1,14 @@
 --!strict
 -- Руки от первого лица, пока игрок лечится, ест или пьёт. Оружие на это время убирает WeaponController.stow.
 -- Сами движения записаны в ItemClips, время задаёт сервер (ItemUsed).
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Clips = require(script.Parent.ViewClips)
 local Hands = require(script.Parent.ViewHands)
 local Moves = require(script.Parent.ItemClips)
 
-type Piece = { part: BasePart, offset: CFrame, cap: boolean }
+type Piece = { part: BasePart, offset: CFrame, cap: boolean, hinge: CFrame? }
 type Held = { prop: Moves.Prop, pieces: { Piece } }
 
 local ELBOW_R = Vector3.new(0.95, -1.35, 0.6)
@@ -30,6 +31,14 @@ local function new(sound: (string) -> ())
 	local clock, duration, heard = 0, 1, 0
 	local falling: number? = nil
 	local a, b = {}, {}
+
+	-- Без этого вещь при первом применении появлялась в руках с опозданием: её модель ещё качалась.
+	task.spawn(function()
+		local looks = ReplicatedStorage.Zone.WorldAssets.ViewWeapons:WaitForChild("Held", 30)
+		if looks then
+			ContentProvider:PreloadAsync({ looks })
+		end
+	end)
 
 	local function clear()
 		for _, item in held do
@@ -54,7 +63,13 @@ local function new(sound: (string) -> ())
 			if source:IsA("BasePart") then
 				local part = source:Clone()
 				part.Parent = model
-				table.insert(pieces, { part = part, offset = source.CFrame, cap = source.Name == "Cap" })
+				local hinge = source:GetAttribute("Hinge")
+				table.insert(pieces, {
+					part = part,
+					offset = source.CFrame,
+					cap = source.Name == "Cap",
+					hinge = if typeof(hinge) == "CFrame" then hinge else nil,
+				})
 			end
 		end
 		return { prop = prop, pieces = pieces }
@@ -139,8 +154,17 @@ local function new(sound: (string) -> ())
 			local prop = item.prop
 			local visible = t >= (prop.from or 0) and t < (prop.to or 1)
 			local base = (if prop.hand == "R" then palmR else palmL) * prop.at
+			local lid = prop.lid
+			local open = if lid then math.clamp((t - lid.from) / (lid.to - lid.from), 0, 1) else 0
 			for _, piece in item.pieces do
-				piece.part.CFrame = base * piece.offset
+				local hinge = piece.hinge
+				if lid and hinge then
+					-- крышка держится на краю и встаёт дыбом
+					local turn = CFrame.Angles(-math.rad(lid.angle) * open * (2 - open), 0, 0)
+					piece.part.CFrame = base * hinge * turn * hinge:ToObjectSpace(piece.offset)
+				else
+					piece.part.CFrame = base * piece.offset
+				end
 				show(piece.part, visible and not (piece.cap and prop.cap ~= nil and t > prop.cap))
 			end
 		end

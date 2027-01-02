@@ -67,6 +67,8 @@ return function(H)
 				"find_hotel_room",
 				"take_strelok_decoder",
 				"steal_institute_docs",
+				"read_x18_note",
+				"take_x18_code",
 				"recover_x18_journal",
 				"find_pioneer_flashdrive",
 				"cut_x16_power",

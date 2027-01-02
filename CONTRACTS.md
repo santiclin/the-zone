@@ -724,6 +724,10 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Ящики `beta_store_01`, `beta_barracks_01`, `beta_director_01`, `beta_specimens_01`, `yantar_office_01`, `yantar_hall_01`, `yantar_depot_01`; `beta_chief_01` прежний.
   - `QuestLogic.tooEarly`: цель с `inOrder`, нажатая раньше времени, отвечает текстом предыдущей цели.
 - **2027-01-02, старый «Янтарь»** (`yantar_camp.luau`, `yantar_rooms.luau`): id прежние, места новые у `Quest_yantar_pump`, `Quest_yantar_log`, `Portal_YantarToWell`, трёх проб `Quest_*` на берегу, `EventPoint_ep_yantar`, ящиков `yantar_pump` и `yantar_lab`, `NpcSpawn_YantarLab`.
+- **2027-01-02, Х-18 в три этажа** (`under_x18_deep.luau`, после `under_x18.luau` и `hatches.luau`):
+  - Новые `ObjectiveId`: `read_x18_note`, `take_x18_code`; `recover_x18_journal` на этаже В, выполняется последним.
+  - Переходы `portal_x18_code_outer` ↔ `portal_x18_code_inner` (`RequiresObjective = take_x18_code`), `portal_x18_ladder_low` ↔ `portal_x18_ladder_top` (`RequiresObjective = recover_x18_journal`).
+  - Отряды `x18_gnawers_01`, `x18_lost_operators`, `x18_shade_02`, `x18_bloaters_01`, `x18_crawlers_02`, `x18_behemoth_01`, `x18_lost_cells`; аномалии `x18_burner_01…03`; ящики `x18_post_01`, `x18_ward_01`, `x18_incubators_01`, `x18_chief_01`. Прежние id не менялись.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

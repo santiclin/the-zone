@@ -39,6 +39,7 @@ for i = 0, 3 do local x = -160 + i * 13.4; rod(g, V3(x, Y + 13.6, -843), V3(x, Y
 bulb(g, -152, Y + 17, -861, 4, ACID, 1.4, 30); bulb(g, -128, Y + 17, -861, 4, ACID, 1.4, 30); cage(g, -140, Y + 11, -881.1, 0, RED, 1.6, 26); litter(g, h, rng, { puddle = 3, rubble = 3, paper = 2 })
 shift("VaultGamma", "Quest_gamma_lever", CF(-140, Y + 4.6, -874.4))
 shift("VaultGamma", "MutantSpawn_GammaShades", CF(-134, Y + 1.7, -862))
+WORLD.Regions.VaultGamma.GameplayHooks.MutantSpawn_GammaShades:SetAttribute("Count", 1) -- было двое, владелец попросил одного (02.01.2027)
 shift("VaultGamma", "Shelter_VaultGamma", CF(-140, Y + 8, -811), V3(80, 22, 148))
 region("Region_VaultGamma", -182, -98, -886, -736, Y - 4, Y + 22)
 return #g:GetDescendants()

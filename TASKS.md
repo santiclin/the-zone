@@ -48,7 +48,7 @@
 | STORY-10 | Глава 5: канонический финал: порталы, капсулы, луг (`finale.luau`, `meadow_set.luau`, `FinaleService`, `MeadowScene`) | 5 | ✅ пройден в Play от разговора до возврата к пульту (бот, GOD) |
 | STORY-11 | Глава 6: остальные концовки (`Core/Wish`, `LeaderService`, `WishScene`, `CapsuleScene`) | 5 | ✅ все семь сцен просмотрены в Play; новые слова без озвучки, ждут разрешения владельца |
 | TAVERN-1 | Бар «Перекрёсток» заново (`scripts/studio/tavern.luau`, `town.py -- tavern`), арена с открытыми лестницами | 2 | ✅ вход пешком, разговор через стойку |
-| WORLD-GATE | Въезд в Припять: дорога, знак, пост (`scripts/studio/pripyat_gate.luau`) | 2 | 🟡 проверен на снимках в Edit |
+| WORLD-GATE | Въезд в Припять: дорога, знак, пост (`scripts/studio/pripyat_gate.luau`) | 2 | ✅ пройден ботом в Play туда и обратно |
 | PREFS-1 | Настройки: чувствительность, громкость музыки и звуков, смена клавиш (`Shared/Prefs`, `Client/Keys`, `Client/Mixer`) | 7 | ✅ |
 | KEYS-1 | F1–F3, двойное 3 убирает оружие, код GOD, закрытие карточки щелчком по карте | 7 | ✅ |
 | WORLD-HUB | «Перекрёсток» как заводская территория (`scripts/studio/crossroads.luau`, `town.py -- hub`) | 2 | ✅ вид и проходы |

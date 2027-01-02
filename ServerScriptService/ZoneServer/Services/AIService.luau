@@ -141,6 +141,8 @@ export type Npc = {
 	nextPathAt: number,
 	stallPos: Vector3, -- где NPC был при последней проверке движения
 	stallAt: number,
+	hopPos: Vector3, -- где в последний раз прыгал, чтобы сдвинуться
+	hopAt: number,
 	needPath: boolean, -- цель может быть на другом этаже: не верить прямой линии
 	shelters: { Vector3 }?, -- укрытия на время выброса, от ближнего к дальнему
 	shelterIndex: number,
@@ -607,6 +609,8 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 	humanoid.MaxHealth = a.health
 	humanoid.Health = a.health
 	humanoid.WalkSpeed = a.walkSpeed
+	humanoid.UseJumpPower = false -- высоту каждого прыжка задаёт steer
+	humanoid.JumpHeight = Route.leap(0)
 	humanoid.BreakJointsOnDeath = false
 	-- столкнувшись, двое NPC «лезли» друг по другу на сотню studs вверх и падали оттуда
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
@@ -719,6 +723,8 @@ function AIService.spawn(a: Archetype, position: Vector3, opts: SpawnOptions?): 
 		nextPathAt = 0,
 		stallPos = Vector3.zero,
 		stallAt = 0,
+		hopPos = Vector3.zero,
+		hopAt = 0,
 		needPath = false,
 		shelters = nil,
 		shelterIndex = 1,
@@ -1555,11 +1561,16 @@ local function requestPath(npc: Npc, dest: Vector3, now: number)
 			return
 		end
 		local points: { Route.Point } = {}
+		local from: number? = nil
 		for _, w in path:GetWaypoints() do
-			table.insert(
-				points,
-				{ x = w.Position.X, z = w.Position.Z, jump = w.Action == Enum.PathWaypointAction.Jump }
-			)
+			local p = w.Position
+			table.insert(points, {
+				x = p.X,
+				z = p.Z,
+				jump = w.Action == Enum.PathWaypointAction.Jump,
+				rise = if from then p.Y - from else nil,
+			})
+			from = p.Y
 		end
 		npc.route = points
 		npc.routeIndex = 1
@@ -1740,8 +1751,13 @@ local function steer(npc: Npc, now: number)
 		npc.stallAt = now
 	elseif route and now - npc.stallAt > A.RouteStall then
 		npc.stallAt = now
+		-- не помог ни прыжок по маршруту, ни прошлый с этого же места: теперь в полную силу
+		local point = route[npc.routeIndex]
+		local again = now - npc.hopAt < 10 and ((pos - npc.hopPos) * Vector3.new(1, 0, 1)).Magnitude < 2
+		npc.hopAt, npc.hopPos = now, pos
 		npc.route = nil
 		route = nil
+		npc.humanoid.JumpHeight = Route.leap(0, again or point ~= nil and point.jump)
 		npc.humanoid.Jump = true
 	end
 	if route and not Route.valid(npc.routeGoal.X, npc.routeGoal.Z, dest.X, dest.Z, 8) then
@@ -1759,6 +1775,7 @@ local function steer(npc: Npc, now: number)
 			local point = route[index]
 			target = Vector3.new(point.x, pos.Y, point.z)
 			if point.jump and (target - pos).Magnitude < 5 then
+				npc.humanoid.JumpHeight = Route.leap(point.rise)
 				npc.humanoid.Jump = true
 			end
 		else

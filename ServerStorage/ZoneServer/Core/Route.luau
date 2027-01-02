@@ -1,7 +1,7 @@
 --!strict
 -- Следование по маршруту: какую точку держать целью. Чистая логика, высота не учитывается.
 
-export type Point = { x: number, z: number, jump: boolean }
+export type Point = { x: number, z: number, jump: boolean, rise: number? }
 
 local Route = {}
 
@@ -26,6 +26,20 @@ function Route.advance(points: { Point }, index: number, x: number, z: number, r
 		i += 1
 	end
 	return nil
+end
+
+-- Высота прыжка под препятствие. Вниз и через порог зверь перемахивает низко, а не взлетает выше машины.
+-- full — невысокий прыжок уже не помог.
+Route.Leap = { Drop = 2, Low = 4, Spare = 1.5, Full = 7.5 }
+
+function Route.leap(rise: number?, full: boolean?): number
+	local L = Route.Leap
+	if full then
+		return L.Full
+	elseif rise and rise < -L.Spare then
+		return L.Drop
+	end
+	return math.clamp((rise or 0) + L.Spare, L.Low, L.Full)
 end
 
 -- Маршрут ещё годится, пока цель не ушла далеко от точки, к которой он построен.

@@ -7,6 +7,15 @@ return function(H)
 	end
 
 	describe("Route", function()
+		it("прыжок по высоте препятствия", function()
+			expect(Route.leap(-10)).toBe(Route.Leap.Drop)
+			expect(Route.leap(0)).toBe(Route.Leap.Low)
+			expect(Route.leap(nil)).toBe(Route.Leap.Low)
+			expect(Route.leap(4.5)).toBe(6)
+			expect(Route.leap(20)).toBe(Route.Leap.Full)
+			expect(Route.leap(0, true)).toBe(Route.Leap.Full)
+		end)
+
 		local corner = { p(0, 0), p(10, 0), p(10, 10) }
 
 		it("skips the starting point and keeps the corner", function()

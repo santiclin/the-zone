@@ -457,6 +457,14 @@ local function command(player: Player, text: string)
 			if ok then "Событие началось" else "Не вышло",
 			3
 		)
+	elseif cmd == "/job" then
+		local ok = require(Services.ALifeService).job(args[2] or "")
+		PlayerService.notify(
+			player,
+			if ok then "Info" else "Warning",
+			if ok then "Отряд взялся за дело" else "Послать некого",
+			3
+		)
 	elseif cmd == "/war" then
 		local ok = require(Services.ALifeService).offensive()
 		PlayerService.notify(

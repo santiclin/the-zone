@@ -12,7 +12,7 @@ export type RegionDef = {
 	links: { string },
 	safe: boolean?, -- сюда не заходят мутанты и враждебные отряды
 	keeper: string?, -- чей это лагерь: враги хозяина обходят его стороной
-	via: { [string]: { { number } } }?, -- точки (x, z) по пути к соседу, если прямая упирается в насыпь
+	via: { [string]: { { number } } }?, -- точки (x, z) по пути к соседу, если прямая упирается в насыпь или забор
 }
 
 local Regions = {}
@@ -206,6 +206,8 @@ add({
 	tier = 1,
 	safe = true,
 	keeper = "Bulwark",
+	-- на восток прямая упирается в забор привала: выходят южными воротами
+	via = { abandoned_factory = { { 150, -712 }, { 236, -712 }, { 300, -686 } } },
 	links = { "industrial_corridor", "abandoned_factory" },
 })
 -- Подземные регионы намеренно отсутствуют: туда ведёт только портал, пешком отряды не проходят.
@@ -233,7 +235,8 @@ end
 
 -- Дорога между соседями идёт под мостом, через блокпост.
 function Regions.throughGate(a: RegionDef, b: RegionDef): boolean
-	return (a.via ~= nil and a.via[b.id] ~= nil) or (b.via ~= nil and b.via[a.id] ~= nil)
+	local road = (a.via and a.via[b.id]) or (b.via and b.via[a.id])
+	return road ~= nil and road[1] == GATE[1]
 end
 
 function Regions.all(): { [string]: RegionDef }

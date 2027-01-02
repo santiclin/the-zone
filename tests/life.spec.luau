@@ -449,7 +449,15 @@ return function(H)
 				events = {},
 				completed = {},
 				rank = 1,
-				words = { rank = "новичок", best = "Бирюк", place = "Завод", owner = "Заслон" },
+				words = {
+					rank = "новичок",
+					best = "Бирюк",
+					place = "Завод",
+					owner = "Заслон",
+					team = "Свобода",
+					job = "ушли за артефактом",
+					where = "Болота",
+				},
 				heard = {},
 			}
 			for k, v in over or {} do
@@ -477,7 +485,7 @@ return function(H)
 						error(talk.id .. ": one speaks twice in a row")
 					end
 					for word in line.text:gmatch("{(%a+)}") do
-						if not table.find({ "best", "place", "owner", "rank" }, word) then
+						if not table.find({ "best", "place", "owner", "rank", "team", "job", "where" }, word) then
 							error(talk.id .. ": " .. word)
 						end
 					end
@@ -542,6 +550,126 @@ return function(H)
 				for _, line in talk.lines do
 					expect(Conversation.fill(line.text, scene().words):find("[{}]")).toBe(nil)
 				end
+			end
+		end)
+	end)
+
+	describe("Errands", function()
+		local Errands = H.module("ServerStorage.ZoneServer.Core.Errands")
+		local Jobs = H.module("ServerStorage.ZoneServer.Data.Jobs")
+		local Regions = H.module("ServerStorage.ZoneServer.Data.Regions")
+		local Items = H.module("ReplicatedStorage.Zone.Shared.Items")
+		local DAY = { hour = 12, emission = "Calm" }
+
+		local function nobody()
+			return false
+		end
+
+		-- Мир, где все отряды людей стоят у своих торговцев и готовы выйти.
+		local function market(seed)
+			local available, markets = {}, {}
+			for id in Regions.all() do
+				available[id] = true
+			end
+			for _, id in { "drifters_camp", "freedom_camp", "crossroads_hub", "zaton" } do
+				markets[id] = { "Drifters" }
+			end
+			local w = ALife.new(available, H.rng(seed), markets)
+			for _, sq in w.squads do
+				sq.state = "Patrol"
+			end
+			return w
+		end
+
+		-- Довести дело до конца без чужих стычек.
+		local function finish(w, e, spared)
+			for _ = 1, 4000 do
+				for _, sq in w.squads do
+					sq.lull = 100
+				end
+				ALife.step(w, 1, DAY)
+				local result = Errands.step(w, e, 1, spared or nobody)
+				if result and result ~= "Worked" then
+					return result
+				end
+			end
+			return nil
+		end
+
+		it("only squads in force are sent, to a place they can reach", function()
+			for seed = 1, 30 do
+				local w = market(seed)
+				local e = Errands.pick(w, nil, nobody)
+				local sq = w.squads[e.squad]
+				expect(Jobs.Teams[sq.def.faction]).toBe(true)
+				expect(w.graph[e.to].tier <= sq.def.maxTier).toBe(true)
+				expect(e.kind ~= "Escort" or sq.size >= 2).toBe(true)
+				expect(e.from ~= e.to).toBe(true)
+			end
+			local w = market(1)
+			for _, sq in w.squads do
+				sq.supplies = 0
+			end
+			expect(Errands.pick(w, nil, nobody)).toBe(nil)
+		end)
+
+		it("an artifact is carried back to where it was ordered", function()
+			local w = market(3)
+			local e = Errands.pick(w, nil, nobody, "Fetch")
+			expect(finish(w, e)).toBe("Done")
+			expect(w.squads[e.squad].region).toBe(e.from)
+			expect(w.squads[e.squad].order).toBe(nil)
+		end)
+
+		it("a cleared lair is empty until the next emission", function()
+			local w = market(5)
+			local e = Errands.pick(w, nil, nobody, "Clear")
+			expect(finish(w, e)).toBe("Done")
+			expect(w.squads[e.target].size).toBe(0)
+			for _ = 1, 3000 do
+				ALife.step(w, 1, DAY)
+			end
+			expect(w.squads[e.target].size).toBe(0)
+		end)
+
+		it("beasts the player needs are left alone, even if asked for later", function()
+			local w = market(5)
+			local function all()
+				return true
+			end
+			expect(Errands.pick(w, nil, all, "Clear")).toBe(nil)
+			local e = Errands.pick(w, nil, nobody, "Clear")
+			local den = w.squads[e.target]
+			local before = den.size
+			expect(finish(w, e, all)).toBe("Done")
+			expect(den.size).toBe(before)
+		end)
+
+		it("a dead squad is lost, war comes first, and nobody walks forever", function()
+			local w = market(7)
+			local e = Errands.pick(w, nil, nobody, "Fetch")
+			local sq = w.squads[e.squad]
+			Errands.step(w, e, 1, nobody)
+			sq.order = "radar_or_so"
+			expect(Errands.step(w, e, 1, nobody)).toBe("Dropped")
+			expect(sq.order).toBe("radar_or_so") -- приказ войны не тронут
+			sq.order = nil
+			expect(Errands.step(w, e, 1e6, nobody)).toBe("Dropped")
+			expect(sq.order).toBe(nil)
+			ALife.lose(sq, sq.size)
+			expect(Errands.step(w, e, 1, nobody)).toBe("Lost")
+		end)
+
+		it("every word is filled, every artifact exists", function()
+			local words = { team = "А", from = "Б", where = "В" }
+			for _, def in Jobs.defs do
+				for _, text in { def.start, def.done, def.lost } do
+					expect(Jobs.fill(text, words):find("[{}]")).toBe(nil)
+				end
+			end
+			expect(Jobs.fill(Jobs.ScholarLost .. Jobs.Kept .. Jobs.Thanks, words):find("[{}]")).toBe(nil)
+			for _, id in Jobs.Artifacts do
+				expect(Items.get(id).category).toBe("Artifact")
 			end
 		end)
 	end)

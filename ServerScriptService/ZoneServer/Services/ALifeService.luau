@@ -14,6 +14,8 @@ local Tags = require(Shared.Tags)
 
 local ALife = require(ServerStorage.ZoneServer.Core.ALife)
 local War = require(ServerStorage.ZoneServer.Core.War)
+local Errands = require(ServerStorage.ZoneServer.Core.Errands)
+local Jobs = require(ServerStorage.ZoneServer.Data.Jobs)
 local People = require(ServerStorage.ZoneServer.Core.People)
 local Rating = require(ServerStorage.ZoneServer.Core.Rating)
 local Npcs = require(ServerStorage.ZoneServer.Data.Npcs)
@@ -308,6 +310,39 @@ local function spawnMember(
 	return true
 end
 
+-- Дело, которым сейчас занят один из отрядов, и учёный, которого он ведёт.
+local errand: Errands.Errand? = nil
+local nextErrand = 0 -- os.clock
+local helped = false -- игрок убил кого-то рядом с отрядом
+local scholar: AIService.Npc? = nil
+local scholarDied = false
+
+local function meetScholar(center: Vector3)
+	local archetype = Npcs.get("scientist")
+	if archetype == nil or scholar or scholarDied or AIService.count() >= Config.AI.MaxActiveNpcs then
+		return
+	end
+	scholar = AIService.spawn(archetype, center + Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-4, 4)), {
+		name = Jobs.Scholar,
+		radius = 6,
+		fromSky = true,
+		onRemoved = function(npc, died)
+			if scholar == npc then
+				scholar = nil
+				scholarDied = died
+			end
+		end,
+	})
+end
+
+local function partScholar()
+	local npc = scholar
+	scholar = nil
+	if npc then
+		AIService.despawn(npc)
+	end
+end
+
 local function goOnline(w: ALife.World, sq: ALife.Squad)
 	local archetype = Npcs.get(sq.def.archetype)
 	if archetype == nil or onlineCount() + sq.size > C.MaxOnlineNpcs then
@@ -317,10 +352,14 @@ local function goOnline(w: ALife.World, sq: ALife.Squad)
 		return
 	end
 	local center = squadPosition(w, sq)
+	-- к логову уже пришёл отряд: стая выходит на него, а не прячется из-за игрока
+	local e = errand
+	local hunted = e ~= nil and e.target == sq.def.id and e.stage == "Work" and w.squads[e.squad].online
 	for _, s in PlayerService.all() do
 		local root = s.root
 		if
-			root
+			not hunted
+			and root
 			and FactionService.isHostile(s, sq.def.faction)
 			and (root.Position - center).Magnitude < C.OfflineRadius
 			and (
@@ -345,6 +384,9 @@ local function goOnline(w: ALife.World, sq: ALife.Squad)
 		return
 	end
 	sq.online = true
+	if errand and errand.squad == sq.def.id and errand.kind == "Escort" then
+		meetScholar(center)
+	end
 end
 
 local function goOffline(sq: ALife.Squad)
@@ -352,6 +394,9 @@ local function goOffline(sq: ALife.Squad)
 	members[sq.def.id] = nil
 	sq.online = false
 	sq.engaged = false
+	if errand and errand.squad == sq.def.id then
+		partScholar()
+	end
 	if list then
 		for _, npc in table.clone(list) do
 			AIService.despawn(npc)
@@ -403,6 +448,9 @@ local function updateOnline(w: ALife.World, sq: ALife.Squad, engaged: boolean, d
 			npc.nextRestAt = 0
 		end
 		npc.camping = camping
+	end
+	if scholar and errand and errand.squad == sq.def.id then
+		scholar.home = home
 	end
 end
 
@@ -572,6 +620,118 @@ local function campaign(w: ALife.World, dt: number)
 	standDown(w)
 end
 
+-- ============================================================ дела отрядов
+
+local function jobWords(w: ALife.World, e: Errands.Errand): { [string]: string }
+	local from, to = w.graph[e.from], w.graph[e.to]
+	return {
+		team = factionName(w.squads[e.squad].def.faction),
+		from = if from then from.name else e.from,
+		where = if to then to.name else e.to,
+	}
+end
+
+local function endErrand()
+	errand = nil
+	partScholar()
+	RadioService.drop("errand")
+	nextErrand = os.clock() + rng:NextNumber(Config.Jobs.EveryMin, Config.Jobs.EveryMax)
+end
+
+-- Зверей, которые нужны игроку для задания, отряды не трогают.
+local function spared(sq: ALife.Squad): boolean
+	for _, s in PlayerService.all() do
+		if s.loaded then
+			for _, q in QuestService.quarry(s) do
+				if q.target == sq.def.archetype or q.target == "faction:" .. sq.def.faction then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+local function startErrand(w: ALife.World, kind: Jobs.Kind?): boolean
+	local e = Errands.pick(w, AIService.gateKeeper(), spared, kind)
+	if e == nil then
+		return false
+	end
+	errand, helped, scholarDied = e, false, false
+	local def, words, place = Jobs.defs[e.kind], jobWords(w, e), w.graph[e.to]
+	local text = Jobs.fill(def.start, words)
+	RadioService.put({
+		id = "errand",
+		title = def.title,
+		text = text .. ". " .. def.hint,
+		glyph = def.glyph,
+		x = place.x,
+		z = place.z,
+		endsAt = workspace:GetServerTimeNow() + e.left,
+		danger = def.danger,
+	})
+	RadioService.say(text, true)
+	return true
+end
+
+-- Дело сделано: вещь на прилавок, имена в рейтинг, спасибо игроку. Возвращает новость для эфира.
+local function reward(w: ALife.World, e: Errands.Errand): string
+	local story = Jobs.defs[e.kind].done
+	local sq = w.squads[e.squad]
+	local faction = sq.def.faction
+	People.gain(people, e.squad, 40, roll)
+	if e.kind == "Fetch" then
+		if not TraderService.deliver(e.from, faction, Jobs.Artifacts[rng:NextInteger(1, #Jobs.Artifacts)]) then
+			story = Jobs.Kept
+		end
+	end
+	if not helped then
+		return story
+	end
+	for player, s in PlayerService.all() do
+		if s.loaded and PlayerService.alive(player) then
+			FactionService.change(s, faction, Config.Jobs.Reputation)
+			RatingService.add(s, Config.Jobs.Score)
+			PlayerService.notify(player, "Success", Jobs.fill(Jobs.Thanks, jobWords(w, e)), 6)
+		end
+	end
+	return story
+end
+
+local function jobTick(w: ALife.World, dt: number)
+	local e = errand
+	if e == nil then
+		if os.clock() >= nextErrand then
+			nextErrand = os.clock() + 30
+			local quiet = WorldEventService.quiet
+			if
+				offensive == nil
+				and WorldEventService.emissionPhase() == "Calm"
+				and not ALife.isNight(Lighting.ClockTime)
+				and not (quiet and quiet())
+			then
+				startErrand(w)
+			end
+		end
+		return
+	end
+	local def, words = Jobs.defs[e.kind], jobWords(w, e)
+	local result = Errands.step(w, e, dt, spared)
+	if result == "Lost" then
+		RadioService.say(Jobs.fill(def.lost, words), true)
+		endErrand()
+	elseif scholarDied then
+		RadioService.say(Jobs.fill(Jobs.ScholarLost, words), true)
+		w.squads[e.squad].order = nil
+		endErrand()
+	elseif result == "Done" then
+		RadioService.say(Jobs.fill(reward(w, e), words), true)
+		endErrand()
+	elseif result == "Dropped" then
+		endErrand()
+	end
+end
+
 local function warTick(w: ALife.World, dt: number)
 	for _, p in points do
 		local garrison = garrisons[p.def.id]
@@ -676,7 +836,9 @@ local function settle(w: ALife.World, dt: number)
 	local free: { AIService.Vacancy }? = nil
 	for _, id in w.order do
 		local sq = w.squads[id]
-		if ALife.spare(sq) <= 0 or rng:NextNumber() >= chance then
+		-- занятые делом и те, за кем пришли, не расселяются
+		local busy = errand ~= nil and (errand.squad == id or errand.target == id)
+		if busy or ALife.spare(sq) <= 0 or rng:NextNumber() >= chance then
 			continue
 		end
 		local list = free or AIService.vacancies()
@@ -760,6 +922,7 @@ local function tick(w: ALife.World, dt: number)
 	end
 	settle(w, dt)
 	warTick(w, dt)
+	jobTick(w, dt)
 	census(w, events)
 	local statuses: { [string]: Status } = {}
 	local distances: { [string]: number } = {}
@@ -840,6 +1003,8 @@ local function rebuild(s: PlayerService.Session?)
 	People.reconcile(people, crews(w), roll) -- в старых сохранениях имён нет, а число бойцов есть
 	standDown(w)
 	nextOffensive = os.clock() + Config.War.OffensiveFirst
+	endErrand()
+	nextErrand = os.clock() + Config.Jobs.First
 	w.fronts = War.fronts(points)
 	world = w
 	syncWar()
@@ -891,6 +1056,12 @@ function ALifeService.describe(): string
 			)
 		)
 	end
+	if errand then
+		table.insert(
+			lines,
+			("дело: %s, %s, %s→%s, %s"):format(errand.kind, errand.squad, errand.from, errand.to, errand.stage)
+		)
+	end
 	local alive, places = AIService.census()
 	table.insert(lines, ("на точках карты живых %d из %d"):format(alive, places))
 	local thin: { string } = {}
@@ -912,8 +1083,26 @@ function ALifeService.offensive(): boolean
 	return attack(w)
 end
 
+-- Отладка (/job вид): послать отряд на дело сейчас.
+function ALifeService.job(kind: string): boolean
+	local w = world
+	if w == nil then
+		return false
+	end
+	if errand then
+		w.squads[errand.squad].order = nil
+		endErrand()
+	end
+	return startErrand(w, if (Jobs.defs :: any)[kind] then kind :: any else nil)
+end
+
 -- Кто держит точки и кто на кого идёт: об этом говорят у костров.
-function ALifeService.rumours(): { owner: string?, place: string?, best: string? }
+function ALifeService.rumours(): { owner: string?, place: string?, best: string?, job: { [string]: string }? }
+	local job: { [string]: string }? = nil
+	if errand and world then
+		job = jobWords(world, errand);
+		(job :: any).job = Jobs.defs[errand.kind].talk
+	end
 	local p = if #points > 0 then points[rng:NextInteger(1, #points)] else nil
 	local best: People.Person? = nil
 	for _, person in people.list do
@@ -925,6 +1114,7 @@ function ALifeService.rumours(): { owner: string?, place: string?, best: string?
 		owner = if p then factionName(p.owner) else nil,
 		place = if p then p.def.name else nil,
 		best = if best then best.name else nil,
+		job = job,
 	}
 end
 
@@ -984,6 +1174,16 @@ function ALifeService.init()
 	end
 	AIService.Perished:Connect(mourn)
 	AIService.NpcKilled:Connect(function(killer, _, faction, position)
+		local e, w = errand, world
+		if e and w and killer then
+			local sq = w.squads[e.squad]
+			if
+				Factions.relation(faction, sq.def.faction) < 0
+				and (squadPosition(w, sq) - position).Magnitude < Config.Jobs.HelpRange
+			then
+				helped = true
+			end
+		end
 		local plan = offensive
 		local def = if plan and killer then Points.get(plan.point) else nil
 		if def and (Vector3.new(def.x, def.y, def.z) - position).Magnitude < Config.War.OffensiveNear then

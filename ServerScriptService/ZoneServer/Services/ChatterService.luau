@@ -151,6 +151,9 @@ local function try(s: Session)
 	if rumours.place and rumours.owner then
 		words.place, words.owner = rumours.place, rumours.owner
 	end
+	if rumours.job then
+		words.team, words.where, words.job = rumours.job.team, rumours.job.where, rumours.job.job
+	end
 	local factions: { string } = {}
 	for _, one in group do
 		table.insert(factions, one.faction)

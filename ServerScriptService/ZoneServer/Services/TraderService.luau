@@ -596,6 +596,34 @@ function TraderService.squadVisit(
 	return nil, nil
 end
 
+-- Отряд принёс вещь по заказу: она ложится на прилавок. false: здесь такое не берут.
+function TraderService.deliver(regionId: string, faction: string, itemId: string): boolean
+	local def = Items.get(itemId)
+	for _, t in traders do
+		if
+			def
+			and Markers.str(t.inst, "RegionId") == regionId
+			and Factions.relation(faction, t.faction) >= 0
+			and table.find(t.buysCategories, def.category)
+		then
+			local slot = t.stock[itemId]
+			if slot == nil then
+				t.stock[itemId] = { count = 1, max = 0 }
+				table.insert(t.order, itemId)
+			elseif slot.count < 2 then
+				slot.count += 1
+			end
+			for _, s in PlayerService.all() do
+				if s.interaction and s.interaction.id == t.id then
+					refresh(s)
+				end
+			end
+			return true
+		end
+	end
+	return false
+end
+
 -- Регион -> фракции его торговцев.
 function TraderService.markets(): { [string]: { string } }
 	local out: { [string]: { string } } = {}

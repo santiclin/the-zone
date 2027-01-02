@@ -66,6 +66,14 @@ return function(H)
 			expect(crossed.held).toBe(false)
 		end)
 
+		it("the way round a fence is not the bridge: no gate keeper there", function()
+			local hub, factory = Regions.get("crossroads_hub"), Regions.get("abandoned_factory")
+			expect(#Regions.path(hub, factory)).toBe(5)
+			expect(Regions.throughGate(hub, factory)).toBe(false)
+			expect(Regions.throughGate(factory, hub)).toBe(false)
+			expect(Regions.throughGate(Regions.get("railway_station"), Regions.get("dead_forest"))).toBe(true)
+		end)
+
 		it("the rail embankment is crossed only under the bridge", function()
 			-- южнее насыпи: лагерь, болота, свалка и станция
 			local south =

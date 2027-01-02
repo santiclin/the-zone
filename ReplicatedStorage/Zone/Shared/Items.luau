@@ -1392,6 +1392,30 @@ add({
 	hasCondition = false,
 })
 
+add({
+	id = "tool_binoculars",
+	name = "Бинокль",
+	description = "Полевой, с потёртым ремнём. Приближает от четырёх до восьми раз и показывает дальность. Осмотрите пост, прежде чем к нему идти.",
+	category = "Misc",
+	rarity = "Uncommon",
+	weight = 0.9,
+	basePrice = 1400,
+	maxStack = 1,
+	hasCondition = false,
+})
+
+add({
+	id = "tool_nvg",
+	name = "Прибор ночного видения",
+	description = "Армейские очки на ремнях. Видно без фонаря, и вас в темноте не выдаёт свет. Заряда на пять минут, выключенный прибор заряжается сам. Фонарь его слепит.",
+	category = "Misc",
+	rarity = "Rare",
+	weight = 0.8,
+	basePrice = 4200,
+	maxStack = 1,
+	hasCondition = false,
+})
+
 -- ============================================================ Разное и квестовое
 
 add({

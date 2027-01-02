@@ -3,7 +3,7 @@
 -- Своя ScreenGui под худом: худ с патронами остаётся виден.
 local Players = game:GetService("Players")
 
-export type Scope = { update: (amount: number, style: string?) -> () }
+export type Scope = { update: (amount: number, style: string?, note: string?) -> () }
 
 local INK = Color3.fromRGB(8, 9, 8)
 local FROM = 0.86 -- с этой доли прицеливания глаз уже у окуляра
@@ -59,7 +59,17 @@ local function new(): Scope
 		f.Parent = window
 		return f
 	end
-	local function line(parent: Frame, x: number, y: number, w: number, h: number, wide: number, high: number, rot: number?, color: Color3?)
+	local function line(
+		parent: Frame,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		wide: number,
+		high: number,
+		rot: number?,
+		color: Color3?
+	)
 		local bar = Instance.new("Frame")
 		bar.AnchorPoint = Vector2.one / 2
 		bar.Position = UDim2.fromScale(0.5 + x, 0.5 + y)
@@ -118,18 +128,46 @@ local function new(): Scope
 	line(susatLayer, 0, 0.045, 0, 0.06, 4, 0)
 	line(susatLayer, 0, 0.008, 0, 0, 4, 10, nil, Color3.fromRGB(220, 48, 36))
 
+	-- Бинокль: окно шире, по кресту деления, внизу дальность и кратность
+	local glassLayer = layer("Binoculars")
+	glassLayer.Visible = false
+	local AMBER = Color3.fromRGB(196, 124, 44)
+	line(glassLayer, 0, 0, 0.16, 0, 0, 1, nil, AMBER)
+	line(glassLayer, 0, 0, 0, 0.2, 1, 0, nil, AMBER)
+	for i = 1, 5 do
+		local tall = if i % 2 == 0 then 0.03 else 0.018
+		line(glassLayer, i * 0.05, 0, 0, tall, 2, 0, nil, AMBER)
+		line(glassLayer, -i * 0.05, 0, 0, tall, 2, 0, nil, AMBER)
+		line(glassLayer, 0, i * 0.05, tall * 0.6, 0, 0, 2, nil, AMBER)
+	end
+	local readout = Instance.new("TextLabel")
+	readout.BackgroundTransparency = 1
+	readout.AnchorPoint = Vector2.new(0.5, 0.5)
+	readout.Position = UDim2.fromScale(0.5, 0.84)
+	readout.Size = UDim2.fromOffset(320, 26)
+	readout.Font = Enum.Font.RobotoMono
+	readout.TextSize = 20
+	readout.TextColor3 = Color3.fromRGB(255, 196, 92)
+	readout.TextStrokeTransparency = 0.5
+	readout.Parent = glassLayer
+
 	local current = "default"
 	return {
-		update = function(amount: number, style: string?)
+		update = function(amount: number, style: string?, note: string?)
 			local active = amount > FROM
 			gui.Enabled = active
 			if active then
+				readout.Text = note or ""
 				local want = style or "default"
 				if want ~= current then
 					current = want
 					baseLayer.Visible = want == "default"
 					psoLayer.Visible = want == "pso1"
 					susatLayer.Visible = want == "susat"
+					glassLayer.Visible = want == "binoculars"
+					window.Size = if want == "binoculars"
+						then UDim2.fromScale(1.5, 0.84)
+						else UDim2.fromScale(0.94, 0.94)
 				end
 			end
 		end,

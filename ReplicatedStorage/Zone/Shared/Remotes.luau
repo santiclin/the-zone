@@ -56,6 +56,7 @@ Remotes.ClientEvents = {
 	SetSprint = "SetSprint", -- (sprinting: boolean)
 	SetCrouch = "SetCrouch", -- (crouching: boolean) стойку и скорость задаёт сервер
 	SetLamp = "SetLamp", -- (on: boolean) фонарь игрока
+	SetNvg = "SetNvg", -- (on: boolean) прибор ночного видения
 	ThrowItem = "ThrowItem", -- (itemId: string, direction: Vector3) болт или граната из рюкзака
 	Respawn = "Respawn", -- () очнуться у костра после смерти, не раньше DeathInfo.respawnAt
 	IntroDone = "IntroDone", -- () вступление показано или пропущено

@@ -132,7 +132,7 @@ local function murk(hour:number):number
 	return HAZE[1][2]
 end
 
-local Light={haunted={}::{[Instance]:Vector3}} -- haunted: где сейчас полтергейст, лампы вокруг него мигают
+local Light={goggles=0,torch=false,haunted={}::{[Instance]:Vector3}} -- haunted: где сейчас полтергейст, лампы вокруг него мигают
 
 local DEEP=-30 -- ниже этой высоты на карте только подземелья
 -- Насколько точка внутри бункера Якова (0..1). На верхнем марше значение растёт плавно.
@@ -168,6 +168,18 @@ function Light.look(hour:number,w:Weather,roof:number,bunker:number,cave:number)
 	out.tint=times(base.tint,w.tint)
 	if bunker>0 then out=mixLook(out,bunkerLook(out),bunker) end
 	return if cave>0 then mixLook(out,CAVE,cave) else out
+end
+
+-- Прибор ночного видения: всё серое, потом зелёное и ярче. Днём и при своём фонаре картинку заливает светом.
+local PHOSPHOR,DIM=Color3.fromRGB(112,255,128),Color3.fromRGB(96,96,96)
+function Light.amplify(look:Look,amount:number,glare:number)
+	look.exposure+=amount*(1.1+1.5*glare)
+	look.saturation+=(-1-look.saturation)*amount
+	look.contrast+=amount*.12
+	look.tint=look.tint:Lerp(PHOSPHOR,amount)
+	look.ambient=look.ambient:Lerp(DIM,amount*.8)
+	look.sky=look.sky:Lerp(DIM,amount*.6)
+	look.bloom+=amount*(.25+.95*glare)
 end
 
 local function effect(kind:string,name:string):any
@@ -469,6 +481,7 @@ function Light.start(zone:Instance)
 			local thick=murk(Lighting.ClockTime)*(1-math.max(bunker,cave));
 			(look::Look).density+=thick;
 			(look::Look).haze+=thick*6
+			if Light.goggles>0 then Light.amplify(look::Look,Light.goggles,if Light.torch then 1 else daylight(hourly(Lighting.ClockTime))*(1-math.max(roof,cave,bunker))) end
 			Light.apply(look::Look,current,math.max(bunker,cave))
 			day=daylight(hourly(Lighting.ClockTime))
 			tend(eye)

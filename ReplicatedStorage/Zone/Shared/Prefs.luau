@@ -48,6 +48,8 @@ Prefs.ACTIONS = {
 	{ id = "QuickSave", label = "Быстрое сохранение", key = "F5" },
 	{ id = "QuickLoad", label = "Быстрая загрузка", key = "F8" },
 	{ id = "Lamp", label = "Фонарь", key = "L" },
+	{ id = "Nvg", label = "Ночное видение", key = "J" },
+	{ id = "Glass", label = "Бинокль", key = "X" },
 	{ id = "Bag", label = "Снаряжение", key = "B" },
 	{ id = "PDA", label = "КПК", key = "M" },
 	{ id = "Point", label = "Мини-карта", key = "N" },

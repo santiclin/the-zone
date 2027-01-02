@@ -751,6 +751,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - шаги `main_lake` перед `find_ghost_record`: `open_well_drain`, `read_well_log`; `find_ghost_record` теперь по порядку (`inOrder`), Призрак перенесён в камеру тишины;
   - порталы `portal_well_gate_outer` ↔ `portal_well_gate_inner` (`RequiresObjective = open_well_drain`), `portal_well_ladder_low` ↔ `portal_well_ladder_top` (`find_ghost_record`);
   - спавны `well_crawlers_01`, `well_lost_04…07`; аномалии `well_psi_03`, `well_acid_01`, `well_arc_01`; ящики `yantar_well_02…05`.
+- **2027-01-02, бинокль и ПНВ**: предметы `tool_binoculars`, `tool_nvg`; запрос `SetNvg(on)`; атрибут персонажа `ZoneNvg`, атрибут игрока `ZoneNvgCharge` (0..1, в сохранение не пишется); действия раскладки `Nvg` (J) и `Glass` (X).
 - **2027-01-02, полтергейсты в Х-18** (`x18_poltergeist.luau`, после `under_x18_deep.luau`): теги `Zone_Poltergeist`, `Zone_PolterProp`, `Zone_Ghost`, событие `Poltergeist`. У `x18_bloaters_01` `Count` 2 → 1.
 - **2027-01-02, Х-10 в три яруса** (`under_x10_deep.luau`, после `under_x10.luau`, `hatches.luau` и `hard_places.luau`):
   - Новые `ObjectiveId`: `take_x10_pass`, `cut_x10_diesel`; `stop_radar_console` на ярусе В, третий по порядку. `cut_radar_feeder` прежний.

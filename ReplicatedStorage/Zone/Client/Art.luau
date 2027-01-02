@@ -30,6 +30,8 @@ icons.mod_mag_pistol=icons.mod_drum
 icons.mod_mag_val=icons.mod_drum
 icons.mod_mag_nato=icons.mod_drum
 icons.mod_mag_762=icons.mod_drum
+-- Своего рисунка пока нет: чужой с буквами в углу (Art.mark).
+icons.tool_nvg=icons.helmet_gasmask
 local fittings=index("mod_pso1 mod_susat mod_gp25 mod_m203 mod_comp_soviet mod_comp_nato") -- лист fittings, 3 в ряд
 local named=index("pistol_hush smg_steady shotgun_slug shotgun_rush rifle_elder pistol_return dmr_awl armor_hush armor_lead armor_marathon") -- atlas.py named: семь стволов, потом костюмы
 local SUIT=7
@@ -42,6 +44,7 @@ local voices:{[string]:number}={stone_voice=0,choir_voice=1} -- у этих ли
 local crowd=index("Drifter_Leather Drifter_Green Drifter_Balaclava Drifter_Grey Drifter_Raincoat Drifter_Gasmask Drifter_Armor Drifter_Glasses Drifter_Vest Drifter_Rookie Bandit_Scout Military_Trooper Military_Exo Researcher_Scientist")
 local camp=index("Drifter_Wolf Drifter_Runner") -- второй лист, 2 ячейки
 local looks:{[string]:string}={giver_arena="Drifter_Balaclava",giver_mole="Drifter_Leather",giver_voronin="Drifter_Armor",giver_lukash="Drifter_Vest",giver_doctor="Drifter_Raincoat",guest_witness="Researcher_Scientist",giver_wolf="Drifter_Wolf",guest_shustry="Drifter_Runner"} -- заказчики без ячейки в общем листе
+fittings.tool_binoculars=fittings.mod_pso1
 local function cell(i:number,cols:number,size:Vector2):Vector2
 	return V(i%cols*size.X,math.floor(i/cols)*size.Y)
 end
@@ -59,7 +62,7 @@ end
 function Art.has(item:string):boolean return icons[item]~=nil or extra[item]~=nil or fittings[item]~=nil or named[item]~=nil end
 function Art.mark(item:string?):string?
 	local id=item or ""
-	return if id:match("^ammo_.*_ap$") then "БП" elseif id=="ammo_12g_slug" then "П" else nil
+	return if id:match("^ammo_.*_ap$") then "БП" elseif id=="ammo_12g_slug" then "П" elseif id=="tool_nvg" then "НВ" elseif id=="tool_binoculars" then "Б" else nil
 end
 function Art.icon(image:ImageLabel|ImageButton,item:string?)
 	local special=named[item or ""]

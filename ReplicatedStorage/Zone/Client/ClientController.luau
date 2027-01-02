@@ -36,6 +36,7 @@ local Steps=require(script.Parent.StepController)
 local Fans=require(script.Parent.FanController)
 local Wrecks=require(script.Parent.WreckController)
 local Poltergeist=require(script.Parent.PoltergeistController)
+local NightVision=require(script.Parent.NightVision)
 local Finale=require(script.Parent.FinaleController)
 local Fx=require(script.Parent.Fx)
 local Keys=require(script.Parent.Keys)
@@ -100,6 +101,7 @@ local function start(screen:ScreenGui)
 	local beasts=Beast.new(s.options)
 	local interaction=Interact.new(function(kind:string) if s.options.sound then feedback.loot(kind) end end)
 	local lamp=Lamp.new()
+	local goggles=NightVision.new()
 	local steps=Steps.start()
 	Fans.start(s.options)
 	Wrecks.start()
@@ -437,6 +439,26 @@ local function start(screen:ScreenGui)
 		jumpUntil=os.clock()+.8
 		s.send("SetCrouch",false)
 	end
+	-- Бинокль: пока он у глаз, оружие убрано. Колесо или правая кнопка меняют кратность, левая опускает.
+	local glass=false
+	local power=4
+	local glassTurn=0 -- 0..1: бинокль поднят к глазам
+	local glassNote,glassNoteAt="",0
+	local function owns(id:string):boolean
+		for _,it in s.bag do if it.id==id then return true end end
+		return false
+	end
+	local function raise(on:boolean)
+		if glass==on then return end
+		glass=on
+		if s.options.sound then feedback.handle("click") end
+		if serving==nil then gun.stow(on) end
+		if not on then tune() end
+	end
+	UIS.InputChanged:Connect(function(input:InputObject)
+		if not glass or input.UserInputType~=Enum.UserInputType.MouseWheel then return end
+		power=math.clamp(power+(if input.Position.Z>0 then 1 else -1),4,8)
+	end)
 	local meleeAt=0 -- второе быстрое нажатие на клавишу ножа убирает оружие
 	local throwing=0
 	-- Если в рюкзаке есть патроны другого вида, короткое нажатие перезаряжает прежними, а удержание меняет вид.
@@ -477,6 +499,11 @@ local function start(screen:ScreenGui)
 		if name=="Point" then click(); point(not pointing); return end
 		if pointing and (name=="Fire" or name=="Aim") then return end -- щелчок достаётся карте
 		held[name]=true
+		if glass and name=="Aim" then power=if power>=8 then 4 else power+2; return end
+		if glass and (name=="Fire" or name=="Reload" or name=="Primary" or name=="Secondary" or name=="Melee" or name=="Bolt" or name=="Grenade") then
+			raise(false)
+			if name=="Fire" then return end
+		end
 		if name=="Fire" and s.using then s.send("StopUse"); return end -- бросить лечение, вещь цела
 		if name=="Crouch" then
 			if s.preview then crouch=not crouch else s.send("SetCrouch",not s.crouched) end
@@ -485,6 +512,16 @@ local function start(screen:ScreenGui)
 			local on=not (char and char:GetAttribute("ZoneLamp")==true)
 			if s.options.sound then feedback.handle("click") end
 			s.send("SetLamp",on)
+		elseif name=="Glass" then
+			if glass then raise(false)
+			elseif not owns("tool_binoculars") then say("Бинокля нет")
+			elseif not s.using then raise(true) end
+		elseif name=="Nvg" then
+			local char=player.Character
+			local on=not (char and char:GetAttribute("ZoneNvg")==true)
+			if on and not owns("tool_nvg") then say("Прибора ночного видения нет"); return end
+			if s.options.sound then feedback.handle("click") end
+			s.send("SetNvg",on)
 		elseif name=="Fire" then dry=false; fire(false)
 		elseif name=="Aim" and s.melee and s.equipped then fire(true)
 		elseif name=="Underbarrel" and s.equipped and not s.melee then
@@ -732,6 +769,7 @@ local function start(screen:ScreenGui)
 			end
 		end
 		local running=moving and held.Run==true and (not crouch or s.online) and not ads and (s.stats["Силы"] or 100)>0
+		if glass and (not active or running or s.using) then raise(false) end
 		if running~=sprint then sprint=running; s.send("SetSprint",sprint) end
 		if h and s.preview then
 			local speed=if crouch then 6 elseif running then 20 else 12
@@ -759,6 +797,11 @@ local function start(screen:ScreenGui)
 			math.rad(math.cos(phase)*swing*(.18+.22*haste)),
 			math.rad(-math.sin(phase-.35)*swing*(.42+.45*haste)))
 		local desired=if scene then scene elseif active then s.fov-aim*gun.zoom()+(if pace and not reduced then 6 else 0) else 70
+		glassTurn+=((if glass then 1 else 0)-glassTurn)*blend
+		if glass then
+			desired=2*math.deg(math.atan(math.tan(math.rad(s.fov/2))/power))
+			UIS.MouseDeltaSensitivity=s.sens*math.max(.12,cam.FieldOfView/s.fov)
+		end
 		if scene then cam.FieldOfView=scene else cam.FieldOfView+=(desired-cam.FieldOfView)*blend end
 		if active and cam.CameraType==Enum.CameraType.Custom then
 			source=cam
@@ -790,19 +833,27 @@ local function start(screen:ScreenGui)
 		hud.spread(kickback.bloom()+travel*5*(if crouch then .4 elseif pace then 1.6 else 1))
 		lamp.set(player.Character~=nil and player.Character:GetAttribute("ZoneLamp")==true and (active or menu and entered))
 		lamp.update(cam,dt)
+		goggles.update(cam,dt,player.Character~=nil and player.Character:GetAttribute("ZoneNvg")==true and not scene,
+			player.Character~=nil and player.Character:GetAttribute("ZoneLamp")==true,active)
 		hud.hold(interaction.hold())
 		if s.using and os.clock()>=s.useEnds then s.using=nil end
 		if s.using~=serving then
 			serving=s.using
 			if serving then meal.start(serving.id,serving.time) else meal.stop() end
-			gun.stow(serving~=nil)
+			gun.stow(serving~=nil or glass)
 		end
 		meal.update(cam,dt,active)
 		gun.update(cam,dt,{
 			active=active and s.equipped~=nil and not cinema.waking(),aim=aim,phase=phase,travel=travel,sprint=pace and moving,
 			crouch=crouch,reduced=reduced,ammo=if s.magazine then s.loaded or 0 else 1,
 		},s.weapon,s.fitted)
-		scope.update(if active and gun.scoped() then aim else 0,gun.reticle())
+		if glass and os.clock()>=glassNoteAt then
+			glassNoteAt=os.clock()+.15
+			local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*2000,interaction.params)
+			glassNote=(if hit then string.format("%d м",math.round(hit.Distance)) else "--- м").."   ×"..power
+		end
+		if glass or glassTurn>.9 then scope.update(if active then glassTurn else 0,"binoculars",glassNote)
+		else scope.update(if active and gun.scoped() then aim else 0,gun.reticle()) end
 		clock+=dt
 		if clock<.1 then return end
 		if h and not s.online then s.stats["Здоровье"]=100*h.Health/math.max(1,h.MaxHealth) end
@@ -837,7 +888,7 @@ local function start(screen:ScreenGui)
 			alarm=(if s.eventPhase=="Warning" then "ВЫБРОС ЧЕРЕЗ " else "ВЫБРОС. ОСТАЛОСЬ ")..left.." С"
 		end
 		local pose=if crouch then "crouch" elseif pace and moving then "run" else "stand"
-		hud.update(s.stats,if dragging() then "[Use]  Отпустить тело" else interaction.label(interaction.target(cam)),s.message,aim>.5,pose,alarm)
+		hud.update(s.stats,if dragging() then "[Use]  Отпустить тело" else interaction.label(interaction.target(cam)),s.message,aim>.5 or glass,pose,alarm)
 	end)
 end
 return {start=start}

@@ -70,6 +70,8 @@ local pools: { [string]: Pool } = {
 		id = "skadovsk_supply",
 		buysCategories = { "Weapon", "Ammo", "Armor", "Helmet", "Consumable", "Artifact", "Misc" },
 		stock = {
+			{ id = "tool_binoculars", count = 1 },
+			{ id = "tool_nvg", count = 1 },
 			{ id = "food_canned", count = 15 },
 			{ id = "drink_water", count = 15 },
 			{ id = "drink_spirit", count = 20 },
@@ -104,6 +106,7 @@ local pools: { [string]: Pool } = {
 		id = "tavern_supply",
 		buysCategories = { "Weapon", "Ammo", "Armor", "Helmet", "Consumable", "Artifact", "Misc" },
 		stock = {
+			{ id = "tool_binoculars", count = 1 },
 			{ id = "food_bread", count = 15 },
 			{ id = "food_canned", count = 15 },
 			{ id = "drink_water", count = 15 },
@@ -146,6 +149,8 @@ local pools: { [string]: Pool } = {
 		id = "military_supply",
 		buysCategories = { "Weapon", "Ammo", "Armor", "Helmet", "Consumable" },
 		stock = {
+			{ id = "tool_binoculars", count = 2 },
+			{ id = "tool_nvg", count = 1 },
 			{ id = "ammo_545", count = 300 },
 			{ id = "ammo_762", count = 120 },
 			{ id = "ammo_545_ap", count = 120 },

@@ -536,4 +536,16 @@ return function(H)
 			expect((Flight.lift(from, 4, 0.6) - from).Magnitude).toBe(4)
 		end)
 	end)
+
+	describe("Goggles", function()
+		local Goggles = H.module("ServerStorage.ZoneServer.Core.Goggles")
+		local C = H.module("ReplicatedStorage.Zone.Shared.Config").Goggles
+		it("run dry and recharge by themselves", function()
+			expect(Goggles.step(1, true, C.Work)).toBe(0)
+			expect(Goggles.step(0, false, C.Recharge)).toBe(1)
+			expect(Goggles.step(0, true, 1)).toBe(0)
+			expect(Goggles.ready(0)).toBe(false)
+			expect(Goggles.ready(0.5)).toBe(true)
+		end)
+	end)
 end

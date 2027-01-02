@@ -724,6 +724,14 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Ящики `beta_store_01`, `beta_barracks_01`, `beta_director_01`, `beta_specimens_01`, `yantar_office_01`, `yantar_hall_01`, `yantar_depot_01`; `beta_chief_01` прежний.
   - `QuestLogic.tooEarly`: цель с `inOrder`, нажатая раньше времени, отвечает текстом предыдущей цели.
 - **2027-01-02, старый «Янтарь»** (`yantar_camp.luau`, `yantar_rooms.luau`): id прежние, места новые у `Quest_yantar_pump`, `Quest_yantar_log`, `Portal_YantarToWell`, трёх проб `Quest_*` на берегу, `EventPoint_ep_yantar`, ящиков `yantar_pump` и `yantar_lab`, `NpcSpawn_YantarLab`.
+- **2027-01-02, «Глубина» в три яруса** (`under_depth_deep.luau`, после `under_depth.luau` и `hatches.luau`):
+  - шаги `story_09_depth` перед `recover_depth_docs`: `take_depth_badge`, `take_depth_cipher`, `start_depth_lift`; последние три по порядку (`inOrder`);
+  - порталы `portal_depth_gate_outer` ↔ `portal_depth_gate_inner` (`RequiresObjective = take_depth_badge`), `portal_depth_lift_low` ↔ `portal_depth_lift_top` (`start_depth_lift`);
+  - спавны `depth_gnawers_01`, `depth_crawlers_01`, `depth_shade_01`, `depth_lost_01…03`; аномалии `depth_acid_01`, `depth_arc_01`, `depth_burner_01`; ящики `depth_guard_01`, `depth_surgery_01`, `depth_quarters_01`, `depth_isotope_01`, `depth_talk_01`.
+- **2027-01-02, колодец «Янтаря» в три яруса** (`under_well_deep.luau`, после `lake.luau`, `hatches.luau` и `yantar_camp.luau`):
+  - шаги `main_lake` перед `find_ghost_record`: `open_well_drain`, `read_well_log`; `find_ghost_record` теперь по порядку (`inOrder`), Призрак перенесён в камеру тишины;
+  - порталы `portal_well_gate_outer` ↔ `portal_well_gate_inner` (`RequiresObjective = open_well_drain`), `portal_well_ladder_low` ↔ `portal_well_ladder_top` (`find_ghost_record`);
+  - спавны `well_crawlers_01`, `well_lost_04…07`; аномалии `well_psi_03`, `well_acid_01`, `well_arc_01`; ящики `yantar_well_02…05`.
 - **2027-01-02, Х-10 в три яруса** (`under_x10_deep.luau`, после `under_x10.luau`, `hatches.luau` и `hard_places.luau`):
   - Новые `ObjectiveId`: `take_x10_pass`, `cut_x10_diesel`; `stop_radar_console` на ярусе В, третий по порядку. `cut_radar_feeder` прежний.
   - Переходы `portal_x10_gate_outer` ↔ `portal_x10_gate_inner` (`RequiresObjective = take_x10_pass`), `portal_x10_antenna_outer` ↔ `portal_x10_antenna_inner` (`cut_x10_diesel`), `portal_x10_lift_low` ↔ `portal_x10_lift_top` (`stop_radar_console`).

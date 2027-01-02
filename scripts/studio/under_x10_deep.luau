@@ -12,18 +12,7 @@ local rng = Random.new(1010)
 local RUST, IRON, COPPER = C(112, 84, 64), C(74, 78, 74), C(150, 92, 58)
 local function down(folder: string, x: number, y: number, z: number, turn: number) body(g, "NPCModels", folder, P(x, y + 0.9, z) * CFrame.Angles(-math.pi / 2, 0, turn)) end
 local function V(x: number, y: number, z: number): Vector3 return P(x, y, z).Position end
--- закрытая гермодверь: плита, рёбра, штурвал; cf: середина порога, лицо в +Z
-local function hermo(cf: CFrame, text: string)
-	part(g, cf * CF(0, 4.8, 0.2), V3(9, 9.6, 0.6), M.CorrodedMetal, C(92, 100, 92), true)
-	for _, s in { -1, 1 } do part(g, cf * CF(s * 4.9, 5, 0.3), V3(0.9, 10.2, 1.3), M.CorrodedMetal, RUST, true); for _, v in { 2, 5, 8 } do part(g, cf * CF(s * 3.9, v, 0.7), V3(1.5, 0.7, 0.5), M.Metal, IRON, false) end end
-	part(g, cf * CF(0, 10, 0.3), V3(10.6, 0.9, 1.3), M.CorrodedMetal, RUST, true)
-	for _, v in { 1.2, 3.4, 6.6, 8.6 } do part(g, cf * CF(0, v, 0.6), V3(7.4, 0.4, 0.3), M.CorrodedMetal, C(74, 80, 74), false) end
-	for i = 0, 2 do part(g, cf * CF(0, 5, 1.1) * CFrame.Angles(0, 0, i * math.pi / 3), V3(2.6, 0.22, 0.22), M.Metal, C(160, 48, 36), false) end
-	for i = 0, 11 do local t = i * math.pi / 6; part(g, cf * CF(math.cos(t) * 1.3, 5 + math.sin(t) * 1.3, 1.1) * CFrame.Angles(0, 0, t), V3(0.2, 0.74, 0.24), M.Metal, C(160, 48, 36), false) end
-	rod(g, (cf * CF(0, 5, 0.5)).Position, (cf * CF(0, 5, 1.2)).Position, 0.5, M.Metal, IRON)
-	for i = -3, 3 do part(g, cf * CF(i * 1.2, 0.4, 0.54), V3(0.62, 0.7, 0.06), M.Metal, if i % 2 == 0 then C(190, 150, 40) else C(34, 34, 32), false) end
-	plate(g, text, cf * CF(0, 10, 1), 7, 0.7, C(150, 132, 74), C(28, 26, 22))
-end
+local hermo, lift = K.hermo, K.lift
 
 -- ============================================================ Ярус А: пультовая получает дверь вниз и подъёмник
 do
@@ -227,16 +216,6 @@ do
 
 	local li = R(Y, C3, 82, 24, 106, 44, 12, "concrete", "LiftHall")
 	prop(g, "WoodCrate", at(86, 41, 12)); furn(g, "Pallets", at(93, 27, 0)); lamp("bulb", 93, Y + 12, 34, WARM, 1.8, 26, 2.8); litter(g, li, rng, { rubble = 2, paper = 2 })
-end
--- клеть подъёмника: рама, сетка, трос
-local function lift(cf: CFrame, title: string, bare: boolean?)
-	part(g, cf * CF(0, 4.4, -0.1), V3(7.6, 8.8, 0.3), M.Metal, C(26, 28, 26), true)
-	for _, s in { -1, 1 } do part(g, cf * CF(s * 3.9, 4.6, 0.3), V3(0.7, 9.2, 1.2), M.CorrodedMetal, RUST, true) end
-	part(g, cf * CF(0, 9.3, 0.3), V3(8.5, 0.8, 1.2), M.CorrodedMetal, RUST, true)
-	for i = -5, 5 do rod(g, (cf * CF(i * 0.68, 0.3, 0.4)).Position, (cf * CF(i * 0.68, 8.9, 0.4)).Position, 0.14, M.CorrodedMetal, C(120, 96, 76)) end
-	for _, v in { 0.5, 3.2, 6, 8.6 } do part(g, cf * CF(0, v, 0.42), V3(7.2, 0.26, 0.2), M.CorrodedMetal, C(104, 82, 66), false) end
-	plate(g, title, cf * CF(0, 9.3, 0.96), 6, 0.7, C(150, 132, 74), C(28, 26, 22))
-	if not bare then put(g, "Fusebox", cf * CF(6, 2.6, 0), { scale = 0.6 }) end
 end
 lift(P(105.1, YC, 34, -90), "ПОДЪЁМНИК · ПУЛЬТОВАЯ А"); lift(P(21.1, YA, 26.2, -90), "ПОДЪЁМНИК · ЯРУС В", true)
 task.wait()

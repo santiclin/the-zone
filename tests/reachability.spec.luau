@@ -54,6 +54,8 @@ return function(H)
 			objectives = set({
 				"start_yantar_pump",
 				"take_psi_helmet",
+				"open_well_drain",
+				"read_well_log",
 				"find_ghost_record",
 				"test_decoder",
 				"find_witness",
@@ -94,6 +96,9 @@ return function(H)
 				"reach_reactor_core",
 				"read_scout_notes",
 				"recover_btr_radio",
+				"take_depth_badge",
+				"take_depth_cipher",
+				"start_depth_lift",
 				"recover_depth_docs",
 				"recover_mi8_box",
 				"find_barge_manifest",

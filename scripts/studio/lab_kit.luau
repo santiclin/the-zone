@@ -565,6 +565,38 @@ local function deepKit(regionName: string, id: string, ox: number, oz: number): 
 		K.rail(P(e, top, cz + 0.4).Position, P(e, top, cz + 7.1).Position, 3.4)
 	end
 
+	-- закрытая гермодверь: плита, рёбра, штурвал; cf: середина порога, лицо в +Z
+	function K.hermo(cf: CFrame, text: string)
+		part(g, cf * CF(0, 4.8, 0.2), V3(9, 9.6, 0.6), M.CorrodedMetal, C(92, 100, 92), true)
+		for _, s in { -1, 1 } do part(g, cf * CF(s * 4.9, 5, 0.3), V3(0.9, 10.2, 1.3), M.CorrodedMetal, RUST, true); for _, v in { 2, 5, 8 } do part(g, cf * CF(s * 3.9, v, 0.7), V3(1.5, 0.7, 0.5), M.Metal, C(74, 78, 74), false) end end
+		part(g, cf * CF(0, 10, 0.3), V3(10.6, 0.9, 1.3), M.CorrodedMetal, RUST, true)
+		for _, v in { 1.2, 3.4, 6.6, 8.6 } do part(g, cf * CF(0, v, 0.6), V3(7.4, 0.4, 0.3), M.CorrodedMetal, C(74, 80, 74), false) end
+		for i = 0, 2 do part(g, cf * CF(0, 5, 1.1) * CFrame.Angles(0, 0, i * math.pi / 3), V3(2.6, 0.22, 0.22), M.Metal, C(160, 48, 36), false) end
+		for i = 0, 11 do local t = i * math.pi / 6; part(g, cf * CF(math.cos(t) * 1.3, 5 + math.sin(t) * 1.3, 1.1) * CFrame.Angles(0, 0, t), V3(0.2, 0.74, 0.24), M.Metal, C(160, 48, 36), false) end
+		rod(g, (cf * CF(0, 5, 0.5)).Position, (cf * CF(0, 5, 1.2)).Position, 0.5, M.Metal, C(74, 78, 74))
+		for i = -3, 3 do part(g, cf * CF(i * 1.2, 0.4, 0.54), V3(0.62, 0.7, 0.06), M.Metal, if i % 2 == 0 then C(190, 150, 40) else C(34, 34, 32), false) end
+		plate(g, text, cf * CF(0, 10, 1), 7, 0.7, C(150, 132, 74), C(28, 26, 22))
+	end
+	-- клеть подъёмника: рама, сетка, трос
+	function K.lift(cf: CFrame, title: string, bare: boolean?)
+		part(g, cf * CF(0, 4.4, -0.1), V3(7.6, 8.8, 0.3), M.Metal, C(26, 28, 26), true)
+		for _, s in { -1, 1 } do part(g, cf * CF(s * 3.9, 4.6, 0.3), V3(0.7, 9.2, 1.2), M.CorrodedMetal, RUST, true) end
+		part(g, cf * CF(0, 9.3, 0.3), V3(8.5, 0.8, 1.2), M.CorrodedMetal, RUST, true)
+		for i = -5, 5 do rod(g, (cf * CF(i * 0.68, 0.3, 0.4)).Position, (cf * CF(i * 0.68, 8.9, 0.4)).Position, 0.14, M.CorrodedMetal, C(120, 96, 76)) end
+		for _, v in { 0.5, 3.2, 6, 8.6 } do part(g, cf * CF(0, v, 0.42), V3(7.2, 0.26, 0.2), M.CorrodedMetal, C(104, 82, 66), false) end
+		plate(g, title, cf * CF(0, 9.3, 0.96), 6, 0.7, C(150, 132, 74), C(28, 26, 22))
+		if not bare then put(g, "Fusebox", cf * CF(6, 2.6, 0), { scale = 0.6 }) end
+	end
+	-- трап в люке. top: люк в полу верхнего этажа, иначе лестница к дыре в потолке высотой h; лицо лестницы в +Z
+	function K.ladder(cf: CFrame, h: number, top: boolean?)
+		for _, s in { -1, 1 } do rod(g, (cf * CF(s * 1.1, 0, 0)).Position, (cf * CF(s * 1.1, if top then 3.4 else h, 0)).Position, 0.3, M.CorrodedMetal, RUST) end
+		for v = 0.8, if top then 3.2 else h - 0.4, 1.2 do rod(g, (cf * CF(-1.1, v, 0)).Position, (cf * CF(1.1, v, 0)).Position, 0.22, M.CorrodedMetal, C(120, 96, 76)) end
+		local y = if top then 0.04 else h - 0.04
+		part(g, cf * CF(0, y, 1.7), V3(4.4, 0.06, 3.8), M.Concrete, C(10, 10, 10), false)
+		for _, q in { { 0, -0.2, 5.2, 0.5 }, { 0, 3.6, 5.2, 0.5 }, { -2.4, 1.7, 0.5, 3.8 }, { 2.4, 1.7, 0.5, 3.8 } } do part(g, cf * CF(q[1], y, q[2]), V3(q[3], 0.4, q[4]), M.CorrodedMetal, C(104, 82, 66), false) end
+		if top then part(g, cf * CF(0, 1.9, -0.9) * CFrame.Angles(-0.25, 0, 0), V3(4.6, 4, 0.3), M.DiamondPlate, C(96, 92, 84), true) end
+	end
+
 	-- метки с игровыми данными
 	function K.lever(name: string, cf: CFrame, objective: string, quest: string, title: string, act: string)
 		local q = copy(G, "Quest_swamp_eco_beacon", name, cf, { ObjectiveId = objective, RegionId = id, QuestId = quest, DisplayName = title, InteractionText = act })

@@ -724,6 +724,14 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Ящики `beta_store_01`, `beta_barracks_01`, `beta_director_01`, `beta_specimens_01`, `yantar_office_01`, `yantar_hall_01`, `yantar_depot_01`; `beta_chief_01` прежний.
   - `QuestLogic.tooEarly`: цель с `inOrder`, нажатая раньше времени, отвечает текстом предыдущей цели.
 - **2027-01-02, старый «Янтарь»** (`yantar_camp.luau`, `yantar_rooms.luau`): id прежние, места новые у `Quest_yantar_pump`, `Quest_yantar_log`, `Portal_YantarToWell`, трёх проб `Quest_*` на берегу, `EventPoint_ep_yantar`, ящиков `yantar_pump` и `yantar_lab`, `NpcSpawn_YantarLab`.
+- **2027-01-02, пульт О-Сознания в три яруса** (`under_control_deep.luau`, после `under_control.luau` и `hatches.luau`):
+  - шаги `side_control_room` перед `confront_control_core`: `find_eighth_capsule`, `wake_console_line`; последние два шага по порядку (`inOrder`), `confront_control_core` остался последним;
+  - порталы `portal_control_gate_outer` ↔ `portal_control_gate_inner` (`RequiresObjective = find_eighth_capsule`), `portal_control_lift_low` ↔ `portal_control_lift_top` (`wake_console_line`);
+  - спавны `control_choir_01…04`, `control_shade_01`; аномалии `control_psi_01`, `control_arc_01…02`; ящики `control_prep_01`, `control_records_01`, `control_guard_01`, `control_operators_01`.
+- **2027-01-02, под реактором в три яруса** (`under_sarcophagus_deep.luau`, после `under_sarcophagus.luau`, `monolith_hall.luau` и `hatches.luau`):
+  - шаги `side_reactor_heart` после `interact_reactor_core`: `read_liquidator_log`, `see_monolith_source`, оба по порядку (`inOrder`);
+  - порталы `portal_reactor_gate_outer` ↔ `portal_reactor_gate_inner` (`RequiresObjective = read_liquidator_log`), `portal_reactor_lift_low` ↔ `portal_reactor_lift_top` (`see_monolith_source`);
+  - спавны `reactor_gnawers_01`, `reactor_crawlers_01`, `reactor_shade_01`, `reactor_lost_01…02`, `reactor_choir_02…05`; аномалии `reactor_burner_01…02`, `reactor_acid_01`, `reactor_psi_01`; ящики `reactor_shift_01`, `reactor_samples_01`, `reactor_pumps_01`, `reactor_arsenal_01`, `reactor_cargo_01`, `reactor_conversion_01`.
 - **2027-01-02, «Гамма» в три яруса** (`under_gamma_deep.luau`, после `under_gamma.luau` и `hatches.luau`):
   - шаги `side_node_gamma` перед `disable_gamma_array`: `cut_gamma_cables`, `stop_gamma_field`; последние два по порядку (`inOrder`);
   - порталы `portal_gamma_gate_outer` ↔ `portal_gamma_gate_inner` (`RequiresObjective = cut_gamma_cables`), `portal_gamma_lift_low` ↔ `portal_gamma_lift_top` (`stop_gamma_field`);

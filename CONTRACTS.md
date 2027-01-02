@@ -724,6 +724,11 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Ящики `beta_store_01`, `beta_barracks_01`, `beta_director_01`, `beta_specimens_01`, `yantar_office_01`, `yantar_hall_01`, `yantar_depot_01`; `beta_chief_01` прежний.
   - `QuestLogic.tooEarly`: цель с `inOrder`, нажатая раньше времени, отвечает текстом предыдущей цели.
 - **2027-01-02, старый «Янтарь»** (`yantar_camp.luau`, `yantar_rooms.luau`): id прежние, места новые у `Quest_yantar_pump`, `Quest_yantar_log`, `Portal_YantarToWell`, трёх проб `Quest_*` на берегу, `EventPoint_ep_yantar`, ящиков `yantar_pump` и `yantar_lab`, `NpcSpawn_YantarLab`.
+- **2027-01-02, архив завода в три яруса** (`under_works_deep.luau`, после `under_works.luau` и `hatches.luau`):
+  - Новые `ObjectiveId`: `read_archive_card`, `open_archive_vault`; `take_strelok_file` на ярусе В, выполняется последним.
+  - Переходы `portal_archive_vault_outer` ↔ `portal_archive_vault_inner` (`RequiresObjective = open_archive_vault`), `portal_archive_lift_low` ↔ `portal_archive_lift_top` (`RequiresObjective = take_strelok_file`).
+  - Отряды `archive_gnawers_01`, `archive_crawlers_03`, `archive_shade_01`; аномалия `archive_burner_01`; ящики `works_archive_02…05`. Прежние id не менялись.
+  - У области `works_archive` два объёма: `Region_WorksArchive` и `Region_WorksArchiveDeep`, и два укрытия.
 - **2027-01-02, коллектор НИИ в три яруса** (`under_agroprom_deep.luau`, после `under_agroprom.luau` и `hatches.luau`):
   - Новые `ObjectiveId`: `read_strelok_map`, `open_col_sluice`; `find_pioneer_flashdrive` на ярусе В, выполняется последним.
   - Переходы `portal_col_sluice_outer` ↔ `portal_col_sluice_inner` (`RequiresObjective = open_col_sluice`), `portal_col_ladder_low` ↔ `portal_col_ladder_top` (`RequiresObjective = find_pioneer_flashdrive`).

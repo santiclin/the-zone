@@ -63,6 +63,8 @@ return function(H)
 				"find_staff_truck",
 				"take_convoy_recorder",
 				"start_archive_power",
+				"read_archive_card",
+				"open_archive_vault",
 				"take_strelok_file",
 				"find_hotel_room",
 				"take_strelok_decoder",

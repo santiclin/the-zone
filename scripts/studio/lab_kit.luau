@@ -447,3 +447,141 @@ end
 local function hatch(parent: Instance, name: string, cf: CFrame, o: any)
 	copy(parent, "Portal_YantarToX16", name, cf, o)
 end
+
+-- ================================================= нижние ярусы
+-- Общие помощники для ярусов Б и В: свои координаты от (ox, oz), папка Deep, метки. Под ними строят under_*_deep.luau
+local function deepKit(regionName: string, id: string, ox: number, oz: number): any
+	local K: any = { area = 0 }
+	local g = fresh(WORLD.Regions[regionName], "Deep")
+	local G = hooks(regionName)
+	G:SetAttribute("RegionId", id)
+	K.g, K.G = g, G
+	local RUST = C(112, 84, 64)
+	local function P(x: number, y: number, z: number, deg: number?): CFrame return CF(ox + x, y, oz + z) * yaw(deg or 0) end
+	K.P = P
+	function K.D(x: number, z: number, axis: string, kind: string, o: any?): Door return door(ox + x, oz + z, axis, kind, o) end
+	function K.R(y: number, doors: { Door }, x0: number, z0: number, x1: number, z1: number, h: number, style: string, name: string, o: any?): any
+		local opt = o or {}
+		opt.name = name
+		K.area += (x1 - x0) * (z1 - z0)
+		return room(g, y, doors, ox + x0, oz + z0, ox + x1, oz + z1, h, style, opt)
+	end
+	-- kind: bulb (последнее число: длина провода), tube и cage (последнее число: поворот)
+	function K.lamp(kind: string, x: number, y: number, z: number, color: Color3, b: number, range: number, turn: number?)
+		if kind == "tube" then tube(g, ox + x, y, oz + z, color, b, range, turn) elseif kind == "bulb" then bulb(g, ox + x, y, oz + z, turn or 3, color, b, range) else cage(g, ox + x, y, oz + z, turn or 0, color, b, range) end
+	end
+	function K.sign(text: string, x: number, y: number, z: number, deg: number, w: number, h: number?, red: boolean?)
+		plate(g, text, P(x, y, z, deg), w, h or 0.9, if red then C(150, 40, 32) else C(150, 132, 74), if red then C(232, 222, 196) else C(28, 26, 22))
+	end
+	function K.pipe(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, d: number, color: Color3?, solid: boolean?, mat: Enum.Material?): Part
+		return rod(g, P(x0, y0, z0).Position, P(x1, y1, z1).Position, d, mat or M.CorrodedMetal, color or RUST, solid)
+	end
+	function K.block(x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: Enum.Material, color: Color3, deg: number?, solid: boolean?): Part
+		return part(g, P(x, y + sy / 2, z, deg), V3(sx, sy, sz), mat, color, solid ~= false)
+	end
+	function K.slab(x0: number, z0: number, x1: number, z1: number, top: number, t: number, color: Color3, mat: Enum.Material?): Part
+		local p = part(g, P((x0 + x1) / 2, top - t / 2, (z0 + z1) / 2), V3(x1 - x0, t, z1 - z0), mat or M.Concrete, color, true)
+		p.Name = "Floor"
+		return p
+	end
+	function K.water(x0: number, z0: number, x1: number, z1: number, y: number, clear: number?, color: Color3?)
+		local w = part(g, P((x0 + x1) / 2, y - 0.05, (z0 + z1) / 2), V3(x1 - x0, 0.1, z1 - z0), M.SmoothPlastic, color or C(30, 40, 36), false)
+		w.Name, w.Transparency, w.Reflectance, w.CastShadow = "Water", clear or 0.22, 0.08, false
+	end
+	-- перегородки: вдоль X от x0, вдоль Z от z1 вниз; проёмы { центр от начала, ширина, порог, высота }
+	function K.partX(y: number, x0: number, x1: number, z: number, h: number, gaps: { { number } }, color: Color3, mat: Enum.Material?)
+		local holes = {}
+		for _, q in gaps do table.insert(holes, { q[1], q[3] or 0, q[2], q[4] or 8.4 }) end
+		wall(g, P(x0, y, z), x1 - x0, h, holes, color, mat or M.Plaster, 0.7)
+	end
+	function K.partZ(y: number, x: number, z0: number, z1: number, h: number, gaps: { { number } }, color: Color3, mat: Enum.Material?)
+		local holes = {}
+		for _, q in gaps do table.insert(holes, { q[1], q[3] or 0, q[2], q[4] or 8.4 }) end
+		wall(g, P(x, y, z1, 90), z1 - z0, h, holes, color, mat or M.Plaster, 0.7)
+	end
+	function K.glass(x: number, y: number, z: number, w: number, h: number, deg: number, broken: boolean?)
+		if not broken then
+			local p = part(g, P(x, y + h / 2, z, deg), V3(w, h, 0.14), M.Glass, C(150, 176, 170), true)
+			p.Transparency, p.CastShadow = 0.7, false
+		end
+		local n = math.max(1, math.floor(w / 5))
+		for i = 0, n do part(g, P(x, y + h / 2, z, deg) * CF(-w / 2 + i * w / n, 0, 0), V3(0.3, h, 0.5), M.CorrodedMetal, C(104, 86, 72), false) end
+		for _, v in { 0, h } do part(g, P(x, y + v, z, deg), V3(w, 0.3, 0.6), M.CorrodedMetal, C(104, 86, 72), false) end
+	end
+	-- решётка от пола до h: вдоль X (deg 0) или Z (deg 90), x и z: середина
+	function K.grille(x: number, y: number, z: number, w: number, h: number, deg: number)
+		local n = math.floor(w / 0.75)
+		for i = 0, n do rod(g, (P(x, y, z, deg) * CF(-w / 2 + i * w / n, 0, 0)).Position, (P(x, y + h, z, deg) * CF(-w / 2 + i * w / n, 0, 0)).Position, 0.2, M.CorrodedMetal, C(92, 78, 68)) end
+		for _, v in { 0.3, h / 2, h - 0.2 } do part(g, P(x, y + v, z, deg), V3(w, 0.35, 0.3), M.CorrodedMetal, C(84, 72, 62), false) end
+		local s = part(g, P(x, y + h / 2, z, deg), V3(w, h, 0.4), M.Metal, RUST, true)
+		s.Name, s.Transparency, s.CastShadow = "Solid", 1, false
+	end
+	-- перила между двумя точками, с невидимой стенкой
+	function K.rail(a: Vector3, b: Vector3, step: number?)
+		for _, v in { 1.8, 3.4 } do rod(g, a + V3(0, v, 0), b + V3(0, v, 0), 0.24, M.CorrodedMetal, RUST) end
+		local n = math.max(1, math.round((b - a).Magnitude / (step or 5)))
+		for i = 0, n do local p = a:Lerp(b, i / n); rod(g, p, p + V3(0, 3.5, 0), 0.26, M.CorrodedMetal, RUST) end
+		local w = part(g, CFrame.lookAt((a + b) / 2, b) * CF(0, 1.9, 0), V3(0.3, 4.2, (b - a).Magnitude), M.Metal, RUST, true)
+		w.Name, w.Transparency, w.CastShadow = "Guard", 1, false
+	end
+	-- прямая лестница: a низ, b верх (середины кромок), w ширина
+	function K.stairs(a: Vector3, b: Vector3, w: number, mat: Enum.Material?, color: Color3?)
+		local rise = b.Y - a.Y
+		local n = math.round(rise / 0.6)
+		local flat = V3(b.X - a.X, 0, b.Z - a.Z)
+		local dir = CFrame.lookAt(V3(), flat).Rotation
+		for i = 1, n do
+			local at = a + flat * ((i - 0.5) / n) + V3(0, rise * i / n - 0.25, 0)
+			part(g, CF(at) * dir, V3(w, 0.5, flat.Magnitude / n + 0.1), mat or M.Concrete, color or C(118, 116, 108), false)
+		end
+		for s = -1, 1, 2 do -- косоуры
+			local o = dir.RightVector * (s * (w / 2 - 0.15))
+			part(g, CFrame.lookAt((a + b) / 2 + o, b + o) * CF(0, -0.55, 0), V3(0.3, 1.1, (b - a).Magnitude), M.CorrodedMetal, C(92, 76, 64), false)
+		end
+		local ramp = part(g, CFrame.lookAt((a + b) / 2, b) * CF(0, -0.25, 0), V3(w, 0.5, (b - a).Magnitude), M.Concrete, C(118, 116, 108), true)
+		ramp.Transparency, ramp.CastShadow, ramp.Name = 1, false, "Ramp"
+	end
+	-- лестничная клетка 24 x 16: пять маршей по 8 вниз. flip: верхняя площадка у стены +X; внизу выход с другого конца. Пол комнаты внизу: верхней двери нужен { up = 40 }
+	function K.well(x0: number, z0: number, top: number, h: number, doors: { Door }, flip: boolean, name: string)
+		local bottom = top - 40
+		K.R(bottom, doors, x0, z0, x0 + 24, z0 + 16, 40 + h, "concrete", name, { noPipe = true })
+		local cx, cz, s = x0 + 12, z0 + 8, if flip then -1 else 1
+		local STEP, DARK = C(118, 116, 108), C(96, 96, 90)
+		part(g, P(cx, bottom + 20, cz), V3(12, 40, 0.6), M.Concrete, C(128, 126, 116), true)
+		part(g, P(cx - s * 8.6, top - 0.4, cz), V3(5.2, 0.8, 14.4), M.Concrete, DARK, true).Name = "Landing"
+		for i = 1, 5 do
+			local dir, lane = if i % 2 == 1 then s else -s, if i % 2 == 1 then -1 else 1
+			local y, z = top - 8 * i, cz + lane * 3.75
+			for k = 0, 7 do part(g, P(cx + dir * (-6 + 1.5 * (k + 0.5)), y + 8 - k - 1.5, z), V3(1.5, 1, 6.9), M.Concrete, STEP, false) end
+			local a, b = P(cx - dir * 6, y + 8 - 0.5, z).Position, P(cx + dir * 6, y - 0.5, z).Position
+			local ramp = part(g, CFrame.lookAt((a + b) / 2, b) * CF(0, 0.25, 0), V3(6.9, 0.5, (b - a).Magnitude + 0.5), M.Concrete, STEP, true)
+			ramp.Transparency, ramp.CastShadow, ramp.Name = 1, false, "Ramp"
+			part(g, CFrame.lookAt((a + b) / 2, b) * CF(0, -1.1, 0), V3(6.9, 0.5, (b - a).Magnitude), M.Concrete, DARK, false).Name = "Under"
+			if i < 5 then part(g, P(cx + dir * 8.6, y - 0.4, cz), V3(5.2, 0.8, 14.4), M.Concrete, DARK, true).Name = "Landing" end
+			cage(g, ox + cx + dir * 11, y + 6.6, oz + cz, if dir > 0 then -90 else 90, if i == 3 then RED else ORANGE, 1.4, 24)
+			K.sign(if i < 5 then "-" .. tostring(i) else "НИЗ", cx + dir * 11.1, y + 9, cz, if dir > 0 then -90 else 90, 1.8, 1)
+		end
+		local e = cx - s * 6.1
+		K.rail(P(e, top, cz + 0.4).Position, P(e, top, cz + 7.1).Position, 3.4)
+	end
+
+	-- метки с игровыми данными
+	function K.lever(name: string, cf: CFrame, objective: string, quest: string, title: string, act: string)
+		local q = copy(G, "Quest_swamp_eco_beacon", name, cf, { ObjectiveId = objective, RegionId = id, QuestId = quest, DisplayName = title, InteractionText = act })
+		for _, d in q:GetDescendants() do
+			if d:IsA("BasePart") then d.Transparency, d.CanCollide, d.CastShadow = 1, false, false elseif d:IsA("Light") or d:IsA("ParticleEmitter") then d.Enabled = false end
+		end
+	end
+	function K.box(name: string, cf: CFrame, container: string, title: string, loot: string, tier: number)
+		copy(G, "Loot_valley_office_01", name, cf, { ContainerId = container, RegionId = id, DisplayName = title, Tier = tier, LootTable = loot })
+	end
+	function K.gate(name: string, act: string, title: string, portal: string, to: string, cf: CFrame, size: Vector3, arrival: CFrame, step: string, locked: string)
+		local p = copy(G, "Portal_X18ToValley", name, cf, { PortalId = portal, TargetPortalId = to, RegionId = id, InteractionText = act, DisplayName = title, RequiresObjective = step, LockedText = locked, RequiresKeyId = "" })
+		p:ClearAllChildren()
+		local t = part(p, cf, size, M.SmoothPlastic, C(128, 128, 128), false)
+		t.Name, t.Transparency, t.CastShadow, t.CanQuery = "Hatch", 1, false, true;
+		(p :: any).PrimaryPart = t
+		p:SetAttribute("Arrival", arrival)
+	end
+	return K
+end

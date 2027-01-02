@@ -724,6 +724,10 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Ящики `beta_store_01`, `beta_barracks_01`, `beta_director_01`, `beta_specimens_01`, `yantar_office_01`, `yantar_hall_01`, `yantar_depot_01`; `beta_chief_01` прежний.
   - `QuestLogic.tooEarly`: цель с `inOrder`, нажатая раньше времени, отвечает текстом предыдущей цели.
 - **2027-01-02, старый «Янтарь»** (`yantar_camp.luau`, `yantar_rooms.luau`): id прежние, места новые у `Quest_yantar_pump`, `Quest_yantar_log`, `Portal_YantarToWell`, трёх проб `Quest_*` на берегу, `EventPoint_ep_yantar`, ящиков `yantar_pump` и `yantar_lab`, `NpcSpawn_YantarLab`.
+- **2027-01-02, «Гамма» в три яруса** (`under_gamma_deep.luau`, после `under_gamma.luau` и `hatches.luau`):
+  - шаги `side_node_gamma` перед `disable_gamma_array`: `cut_gamma_cables`, `stop_gamma_field`; последние два по порядку (`inOrder`);
+  - порталы `portal_gamma_gate_outer` ↔ `portal_gamma_gate_inner` (`RequiresObjective = cut_gamma_cables`), `portal_gamma_lift_low` ↔ `portal_gamma_lift_top` (`stop_gamma_field`);
+  - спавны `gamma_gnawers_01`, `gamma_shade_02`, `gamma_crawlers_01`, `gamma_lost_01…04`; аномалии `gamma_arc_01`, `gamma_arc_02`, `gamma_acid_01`, `gamma_psi_01`; ящики `gamma_switch_01`, `gamma_codes_01`, `gamma_lock_01`, `gamma_field_01`, `gamma_entry_01`.
 - **2027-01-02, «Глубина» в три яруса** (`under_depth_deep.luau`, после `under_depth.luau` и `hatches.luau`):
   - шаги `story_09_depth` перед `recover_depth_docs`: `take_depth_badge`, `take_depth_cipher`, `start_depth_lift`; последние три по порядку (`inOrder`);
   - порталы `portal_depth_gate_outer` ↔ `portal_depth_gate_inner` (`RequiresObjective = take_depth_badge`), `portal_depth_lift_low` ↔ `portal_depth_lift_top` (`start_depth_lift`);

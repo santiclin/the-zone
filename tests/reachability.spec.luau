@@ -80,6 +80,8 @@ return function(H)
 				"cut_x16_power",
 				"open_x16_lock",
 				"shutdown_beta_emitter",
+				"cut_gamma_cables",
+				"stop_gamma_field",
 				"disable_gamma_array",
 				"interact_reactor_core",
 				"confront_control_core",

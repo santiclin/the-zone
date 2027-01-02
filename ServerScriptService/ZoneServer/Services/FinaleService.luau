@@ -56,6 +56,7 @@ local shown = -1 -- сколько капсул сейчас разбито на
 local nextFoe = 0
 local steppedAt = 0 -- последний переход: из портала не возвращает обратно в тот же миг
 local ending: { [Player]: boolean } = {}
+local replaying = false -- каноничная концовка показывает расстрел капсул заново: пока она идёт, они снова целы
 
 local function quest(): Types.QuestDef
 	return Quests.get(Finale.Quest) :: Types.QuestDef
@@ -207,7 +208,11 @@ end
 local function console(s: Session, at: Vector3): boolean
 	local log = s.profile.quests
 	if Finale.over(log) then
-		PlayerService.notify(s.player, "Info", "Пульт обесточен. С той стороны больше никого нет")
+		PlayerService.notify(
+			s.player,
+			"Info",
+			"Пульт обесточен. С той стороны больше никого нет"
+		)
 		return true
 	end
 	if not QuestService.did(s, Finale.Console) or log.active[Finale.Quest] then
@@ -470,17 +475,18 @@ end
 
 -- ============================================================ последняя сцена
 
--- Сцена «Восьмой» идёт в зале капсул и у дома Доктора, далеко от пульта. Пока она идёт, карта грузится и там.
+-- «Восьмой» идёт в зале капсул и у дома Доктора, отказ начинается в том же зале: далеко от пульта.
+-- Пока сцена идёт, карта грузится и там.
 local function lend(player: Player, id: string): { BasePart }
 	local out: { BasePart } = {}
-	if id ~= "joined" then
+	if id ~= "joined" and id ~= "refusal" then
 		return out
 	end
 	local hall = points("Hall")[1]
 	local spots: { Vector3 } = if hall then { hall.Position } else {}
 	for _, inst in Markers.all(Tags.QuestGiver) do
 		local at = if Markers.str(inst, "GiverId") == "giver_doctor" then Markers.position(inst) else nil
-		if at then
+		if at and id == "joined" then
 			table.insert(spots, at)
 		end
 	end
@@ -516,6 +522,7 @@ local function finish(s: Session, id: string)
 		return
 	end
 	if def.id == "refusal" then
+		replaying = true
 		SaveService.conclude(s, def.id)
 	else
 		SaveService.rewind(s, "finale", def.id)
@@ -524,6 +531,7 @@ local function finish(s: Session, id: string)
 	while ending[player] and player.Parent and os.clock() < limit do
 		task.wait(0.5)
 	end
+	replaying = false
 	ending[player] = nil
 	s.staged = false
 	for _, part in far do
@@ -558,7 +566,7 @@ local function step(s: Session)
 	setOpen(points("Portal"), stage == "Battle")
 	setOpen(points("Final"), stage == "Portal" or stage == "Capsules")
 	local over = stage == "Done" or Finale.over(s.profile.quests)
-	setBroken(if stage == "Capsules" then done elseif over then #capsules else 0)
+	setBroken(if replaying then 0 elseif stage == "Capsules" then done elseif over then #capsules else 0)
 	if stage ~= "Battle" and next(foes) then
 		clearFoes()
 	end

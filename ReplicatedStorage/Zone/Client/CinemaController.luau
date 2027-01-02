@@ -1,11 +1,11 @@
 --!strict
--- Фон главного меню, вступление новой игры и последняя сцена (MeadowScene): дорога смерти, грузовик, удар молнии, потом чёрный экран с голосом Пидоровича.
+-- Фон главного меню, вступление новой игры и последняя сцена (HomeScene): дорога смерти, грузовик, удар молнии, потом чёрный экран с голосом Пидоровича.
 -- Картинка идёт по времени звука, поэтому молния и субтитры не расходятся с записью (scripts/audio/intro.py).
 local W=require(script.Parent.Widgets)
 local Road=require(script.Parent.RoadScene)
 local Clips=require(script.Parent.Clips)
 local Lines=require(script.Parent.IntroLines)
-local Meadow=require(script.Parent.MeadowScene)
+local Home=require(script.Parent.HomeScene)
 local Wish=require(script.Parent.WishScene)
 local Capsule=require(script.Parent.CapsuleScene)
 local Last=require(script.Parent.EndingLines)
@@ -77,13 +77,14 @@ local function new(root:Frame,options:{[string]:boolean})
 	local dark=1
 	local waking=false
 	local scene:Road.Scene?=nil
-	local field:any=nil -- MeadowScene, WishScene или CapsuleScene
+	local field:any=nil -- HomeScene, WishScene или CapsuleScene
 	local last:Last.Scene=Last.refusal
 	local fate="refusal"
 	local finish:(()->())?=nil
 	local rolls:{{at:number,kind:string}}={}
 	local loud=false -- звучит ли сейчас ливень меню
 	local lastSize=0
+	local lead,heardTale=0,false
 
 	local function stage():Road.Scene?
 		if scene then return scene end
@@ -296,27 +297,33 @@ local function new(root:Frame,options:{[string]:boolean})
 					local zone=game:GetService("ReplicatedStorage"):FindFirstChild("Zone")
 					local kit=zone and zone:FindFirstChild("WorldAssets")
 					if kit and kit:FindFirstChild("Meadow") then
-						if fate=="refusal" then field=Meadow.new(kit)
+						if fate=="refusal" then field=Home.new(kit,options)
 						elseif kit:FindFirstChild("Endings") then
 							field=if fate=="joined" then Capsule.new(kit) else Wish.new(kit,fate)
 						end
 					end
 				end
-				if field then look(cam,(field.view(-1))) end
+				if field then look(cam,(field.view(if field.lead then -100 else -1))) end
 				local heard=not options.sound or tale.ready()
 				if clock>HUSH and (field==nil or field.ready()) and (heard or clock>HUSH+LOAD) then
 					part="meadow"
-					clock=0
+					-- у сцены бывает начало до звука: часы идут с минуса, звук вступает на нуле
+					lead=if field and field.lead then field.lead() else 0
+					clock=-lead
+					heardTale=false
 					bars(true)
-					play(tale,(Clips::any)[last.sound],last.finish+1.4)
 				end
 				return 46
 			end
 			tick(dt,tale,last.finish+1.4)
+			if clock>=0 and not heardTale then
+				heardTale=true
+				play(tale,(Clips::any)[last.sound],last.finish+1.4)
+			end
 			speak(last.lines,clock,false)
 			-- из темноты в свет, между кадрами мягкая склейка, в конце снова темнота
-			local shade=1-math.clamp((clock-.8)/3.2,0,1)
-			for _,cut in last.cuts do shade=math.max(shade,1-math.clamp(math.abs(clock-cut)/.32,0,1)) end
+			local shade=1-math.clamp((clock+lead-(if lead>0 then .2 else .8))/(if lead>0 then 1.4 else 3.2),0,1)
+			for _,cut in (if field and field.cuts then field.cuts else last.cuts)::{number} do shade=math.max(shade,1-math.clamp(math.abs(clock-cut)/.32,0,1)) end
 			shade=math.max(shade,math.clamp((clock-last.dark)/3,0,1))
 			local tone=Color3.new()
 			if field and field.veil then

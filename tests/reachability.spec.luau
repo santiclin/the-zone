@@ -69,6 +69,8 @@ return function(H)
 				"steal_institute_docs",
 				"recover_x18_journal",
 				"find_pioneer_flashdrive",
+				"cut_x16_power",
+				"open_x16_lock",
 				"shutdown_beta_emitter",
 				"disable_gamma_array",
 				"interact_reactor_core",

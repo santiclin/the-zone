@@ -292,6 +292,16 @@ return function(H)
 	end)
 
 	describe("QuestLogic", function()
+		it("says what to do first when a switch is pulled too early", function()
+			local Real = H.module("ServerStorage.ZoneServer.Data.Quests")
+			local def = Real.get("side_node_beta")
+			local log = { active = { side_node_beta = { progress = { 1, 0, 0, 0 } } }, completed = {} }
+			expect(QL.tooEarly(log, Real.get, "shutdown_beta_emitter")).toBe(def.objectives[2].text)
+			expect(QL.tooEarly(log, Real.get, "cut_x16_power")).toBe(nil)
+			log.active.side_node_beta.progress = { 1, 1, 1, 0 }
+			expect(QL.tooEarly(log, Real.get, "shutdown_beta_emitter")).toBe(nil)
+		end)
+
 		it("remembers what the player switched off, during the quest and after it", function()
 			local log, defs = QL.newLog(), Quests.all()
 			local burner = Quests.get("side_radar_burner")

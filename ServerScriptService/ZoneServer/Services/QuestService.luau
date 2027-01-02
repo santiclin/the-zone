@@ -933,7 +933,14 @@ function QuestService.init()
 						PlayerService.notify(player, "Quest", "Готово")
 					end
 				else
-					PlayerService.notify(player, "Info", "Ничего интересного")
+					local first = QuestLogic.tooEarly(s.profile.quests, Quests.get, objectiveId)
+					PlayerService.notify(
+						player,
+						"Info",
+						if first
+							then `Пока не срабатывает. Сначала: {first}`
+							else "Ничего интересного"
+					)
 				end
 			end)
 		end

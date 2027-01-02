@@ -717,6 +717,12 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Тег `Zone_MonolithShard` (атрибуты `Orbit: Vector3` = угол, радиус, высота; `Pace` = градусов в секунду): осколки у Исполнителя желаний, водит `MonolithController`.
   - `Monolith.Scene: boolean` (локально у игрока): камнем управляет сцена желания, `MonolithController` ждёт. `Rest: Color3` на светящихся частях — их цвет в покое.
   - Карта: `boat_floor.luau` (настил в обеих лодках), `monolith_hall.luau` после `under_sarcophagus.luau`. Светящиеся части лежат внутри `Monolith`: сцены желаний красят её целиком.
+- **2027-01-02, завод «Янтарь» и Х-16** (`yantar_factory.luau`, `under_x16.luau`):
+  - `Portal_YantarToX16` (`portal_swamp_beta_entry`, регион `yantar`) ↔ `Portal_X16ToYantar` (`portal_beta_swamp_exit`): `PortalId` прежние, место новое. Аварийная лестница `portal_x16_lift_low` ↔ `portal_x16_lift_top` (`RequiresObjective = shutdown_beta_emitter`).
+  - Новые `ObjectiveId`: `cut_x16_power`, `open_x16_lock`; `shutdown_beta_emitter` на новом месте, выполняется последним.
+  - Поля `yantar_field` и `x16_brain`, отряды `yantar_factory_01…03`: `QuietAfter = shutdown_beta_emitter`.
+  - Ящики `beta_store_01`, `beta_barracks_01`, `beta_director_01`, `beta_specimens_01`, `yantar_office_01`, `yantar_hall_01`, `yantar_depot_01`; `beta_chief_01` прежний.
+  - `QuestLogic.tooEarly`: цель с `inOrder`, нажатая раньше времени, отвечает текстом предыдущей цели.
 
 ## 6. Client UI & Input Contracts (Claude Code)
 

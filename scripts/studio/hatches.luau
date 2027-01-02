@@ -118,7 +118,7 @@ local function shaft(region: string, portalName: string, x: number, z: number, t
 	p:SetAttribute("InteractionText", "Подняться наверх")
 	p:SetAttribute("DisplayName", text)
 end
-shaft("VaultBeta", "Portal_VaultBetaToSwamp", -380, -74, "Лестница на Болота")
+-- у Х-16 своя шахта: under_x16.luau
 shaft("InstituteCollector", "Portal_CollectorToInstitute", -440, -314, "Лестница к НИИ «Колос»")
 shaft("UndergroundLab", "Portal_LabToFactory", 440, -634, "Лестница на Завод")
 shaft("WorksArchive", "Portal_ArchiveToWorks", -577, -388, "Лестница во двор завода")

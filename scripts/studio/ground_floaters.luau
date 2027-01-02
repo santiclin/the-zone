@@ -76,7 +76,6 @@ end
 -- { имя, x, z, насколько утопить, мерить только по этой детали }
 local DROP = {
 	{ "Portal_FactoryToLab", 497, -661, 0.15 },
-	{ "Portal_SwampToVaultBeta", -428, -138, 0.15 },
 	{ "Portal_ForestToVaultGamma", -195, -802, 0.15 },
 	{ "Campfire_Freedom", 512, -534, 0.1, "FireStones" },
 	{ "Campfire_Doctor", 643, -1420, 0.1, "FireStones" },

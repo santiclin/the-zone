@@ -231,6 +231,26 @@ function QuestLogic.record(
 	return changed
 end
 
+-- Цель Interact взятого задания, до которой ещё не дошла очередь: текст того, что надо сделать раньше.
+function QuestLogic.tooEarly(log: QuestLog, getDef: (string) -> QuestDef?, target: string): string?
+	for id, progress in log.active do
+		local def = getDef(id)
+		local objectives: { Types.QuestObjectiveDef } = if def then def.objectives else {}
+		for i, obj in objectives do
+			if obj.kind ~= "Interact" or obj.target ~= target or not obj.inOrder then
+				continue
+			end
+			for j = 1, i - 1 do
+				local prev = objectives[j]
+				if prev.kind ~= "Collect" and (progress.progress[j] or 0) < prev.count then
+					return prev.text
+				end
+			end
+		end
+	end
+	return nil
+end
+
 export type Quarry = { quest: string, index: number, target: string, left: number, trophy: boolean }
 
 -- На кого игрок сейчас охотится по заданиям и сколько ещё нужно. trophy — нужна добыча с туши, а не само убийство.

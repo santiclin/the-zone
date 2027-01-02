@@ -445,5 +445,5 @@ local function newRegion(folder: string, id: string, title: string, tier: number
 	mark(h, "Zone_BlowoutShelter", "Shelter_" .. folder, cf, size, { RegionId = id, ShelterId = "shelter_" .. id, DisplayName = title })
 end
 local function hatch(parent: Instance, name: string, cf: CFrame, o: any)
-	copy(parent, "Portal_SwampToVaultBeta", name, cf, o)
+	copy(parent, "Portal_YantarToX16", name, cf, o)
 end

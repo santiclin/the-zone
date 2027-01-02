@@ -303,7 +303,7 @@ end
 mutant("LabX18", "x18_gnawers_01", "MutantSpawn_X18Gnawers", OX - 58, YB, OZ - 1, "Gnawer", 3, 22, 4, 420)
 zombies("x18_lost_operators", "NpcSpawn_X18Operators", 10, YB, 52, 2, 12)
 mutant("LabX18", "x18_shade_02", "MutantSpawn_X18Ward", OX + 64, YB, OZ, "Shade", 1, 24, 4, 420)
-mutant("LabX18", "x18_bloaters_01", "MutantSpawn_X18Boiler", OX + 24, YC, OZ - 96, "Bloater", 2, 16, 4, 420)
+mutant("LabX18", "x18_bloaters_01", "MutantSpawn_X18Boiler", OX + 24, YC, OZ - 96, "Bloater", 1, 16, 4, 420) -- второго заменил полтергейст (x18_poltergeist.luau)
 mutant("LabX18", "x18_crawlers_02", "MutantSpawn_X18Incubators", OX - 52, YC, OZ + 6, "Crawler", 2, 20, 4, 420)
 mutant("LabX18", "x18_behemoth_01", "MutantSpawn_X18Stand", OX + 20, YC, OZ + 2, "Behemoth", 1, 26, 4, 1800)
 zombies("x18_lost_cells", "NpcSpawn_X18Cells", 62, YC, 0, 2, 12)

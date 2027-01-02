@@ -132,7 +132,7 @@ local function murk(hour:number):number
 	return HAZE[1][2]
 end
 
-local Light={}
+local Light={haunted={}::{[Instance]:Vector3}} -- haunted: где сейчас полтергейст, лампы вокруг него мигают
 
 local DEEP=-30 -- ниже этой высоты на карте только подземелья
 -- Насколько точка внутри бункера Якова (0..1). На верхнем марше значение растёт плавно.
@@ -239,6 +239,7 @@ type Lamp={light:Light,at:BasePart,base:number,faulty:boolean,phase:number,huge:
 local BOUNCE=.28 -- доля света, которая возвращается от пола и стен; у лампы своя, если задан атрибут Bounce
 local SHADOWS=8
 local SHADOW_RANGE=80
+local HAUNT=34
 
 local function lamps(world:Instance):(eye:Vector3)->()
 	local list:{[Light]:Lamp}={}
@@ -274,7 +275,7 @@ local function lamps(world:Instance):(eye:Vector3)->()
 	for _,d in world:GetDescendants() do add(d) end
 	world.DescendantAdded:Connect(add)
 	world.DescendantRemoving:Connect(function(d) if d:IsA("Light") then list[d]=nil end end)
-	local near:{{lamp:Lamp,far:number}}={}
+	local near:{{lamp:Lamp,far:number,haunt:boolean}}={}
 	local sortAt=0
 	return function(eye)
 		local now=os.clock()
@@ -282,21 +283,26 @@ local function lamps(world:Instance):(eye:Vector3)->()
 			sortAt=now+.5
 			table.clear(near)
 			for _,lamp in list do
-				table.insert(near,{lamp=lamp,far=(lamp.at.Position-eye).Magnitude})
+				local haunt=false
+				for _,ghost in Light.haunted do haunt=haunt or (lamp.at.Position-ghost).Magnitude<HAUNT end
+				table.insert(near,{lamp=lamp,far=(lamp.at.Position-eye).Magnitude,haunt=haunt})
 			end
 			table.sort(near,function(a,b) return a.far<b.far end)
 			for i,item in near do
 				local cast=i<=SHADOWS and item.far<SHADOW_RANGE and not item.lamp.huge
 				if item.lamp.light.Shadows~=cast then item.lamp.light.Shadows=cast end
-				if not item.lamp.faulty then put(item.lamp.light,"Brightness",item.lamp.base) end
+				if not item.lamp.faulty and not item.haunt then
+					put(item.lamp.light,"Brightness",item.lamp.base)
+					if item.lamp.bounce then put(item.lamp.bounce,"Brightness",item.lamp.base*item.lamp.share) end
+				end
 			end
 		end
 		for _,item in near do
 			if item.far>150 then break end
 			local lamp=item.lamp
-			if lamp.faulty then
+			if lamp.faulty or item.haunt then
 				-- старая лампа: долго горит ровно, потом несколько раз сбивается
-				local fit=math.noise(now*.35,lamp.phase)>.18 and math.noise(now*14,lamp.phase+9)>.05
+				local fit=(item.haunt or math.noise(now*.35,lamp.phase)>.18) and math.noise(now*14,lamp.phase+9)>.05
 				local level=lamp.base*(if fit then .25 else 1)
 				put(lamp.light,"Brightness",level)
 				if lamp.bounce then put(lamp.bounce,"Brightness",level*lamp.share) end

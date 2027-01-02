@@ -270,6 +270,12 @@ Non-trading quest-giver NPCs (`giver_medic` "Фельдшер Док", `giver_to
 - `Capsule` — `Model` с детьми `Whole` и `Broken`.
 - Сервер ставит `Open: boolean` и `Pulse` (время сервера) порталам, `Broken: boolean` и `Struck` (время сервера) капсулам. Вид и звук делает клиент.
 
+### 2.20 `Zone_Poltergeist`, `Zone_PolterProp`
+Полтергейст (`PoltergeistService`, ставит `scripts/studio/x18_poltergeist.luau`).
+- `Zone_Poltergeist`: `Part`-объём, в котором он плавает: `GhostId`, `RegionId`, `RespawnSeconds`. Нижний край держать выше пола.
+- `Zone_PolterProp`: одна `BasePart` с `GhostId`. Бросаются только такие вещи: лут и предметы заданий этим тегом не метить.
+- Сервер ставит сгусток с тегом `Zone_Ghost` в `Workspace.ZoneGhosts`: `From`, `To`, `Began`, `Seconds` (откуда и куда плывёт), `Lifting` (до какого времени держит вещь), `Hurt` (счётчик попаданий). Числа в `Config.Poltergeist`.
+
 ### 2.16 `Zone_EventPoint`
 Dynamic world event anchors (supply drops, roaming mutant packs) placed across all outdoor regions.
 - **Instance Type**: `Part` (anchored, invisible marker)
@@ -423,6 +429,7 @@ Remotes.event("StateSync").OnClientEvent:Connect(function(state) ... end)
 | `DialogOpen` | `DialogView` | игрок заговорил с квестодателем |
 | `LootOpen` | `LootView` | игрок обыскал убитого человека: `{title, endsAt, items: {key, id, count, condition?, upgrades?, loaded?}}`; `loaded` — патронов в магазине; `key` 0 — оружие из рук |
 | `InteractionClosed` | — | сервер закрыл торговлю, диалог или обыск (отошёл, умер, тело исчезло или опустело) |
+| `Poltergeist` | `kind: "lift" \| "fly" \| "fall" \| "gone", part?, from: CFrame, way: Vector3, seconds, land: CFrame?` | вещь поднята, брошена, падает; полтергейст рассеялся. Полёт считает `Shared/Poltergeist` |
 | `Death` | `DeathInfo` | смерть: причина, время возрождения, позиция тайника |
 | `Respawned` | — | персонаж возродился |
 | `ReloadState` | `reloading, duration` | перезарядка началась или закончилась |
@@ -744,6 +751,7 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - шаги `main_lake` перед `find_ghost_record`: `open_well_drain`, `read_well_log`; `find_ghost_record` теперь по порядку (`inOrder`), Призрак перенесён в камеру тишины;
   - порталы `portal_well_gate_outer` ↔ `portal_well_gate_inner` (`RequiresObjective = open_well_drain`), `portal_well_ladder_low` ↔ `portal_well_ladder_top` (`find_ghost_record`);
   - спавны `well_crawlers_01`, `well_lost_04…07`; аномалии `well_psi_03`, `well_acid_01`, `well_arc_01`; ящики `yantar_well_02…05`.
+- **2027-01-02, полтергейсты в Х-18** (`x18_poltergeist.luau`, после `under_x18_deep.luau`): теги `Zone_Poltergeist`, `Zone_PolterProp`, `Zone_Ghost`, событие `Poltergeist`. У `x18_bloaters_01` `Count` 2 → 1.
 - **2027-01-02, Х-10 в три яруса** (`under_x10_deep.luau`, после `under_x10.luau`, `hatches.luau` и `hard_places.luau`):
   - Новые `ObjectiveId`: `take_x10_pass`, `cut_x10_diesel`; `stop_radar_console` на ярусе В, третий по порядку. `cut_radar_feeder` прежний.
   - Переходы `portal_x10_gate_outer` ↔ `portal_x10_gate_inner` (`RequiresObjective = take_x10_pass`), `portal_x10_antenna_outer` ↔ `portal_x10_antenna_inner` (`cut_x10_diesel`), `portal_x10_lift_low` ↔ `portal_x10_lift_top` (`stop_radar_console`).

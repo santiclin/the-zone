@@ -36,6 +36,7 @@ Remotes.ServerEvents = {
 	Explosion = "Explosion", -- (position: Vector3, radius: number) вспышка и звук взрыва
 	GrenadeOut = "GrenadeOut", -- (thrower: Model) враг сейчас бросит гранату: крик и звук чеки
 	Slam = "Slam", -- (position: Vector3, radius: number) бегемот ударил ногой по земле: пыль, толчок, гул
+	Poltergeist = "Poltergeist", -- (kind: "lift" | "fly" | "fall" | "gone", part: BasePart?, from: CFrame, way: Vector3, seconds: number, land: CFrame?) вещь поднята, брошена, падает; полтергейст рассеялся
 	Death = "Death", -- (DeathInfo)
 	Respawned = "Respawned", -- ()
 	FinaleStep = "FinaleStep", -- (kind: "Thrown" | "Portal") игрока выбросило на станцию или он прошёл портал: вспышка, звук

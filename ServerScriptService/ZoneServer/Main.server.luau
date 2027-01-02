@@ -22,6 +22,7 @@ local order: { ModuleScript } = {
 	Services.AnomalyService,
 	Services.ThrowService,
 	Services.GrenadeService,
+	Services.PoltergeistService,
 	Services.TacticsService,
 	Services.QuestService,
 	Services.ArenaService,

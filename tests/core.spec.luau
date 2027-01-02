@@ -517,4 +517,23 @@ return function(H)
 			end
 		end)
 	end)
+
+	describe("Poltergeist", function()
+		local Flight = H.module("ReplicatedStorage.Zone.Shared.Poltergeist")
+		local from, to = Vector3.new(0, 6, 0), Vector3.new(30, 3, 0)
+		it("a thrown thing comes exactly where it was aimed", function()
+			local v, t = Flight.aim(from, to, 60)
+			expect((Flight.at(from, v, t) - to).Magnitude < 0.01).toBe(true)
+			expect(Flight.at(from, v, t / 2).Y > 4.5).toBe(true) -- летит дугой
+		end)
+		it("a step aside is enough to dodge", function()
+			expect(Flight.hits(to, to + Vector3.new(0, 1, 1), 2.4)).toBe(true)
+			expect(Flight.hits(to, to + Vector3.new(0, 0, 4), 2.4)).toBe(false)
+			expect(Flight.hits(to, to + Vector3.new(0, 6, 0), 2.4)).toBe(false)
+		end)
+		it("the thing hangs in the air before the throw", function()
+			expect((Flight.lift(from, 4, 1) - from).Magnitude).toBe(4)
+			expect((Flight.lift(from, 4, 0.6) - from).Magnitude).toBe(4)
+		end)
+	end)
 end

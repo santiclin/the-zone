@@ -29,10 +29,13 @@ local Tags = {
 	ArenaPoint = "Zone_ArenaPoint", -- Role = "Gate"|"Player"|"Foe"|"Leave"|"Exit"
 	FinalePoint = "Zone_FinalePoint", -- Role = "Start"|"Portal"|"Final"|"Hall"|"Capsule", Order; [server] Open, Pulse, Broken, Struck
 	Captive = "Zone_Captive", -- пленный: GuestId, QuestId, TakeId, FreeId, Garrison, HomeAt, HomeAct
+	Poltergeist = "Zone_Poltergeist", -- объём, где живёт полтергейст: GhostId, RegionId, RespawnSeconds
+	PolterProp = "Zone_PolterProp", -- вещь, которую он бросает: GhostId. Только отдельные ящики и бочки
 	EventPoint = "Zone_EventPoint", -- EventPointId (точки сброса припасов и появления стай)
 
 	-- [server] Ставит сервер ---------------------------------------------------------
 	Npc = "Zone_Npc", -- модель живого NPC: NpcId, Archetype, Faction, DisplayName, ZoneState, ZoneHealth, ZoneMaxHealth
+	Ghost = "Zone_Ghost", -- сам полтергейст: From, To, Began, Seconds (место), Lifting (держит вещь до), Hurt (счётчик попаданий)
 	Corpse = "Zone_Corpse", -- модель убитого NPC: ZoneFall, ZoneFallAt, ZoneFallHead; падение считает клиент
 	ArtifactPickup = "Zone_ArtifactPickup", -- артефакт на земле: ItemId
 	Stash = "Zone_Stash", -- тайник с предметами: StashKind = "Corpse"|"Death"|"Drop"|"Supply"|"Ground"

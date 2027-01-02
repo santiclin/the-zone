@@ -7,6 +7,7 @@ local Battle=require(script.Parent.BattleSounds)
 local Gunfire=require(script.Parent.Gunfire)
 local Blast=require(script.Parent.Blast)
 local Fx=require(script.Parent.Fx)
+local Brass=require(script.Parent.Brass)
 local Items=require(script.Parent.Parent.Shared.Items)
 local function new()
 	local output=Mixer.bus("sound")
@@ -110,6 +111,7 @@ local function new()
 	shots.Parent=workspace
 	local gunfire=Gunfire.new(shots)
 	local blasts=Blast.new(shots)
+	local brass=Brass.new(shots)
 	local function glow(size:Vector3,frame:CFrame,seconds:number):Part
 		local p=Instance.new("Part")
 		p.Anchored=true
@@ -127,10 +129,15 @@ local function new()
 		game:GetService("Debris"):AddItem(p,seconds)
 		return p
 	end
-	local function shot(origin:Vector3,endpoints:{Vector3},weapon:string)
+	local function shot(origin:Vector3,endpoints:{Vector3},weapon:string,fx:boolean)
 		local cam=workspace.CurrentCamera
 		if not cam or (origin-cam.CFrame.Position).Magnitude>600 then return end
 		if audible then gunfire.shot(origin,endpoints,weapon) end
+		local first=endpoints[1]
+		if first and (first-origin).Magnitude>1 then
+			if fx then brass.others(weapon,origin,first-origin,audible) end
+			brass.deflect(origin,first,nil,fx,audible)
+		end
 		local muzzle=glow(Vector3.one*.5,CFrame.new(origin),.08)
 		local light=Instance.new("PointLight")
 		light.Color=muzzle.Color
@@ -147,6 +154,12 @@ local function new()
 				glow(Vector3.new(.07,.07,length),CFrame.lookAt(origin:Lerp(tip,.5),tip),.14)
 			end
 		end
+	end
+	-- Свой выстрел: гильза из окна и отскок пули от стены.
+	local function spent(weapon:string,breech:()->CFrame?,look:CFrame,own:Model?,fx:boolean)
+		local base=own and own.PrimaryPart
+		if fx then brass.eject(weapon,breech,if base then base.AssemblyLinearVelocity else Vector3.zero,audible) end
+		brass.deflect(look.Position,look.Position+look.LookVector*400,own,fx,audible)
 	end
 	-- Голубой след своего выстрела из гаусс-пушки.
 	local function streak(muzzle:Vector3,look:CFrame,own:Instance?)
@@ -271,6 +284,6 @@ local function new()
 			if alarm then geiger:Play() else geiger:Stop() end
 		end
 	end
-	return {update=update,hit=hit,wound=wound,shot=shot,streak=streak,report=report,boom=boom,slam=slam,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,loot=loot,handle=handle,pain=pain,death=death}
+	return {update=update,hit=hit,wound=wound,shot=shot,spent=spent,streak=streak,report=report,boom=boom,slam=slam,shake=blasts.shake,radio=radio,signal=signal,click=function() click.TimePosition=0; click:Play() end,loot=loot,handle=handle,pain=pain,death=death}
 end
 return {new=new}

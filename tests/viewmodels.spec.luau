@@ -31,6 +31,33 @@ return function(H)
 		end)
 	end)
 
+	describe("Brass", function()
+		local Brass = H.module("ReplicatedStorage.Zone.Client.Brass")
+		it("every gun with a cartridge throws a case, the rest are named here", function()
+			local without = { shotgun_hound = true, rifle_gauss = true, launcher_rg6 = true, launcher_rpg7 = true }
+			for id, def in Items.all() do
+				if def.weapon and def.weapon.kind ~= "Melee" then
+					local base = Items.base(id)
+					expect((Brass.looks[base] ~= nil) ~= (without[base] == true)).toBe(true)
+				end
+			end
+		end)
+		it("a bullet glances off only at a shallow angle", function()
+			local up = Vector3.new(0, 1, 0)
+			local away = Brass.glance(Vector3.new(1, -0.1, 0), up, 0.5)
+			expect(away ~= nil and away.Y > 0 and away.X > 0.9).toBe(true)
+			expect(Brass.glance(Vector3.new(1, -1, 0), up, 0)).toBe(nil) -- сорок пять градусов: вошла
+			expect(Brass.glance(Vector3.new(1, 0.1, 0), up, 0)).toBe(nil) -- летит от стены
+			expect(Brass.glance(Vector3.new(1, -0.5, 0), up, 0.9)).toBe(nil) -- не повезло
+			local M = require("@lune/roblox").Enum.Material
+			expect(Brass.hard(M.Concrete) and not Brass.hard(M.Grass)).toBe(true)
+		end)
+		it("a case loses speed with every bounce", function()
+			local v = Brass.hop(Vector3.new(4, -10, 0), Vector3.new(0, 1, 0))
+			expect(v.Y > 0 and v.Magnitude < 5).toBe(true)
+		end)
+	end)
+
 	describe("Recoil", function()
 		local Recoil = H.module("ReplicatedStorage.Zone.Client.Recoil")
 		local function half()

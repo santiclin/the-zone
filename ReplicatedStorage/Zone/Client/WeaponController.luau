@@ -371,6 +371,7 @@ local function new(cue: ((string, string?) -> ())?)
 	local sinceShot = 9
 	local pumped = #PUMP -- сколько щелчков помпы уже прозвучало после выстрела
 	local flare = 0
+	local breech = CFrame.identity
 	local turns, turned = 0, 0 -- барабан: сколько камор пройдено и сколько показано
 	local running, lowered = 0, 0
 	local lastLook: CFrame? = nil
@@ -697,6 +698,7 @@ local function new(cue: ((string, string?) -> ())?)
 
 		light.Enabled = flare > 0
 		flash.CFrame = groups[current.muzzleGroup] * CFrame.new(current.muzzle)
+		breech = groups.body
 		-- прицеливание через оптику: сама трубка не должна закрывать цель
 		local fade = math.clamp((aim - 0.55) * 4, 0, 1)
 		local scope = current.scope
@@ -794,6 +796,10 @@ local function new(cue: ((string, string?) -> ())?)
 		-- Сетка оптического прицела: "pso1", "susat" или nil (обычная).
 		reticle = function(): string?
 			return if rig then rig.reticle else nil
+		end,
+		-- Ствольная коробка в мире: отсюда вылетает гильза.
+		breech = function(): CFrame?
+			return if rig and not hidden then breech else nil
 		end,
 		-- Дульный срез, если выстрел этого ствола оставляет светящийся след.
 		streak = function(): Vector3?

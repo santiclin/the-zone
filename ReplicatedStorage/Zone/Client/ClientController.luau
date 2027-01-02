@@ -228,7 +228,7 @@ local function start(screen:ScreenGui)
 		end,
 		shot=function(origin:Vector3,endpoints:{Vector3},weapon:string)
 			actors.shot(origin)
-			feedback.shot(origin,endpoints,weapon)
+			feedback.shot(origin,endpoints,weapon,s.options.fx)
 		end,
 		loot=function(kind:string) if s.options.sound then feedback.loot(kind) end end,
 		death=function() if s.options.sound then feedback.death() end end,
@@ -412,6 +412,7 @@ local function start(screen:ScreenGui)
 		if s.options.sound then feedback.report(s.weapon,muffled) end
 		local muzzle=gun.streak()
 		if muzzle and s.options.fx then feedback.streak(muzzle,cam.CFrame,player.Character) end
+		feedback.spent(s.weapon,gun.breech,cam.CFrame,player.Character,s.options.fx)
 		s.send("FireWeapon",shot,cam.CFrame.Position,cam.CFrame.LookVector,aimed(cam),ads)
 	end
 	-- Лекарства с клавиши: первое, что есть в рюкзаке из списка.

@@ -14,9 +14,14 @@ $lsp = @('analyze', '--platform=roblox', '--sourcemap=sourcemap.json', '--defini
 $jobs = @(
     @{ Name = 'types-server'; Exe = 'luau-lsp.exe'; Args = $lsp + @('ServerScriptService/ZoneServer', 'ServerStorage/ZoneServer', 'ReplicatedStorage/Zone/Shared') },
     @{ Name = 'types-client'; Exe = 'luau-lsp.exe'; Args = $lsp + @('ReplicatedStorage/Zone/Client', 'StarterPlayer/StarterPlayerScripts/ZoneClient', 'ReplicatedFirst/ZoneLoading') },
-    @{ Name = 'tests'; Exe = 'lune.exe'; Args = @('run', 'tests/run.luau') },
     @{ Name = 'build'; Exe = 'rojo.exe'; Args = @('build', 'default.project.json', '--output', 'build/TheZone.rbxl') }
 )
+# Тесты не зависят друг от друга: четыре части идут одновременно, крупные файлы раскладываются поровну
+$specs = @(Get-ChildItem tests -Filter '*.spec.luau' | Sort-Object Length -Descending | ForEach-Object { $_.Name -replace '\.spec\.luau$', '' })
+foreach ($k in 0..3) {
+    $part = @(for ($i = $k; $i -lt $specs.Count; $i += 4) { $specs[$i] })
+    $jobs += @{ Name = "tests-$($k + 1)"; Exe = 'lune.exe'; Args = @('run', 'tests/run.luau', '--') + $part }
+}
 # Линтер и форматтер ставятся вручную: https://github.com/Kampfkarren/selene, https://github.com/JohnnyMorganz/StyLua
 $extra = @(
     @{ Name = 'lint'; Exe = 'selene.exe'; Args = @('--display-style', 'quiet', 'ServerScriptService', 'ServerStorage', 'ReplicatedStorage', 'ReplicatedFirst', 'StarterPlayer') },
@@ -38,7 +43,7 @@ foreach ($j in $jobs) {
     $j.Process.WaitForExit()
     $ok = $j.Process.ExitCode -eq 0
     Write-Host "== $($j.Name): $(if ($ok) { 'ok' } else { 'FAILED' })" -ForegroundColor $(if ($ok) { 'Cyan' } else { 'Red' })
-    if (-not $ok -or $j.Name -eq 'tests') { Get-Content -Encoding UTF8 $j.Out, $j.Err }
+    if (-not $ok -or $j.Name -like 'tests-*') { Get-Content -Encoding UTF8 $j.Out, $j.Err }
     if (-not $ok) { $failed = $true }
 }
 if ($failed) { exit 1 }

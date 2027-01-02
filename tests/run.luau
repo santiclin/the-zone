@@ -1,5 +1,6 @@
 --!nocheck
 -- Запуск: .tools/lune.exe run tests/run.luau  (из корня репозитория, после rojo sourcemap)
+-- Часть тестов: .tools/lune.exe run tests/run.luau -- story core life
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local luau = require("@lune/luau")
@@ -9,7 +10,8 @@ local H = require("./harness")
 
 local specs = {}
 for _, name in fs.readDir("tests") do
-	if name:match("%.spec%.luau$") then
+	local short = name:match("^(.+)%.spec%.luau$")
+	if short and (#process.args == 0 or table.find(process.args, short)) then
 		table.insert(specs, name)
 	end
 end

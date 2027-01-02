@@ -371,6 +371,27 @@ return function(H)
 			expect((QL.isAvailable(early, Quests.get("main_polissya"), {}))).toBe(false)
 		end)
 
+		it("a save made before the reactor and the console got lower levels can still be finished", function()
+			for id, steps in
+				{
+					side_reactor_heart = { "read_liquidator_log", "see_monolith_source" },
+					side_control_room = { "find_eighth_capsule", "wake_console_line", "confront_control_core" },
+				}
+			do
+				-- раньше в обоих заданиях было по две цели, и обе выполнены, но не сданы
+				local log = QL.sanitize({ completed = {}, active = { [id] = { progress = { 1, 1 } } } }, Quests.get)
+				local def = Quests.get(id)
+				local function countOf()
+					return 0
+				end
+				expect(QL.isComplete(def, log.active[id], countOf)).toBe(false)
+				for _, step in steps do
+					QL.record(log, Quests.get, "Interact", { step }, 1)
+				end
+				expect(QL.isComplete(def, log.active[id], countOf)).toBe(true)
+			end
+		end)
+
 		it("a save from the middle of the story keeps its place when quests are inserted before it", function()
 			local function load(completed, active)
 				local raw = { completed = {}, active = {} }

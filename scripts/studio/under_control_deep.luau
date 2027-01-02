@@ -97,7 +97,7 @@ do
 	-- караульная
 	local gu = R(Y, B, -30, -2, 20, 30, 12, "concrete", "Guard")
 	for i = 0, 2 do furn(g, "Bed", at(-26 + i * 5.4, 25)) end; furn(g, "Rack", at(2, 27.8, 180)); for i = 0, 3 do furn(g, "Locker", at(-28, 4 + i * 2.35, 90)) end; den(g, "Bench", at(-14, 12)); block(-14, Y + 2.7, 15.6, 8, 0.3, 3.4, M.Wood, C(122, 96, 70)); for _, s in { -3, 3 } do block(-14 + s, Y, 15.6, 0.4, 2.7, 2.6, M.Metal, IRON) end; furn(g, "Sandbags", at(8, 20, 80)); prop(g, "ArmyCrate", at(16, 25)); prop(g, "ArmyCrate", at(12, 25.4, 9)); down("Military_Exo", 4, Y, 8, 2.5)
-	K.hermo(at(19.2, 12, -90), "МАШИННЫЙ ЗАЛ · ЯРУС В"); sign("ПРОПУСКАТЬ ТОЛЬКО СВОИХ", -6, Y + 9.6, 28.3, 180, 7, 1, true); lamp("bulb", -8, Y + 12, 12, ORANGE, 1.9, 34, 3); lamp("cage", 19, Y + 11, 12, RED, 1.4, 18, -90); litter(g, gu, rng, { paper = 4, puddle = 2, rubble = 2 })
+	K.hermo(at(19.2, 12, -90), "МАШИННЫЙ ЗАЛ · ЯРУС В"); sign("ПРОПУСКАТЬ ТОЛЬКО СВОИХ", -6, Y + 9.6, 28.3, 180, 7, 1, true); lamp("bulb", -8, Y + 12, 12, ORANGE, 1.9, 34, 3); lamp("cage", 19, Y + 11, 12, RED, 1.4, 18, -90); lamp("bulb", 11, Y + 12, 12, WARM, 1.5, 22, 2.4); litter(g, gu, rng, { paper = 4, puddle = 2, rubble = 2 })
 end
 K.well(20, 4, YB, 12, { D(44, 12, "x", "steel") }, false, "StairBC")
 K.hermo(P(20.8, YB, 12, 90), "ЯРУС Б")

@@ -293,6 +293,7 @@ export type ProfileData = {
 	boxes: { [string]: number }?, -- ContainerId -> через сколько секунд ящик снова наполнится
 	chest: { any }?, -- личный ящик: вещи в виде LootDrop (Core/Chest)
 	stashes: { [string]: string }?, -- ContainerId -> "known" | "taken" (Core/Stashes)
+	camps: { [string]: boolean }?, -- SpawnId лагерей, где игрок был: туда водят проводники (Core/Trek)
 	anomalyTurn: number?, -- сколько раз выбросы сдвигали аномалии (Core/AnomalyField)
 	saves: { [string]: SaveSlot }?, -- "manual1".."manual5", "quick" (F5) и "auto": слепки, к которым игрок может вернуться
 	prefs: any, -- личные настройки (Shared/Prefs); от хода игры не зависят
@@ -511,7 +512,7 @@ export type WorldEventSnapshot = {
 }
 
 -- Переход: как игрок попадает из одного места в другое. По виду клиент выбирает сцену.
-export type PassageKind = "Door" | "Ladder" | "Boat" | "Gate"
+export type PassageKind = "Walk" | "Door" | "Ladder" | "Boat" | "Gate"
 export type PassageView = {
 	kind: PassageKind,
 	down: boolean, -- спускается
@@ -519,6 +520,7 @@ export type PassageView = {
 	name: string, -- куда идёт
 	from: Vector3,
 	to: CFrame, -- где окажется и куда будет смотреть
+	hours: number?, -- сколько игровых часов заняла дорога с проводником
 }
 
 export type NotifyKind = "Info" | "Success" | "Warning" | "Danger" | "Quest" | "Trade" | "Radio"

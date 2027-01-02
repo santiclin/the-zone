@@ -6,6 +6,7 @@ local Clips=require(script.Parent.Clips)
 local Ladder=require(script.Parent.LadderScene)
 local Boat=require(script.Parent.BoatScene)
 local Gate=require(script.Parent.GateScene)
+local Steps=require(script.Parent.StepSounds)
 local T=require(script.Parent.Parent.Shared.Types)
 local Players=game:GetService("Players")
 local U=UDim2.new
@@ -16,6 +17,7 @@ local OPEN=.9 -- за сколько открывается на новом ме
 local FADE=.45 -- край сцены
 local LOAD=4 -- сколько ждать сцену
 local LOST=14 -- дольше загрузку места не ждём
+local WALK=3.2 -- дорога с проводником: столько экран остаётся чёрным
 local STUD=.28 -- метров в одном stud
 
 -- length: сколько длится сцена. loop: сцена может идти дальше, пока место не загрузилось.
@@ -44,6 +46,7 @@ local function new(root:Frame,options:{[string]:boolean})
 	local scene:Scene?=nil
 	local finish:(()->())?=nil
 	local hurry=false -- сцену пропустили
+	local nextStep=0
 	local ears=Clips.flat()
 	local solid=RaycastParams.new()
 	solid.RespectCanCollide=true
@@ -98,6 +101,7 @@ local function new(root:Frame,options:{[string]:boolean})
 		finish=done
 		part="close"
 		clock,total=0,0
+		nextStep=0
 		hurry=false
 		shade(0)
 		title.Text=string.upper(view.name)
@@ -144,7 +148,10 @@ local function new(root:Frame,options:{[string]:boolean})
 		note.Position=U(.5,0,1,-math.round(22*scale))
 		title.TextTransparency=1-open
 		note.TextTransparency=1-open
-		if part=="wait" and clock>.8 then
+		local hours=v.hours
+		if v.kind=="Walk" and hours then
+			note.Text=("В ПУТИ  %d Ч"):format(math.clamp(math.ceil(hours*clock/WALK),1,hours))
+		elseif part=="wait" and clock>.8 then
 			note.Text="ЗАГРУЗКА"..string.rep(".",math.floor(clock*2)%4)
 		elseif v.kind=="Ladder" then
 			local all=v.depth*STUD
@@ -210,9 +217,13 @@ local function new(root:Frame,options:{[string]:boolean})
 		end
 		-- черный экран: ждём, пока место загрузится
 		shade(1)
+		if v.kind=="Walk" and options.sound and clock>=nextStep and clock<WALK-.3 then
+			nextStep=clock+.56
+			ears.play(Clips.STEPS,Steps.Ground[math.random(#Steps.Ground)],.5)
+		end
 		text(v,1)
 		look(cam,CFrame.lookAt(v.to.Position+V(0,1.5,0),v.to.Position+V(0,1.5,0)+v.to.LookVector))
-		if (arrived() and clock>(if v.kind=="Door" then .7 else .15)) or clock>LOST then
+		if (arrived() and clock>(if v.kind=="Walk" then WALK elseif v.kind=="Door" then .7 else .15)) or clock>LOST then
 			top.Visible,bottom.Visible=false,false
 			release(v.to.LookVector)
 			part="open"

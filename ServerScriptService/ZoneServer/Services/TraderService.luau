@@ -36,6 +36,14 @@ local TraderService = {}
 -- Что делает разговор, дошедший до узла с act. Заполняют другие сервисы.
 TraderService.acts = {} :: { [string]: (PlayerService.Session) -> () }
 
+-- Разговоры, которые собираются на ходу, а не лежат в Data/Dialogs (проводники).
+-- choose: nil вместо текста — такой реплики больше нет.
+export type Script = {
+	view: (s: PlayerService.Session, npcId: string) -> (string, { Types.DialogChoice }),
+	choose: (s: PlayerService.Session, npcId: string, index: number) -> (string?, { Types.DialogChoice }),
+}
+TraderService.scripts = {} :: { [string]: Script }
+
 type StockSlot = Barter.Slot
 
 type Trader = {
@@ -94,6 +102,11 @@ end
 
 -- Реплика и варианты ответа для текущего места в разговоре.
 local function talk(s: Session, npcId: string, fallback: string): (string, { Types.DialogChoice })
+	local script = TraderService.scripts[npcId]
+	if script then
+		local text, choices = script.view(s, npcId)
+		return fallback .. " " .. text, choices
+	end
 	local tree = Dialogs.get(npcId)
 	if tree == nil then
 		return fallback, {}
@@ -228,6 +241,13 @@ local function choose(player: Player, npcId: any, index: any)
 	local it = s and s.interaction
 	if s == nil or it == nil or it.id ~= npcId or not within(s, it.position) then
 		return Net.fail("TOO_FAR", "Подойдите ближе")
+	end
+	local script = TraderService.scripts[npcId]
+	if script then
+		local said, list = script.choose(s, npcId, index)
+		return if said
+			then Net.ok({ text = said, choices = list })
+			else Net.fail("NOT_FOUND", "Разговор изменился")
 	end
 	local tree = Dialogs.get(npcId)
 	local node = tree and Dialog.choose(tree, it.node or "root", index, s.profile.quests)

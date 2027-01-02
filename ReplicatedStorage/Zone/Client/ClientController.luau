@@ -169,6 +169,7 @@ local function start(screen:ScreenGui)
 			end)
 		elseif not nested[page] then cinema.stop() end
 		if page~="Passage" then passage.stop() end
+		if page=="Talk" or page=="Trade" then phrases.hide() end -- чужой разговор не закрывает ответы
 		menu=page~=""
 		if menu then point(false) end
 		unlock.Visible=menu

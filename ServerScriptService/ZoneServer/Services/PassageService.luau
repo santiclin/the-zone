@@ -49,7 +49,16 @@ local function giveBack(player: Player, parts: { BasePart })
 end
 
 -- Перенести игрока в to со сценой. from — где он стоит, name — куда идёт, portalId — откуда вход.
-function PassageService.go(s: Session, portalId: string?, name: string, from: Vector3, to: CFrame)
+-- hours — дорога с проводником: столько часов проходит; moved вызывается, пока экран чёрный.
+function PassageService.go(
+	s: Session,
+	portalId: string?,
+	name: string,
+	from: Vector3,
+	to: CFrame,
+	hours: number?,
+	moved: (() -> ())?
+)
 	local player = s.player
 	if going[player] then
 		return
@@ -57,7 +66,7 @@ function PassageService.go(s: Session, portalId: string?, name: string, from: Ve
 	local mine = { answered = false }
 	going[player] = mine
 	s.staged = true
-	local kind = Passage.kind(portalId, from.Y, to.Position.Y, C.Deep)
+	local kind: Types.PassageKind = if hours then "Walk" else Passage.kind(portalId, from.Y, to.Position.Y, C.Deep)
 	local far: { BasePart } = {}
 	if kind == "Boat" or kind == "Gate" then
 		far = lend(player, { from, from:Lerp(to.Position, 0.5) })
@@ -69,12 +78,16 @@ function PassageService.go(s: Session, portalId: string?, name: string, from: Ve
 		name = name,
 		from = from,
 		to = to,
+		hours = hours,
 	}
 	Net.send(player, "Passage", view)
 	task.wait(C.Cover)
 	local started = os.clock()
 	if player.Parent and not s.dead then
 		PlayerService.teleport(s, to)
+		if moved then
+			moved()
+		end
 	end
 	while
 		player.Parent

@@ -548,4 +548,50 @@ return function(H)
 			expect(Goggles.ready(0.5)).toBe(true)
 		end)
 	end)
+
+	describe("Trek", function()
+		local Trek = H.module("ServerStorage.ZoneServer.Core.Trek")
+		local Guides = H.module("ServerStorage.ZoneServer.Data.Guides")
+		local Traders = H.module("ServerStorage.ZoneServer.Data.Traders")
+		local camp = Guides.camp("zaton_campfire_01")
+
+		it("a longer road costs more money and time", function()
+			expect(Trek.price(1400) > Trek.price(600)).toBe(true)
+			expect(Trek.hours(1400) > Trek.hours(600)).toBe(true)
+			expect(Trek.hours(0)).toBe(1)
+		end)
+
+		it("only leads to camps the player has been to", function()
+			expect(Trek.known(camp, { done = {} })).toBe(false)
+			expect(Trek.known(camp, { done = {}, camps = { zaton_campfire_01 = true } })).toBe(true)
+			expect(Trek.known(camp, { done = {}, respawnPoint = "zaton_campfire_01" })).toBe(true)
+			expect(Trek.known(camp, { done = { trader_skadovsk = true } })).toBe(true)
+		end)
+
+		it("hunger on the road never starves and never feeds", function()
+			local stats = { food = 50, water = 3, stamina = 10 }
+			Trek.walk(stats, 100)
+			expect(stats.food).toBe(5)
+			expect(stats.water).toBe(3)
+		end)
+
+		it("old and broken saves load", function()
+			expect(Trek.sanitize(nil)).toBe(nil)
+			expect(Trek.sanitize({ nowhere = true, yantar_01 = 1 })).toBe(nil)
+			expect(Trek.sanitize({ yantar_01 = true }).yantar_01).toBe(true)
+		end)
+
+		it("every camp has a guide with a name and a story", function()
+			for _, c in Guides.Camps do
+				if Traders.giver(c.guide) == nil or Guides.Habits[c.guide] == nil then
+					error("no guide for " .. c.id)
+				end
+				for _, who in c.givers do
+					if Traders.get(who) == nil and Traders.giver(who) == nil then
+						error("unknown giver " .. who)
+					end
+				end
+			end
+		end)
+	end)
 end

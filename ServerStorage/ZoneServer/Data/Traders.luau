@@ -324,6 +324,43 @@ local givers: { [string]: GiverDef } = {
 		faction = "Drifters",
 		greeting = "Входи. Сапоги можешь не снимать, пол и так болотный.",
 	},
+	-- проводники: разговор ведёт GuideService, лагеря в Data/Guides
+	guide_village = {
+		id = "guide_village",
+		name = "Компас",
+		faction = "Drifters",
+		greeting = "Бродишь? Могу провести. Ноги у меня казённые, берегу их меньше, чем голову.",
+	},
+	guide_swamps = {
+		id = "guide_swamps",
+		name = "Гать",
+		faction = "Drifters",
+		greeting = "Сюда все приходят мокрые. Со мной уходят сухие.",
+	},
+	guide_crossroads = {
+		id = "guide_crossroads",
+		name = "Верста",
+		faction = "Drifters",
+		greeting = "Перекрёсток на то и перекрёсток, чтобы было кого спросить про дорогу.",
+	},
+	guide_works = {
+		id = "guide_works",
+		name = "Обходчик",
+		faction = "Drifters",
+		greeting = "Тише. Завод эхо любит. Идти куда собрался?",
+	},
+	guide_yantar = {
+		id = "guide_yantar",
+		name = "Поводырь",
+		faction = "Drifters",
+		greeting = "Не смотри долго на озеро. Говори, куда тебя вывести.",
+	},
+	guide_zaton = {
+		id = "guide_zaton",
+		name = "Лоцман",
+		faction = "Drifters",
+		greeting = "Заблудился, сухопутный? Вывезу. То есть выведу, привычка.",
+	},
 }
 
 -- Временные алиасы значений с карты (CONTRACTS §5.6).

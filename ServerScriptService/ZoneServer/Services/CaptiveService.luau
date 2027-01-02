@@ -391,6 +391,16 @@ local function register(inst: Instance)
 	end)
 end
 
+-- Ведёт ли игрок кого-то за собой прямо сейчас.
+function CaptiveService.leads(s: Session): boolean
+	for _, c in captives do
+		if c.stage == "Follow" and leaderOf(c) == s then
+			return true
+		end
+	end
+	return false
+end
+
 function CaptiveService.init()
 	Markers.each(Tags.Captive, register)
 	PlayerService.Loaded:Connect(restore)

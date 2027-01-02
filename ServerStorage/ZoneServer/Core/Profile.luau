@@ -18,6 +18,7 @@ local ALife = require(script.Parent.ALife)
 local War = require(script.Parent.War)
 local Rating = require(script.Parent.Rating)
 local People = require(script.Parent.People)
+local Trek = require(script.Parent.Trek)
 local AnomalyField = require(script.Parent.AnomalyField)
 local Endings = require(game:GetService("ServerStorage").ZoneServer.Data.Endings)
 local Leaders = require(game:GetService("ServerStorage").ZoneServer.Data.Leaders)
@@ -267,6 +268,7 @@ function Profile.sanitize(raw: any, getQuest: (string) -> Types.QuestDef?, now: 
 		stashes = StashesCore.sanitize(raw.stashes, function(id)
 			return Stashes.get(id) ~= nil
 		end),
+		camps = Trek.sanitize(raw.camps),
 		anomalyTurn = AnomalyField.sanitize(raw.anomalyTurn),
 		saves = slots(raw.saves),
 		prefs = Prefs.sanitize(raw.prefs),

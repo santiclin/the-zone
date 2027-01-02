@@ -43,7 +43,8 @@ local voices:{[string]:number}={stone_voice=0,choir_voice=1} -- у этих ли
 -- Прохожие: портрет по имени модели (scripts/ui/crowd_faces.py).
 local crowd=index("Drifter_Leather Drifter_Green Drifter_Balaclava Drifter_Grey Drifter_Raincoat Drifter_Gasmask Drifter_Armor Drifter_Glasses Drifter_Vest Drifter_Rookie Bandit_Scout Military_Trooper Military_Exo Researcher_Scientist")
 local camp=index("Drifter_Wolf Drifter_Runner") -- второй лист, 2 ячейки
-local looks:{[string]:string}={giver_arena="Drifter_Balaclava",giver_mole="Drifter_Leather",giver_voronin="Drifter_Armor",giver_lukash="Drifter_Vest",giver_doctor="Drifter_Raincoat",guest_witness="Researcher_Scientist",giver_wolf="Drifter_Wolf",guest_shustry="Drifter_Runner"} -- заказчики без ячейки в общем листе
+local looks:{[string]:string}={giver_arena="Drifter_Balaclava",giver_mole="Drifter_Leather",giver_voronin="Drifter_Armor",giver_lukash="Drifter_Vest",giver_doctor="Drifter_Raincoat",guest_witness="Researcher_Scientist",giver_wolf="Drifter_Wolf",guest_shustry="Drifter_Runner",
+	guide_village="Drifter_Green",guide_swamps="Drifter_Raincoat",guide_crossroads="Drifter_Vest",guide_works="Drifter_Gasmask",guide_yantar="Drifter_Grey",guide_zaton="Drifter_Glasses"} -- заказчики без ячейки в общем листе
 fittings.tool_binoculars=fittings.mod_pso1
 local function cell(i:number,cols:number,size:Vector2):Vector2
 	return V(i%cols*size.X,math.floor(i/cols)*size.Y)

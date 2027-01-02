@@ -41,6 +41,7 @@ local order: { ModuleScript } = {
 	Services.CaptiveService,
 	Services.PassageService,
 	Services.RespawnService,
+	Services.GuideService,
 	Services.SaveService,
 	Services.LeaderService,
 	Services.FinaleService,

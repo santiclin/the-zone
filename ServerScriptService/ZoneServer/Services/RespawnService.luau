@@ -54,6 +54,8 @@ local function spawnCFrame(inst: Instance): CFrame
 	return CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
 end
 
+RespawnService.spawnCFrame = spawnCFrame
+
 local function findSpawn(id: string?): Instance?
 	local all = Markers.all(Tags.PlayerSpawn)
 	if id then

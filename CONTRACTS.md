@@ -724,6 +724,10 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Ящики `beta_store_01`, `beta_barracks_01`, `beta_director_01`, `beta_specimens_01`, `yantar_office_01`, `yantar_hall_01`, `yantar_depot_01`; `beta_chief_01` прежний.
   - `QuestLogic.tooEarly`: цель с `inOrder`, нажатая раньше времени, отвечает текстом предыдущей цели.
 - **2027-01-02, старый «Янтарь»** (`yantar_camp.luau`, `yantar_rooms.luau`): id прежние, места новые у `Quest_yantar_pump`, `Quest_yantar_log`, `Portal_YantarToWell`, трёх проб `Quest_*` на берегу, `EventPoint_ep_yantar`, ящиков `yantar_pump` и `yantar_lab`, `NpcSpawn_YantarLab`.
+- **2027-01-02, коллектор НИИ в три яруса** (`under_agroprom_deep.luau`, после `under_agroprom.luau` и `hatches.luau`):
+  - Новые `ObjectiveId`: `read_strelok_map`, `open_col_sluice`; `find_pioneer_flashdrive` на ярусе В, выполняется последним.
+  - Переходы `portal_col_sluice_outer` ↔ `portal_col_sluice_inner` (`RequiresObjective = open_col_sluice`), `portal_col_ladder_low` ↔ `portal_col_ladder_top` (`RequiresObjective = find_pioneer_flashdrive`).
+  - Отряды `col_guards_01`, `col_gnawers_01`, `col_crawlers_01`, `col_shade_01`; аномалии `col_arc_01…05`, `col_acid_02…03`; ящики `col_depot_01`, `col_island_01`, `col_filters_01`, `col_shelter_01`. Прежние id не менялись.
 - **2027-01-02, Х-18 в три этажа** (`under_x18_deep.luau`, после `under_x18.luau` и `hatches.luau`):
   - Новые `ObjectiveId`: `read_x18_note`, `take_x18_code`; `recover_x18_journal` на этаже В, выполняется последним.
   - Переходы `portal_x18_code_outer` ↔ `portal_x18_code_inner` (`RequiresObjective = take_x18_code`), `portal_x18_ladder_low` ↔ `portal_x18_ladder_top` (`RequiresObjective = recover_x18_journal`).

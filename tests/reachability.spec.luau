@@ -70,6 +70,8 @@ return function(H)
 				"read_x18_note",
 				"take_x18_code",
 				"recover_x18_journal",
+				"read_strelok_map",
+				"open_col_sluice",
 				"find_pioneer_flashdrive",
 				"cut_x16_power",
 				"open_x16_lock",

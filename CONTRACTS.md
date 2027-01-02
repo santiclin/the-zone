@@ -724,6 +724,10 @@ Prompt'ы создаёт **сервер** (`ProximityPrompt`, атрибут `Zo
   - Ящики `beta_store_01`, `beta_barracks_01`, `beta_director_01`, `beta_specimens_01`, `yantar_office_01`, `yantar_hall_01`, `yantar_depot_01`; `beta_chief_01` прежний.
   - `QuestLogic.tooEarly`: цель с `inOrder`, нажатая раньше времени, отвечает текстом предыдущей цели.
 - **2027-01-02, старый «Янтарь»** (`yantar_camp.luau`, `yantar_rooms.luau`): id прежние, места новые у `Quest_yantar_pump`, `Quest_yantar_log`, `Portal_YantarToWell`, трёх проб `Quest_*` на берегу, `EventPoint_ep_yantar`, ящиков `yantar_pump` и `yantar_lab`, `NpcSpawn_YantarLab`.
+- **2027-01-02, Х-10 в три яруса** (`under_x10_deep.luau`, после `under_x10.luau`, `hatches.luau` и `hard_places.luau`):
+  - Новые `ObjectiveId`: `take_x10_pass`, `cut_x10_diesel`; `stop_radar_console` на ярусе В, третий по порядку. `cut_radar_feeder` прежний.
+  - Переходы `portal_x10_gate_outer` ↔ `portal_x10_gate_inner` (`RequiresObjective = take_x10_pass`), `portal_x10_antenna_outer` ↔ `portal_x10_antenna_inner` (`cut_x10_diesel`), `portal_x10_lift_low` ↔ `portal_x10_lift_top` (`stop_radar_console`).
+  - Отряды `x10_gnawers_01`, `x10_crawlers_01`, `x10_shade_03`, `x10_lost_01`, `x10_lost_02`; аномалии `x10_psi_01`, `x10_arc_01`, `x10_burner_01`; ящики `x10_barracks_01`, `x10_warehouse_01`, `x10_shrine_01`, `x10_diesel_01`, `x10_antenna_01`. Прежние id не менялись.
 - **2027-01-02, архив завода в три яруса** (`under_works_deep.luau`, после `under_works.luau` и `hatches.luau`):
   - Новые `ObjectiveId`: `read_archive_card`, `open_archive_vault`; `take_strelok_file` на ярусе В, выполняется последним.
   - Переходы `portal_archive_vault_outer` ↔ `portal_archive_vault_inner` (`RequiresObjective = open_archive_vault`), `portal_archive_lift_low` ↔ `portal_archive_lift_top` (`RequiresObjective = take_strelok_file`).

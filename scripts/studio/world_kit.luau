@@ -3621,6 +3621,14 @@ local function prop(parent: Instance, name: string, cf: CFrame, color: Color3?, 
 	c.Anchored, c.CanCollide, c.CanTouch, c.CanQuery = true, solid ~= false, false, solid ~= false
 	c.CFrame = cf * CF(0, c.Size.Y / 2, 0)
 	if color then c.Color = color end
+	if name == "WoodCrateIron" then -- в наборе это одни уголки: сам ящик кладётся внутрь
+		local w = PROPS.WoodCrate:Clone() :: MeshPart
+		w.Anchored, w.CanCollide, w.CanTouch, w.CanQuery = true, c.CanCollide, false, c.CanQuery
+		w:ClearAllChildren()
+		w.Size = V3(3.36, 2.2, 2.56) -- внутри уголков, чтобы железо лежало поверх досок
+		w.CFrame = c.CFrame
+		w.Parent = c
+	end
 	c.Parent = parent
 	return c
 end

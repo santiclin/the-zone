@@ -99,6 +99,8 @@ return function(H)
 				"find_barge_manifest",
 				"find_watch_pda",
 				"find_group_recorder",
+				"take_x10_pass",
+				"cut_x10_diesel",
 				"stop_radar_console",
 				"cut_radar_feeder",
 				"find_radar_roster",

@@ -15,7 +15,7 @@
 | NEXT-09 | Гранаты врагов (`Core/Grenades`, `GrenadeService`, `ThrowService.toss`, `Config.EnemyGrenade`) | 5 | ✅ из укрытия успеваешь выбежать, проверено в Play; крик голосом ждёт записи |
 | NEXT-10 | Второй вид патронов (`Combat.loadout`, `Combat.bite`, `Reload` с `ammoId`, `Shared/Items` `second`) | 5 | ✅ бронебойные сильнее по солдату и экзоскелету, слабее по секачу, проверено в Play; своих иконок нет, только буквы |
 | NEXT-11 | Тела: свои замечают, игрок оттаскивает (`BodyService`, `Core/Bodies`, `DragBody`, `Client/Ragdoll`) | 5 | ✅ спрятанное за стену не тревожит, на виду тревожит, проверено в Play на арене; реплики без озвучки |
-| NEXT-12 | Движения рук для лечения, еды и питья, прерывание (`Client/ItemClips`, `Client/ItemHands`, `InventoryService.stopUse`) | 5 | ✅ проверено в Play, закоммичено для передачи; ⛔ владелец ещё не одобрил движения и не разрешил загрузить `held.glb` |
+| NEXT-12 | Движения рук для лечения, еды и питья, прерывание (`Client/ItemClips`, `Client/ItemHands`, `InventoryService.stopUse`) | 5 | ✅ проверено в Play, владелец принял движения 02.01.2027, `held.glb` загружен |
 | NEXT-08 | Скрытность (`Core/Stealth`, `StealthService`, `AIService.stab`, `Config.Stealth`) | 5 | ✅ часовой снят тихо, выстрел поднимает тревогу, проверено в Play |
 | NEXT-07 | Раненые (`Core/Wounded`, `WoundedService`, `Config.Wounded`) | 5 | ✅ три исхода для врага и своего проверены в Play; поза одобрена владельцем |
 | NEXT-06 | Именные вещи (`Items.base`, `Data/Ringleaders`, `scripts/studio/named_weapons.luau`, `ringleaders.luau`) | 5 | ✅ все десять получены в Play: шесть тайников, два главаря, два задания; особенности проверены, кроме отдачи «Полоза» на глаз |

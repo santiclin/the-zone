@@ -174,6 +174,7 @@ part("UnderWindow", V(0, 1.3, -0.45), V(10, 2.6, 0.5), M.Concrete, C(60, 58, 54)
 -- в каморку не залезть, и вещи со стола не сбить
 local block = part("WindowBlock", V(0, 4.4, -0.35), V(10, 9, 0.6), M.SmoothPlastic, GREY, true)
 block.Transparency, block.CanQuery, block.CastShadow = 1, false, false
+block:SetAttribute("OpenSight", true) -- через окошко говорят и торгуют (Shared/Sight)
 -- краска по низу стен зала, как на стене у окна
 for _, s in { -1, 1 } do
 	part("SidePaint", V(s * 9.57, 1.75, 4.2), V(0.06, 3.5, 8.4), M.Plaster, PAINT)

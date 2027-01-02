@@ -31,6 +31,12 @@ local function around(part: Instance, point: Vector3): boolean
 	return math.abs(inside.X) <= half.X and math.abs(inside.Y) <= half.Y and math.abs(inside.Z) <= half.Z
 end
 
+-- Деталь не пускает тело, но не взгляд: окошко, через которое говорят с торговцем. Помечает её карта, потому что
+-- остальные невидимые твёрдые детали повторяют настоящие стены и заслонять должны.
+local function glass(part: Instance): boolean
+	return part:GetAttribute("OpenSight") == true
+end
+
 -- То, что человек видит как одну вещь: модель вокруг детали с подсказкой, но не здание целиком.
 function Sight.owner(holder: Instance): Instance
 	local model = holder:FindFirstAncestorWhichIsA("Model")
@@ -85,7 +91,7 @@ function Sight.clear(from: { Vector3 }, holder: Instance): boolean
 					break
 				end
 				local pass: Instance? = creature(hit.Instance)
-					or (if around(hit.Instance, target) then hit.Instance else nil)
+					or (if glass(hit.Instance) or around(hit.Instance, target) then hit.Instance else nil)
 				if pass == nil then
 					break
 				end
